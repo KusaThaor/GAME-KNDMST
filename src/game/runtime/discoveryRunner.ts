@@ -63,7 +63,7 @@ export function createDiscoveryRunner(deps: DiscoveryRunnerDeps) {
   let openZones = new Set<string>();
   let thoughtTimer = 0, toastTimer = 0;
   let clock = 0;
-  /** Thời điểm (theo `clock`) hiện câu kết; null = không chờ. */
+  /** Thời điểm (giờ thật, performance.now) hiện câu kết — cùng đồng hồ với hẹn giờ tắt câu suy nghĩ; null = không chờ. */
   let outroAt: number | null = null;
   const tmp = new THREE.Vector3();
 
@@ -98,7 +98,7 @@ export function createDiscoveryRunner(deps: DiscoveryRunnerDeps) {
     publishCount();
     // tìm đủ rồi mà câu kết chưa kịp hiện (vd. tải lại trang ngay sau món cuối) → hiện lần này
     const rec = discoveryRecord(save);
-    if (!rec.outro_done && foundCount(save, defs) === defs.length && defs.length > 0) outroAt = clock + 1.5;
+    if (!rec.outro_done && foundCount(save, defs) === defs.length && defs.length > 0) outroAt = performance.now() + 1500;
   }
 
   function dispose() {
@@ -196,13 +196,13 @@ export function createDiscoveryRunner(deps: DiscoveryRunnerDeps) {
       bus.emit('save_requested', { reason: 'discovery' });
       publishCount();
     }
-    if (r.outro) outroAt = clock + cfg.thought_ms / 1000;   // câu kết nói sau câu của món cuối
+    if (r.outro) outroAt = performance.now() + cfg.thought_ms;   // câu kết nói sau câu của món cuối
     return true;
   }
 
   /** Câu kết (một lần): chờ câu trước tắt và người chơi đang đi tự do; hiện xong mới ghi "đã hiện". */
   function maybeOutro(free: boolean) {
-    if (outroAt === null || clock < outroAt || !free || ui.get().thought) return;
+    if (outroAt === null || performance.now() < outroAt || !free || ui.get().thought) return;
     outroAt = null;
     say(DISCOVERY_OUTRO);
     markOutroShown(save);

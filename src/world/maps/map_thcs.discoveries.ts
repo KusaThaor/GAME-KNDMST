@@ -26,8 +26,9 @@ const KP05_LETTERS = 'N K';
 export const MAP_THCS_DISCOVERIES: readonly DiscoverySpot[] = [
   // Z02 ghế đá dưới gốc phượng (BENCH_phuong (−14,6; −3,0), xoay 0,15): ký hiệu ở mặt ngoài chân ghế phía đông
   { id: 'kp_01', zone: Z.yard, reach: [-13.3, -2.9], build: () => benchSymbol({ x: -14.6, z: -3.0, rotY: 0.15 }) },
-  // Z02 cây bàng (12; −8), bồn r 1,2: cành thấp chìa ra phía sân (nam), quả cầu mắc đầu cành ~2,5 m
-  { id: 'kp_02', zone: Z.yard, reach: [12.1, -5.9], radius: 1.6, build: () => shuttleOnBranch({ trunk: [12, -8], fromY: 2.15, tip: [12.15, 2.5, -6.25] }) },
+  // Z02 cây bàng (12; −8), bồn r 1,2: cành thấp chìa ra phía sân (nam), quả cầu mắc đầu cành ~1,9 m — cao hơn đầu học sinh
+  // lớp 6–7 (1,30–1,40 m) nhưng vẫn lọt khung camera mặc định (nhìn chúc 30°); để 2,5 m thì camera không thấy
+  { id: 'kp_02', zone: Z.yard, reach: [12.1, -5.9], radius: 1.6, build: () => shuttleOnBranch({ trunk: [12, -8], fromY: 1.5, tip: [12.15, 1.85, -6.15] }) },
   // Z02 bồn cây phượng (−12; −6), gờ r 1,3: viên bi nằm sát gờ phía tây bắc, lăn ra về phía ghế đá
   { id: 'kp_03', zone: Z.yard, reach: [-13.5, -6.65], build: () => marble({ at: [-13.22, -6.52], dir: [-0.92, -0.39] }) },
   // Z02 góc sân tây nam (cây hàng rào tây ở x −31,8; tán tới −29,9): ô lò cò dọc trục x, tránh vạch sân x = −28/−22

@@ -126,7 +126,7 @@ export function shuttleOnBranch(o: { trunk: [number, number]; fromY: number; tip
   stick.position.copy(dir.clone().multiplyScalar(0.5));
   stick.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
   branch.add(stick);
-  for (const [k, r, c] of [[0.75, 0.32, PAL.leaf3], [1.0, 0.26, PAL.leaf], [0.55, 0.22, PAL.leaf2]] as const) {
+  for (const [k, r, c] of [[0.45, 0.26, PAL.leaf3], [0.7, 0.2, PAL.leaf], [0.3, 0.2, PAL.leaf2]] as const) {   // không che đầu cành (quả cầu)
     const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), toon(c));
     leaf.position.copy(dir.clone().multiplyScalar(k)).add(new THREE.Vector3(0, r * 0.7, 0));
     leaf.scale.y = 0.7;
@@ -170,7 +170,7 @@ export function shuttleOnBranch(o: { trunk: [number, number]; fromY: number; tip
 
 /** Viên bi nằm sát gờ bồn cây; phản ứng: lăn ra một đoạn ngắn theo `dir` (đã tìm = nằm ở chỗ đã lăn ra). */
 export function marble(o: { at: [number, number]; dir: [number, number]; roll?: number }): DiscoveryProp {
-  const R = 0.018, dist = o.roll ?? 0.45;
+  const R = 0.024, dist = o.roll ?? 0.45;
   const root = new THREE.Group();
   root.name = 'discovery:marble';
   const ball = new THREE.Group();
@@ -243,7 +243,7 @@ export function hopscotch(o: { x: number; z: number; rotY: number }): DiscoveryP
     // vệt phấn lấm tấm cho cũ
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(250,250,244,${Math.random() * 0.25})`; g.fillRect(Math.random() * 256, Math.random() * 768, 2, 2); }
   });
-  const mat = texMat(tex, { opacity: 0.6 });
+  const mat = texMat(tex, { opacity: 0.75 });
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(W, L), mat);
   plane.rotation.x = -Math.PI / 2;
   plane.position.y = 0.012;
@@ -259,9 +259,9 @@ export function hopscotch(o: { x: number; z: number; rotY: number }): DiscoveryP
     react() { flash.start(); },
     setFound() { /* không đổi */ },
     update(dt) {
-      if (!flash.active) { mat.opacity = 0.6; return; }
+      if (!flash.active) { mat.opacity = 0.75; return; }
       flash.step(dt);
-      mat.opacity = 0.6 + 0.4 * Math.sin(Math.PI * flash.k);
+      mat.opacity = 0.75 + 0.25 * Math.sin(Math.PI * flash.k);
     },
     dispose: () => disposeTree(root),
   };
