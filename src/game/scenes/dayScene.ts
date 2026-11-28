@@ -123,6 +123,8 @@ export interface DayScene {
   /** Trạng thái camera/điều khiển — cho công cụ test. `weather` = preset ánh sáng đang dùng. */
   debug(): { yaw: number; pitch: number; distance: number; cameraDistance: number; locked: boolean; preset: string; state: string; y: number; facing: number; weather: string };
   setActorProp(actor: string, propId: string | null): void;
+  /** Đang có actor tự đi theo cảnh dàn sẵn (`moveActor` chưa tới nơi) — Góc khám phá ẩn món khi đó. */
+  busy(): boolean;
   dispose(): void;
 }
 
@@ -692,6 +694,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     },
     debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing, weather: atmosphere.preset }),
     setActorProp(actor, propId) { actors.get(actor)?.setProp?.(propId); },
+    busy: () => activeMoves.size > 0,
     setPlayerOutfit(outfit) {
       const wasVisible = player.root.visible;
       scene.remove(player.root);

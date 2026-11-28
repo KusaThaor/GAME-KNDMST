@@ -133,6 +133,12 @@ export interface UiState {
   minimap?: MinimapView | null;
   mapOpen?: boolean;
   shutterFlash?: boolean;
+  /** Góc khám phá: câu suy nghĩ của Player hiện bằng ô thoại nhưng KHÔNG khóa điều khiển, tự tắt sau vài giây. */
+  thought?: { who: string; color: string; text: string } | null;
+  /** Góc khám phá: thông báo góc màn hình ("Đã tìm 3/8"). */
+  discoveryToast?: string | null;
+  /** Góc khám phá: số món đã tìm / tổng (hiện trong Sổ tay J). null = Ngày này không có Góc khám phá. */
+  discovery?: { found: number; total: number } | null;
 }
 
 export const initialUi: UiState = {
@@ -140,6 +146,7 @@ export const initialUi: UiState = {
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
   panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
+  thought: null, discoveryToast: null, discovery: null,
 };
 
 export interface UiActions {

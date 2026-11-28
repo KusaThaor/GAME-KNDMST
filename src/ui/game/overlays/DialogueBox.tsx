@@ -9,3 +9,16 @@ export function DialogueBox({ dialogue, touch, a }: { dialogue: NonNullable<UiSt
     </div>
   );
 }
+
+/**
+ * Góc khám phá: cùng ô thoại nhưng chỉ để đọc — không bấm, không chờ Space, không khóa điều khiển; tự tắt (discoveryRunner).
+ * Không có `data-act`, `pointer-events: none` nên không chặn kéo camera hay bấm vào cảnh.
+ */
+export function ThoughtBox({ thought }: { thought: NonNullable<UiState['thought']> }) {
+  return (
+    <div class="hud-dialogue hud-thought" data-testid="thought">
+      {thought.who && <div class="who" style={{ color: thought.color }}>{thought.who}</div>}
+      <div class="text">{thought.text}</div>
+    </div>
+  );
+}

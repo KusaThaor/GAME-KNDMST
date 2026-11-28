@@ -15,6 +15,8 @@ export const EVENT_NAMES = [
   'quest_started', 'quest_step_completed', 'quest_completed', 'choice_made',
   'photo_attempt', 'photo_kept', 'free_photo_taken',
   'zone_entered', 'interactable_viewed', 'skip_prompt_answered',
+  // Góc khám phá sân trường (28/11): một món tìm thấy lần đầu — item_id + page_id. Chờ chủ dự án thêm vào danh sách đo.
+  'discovery_found',
   'album_page_restored', 'album_viewed', 'photo_back_viewed', 'pd_quest_step',
   'active_heartbeat',
   'feedback_shown', 'feedback_submitted', 'feedback_skipped',

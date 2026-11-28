@@ -111,6 +111,11 @@ export interface SaveState {
     rulebook?: RulebookRecord;
   };
   hub: { unlocked: boolean };
+  /**
+   * Góc khám phá sân trường: ID các món đã tìm + câu kết đã hiện chưa (src/systems/discovery.ts).
+   * Trường mới, không đổi SAVE_VERSION: bản lưu cũ thiếu thì `decodeSave` bù giá trị mặc định.
+   */
+  discovery?: { found: string[]; outro_done: boolean };
   /** Kiểu điều khiển camera (chỉ lưu cục bộ, không vào analytics). Bản lưu cũ có 'A'/'B' giữ nguyên lựa chọn. */
   /** free_look: tùy chọn "Nhìn tự do" (khóa con trỏ, rê touchpad để nhìn); thiếu = tắt. */
   settings: {
@@ -128,6 +133,7 @@ export function newSave(attemptId: string): SaveState {
     public_demo_done: false,
     minigames: {}, minigames_story: {}, caro: { series: { quan: 3, duc: 3 }, story_result: null },
     sudoku: { best: {}, story_result: null }, story: { valentine: {} }, hub: { unlocked: false },
+    discovery: { found: [], outro_done: false },
     settings: { camera_mode: DEFAULT_CAMERA_MODE, volume: 1, text_speed: 'normal', difficulty: 'normal',
       caro_rule: 'freestyle', sudoku_mistake_mode: 'off' },
   };

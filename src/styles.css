@@ -2034,3 +2034,13 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-rulebook-arrow { font-weight: 800; opacity: .65; }
 .g-rulebook-list, .g-rulebook-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.5; }
 .g-rulebook-notes li { background: rgba(255, 255, 255, .72); border: 1px dashed rgba(58,44,38,.25); border-radius: 8px; padding: 6px 10px; }
+
+/* ===== Góc khám phá sân trường (Cách B) ===== */
+/* Câu suy nghĩ: cùng ô thoại nhưng không bấm được, không chờ Space, mờ nhẹ để phân biệt với thoại chính */
+.g-ui .hud-thought { pointer-events: none; min-height: 0; padding: 12px 24px 14px; background: rgba(255, 250, 238, .9); animation: g-thought-in .25s ease-out; }
+.g-ui .hud-thought .text { font-style: italic; }
+@keyframes g-thought-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* Thông báo góc màn hình "Đã tìm x/8": dưới bản đồ nhỏ, góc phải */
+.hud-discovery { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: calc(216px + env(safe-area-inset-top)); z-index: 2; background: rgba(255, 250, 238, .95); border: 2px solid var(--ink); border-radius: 12px; padding: 5px 12px; font-weight: 800; font-size: 15px; box-shadow: 0 2px 0 rgba(58,44,38,.25); pointer-events: none; animation: g-discovery-in .25s ease-out; }
+@keyframes g-discovery-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) { .hud-discovery { top: calc(172px + env(safe-area-inset-top)); font-size: 13px; } }

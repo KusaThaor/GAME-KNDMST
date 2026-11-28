@@ -54,6 +54,8 @@ export interface GameHandle {
   hubView(): { player: HubPlayer; nearest: string | null; boxOpen: boolean; boxBlend: number; items: (BoxItemView & { clickable: boolean })[] } | null;
   hubTeleport(x: number, z: number, yaw?: number): boolean;
   hubPick(px: number, py: number): string | null;
+  /** Góc khám phá: trạng thái từng món trong Ngày đang chơi (công cụ test). */
+  discovery(): ReturnType<ReturnType<typeof createDayController>['discovery']['debug']>;
 }
 
 export interface RunOptions { prepareSave?: (save: SaveState, idx: ContentIndex) => void; castName?: string; artStyle?: string }
@@ -343,6 +345,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     idx, save, bus, engine, album, hub, flow, ui, actions, view, photos, tracker, store, input,
     day: dayCtrl.dayHandle, hubPoint: (id) => hubCtrl.hubPoint(container, id), hubView: hubCtrl.hubView,
     hubTeleport: hubCtrl.hubTeleport, hubPick: (px, py) => hubCtrl.hubPick(container, px, py),
+    discovery: () => dayCtrl.discovery.debug(),
   };
 }
 

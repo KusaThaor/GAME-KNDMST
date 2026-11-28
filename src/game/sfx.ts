@@ -93,6 +93,11 @@ const SFX_SYNTH: Record<string, (ac: AudioContext) => void> = {
       playNoise(ac, { filterType: 'lowpass', freq: 420, delay, dur: 0.06, gain: 0.05, attack: 0.003 });
     }
   },
+  /** Góc khám phá kp_08: một tiếng "tùng" nhỏ (nhẹ hơn hồi trống ra chơi). */
+  sfx_school_drum_single: (ac) => {
+    playTone(ac, { type: 'sine', freq: 120, freqEnd: 55, dur: 0.32, gain: 0.11, attack: 0.006 });
+    playNoise(ac, { filterType: 'lowpass', freq: 380, dur: 0.06, gain: 0.035, attack: 0.003 });
+  },
   sfx_shuttle_kick: (ac) => {
     playTone(ac, { type: 'triangle', freq: 270, freqEnd: 110, dur: 0.09, gain: 0.11, attack: 0.004 });
     playNoise(ac, { filterType: 'highpass', freq: 1800, dur: 0.06, gain: 0.04, attack: 0.003 });

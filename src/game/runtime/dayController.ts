@@ -23,6 +23,7 @@ import {
   type MapTargetPin,
   type MapZoneRegion,
 } from './navigationHud';
+import { createDiscoveryRunner } from './discoveryRunner';
 import type { PresentationQueue } from './presentationQueue';
 import { resolveZoneName } from './zoneNames';
 
@@ -59,6 +60,8 @@ export function createDayController(deps: DayControllerDeps) {
   let activeHighlightIds: string[] = [];
   let lastNavEmit = 0;
   let lastNavSnap: { x: number; z: number; facing: number; yaw: number; primary: string | null; zone: string | null } | null = null;
+  /** Góc khám phá sân trường (map_thcs): món nhỏ giấu quanh sân, chỉ hiện khi đi tự do. */
+  const discovery = createDiscoveryRunner({ idx, save, bus, engine, ui, getQueue, env: __APP_ENV__ === 'production' ? 'production' : 'test' });
 
   function toast(text: string | null, ms = 2600) {
     window.clearTimeout(toastTimer);
@@ -166,8 +169,9 @@ export function createDayController(deps: DayControllerDeps) {
     }
     const tgt = queue.locked() ? null : nearestUseful();
     const portal = tgt || queue.locked() ? null : dayScene.portalPrompt();
-    const id = tgt?.id ?? portal?.id ?? null;
-    setPrompt(id, tgt ? { key: 'E', text: fmt(tgt.label) } : portal ? { key: 'E', text: fmt(portal.label) } : null);
+    const disc = tgt || portal || queue.locked() ? null : discovery.prompt();
+    const id = tgt?.id ?? portal?.id ?? disc?.id ?? null;
+    setPrompt(id, tgt ? { key: 'E', text: fmt(tgt.label) } : portal ? { key: 'E', text: fmt(portal.label) } : disc ? { key: 'E', text: disc.text } : null);
   }
 
   function interact() {
@@ -178,7 +182,7 @@ export function createDayController(deps: DayControllerDeps) {
       if (keyHintMoved) hideKeyHint();
     }
     const tgt = nearestUseful();
-    if (!tgt) { dayScene?.usePortal(); return; }
+    if (!tgt) { if (!dayScene?.usePortal()) discovery.interact(); return; }
     const r = engine.trigger('interact', tgt.id);
     if (!r) return;
     void queue.enqueue(async () => {
@@ -230,6 +234,7 @@ export function createDayController(deps: DayControllerDeps) {
     currentDay = day; dayScene = scene;
     if (scene.problems.length) console.warn(`[world] ${day.map_id}:\n${formatProblems(scene.problems)}`);
     view.setScene(scene.scene, scene.camera);
+    discovery.mount(scene, day);
     input.setLookMode(CAMERA_MODES[save.settings.camera_mode].look);
     // Tên khu hiện thoáng khi bước vào; `zone_entered` ghi một lần cho mỗi khu trong một lượt vào Ngày.
     const zoneName = (id: string | null) => resolveZoneName(day, id, engine, idx);
@@ -274,6 +279,7 @@ export function createDayController(deps: DayControllerDeps) {
     activeHighlightIds = [];
     lastNavSnap = null;
     ui.set({ questCompass: null, minimap: null, mapOpen: false });
+    discovery.dispose();
     dayScene?.dispose();
     dayScene = null;
     currentDay = null;
@@ -318,6 +324,7 @@ export function createDayController(deps: DayControllerDeps) {
       : { move: null, look: null };
     if (!free && input.pointerLocked) input.releasePointer();
     dayScene.update(dt, t, ctl);
+    discovery.tick(dt);
     proximity();
     syncNavHud(false);
   }
@@ -339,6 +346,7 @@ export function createDayController(deps: DayControllerDeps) {
     menuLeaveDay,
     menuSafeSpot,
     refreshPlayerOutfit: () => dayScene?.setPlayerOutfit(save.player_outfit),
+    discovery,
     tick,
   };
 }
