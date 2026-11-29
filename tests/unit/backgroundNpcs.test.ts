@@ -101,17 +101,48 @@ describe('NPC nền — ngân sách hình', () => {
 });
 
 describe('NPC nền — xuất hiện theo buổi', () => {
-  it('mỗi buổi 10–14 người trong cả trường, có cả thầy cô lẫn học sinh', () => {
+  const inClass = (s: BgNpcSpec) => world.zoneAt(s.x, s.z) === 'zone.thcs.classroom';
+  const outside = (scene: BgScene) => inScene(scene).filter((s) => !inClass(s));
+
+  it('trời tạnh: sân trường đông (ra chơi ≥ 18, tan trường ≥ 15 người ngoài lớp), cả trường không quá 22, có cả thầy cô', () => {
+    expect(outside('recess').length).toBeGreaterThanOrEqual(18);
+    expect(outside('after_school').length).toBeGreaterThanOrEqual(15);
     for (const scene of SCENES) {
-      const list = inScene(scene);
-      expect(list.length, scene).toBeGreaterThanOrEqual(10);
-      expect(list.length, scene).toBeLessThanOrEqual(14);
-      expect(list.some((s) => s.role === 'teacher'), scene).toBe(true);
+      expect(inScene(scene).length, scene).toBeLessThanOrEqual(22);
+      expect(inScene(scene).some((s) => s.role === 'teacher'), scene).toBe(true);
     }
   });
 
+  it('ngày mưa: ngoài lớp chỉ còn vài người (3–5), đều ĐỨNG trong hành lang', () => {
+    const list = outside('rain_recess');
+    expect(list.length).toBeGreaterThanOrEqual(3);
+    expect(list.length).toBeLessThanOrEqual(5);
+    for (const s of list) {
+      expect(s.pose, s.id).toBe('stand');
+      expect(world.zoneAt(s.x, s.z), s.id).toBe('zone.thcs.corridor');
+    }
+  });
+
+  it('trong lớp: học sinh chỉ ngồi hai hàng cuối (r1, r2), không ngồi hàng đầu gần bảng', () => {
+    const seated = BG_NPC_ROSTER.filter((s) => s.pose === 'sit');
+    expect(seated.length).toBeGreaterThanOrEqual(4);
+    // hàng r1 tâm x = -7,75 (cuối lớp), r2 = -6,05; ghế băng nằm lệch -0,25 m. Hàng r3, r4 và bảng ở phía x lớn hơn.
+    for (const s of seated) expect(s.x, s.id).toBeLessThanOrEqual(-6.0);
+  });
+
+  it('không ngồi/đứng chồng lên nhau trong cùng một buổi (cách nhau ≥ 0,55 m)', () => {
+    const bad: string[] = [];
+    for (const scene of SCENES) {
+      const list = inScene(scene);
+      list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
+        const d = Math.hypot(a.x - b.x, a.z - b.z);
+        if (d < 0.55) bad.push(`${scene}: ${a.id} ↔ ${b.id} ${d.toFixed(2)} m`);
+      }));
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('tan trường / mưa: có học sinh ngồi trong lớp + thầy cô đứng lớp; giờ chơi đầu Trang 1 thì lớp trống cho cảnh truyện', () => {
-    const inClass = (s: BgNpcSpec) => world.zoneAt(s.x, s.z) === 'zone.thcs.classroom';
     for (const scene of ['after_school', 'rain_recess'] as const) {
       const cls = inScene(scene).filter(inClass);
       expect(cls.filter((s) => s.pose === 'sit').length, scene).toBeGreaterThanOrEqual(4);

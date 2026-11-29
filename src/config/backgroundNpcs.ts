@@ -66,12 +66,21 @@ export const BG_NPC_ROSTER: readonly BgNpcSpec[] = [
   // đi dạo chậm dọc hành lang
   {
     id: 'bg_teacher_walk_corridor', role: 'teacher', pose: 'walk', x: 11, z: -20.55, facing: PI / 2, look: maleTeacher('#e9e4d6', '#454a55'),
-    path: walk([11, -20.55, 2.2], [17.5, -20.55, 2.6]), speed: 0.7, when: ['recess', 'rain_recess'],
+    path: walk([11, -20.55, 2.2], [17.5, -20.55, 2.6]), speed: 0.7, when: ['recess'],
   },
   {
     id: 'bg_student_walk_corridor', role: 'student', pose: 'walk', x: -27.5, z: -20.5, facing: PI / 2, look: student('chau', 'ponytail_low'), carry: 'bag',
     path: walk([-27.5, -20.5, 1.8], [-19.5, -20.5, 1.4]), speed: 0.9, when: ['recess'],
   },
+
+  // thêm cho sân đông hơn (chủ dự án yêu cầu 29/11): ghế đá phía bắc, ghế đá phía đông, hàng cây phía tây
+  { id: 'bg_student_north_1', role: 'student', pose: 'stand', x: -7.25, z: -10.75, facing: 1.75, look: student('duc', 'short_fringe'), carry: 'book', chat: 'north', when: ['recess', 'after_school'] },
+  { id: 'bg_student_north_2', role: 'student', pose: 'stand', x: -6.2, z: -10.95, facing: -1.4, look: student('player2', 'ponytail_high', '#2b211e'), carry: 'bag', chat: 'north', when: ['recess', 'after_school'] },
+  { id: 'bg_student_east_1', role: 'student', pose: 'stand', x: 21.85, z: 3.35, facing: -0.7, look: student('chau', 'two_buns'), carry: 'bag', chat: 'east', when: ['recess', 'after_school'] },
+  { id: 'bg_student_east_2', role: 'student', pose: 'stand', x: 21.9, z: 4.65, facing: -2.45, look: student('ha', 'wavy_bob'), carry: 'book', chat: 'east', when: ['recess', 'after_school'] },
+  { id: 'bg_student_east_3', role: 'student', pose: 'stand', x: 20.85, z: 4.0, facing: PI / 2, look: student('player1', 'spiky'), carry: 'bag', chat: 'east', when: ['recess', 'after_school'] },
+  { id: 'bg_student_wtree_1', role: 'student', pose: 'stand', x: -27.3, z: -6.3, facing: 1.25, look: student('quan', 'side_part'), carry: 'bag', chat: 'wtree', when: ['recess', 'after_school'] },
+  { id: 'bg_student_wtree_2', role: 'student', pose: 'stand', x: -26.3, z: -5.95, facing: -1.9, look: student('player2', 'ponytail_low', '#2c2420'), carry: 'book', chat: 'wtree', when: ['recess', 'after_school'] },
 
   // ---- tan trường (ngoài trời) ----
   { id: 'bg_student_west_1', role: 'student', pose: 'stand', x: -19.8, z: 4.2, facing: -0.9, look: student('player1', 'side_part'), carry: 'bag', chat: 'west', when: ['after_school'] },
@@ -81,16 +90,18 @@ export const BG_NPC_ROSTER: readonly BgNpcSpec[] = [
     path: walk([19.2, 8.5, 1.5], [19.2, 14.2, 1.8], [15.5, 14.2, 1.4], [19.2, 14.2, 0.6]), speed: 0.8, when: ['after_school'],
   },
 
-  // ---- dưới mái hiên khi mưa (xa chỗ năm đứa đứng trú: x −16…−11) ----
+  // ---- trời mưa: ngoài lớp chỉ còn vài người đứng trong hành lang (2 người ở bảng tin phía trên + 2 người dưới đây),
+  //      xa chỗ năm đứa đứng trú: x −16…−11 ----
   { id: 'bg_student_eave_w1', role: 'student', pose: 'stand', x: -24.2, z: -21.35, facing: 0.75, look: student('duc', 'spiky'), carry: 'bag', chat: 'eave_w', when: ['rain_recess'] },
   { id: 'bg_student_eave_w2', role: 'student', pose: 'stand', x: -23.1, z: -21.35, facing: -0.75, look: student('chau', 'two_buns'), carry: 'book', chat: 'eave_w', when: ['rain_recess'] },
 
-  // ---- trong lớp: thầy cô đứng cạnh bảng, học sinh ngồi ngay ngắn quay mặt về bảng (+x) ----
+  // ---- trong lớp: thầy cô đứng cạnh bảng (+x), học sinh chỉ ngồi hai hàng cuối r1 (x −8,0) và r2 (x −6,3);
+  //      chừa hàng đầu và bàn r2c1 cho năm đứa trong cảnh truyện ----
   { id: 'bg_teacher_class', role: 'teacher', pose: 'stand', x: -1.45, z: -27.75, facing: -PI / 2, look: femaleTeacher('#f1d9de', 'wavy_bob'), when: ['after_school', 'rain_recess'] },
-  { id: 'bg_student_desk_1', role: 'student', pose: 'sit', x: -4.6, z: -25.7, facing: PI / 2, look: student('player2', 'ponytail_low'), carry: 'bag', when: ['after_school', 'rain_recess'] },
-  { id: 'bg_student_desk_2', role: 'student', pose: 'sit', x: -4.6, z: -23.3, facing: PI / 2, look: student('player1', 'short_fringe'), carry: 'bag', when: ['after_school', 'rain_recess'] },
-  { id: 'bg_student_desk_3', role: 'student', pose: 'sit', x: -2.9, z: -26.3, facing: PI / 2, look: student('ha', 'two_buns'), carry: 'bag', when: ['after_school', 'rain_recess'] },
-  { id: 'bg_student_desk_4', role: 'student', pose: 'sit', x: -2.9, z: -23.9, facing: PI / 2, look: student('duc', 'side_part', '#2c2420'), carry: 'bag', when: ['after_school', 'rain_recess'] },
+  { id: 'bg_student_desk_1', role: 'student', pose: 'sit', x: -6.3, z: -25.7, facing: PI / 2, look: student('player2', 'ponytail_low'), carry: 'bag', when: ['after_school', 'rain_recess'] },
+  { id: 'bg_student_desk_2', role: 'student', pose: 'sit', x: -6.3, z: -23.3, facing: PI / 2, look: student('player1', 'short_fringe'), carry: 'bag', when: ['after_school', 'rain_recess'] },
+  { id: 'bg_student_desk_3', role: 'student', pose: 'sit', x: -8.0, z: -26.3, facing: PI / 2, look: student('ha', 'two_buns'), carry: 'bag', when: ['after_school', 'rain_recess'] },
+  { id: 'bg_student_desk_4', role: 'student', pose: 'sit', x: -8.0, z: -23.9, facing: PI / 2, look: student('duc', 'side_part', '#2c2420'), carry: 'bag', when: ['after_school', 'rain_recess'] },
   { id: 'bg_student_desk_5', role: 'student', pose: 'sit', x: -8.0, z: -23.3, facing: PI / 2, look: student('chau', 'wavy_bob'), carry: 'bag', when: ['rain_recess'] },
 ];
 
