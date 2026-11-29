@@ -31,6 +31,8 @@ function resolveDayGrade(dayId: string | null | undefined, idx: ContentIndex): 6
 
 export const CANCEL = Symbol('cancel');
 const PRESENT = new Set<Step['kind']>(['cutscene', 'choice', 'photo', 'minigame', 'free', 'album_restore']);
+/** Bước tự hiện trong `drain()` (không cần người chơi tương tác trong cảnh). */
+export const isSelfPresenting = (step: Pick<Step, 'kind'>) => PRESENT.has(step.kind);
 
 export interface PresentationQueueDeps {
   idx: ContentIndex;

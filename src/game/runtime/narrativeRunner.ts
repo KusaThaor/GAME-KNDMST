@@ -9,6 +9,7 @@ import type { MemoryDay, NarrativeLine, StageAt, Step } from '../../content/type
 import { evalCondition, type ConditionContext } from '../../core/conditions';
 import type { UiStore } from '../../ui/game/store';
 import type { DayScene } from '../scenes/dayScene';
+import { playSfx } from '../sfx';
 import { CANCEL, type PresentationQueue } from './presentationQueue';
 import type { StepHookPart } from './stepHooks';
 
@@ -25,6 +26,17 @@ export interface NarrativeRunnerDeps {
   getCurrentDay?: () => MemoryDay | null;
   /** Tiêm bộ chờ tùy biến cho unit test; trả false nếu bị hủy. */
   waitMs?: (slot: string, ms: number, alive: () => boolean) => Promise<boolean>;
+  /** Phát tiếng của dòng lời dẫn (`NarrativeLine.sfx`); mặc định game/sfx.ts. */
+  sfx?: (cue: string) => void;
+}
+
+export interface NarrativeRunner extends StepHookPart {
+  /**
+   * Vào Ngày: đặt thẻ bối cảnh của bước lên màn hình NGAY (đồng bộ), không đợi người chơi tương tác với bước đó.
+   * `before` của chính bước ấy sau này bỏ qua thẻ (chỉ phát lời dẫn). Bước không có thẻ → không làm gì.
+   * Trả false nếu bị hủy giữa chừng.
+   */
+  openTitleCard(step: Step, alive: () => boolean): Promise<boolean>;
 }
 
 function matchesAt(cueAt: StageAt | undefined, targetAt: StageAt): boolean {
@@ -45,8 +57,11 @@ function resolveBackdropUrl(path?: string): string | null {
   return `${base.endsWith('/') ? base : `${base}/`}${path}`;
 }
 
-export function createNarrativeRunner(deps: NarrativeRunnerDeps): StepHookPart {
+export function createNarrativeRunner(deps: NarrativeRunnerDeps): NarrativeRunner {
   const { ui, fmt, conditions, getQueue, getDayScene, getCurrentDay } = deps;
+  const sfx = deps.sfx ?? playSfx;
+  /** Bước đã hiện thẻ lúc vào Ngày (openTitleCard) — `before` của nó bỏ qua thẻ. */
+  const openedCards = new Set<string>();
 
   const waitOrSkip = async (slot: string, ms: number, alive: () => boolean): Promise<boolean> => {
     if (!alive()) return false;
@@ -80,6 +95,7 @@ export function createNarrativeRunner(deps: NarrativeRunnerDeps): StepHookPart {
           backdrop: resolveBackdropUrl(line.backdrop),
         },
       });
+      if (line.sfx) sfx(line.sfx);
       const ok = await waitOrSkip('next', line.duration_ms ?? DEFAULT_NARRATOR_MS, alive);
       if (!ok) {
         ui.set({ narrator: null });
@@ -90,23 +106,34 @@ export function createNarrativeRunner(deps: NarrativeRunnerDeps): StepHookPart {
     return alive();
   };
 
+  /** Đặt thẻ lên màn hình ngay trong lượt gọi, rồi mới chờ hết thời lượng. */
+  const showTitleCard = async (card: NonNullable<Step['title_card']>, alive: () => boolean, instant: boolean): Promise<boolean> => {
+    const durationMs = card.duration_ms ?? DEFAULT_TITLE_CARD_MS;
+    ui.set({
+      titleCard: {
+        title: fmt(card.title),
+        subtitle: card.subtitle ? fmt(card.subtitle) : null,
+        durationMs,
+        backdrop: resolveBackdropUrl(card.backdrop),
+        ...(instant ? { instant } : {}),
+      },
+    });
+    const ok = await waitOrSkip('title_card', durationMs, alive);
+    ui.set({ titleCard: null });
+    return ok;
+  };
+
   return {
     id: 'R-B2 narrative',
+    openTitleCard(step: Step, alive: () => boolean) {
+      if (!step.title_card) return Promise.resolve(true);
+      openedCards.add(step.id);
+      return showTitleCard(step.title_card, alive, true);
+    },
     async before(step: Step, alive: () => boolean) {
       if (!alive()) return false;
-      if (step.title_card) {
-        const durationMs = step.title_card.duration_ms ?? DEFAULT_TITLE_CARD_MS;
-        ui.set({
-          titleCard: {
-            title: fmt(step.title_card.title),
-            subtitle: step.title_card.subtitle ? fmt(step.title_card.subtitle) : null,
-            durationMs,
-            backdrop: resolveBackdropUrl(step.title_card.backdrop),
-          },
-        });
-        const ok = await waitOrSkip('title_card', durationMs, alive);
-        ui.set({ titleCard: null });
-        if (!ok) return false;
+      if (step.title_card && !openedCards.delete(step.id)) {
+        if (!(await showTitleCard(step.title_card, alive, false))) return false;
       }
       if (step.narrative?.before?.length) {
         if (!(await playNarrative(step.narrative.before, alive))) return false;

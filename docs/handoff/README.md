@@ -2,6 +2,13 @@
 
 File này mở đầu. Đọc hết trong 2 phút rồi sang [`../NEXT_SPRINT_TASK_BOARD.md`](../NEXT_SPRINT_TASK_BOARD.md) — **bảng việc duy nhất** (đã gộp `SPRINT_TASKS.md` cũ).
 
+## Chốt phiên 30/11 — điều khiển, camera, hướng dẫn (đã gộp `dev`)
+- **Đã gộp** `feat/controls-story-ux` vào `dev` (merge `99bfb66`), chủ dự án chơi thử và duyệt. Chưa đụng `main`.
+- **Có gì:** thẻ bối cảnh hiện ngay khi vào Ngày · đầu Trang 1 có thoại hướng dẫn từng bước (chạy → chụp → xoay camera) rồi Đức tự chạy tới · bong bóng thoại trên đầu NPC · nút tròn báo đi bộ/chạy, nút "Chụp" trên cảm ứng · bố cục điện thoại dọc/ngang và laptop. Chi tiết: [`../CONTROLS_AND_TUTORIAL_NOTES.md`](../CONTROLS_AND_TUTORIAL_NOTES.md) mục 3b; số và câu chữ ở `src/config/opening.ts`.
+- **Đã chạy trên bản gộp:** `tsc` đạt · `npm test` 720 đạt / 2 bỏ qua · `validate:world` 0 lỗi · `npm run build` đạt.
+- **Chưa chạy:** Playwright E2E (bot đã sửa để qua hướng dẫn nhưng chưa chạy).
+- **Còn treo:** `feat/test-classroom-hopscotch` và `feat/polish-npc-dialogue-hub` không thuộc lần gộp này; khi gộp cần kiểm lại với phần trên. Việc dở phòng 2026 (`hubScene.ts`, `room.ts`, `room-art/`) nằm trong `git stash` nhãn `WIP-controls-story-ux` trên máy chủ dự án — đừng xóa stash.
+
 ## Nhánh
 | | Nhánh | Ghi chú |
 |---|---|---|
