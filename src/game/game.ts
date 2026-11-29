@@ -7,7 +7,7 @@ import { DRAFT_QUESTS, GAME_CONFIG } from '../config/game';
 import { ALBUM_CONFIG } from '../config/album';
 import { HUB_CONFIG } from '../config/hub';
 import { PHOTO_CONFIG, SELFIE_FRAME } from '../config/photo';
-import { MEMORY_RECALL_BY_DAY, resolveMemoryRecall, type MemoryRecallDef } from '../config/memoryRecall';
+import { MEMORY_RECALL_BY_DAY, MEMORY_RECALL_CONFIG, resolveMemoryRecall, type MemoryRecallDef } from '../config/memoryRecall';
 import { isShopDemoEnabled } from '../config/shopDemo';
 import { isVaultEnabled } from '../config/minigameVault';
 import { attachAnalytics } from '../analytics/bridge';
@@ -305,7 +305,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   bus.on('day_completed', (e) => {
     flow.dispatch('day_completed'); queue.clearTickers(); promptId = null;
     const dayEnd = { title: fmt(idx.days.get(e.day_id)?.title ?? e.day_id), replay: e.is_replay };
-    const rec = !e.is_replay ? MEMORY_RECALL_BY_DAY[e.day_id] : undefined;
+    const rec = MEMORY_RECALL_CONFIG.enabled && !e.is_replay ? MEMORY_RECALL_BY_DAY[e.day_id] : undefined;
     if (rec && !save.flags[rec.recallFlag] && dayCtrl.scene()) {
       pendingRecall = { def: rec, dayEnd };
       const ds = dayCtrl.scene()!;

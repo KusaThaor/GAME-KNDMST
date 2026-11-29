@@ -7,6 +7,12 @@
 import type { DialogueLine } from '../content/types';
 import type { SaveState } from '../core/save';
 
+/**
+ * Bật/tắt Ký ức nhòe cuối Trang (Cách 1) + mục Điều 6 trong Sổ luật.
+ * 29/11: chủ dự án cho TẠM ẨN trên bản dev → false. Bật lại: đổi thành true (giữ nguyên toàn bộ logic & nội dung).
+ */
+export const MEMORY_RECALL_CONFIG = { enabled: false } as const;
+
 export interface MemoryRecallDef {
   dayId: string;
   /** ID điểm tương tác 3D trong khu đang mở của Trang. */
