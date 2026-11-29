@@ -11,6 +11,7 @@
 ## 1. TỔNG QUAN TÍNH NĂNG VỪA BỔ SUNG
 
 ### 1.1. NPC nền hình khối mờ nhòe (Thầy cô & Học sinh)
+> **Đã thay (29/11, nhánh `feat/polish-npc-dialogue-hub`):** NPC nền nay dựng từ `buildCharacter()` (ẩn mặt, có va chạm, đổi người theo buổi, không còn mờ dần). Vị trí và lịch: `src/config/backgroundNpcs.ts`; hình: `src/world/dressing/bgFigure.ts`. Mục 1.1 và kịch bản kiểm thử 1 bên dưới chỉ còn là lịch sử.
 - **Tập tin chính:** `src/world/dressing/sets/m1_background_npcs.ts` (tự nạp qua `mountDressing` cho Mốc 1: `d.g06*`, `d.g07*`).
 - **Đặc điểm tạo hình:**
   - Thiết kế dạng **silhouette hình khối trơn hoàn toàn**, không vẽ mắt, mũi, miệng.

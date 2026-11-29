@@ -24,10 +24,13 @@ export const DEFAULT_BODY: BodyOpts = { radius: 0.32, bodyHeight: 1.4, stepHeigh
 
 export class CollisionWorld {
   readonly shapes: ColliderShape[];
+  /** Vật cản DI ĐỘNG (NPC nền đi dạo): sửa cx/cz/y0/y1 trực tiếp lúc chạy nên không đưa vào lưới ô — luôn xét. */
+  readonly movable: ColliderShape[];
   private grid = new Map<string, ColliderShape[]>();
 
-  constructor(shapes: ColliderShape[]) {
+  constructor(shapes: ColliderShape[], movable: ColliderShape[] = []) {
     this.shapes = shapes;
+    this.movable = movable;
     for (const s of shapes) {
       const ext = s.type === 'circle' ? s.r : Math.hypot(s.hx, s.hz);
       for (let ix = Math.floor((s.cx - ext) / CELL); ix <= Math.floor((s.cx + ext) / CELL); ix++) {
@@ -41,7 +44,7 @@ export class CollisionWorld {
   }
 
   private near(minX: number, minZ: number, maxX: number, maxZ: number): Set<ColliderShape> {
-    const out = new Set<ColliderShape>();
+    const out = new Set<ColliderShape>(this.movable);
     for (let ix = Math.floor(minX / CELL); ix <= Math.floor(maxX / CELL); ix++) {
       for (let iz = Math.floor(minZ / CELL); iz <= Math.floor(maxZ / CELL); iz++) {
         const cell = this.grid.get(key(ix, iz));

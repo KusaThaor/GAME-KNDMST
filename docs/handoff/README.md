@@ -2,12 +2,27 @@
 
 File này mở đầu. Đọc hết trong 2 phút rồi sang [`../NEXT_SPRINT_TASK_BOARD.md`](../NEXT_SPRINT_TASK_BOARD.md) — **bảng việc duy nhất** (đã gộp `SPRINT_TASKS.md` cũ).
 
+## Chốt phiên 30/11 (đợt sau) — NPC nền, khung thoại, Hộp Kỷ Vật (đã gộp `dev`)
+- **Đã gộp** `feat/polish-npc-dialogue-hub` vào `dev` theo lệnh chủ dự án ("gộp và chốt phiên"), sau khi gộp `dev` @`2e22157` vào nhánh (không xung đột). Chưa đụng `main`.
+- **Có gì:**
+  - NPC nền (học sinh, thầy cô) dựng từ `buildCharacter`, không có mặt, có va chạm. Sân đông lúc ra chơi và tan trường; ngày mưa ngoài lớp chỉ vài người đứng ở hành lang; trong lớp chỉ ngồi hai hàng cuối. Vị trí và lịch: `src/config/backgroundNpcs.ts` (nhãn PROPOSED).
+  - Lời dẫn: bấm lần 1 hiện đủ câu, lần 2 đóng ngay. Hộp Kỷ Vật còn một thanh chú thích phía trên. Phòng 2026 không có model nửa người. Khung thoại to hơn.
+  - Câu thoại có `thought: true` thì ẩn model nửa người. **Chưa gắn câu nào** — chủ dự án rà content rồi chốt.
+- **Ký ức nhòe đang tắt** (`MEMORY_RECALL_CONFIG.enabled=false`, đã có trên `dev` từ `0bbc6e8`). **Đừng bật lại khi chưa sửa lỗi kẹt:** `questEngine` đặt `ctx = null` trước khi phát `day_completed` nên `dayController` không hiện nút E; riêng Trang 1 và 4 vật kỷ niệm còn thiếu trong `interactables` của Ngày.
+- **Đã chạy trên bản gộp:** `tsc` đạt · `npm test` 741 đạt / 2 bỏ qua · `validate:world` 0 lỗi · `npm run build` và bản `production` đạt · e2e `--workers=1` **52 đạt / 9 đỏ / 1 bỏ qua**.
+- **9 ca e2e đỏ — đều đỏ cả trên `dev` nguyên bản, chưa sửa, chưa tìm nguyên nhân:**
+  - Mới thấy ở lượt e2e đầu tiên sau phần điều khiển/hướng dẫn (đỏ trên `2e22157`): `checklist.spec.ts:17` (không thấy bảng việc nhỏ) · `game.spec.ts:93` (Daily Trang 1 ra `missed` thay vì `completed`) · `world.spec.ts:491` (ngang 844×390: quá hạn khi đo vị trí, dòng 500). **Nên xem trước bản đo** — chưa biết lỗi ở game hay ở test.
+  - Đã đỏ từ trước (tái hiện trên `aeb0682`): `game.spec.ts:342` · `hub.spec.ts:62` · `nav_selfie.spec.ts:7` · `world.spec.ts:391`, `:674`, `:908`.
+- **Chưa kiểm:** FPS laptop thật (sân thêm nhiều người) · chơi tay bản gộp cuối (hướng dẫn mở đầu Trang 1 cùng NPC nền) · bản preview Vercel.
+- **Cần để ý:** ở hành lang lúc mưa, khi script dịch chuyển vào rồi quay dọc hành lang thì màn hình xám một màu; đi bộ vào và nhìn thẳng thì bình thường. Chưa thử xoay tay.
+- **Chờ chủ dự án:** danh sách câu suy nghĩ · có thêm bạn ngồi hàng cuối ở Cảnh 3 Trang 1 ("đang giờ học") không (đề xuất: có).
+
 ## Chốt phiên 30/11 — điều khiển, camera, hướng dẫn (đã gộp `dev`)
 - **Đã gộp** `feat/controls-story-ux` vào `dev` (merge `99bfb66`), chủ dự án chơi thử và duyệt. Chưa đụng `main`.
 - **Có gì:** thẻ bối cảnh hiện ngay khi vào Ngày · đầu Trang 1 có thoại hướng dẫn từng bước (chạy → chụp → xoay camera) rồi Đức tự chạy tới · bong bóng thoại trên đầu NPC · nút tròn báo đi bộ/chạy, nút "Chụp" trên cảm ứng · bố cục điện thoại dọc/ngang và laptop. Chi tiết: [`../CONTROLS_AND_TUTORIAL_NOTES.md`](../CONTROLS_AND_TUTORIAL_NOTES.md) mục 3b; số và câu chữ ở `src/config/opening.ts`.
 - **Đã chạy trên bản gộp:** `tsc` đạt · `npm test` 720 đạt / 2 bỏ qua · `validate:world` 0 lỗi · `npm run build` đạt.
 - **Chưa chạy:** Playwright E2E (bot đã sửa để qua hướng dẫn nhưng chưa chạy).
-- **Còn treo:** `feat/test-classroom-hopscotch` và `feat/polish-npc-dialogue-hub` không thuộc lần gộp này; khi gộp cần kiểm lại với phần trên. Việc dở phòng 2026 (`hubScene.ts`, `room.ts`, `room-art/`) nằm trong `git stash` nhãn `WIP-controls-story-ux` trên máy chủ dự án — đừng xóa stash.
+- **Còn treo:** `feat/test-classroom-hopscotch` không thuộc lần gộp này (`feat/polish-npc-dialogue-hub` đã gộp sau, xem mục trên); khi gộp cần kiểm lại với phần trên. Việc dở phòng 2026 (`hubScene.ts`, `room.ts`, `room-art/`) nằm trong `git stash` nhãn `WIP-controls-story-ux` trên máy chủ dự án — đừng xóa stash.
 
 ## Nhánh
 | | Nhánh | Ghi chú |

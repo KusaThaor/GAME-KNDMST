@@ -107,6 +107,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
             color: chr?.ui_color ?? '#3a2c26',
             text: fmt(l.text),
             speakerId: l.speaker,
+            thought: l.thought === true,
             rigId,
             grade,
           },

@@ -28,9 +28,13 @@ test.describe('bàn phím thật', () => {
     const dlg = page.locator('[data-testid="narrator-banner"] .text');
     await expect(dlg).toBeVisible({ timeout: 30_000 });
     // Lời dẫn mở đầu có 2 dòng (N-08, B10: độc thoại dời ra sau khi mở thùng): Space qua dòng 1, Enter qua dòng 2.
+    // Chữ đang gõ thì lần bấm đầu chỉ hiện đủ câu (polish 29/11) → chờ gõ xong rồi mới bấm "đi tiếp".
+    const typed = () => expect(page.locator('.g-narrator-cursor')).toHaveCount(0, { timeout: 15_000 });
+    await typed();
     const l1 = await dlg.textContent();
     await page.keyboard.press('Space');
     await expect(dlg).not.toHaveText(l1!);
+    await typed();
     const l2 = await dlg.textContent();
     // Esc khi đang có thoại → menu
     await page.keyboard.press('Escape');

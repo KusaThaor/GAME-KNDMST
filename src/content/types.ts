@@ -40,6 +40,11 @@ export interface DialogueLine {
   /** Dòng có điều kiện (callback). Khi điều kiện không đạt → dùng `fallback`; fallback rỗng = bỏ dòng. */
   when?: Condition;
   fallback?: string;
+  /**
+   * Câu SUY NGHĨ trong đầu (không nói thành tiếng): khung thoại ẩn model nửa người.
+   * Chủ dự án chốt gắn vào câu nào sau khi rà content — chưa tự gắn.
+   */
+  thought?: boolean;
 }
 
 export interface ChoiceOption {

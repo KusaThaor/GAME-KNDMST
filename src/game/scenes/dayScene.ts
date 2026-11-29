@@ -210,6 +210,9 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   // Điểm gắn chung cho N-05/N-06/N-07/N-13: hạt, bầu không khí, đồ trang trí procedural (không sửa file này để thêm đồ).
   const fx = createFx(scene);
   const updaters: ((dt: number, t: number) => void)[] = [];
+  const stepOffs: (() => void)[] = [];
+  const dressingCamera = new THREE.Vector3();
+  let viewCamera: THREE.Camera | null = null;
   const dressing = await mountDressing({
     scene,
     world,
@@ -219,6 +222,9 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     addUpdate: (fn) => { updaters.push(fn); },
     playerPosition: () => player.root.position,
     isMemoryBlurred: () => memoryBlurActive,
+    stepId: opts.stepId,
+    onStep: (fn) => { const off = opts.bus?.on('step_activated', ({ step_id }) => fn(step_id)); if (off) stepOffs.push(off); },
+    cameraPosition: () => (viewCamera ? viewCamera.getWorldPosition(dressingCamera) : null),
   });
   const gizmos = new THREE.Group(); scene.add(gizmos);
 
@@ -243,7 +249,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const syncNpcColliders = () => {
     const active: ColliderShape[] = [];
     for (const [id, col] of npcCollidersMap) if (npcVisible.get(id) !== false) active.push(col);
-    world.collision = new CollisionWorld([...baseColliders, ...active]);
+    world.collision = new CollisionWorld([...baseColliders, ...active], world.bodies);
   };
   bound.npcs.forEach((n, i) => {
     const avatar = rigAdapter.create({ id: rigOf(n.actor), grade, scarf: decor.scarf, seed: i + 1 });
@@ -305,6 +311,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     sun, hemi, fx, sky: dome, sunOffset, day, camera: cam.camera, bus: opts.bus, stepId: opts.stepId,
     world, playerPos: () => ({ x: ctl.x, z: ctl.z }), rainAudio: opts.rainAudio,
   }, variant?.lighting_preset);
+  viewCamera = cam.camera;
   const tracker = new ZoneTracker(world);
   let forcedMotion: Motion | null = null;
   let onZoneChange: DayScene['onZoneChange'] = null;
@@ -898,6 +905,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     },
     dispose() {
       disposed = true;
+      for (const off of stepOffs.splice(0)) off();
       for (const m of [...activeMoves.values()]) { activeMoves.delete(m.actor); m.resolve(); }
       beaconBeam.geometry.dispose(); beaconBeamMat.dispose();
       beaconRing.geometry.dispose(); beaconRingMat.dispose();

@@ -1,60 +1,7 @@
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MEMORY_RECALL_CONFIG, MEMORY_RECALL_ORDER, resolveMemoryRecall } from '../../src/config/memoryRecall';
 import { newSave } from '../../src/core/save';
 import { rulebookView } from '../../src/game/runtime/uiAdapters';
-import m1BackgroundNpcsSet from '../../src/world/dressing/sets/m1_background_npcs';
-import { DEFAULT_DECOR } from '../../src/world/variants';
-import type { World } from '../../src/world/world';
-
-function fakeWorld(): World {
-  return {
-    ground: () => 0,
-  } as unknown as World;
-}
-
-describe('m1_background_npcs dressing set', () => {
-  it('áp dụng cho Trang 1–4 (d.g06/d.g07), bỏ qua Mốc 2, dựng đủ hình khối mờ và phản ứng theo khoảng cách', async () => {
-    const scene = new THREE.Scene();
-    const updaters: ((dt: number, t: number) => void)[] = [];
-    const playerPos = new THREE.Vector3(0, 0, 0);
-    let blurred = false;
-
-    const baseCtx = {
-      scene,
-      world: fakeWorld(),
-      dayId: 'd.g06.01',
-      decor: DEFAULT_DECOR,
-      flag: () => undefined,
-      addUpdate: (fn: (dt: number, t: number) => void) => { updaters.push(fn); },
-      playerPosition: () => playerPos,
-      isMemoryBlurred: () => blurred,
-    };
-
-    expect(m1BackgroundNpcsSet.appliesTo(baseCtx)).toBe(true);
-    expect(m1BackgroundNpcsSet.appliesTo({ ...baseCtx, dayId: 'd.g08.01' })).toBe(false);
-
-    const group = await m1BackgroundNpcsSet.build(baseCtx);
-    expect(group.name).toBe('dressing:m1_background_npcs');
-    expect(group.children.length).toBeGreaterThanOrEqual(14);
-    expect(group.children.some((c) => c.name.startsWith('bg_teacher_'))).toBe(true);
-    expect(group.children.some((c) => c.name.startsWith('bg_student_'))).toBe(true);
-
-    // Cho đi bộ cập nhật & kiểm tra khi lại gần một NPC thì opacity giảm dần
-    const walker = group.getObjectByName('bg_student_walk_1')!;
-    const startZ = walker.position.z;
-    for (let i = 0; i < 60; i++) updaters.forEach((fn) => fn(0.05, i * 0.05));
-    expect(walker.position.z).not.toBe(startZ);
-
-    const targetNpc = group.getObjectByName('bg_teacher_corridor_w')!;
-    playerPos.copy(targetNpc.position);
-    blurred = true;
-    for (let i = 0; i < 30; i++) updaters.forEach((fn) => fn(0.05, 3 + i * 0.05));
-    const coreMesh = targetNpc.children[0]?.children[0] as THREE.Mesh | undefined;
-    const mat = coreMesh?.material as THREE.MeshLambertMaterial | undefined;
-    expect(mat?.opacity).toBeLessThan(0.35);
-  });
-});
 
 describe('Cách 1 · memoryRecall & Điều 6 Sổ luật', () => {
   it('cá nhân hóa câu tự sự 23 tuổi & mảnh Điều 6 theo kết quả minigame và lựa chọn', () => {

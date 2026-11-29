@@ -57,6 +57,8 @@ export class World {
   readonly loadedZones: string[] = [];
   readonly portals: Portal[] = [];
   collision = new CollisionWorld([]);
+  /** Thân người di động (NPC nền). Ai dựng lại `collision` phải truyền kèm mảng này. */
+  readonly bodies: ColliderShape[] = [];
   private markers = new Map<string, Marker>();
   private zoneRegions: ZoneRegion[] = [];
   private floors: THREE.Mesh[] = [];
@@ -156,7 +158,12 @@ export class World {
 
   /** Thêm vật cản lúc chạy (vd. nhân vật đứng yên). Không sửa dữ liệu của bản đồ. */
   addColliders(extra: ColliderShape[]): void {
-    if (extra.length) this.collision = new CollisionWorld([...this.collision.shapes, ...extra]);
+    if (extra.length) this.collision = new CollisionWorld([...this.collision.shapes, ...extra], this.bodies);
+  }
+  /** Thêm thân người di động: sửa toạ độ trên chính object trả vào là có hiệu lực ngay. */
+  addBodies(extra: ColliderShape[]): void {
+    this.bodies.push(...extra);
+    this.collision = new CollisionWorld(this.collision.shapes, this.bodies);
   }
   /** Va chạm ngang cho bộ điều khiển nhân vật (xem actors/player/controller.ts → Navigation). */
   resolve(x: number, z: number, y: number, body: BodyOpts = DEFAULT_BODY): { x: number; z: number; hit: boolean } { return this.collision.resolve(x, z, y, body); }

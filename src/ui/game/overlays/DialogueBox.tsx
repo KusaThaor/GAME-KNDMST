@@ -15,11 +15,14 @@ interface DialogueEntry {
 export function DialogueBox({
   dialogue,
   outfit,
+  showCharacter,
   touch,
   a,
 }: {
   dialogue: NonNullable<UiState['dialogue']>;
   outfit?: OutfitStyle;
+  /** Chỉ Ngày ký ức mới dựng model nửa người: ở phòng 2026 người chơi đã 23 tuổi, rig chỉ có dáng học sinh. */
+  showCharacter: boolean;
   touch: boolean;
   a: UiActions;
 }) {
@@ -70,11 +73,13 @@ export function DialogueBox({
     side: 'left' as Side,
   };
   const previous = entries.length > 1 ? entries[entries.length - 2] : null;
+  // Câu suy nghĩ: chỉ ẨN model (không gỡ) để khỏi tạo lại WebGL mỗi câu; khung thoại giữ nguyên bề ngang.
+  const hideModel = !!dialogue.thought;
   const rigId = dialogue.rigId ?? 'player1';
   const grade = dialogue.grade ?? 6;
 
   return (
-    <div class="g-dlg-stage">
+    <div class={`g-dlg-stage${showCharacter ? ' has-character' : ''}`}>
       {/* Khung thoại luôn cố định ở chính giữa màn hình; câu cũ chỉ đẩy thẳng lên trên */}
       <div class="g-dlg-stack">
         {previous && (
@@ -94,21 +99,24 @@ export function DialogueBox({
         >
           {current.who && <div class="g-dlg-name-oval">{current.who}</div>}
           <div class="g-dlg-box">
-            <span class={`g-dlg-tail is-${current.side}`} aria-hidden="true" />
+            {showCharacter && !hideModel && <span class={`g-dlg-tail is-${current.side}`} aria-hidden="true" />}
             <div class="text">{current.text}</div>
             <div class="next">{touch ? 'Chạm ▸' : 'Space ▸'}</div>
           </div>
         </div>
       </div>
       {/* Model 3D thật đứng ở bên trái hoặc phải cạnh khung thoại trung tâm */}
-      <DialogueCharacterStage
-        rigId={rigId}
-        grade={grade}
-        outfit={outfit}
-        who={current.who}
-        side={current.side}
-        talkKey={`${current.id}:${dialogue.speakerId ?? current.who}:${current.text}`}
-      />
+      {showCharacter && (
+        <DialogueCharacterStage
+          rigId={rigId}
+          grade={grade}
+          outfit={outfit}
+          who={current.who}
+          side={current.side}
+          hidden={hideModel}
+          talkKey={`${current.id}:${dialogue.speakerId ?? current.who}:${current.text}`}
+        />
+      )}
     </div>
   );
 }
