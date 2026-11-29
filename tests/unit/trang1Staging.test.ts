@@ -80,6 +80,19 @@ describe('BUG-T1-B — dữ liệu cue Trang 1', () => {
     expect((step('s02').stage ?? []).some((c) => c.cue === 'move' && c.to === 'spot.thcs.class_list_1')).toBe(false);
   });
 
+  it('s02 Cảnh 3 (chủ dự án 29/11): không chỉnh camera; cả ba ngồi trong giờ học — người chơi cạnh Đức, Châu bàn trên', () => {
+    const cues = step('s02').stage ?? [];
+    expect(cues.some((c) => c.cue === 'camera')).toBe(false);
+    for (const a of ['player', 'NPC_A', 'NPC_B']) {
+      expect(cues.some((c) => c.cue === 'motion' && c.actor === a && c.motion === 'sit' && (c.at ?? 'start') === 'start'), a).toBe(true);
+    }
+    const seat = (a: string) => cues.find((c) => c.cue === 'teleport' && c.actor === a && (c.at ?? 'start') === 'start') as { to: string };
+    expect(seat('player').to).toBe('seat.thcs.d0601_player');
+    expect(seat('NPC_A').to).toBe('seat.thcs.d0601_duc');
+    expect(seat('NPC_B').to).toBe('seat.thcs.d0601_chau');
+    expect(lineCount(step('s02'))).toBeGreaterThan(0);
+  });
+
   it('cue chỉ trỏ tới dòng thoại có thật (không thêm/bớt thoại)', () => {
     for (const [n] of EXPECTED_ZONE) {
       for (const c of step(n).stage ?? []) {
