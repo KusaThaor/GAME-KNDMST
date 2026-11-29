@@ -166,6 +166,39 @@ describe('Vành nền 3D procedural (N-07)', () => {
     });
   });
 
+  describe('Vật vành nền không lấn vào khu đi được', () => {
+    // Khu đi được thật: tường trường phía tây (x −34), tường sân sau phía đông (x 52,9) và phía bắc (z −37), ngõ phía nam (z 30).
+    const playable = new THREE.Box2(new THREE.Vector2(-34, -37), new THREE.Vector2(52.9, 30));
+
+    it('mọi bản sao instanced nằm hẳn ngoài khu đi được (đồi xa từng cắt ngang Căn cứ ở y ≈ 1 m)', () => {
+      const intruders: string[] = [];
+      makeTownRing().traverse((child) => {
+        const imesh = child as THREE.InstancedMesh;
+        if (!imesh.isInstancedMesh) return;
+        imesh.geometry.computeBoundingBox();
+        const matrix = new THREE.Matrix4();
+        for (let i = 0; i < imesh.count; i++) {
+          imesh.getMatrixAt(i, matrix);
+          const b = imesh.geometry.boundingBox!.clone().applyMatrix4(matrix);
+          // chạm đúng mép không tính là lấn
+          const inside = b.max.x > playable.min.x + 0.01 && b.min.x < playable.max.x - 0.01 && b.max.z > playable.min.y + 0.01 && b.min.z < playable.max.y - 0.01;
+          if (inside) intruders.push(`${imesh.name}[${i}] x ${b.min.x.toFixed(1)}…${b.max.x.toFixed(1)}, z ${b.min.z.toFixed(1)}…${b.max.z.toFixed(1)}`);
+        }
+      });
+      expect(intruders).toEqual([]);
+    });
+
+    it('chân đồi xa chạm mặt đất, không lơ lửng', () => {
+      const hills = makeTownRing().getObjectByName('backdrop_distant_hills') as THREE.InstancedMesh;
+      hills.geometry.computeBoundingBox();
+      const matrix = new THREE.Matrix4();
+      for (let i = 0; i < hills.count; i++) {
+        hills.getMatrixAt(i, matrix);
+        expect(hills.geometry.boundingBox!.clone().applyMatrix4(matrix).min.y).toBeLessThanOrEqual(-0.02);
+      }
+    });
+  });
+
   describe('Bảng hiệu thị trấn (townSigns)', () => {
     it('danh sách 8 bảng hiệu tiếng Việt tự nghĩ mang tính hoài niệm', () => {
       expect(TOWN_SIGNS.length).toBe(8);

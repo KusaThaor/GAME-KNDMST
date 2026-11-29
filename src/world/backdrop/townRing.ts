@@ -337,10 +337,19 @@ export function makeTownRing(opts: TownRingOpts = {}): THREE.Group {
   hillGeo.rotateZ(Math.PI);
   hillGeo.scale(1.2, 0.55, 1.8);
   const hillMat = toon('#889f84', { outline: false });
+  // Đồi rộng hàng chục mét: đặt theo MÉP TÂY chứ không theo tâm, để chân đồi không bao giờ lấn vào bản đồ.
+  // (Đặt theo tâm từng làm đồi ăn vào Căn cứ tới x ≈ 43, thành tấm xanh cắt ngang người ở y ≈ 1 m.)
+  hillGeo.computeBoundingBox();
+  const hillBox = hillGeo.boundingBox!;
+  const HILL_CLEARANCE = 24;   // từ mép đông bản đồ tới chân đồi: qua khỏi hàng cau (maxX + 7…13)
+  const hillAt = (z: number, scale: [number, number, number]): InstanceTransform => ({
+    pos: [maxX + HILL_CLEARANCE - hillBox.min.x * scale[0], -hillBox.min.y * scale[1] - 0.1, z],   // chân chìm nhẹ dưới đất
+    scale,
+  });
   const hillInstances: InstanceTransform[] = [
-    { pos: [maxX + 46, 3.5, minZ + 8], scale: [1.2, 0.9, 1.3] },
-    { pos: [maxX + 52, 4.8, 0], scale: [1.4, 1.1, 1.5] },
-    { pos: [maxX + 48, 3.2, maxZ - 6], scale: [1.1, 0.85, 1.2] },
+    hillAt(minZ + 8, [1.2, 0.9, 1.3]),
+    hillAt(0, [1.4, 1.1, 1.5]),
+    hillAt(maxZ - 6, [1.1, 0.85, 1.2]),
   ];
   const hillMesh = createInstancedMesh({
     geometry: hillGeo,
