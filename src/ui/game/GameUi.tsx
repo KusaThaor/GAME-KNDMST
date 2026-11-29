@@ -52,7 +52,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       )}
       {s.keyHint && !s.titleCard && !blocking && <KeyHintCard keyHint={s.keyHint} />}
       {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
-      {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} touch={touch} a={a} />}
+      {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} showCharacter={s.mode === 'day'} touch={touch} a={a} />}
       {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && <ThoughtBox thought={s.thought} />}
       {s.discoveryToast && !s.fade.on && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}
       {s.mode === 'day' && s.checklist && !s.fade.on && !s.titleCard && !s.narrator && !s.photo && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
