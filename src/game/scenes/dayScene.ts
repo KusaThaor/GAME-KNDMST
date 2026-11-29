@@ -142,6 +142,8 @@ export interface DayScene {
   talkBubbles(): { id: string; x: number; y: number; z: number }[];
   /** Đang có actor tự đi theo cảnh dàn sẵn (`moveActor` chưa tới nơi) — Góc khám phá ẩn món khi đó. */
   busy(): boolean;
+  /** Đạo diễn đang điều khiển cảnh: có actor đang được dắt đi (kể cả người chơi) hoặc camera đang khóa khung cutscene. */
+  directing(): boolean;
   dispose(): void;
 }
 
@@ -894,11 +896,14 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing, weather: atmosphere.preset }),
     setActorProp(actor, propId) { actors.get(actor)?.setProp?.(propId); },
     busy: () => activeMoves.size > 0,
+    directing: () => activeMoves.size > 0 || cam.isLocked,
     setPlayerOutfit(outfit) {
-      const wasVisible = player.root.visible;
-      scene.remove(player.root);
+      const prev = player;
+      scene.remove(prev.root);
       player = rigAdapter.create({ id: rigOf('player'), grade, scarf: decor.scarf, seed: 0, outfit });
-      player.root.visible = wasVisible;
+      // Giữ dáng/nhịp animation (đang ngồi, tạo dáng, đang bước) và đồ đang cầm của model cũ.
+      if (player.adoptStateFrom) player.adoptStateFrom(prev);
+      else { player.root.visible = prev.root.visible; player.setMotion(prev.motion); }
       scene.add(player.root);
       actors.set('player', player);
       sync();

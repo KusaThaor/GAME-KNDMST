@@ -857,6 +857,12 @@ body.game canvas { display: block; }
 .g-ui .hud-dialogue .choice { text-align: left; }
 .g-consent { z-index: 6; }
 .g-fade { z-index: 5; }
+/* Mất WebGL context: phủ trên mọi thứ kể cả màn mờ, chặn bấm vào cảnh trống phía sau. */
+.g-gfx-lost { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; padding: 16px; background: rgba(28, 22, 18, .72); pointer-events: auto; }
+.g-gfx-lost-card { max-width: 360px; background: rgba(255, 250, 238, .97); color: #2b211a; border-radius: 14px; padding: 18px 20px; text-align: center; font-weight: 700; }
+.g-gfx-lost-card p { margin: 0 0 8px; }
+.g-gfx-lost-sub { font-weight: 500; font-size: 14px; opacity: .8; }
+.g-gfx-lost-card button { margin-top: 8px; }
 
 /* --- R-B2: thẻ chữ, dải dẫn chuyện, gợi ý thao tác --- */
 .g-title-card { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(20, 16, 13, .45); pointer-events: none; overflow: hidden; animation: g-title-card var(--tc-duration, 3000ms) ease-in-out forwards; }

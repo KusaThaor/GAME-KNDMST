@@ -14,8 +14,16 @@ export interface Avatar {
   setMotion(motion: Motion, speed?: number): void;
   readonly motion: Motion;
   setProp?(propId: string | null): void;
+  /**
+   * Tùy chọn: nhận lại trạng thái của avatar cũ khi thay model giữa chừng (đổi trang phục) — dáng/nhịp animation
+   * và đồ đang cầm. Adapter không hỗ trợ thì cảnh vẫn chạy, chỉ là animation bắt đầu lại từ đầu.
+   */
+  adoptStateFrom?(prev: Avatar): void;
   update(dt: number): void;
 }
+
+/** Animator + đồ đang cầm của từng avatar dựng bằng code — để `adoptStateFrom` đọc được từ avatar cũ. */
+const rigState = new WeakMap<Avatar, { anim: CharacterAnimator; prop: string | null }>();
 
 /** Adapter cho nhân vật dựng bằng code (actors/character). */
 export function rigAvatar(rig: CharacterRig, seed = 0): Avatar {
@@ -24,7 +32,8 @@ export function rigAvatar(rig: CharacterRig, seed = 0): Avatar {
   const root = new THREE.Group();
   root.name = 'avatar';
   root.add(rig.root);
-  return {
+  const state = { anim, prop: null as string | null };
+  const avatar: Avatar = {
     root,
     height: rig.dims.height,
     get motion() { return anim.motion; },
@@ -32,7 +41,16 @@ export function rigAvatar(rig: CharacterRig, seed = 0): Avatar {
       if (speed !== undefined) anim.speed = speed;
       if (anim.motion !== motion) anim.setMotion(motion);
     },
-    setProp(propId) { rig.setProp(propId); },
+    setProp(propId) { state.prop = propId; rig.setProp(propId); },
+    adoptStateFrom(prev) {
+      root.visible = prev.root.visible;
+      const old = rigState.get(prev);
+      if (!old) { anim.setMotion(prev.motion); return; }
+      anim.copyStateFrom(old.anim);
+      if (old.prop) avatar.setProp!(old.prop);
+    },
     update(dt) { anim.update(dt); },
   };
+  rigState.set(avatar, state);
+  return avatar;
 }
