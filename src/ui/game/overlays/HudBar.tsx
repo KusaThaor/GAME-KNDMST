@@ -71,6 +71,11 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
               </button>
             )}
             {s.mode === 'hub' && (
+              <button data-act="minigame-vault" title="Kho trò chơi & Nhiệm vụ ngày" onClick={() => a.openPanel('vault')}>
+                🎮 Kho trò chơi
+              </button>
+            )}
+            {s.mode === 'hub' && (
               <button data-act="room-decor" title="Trang trí phòng 2026" onClick={() => a.openPanel('room_decor')}>
                 🛋️ Trang trí phòng
               </button>

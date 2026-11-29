@@ -57,6 +57,7 @@ export function createDayController(deps: DayControllerDeps) {
   let cachedRegions: MapZoneRegion[] = [];
   let cachedBounds: MapBounds = { minX: -20, minZ: -20, maxX: 20, maxZ: 20 };
   let activeHighlightIds: string[] = [];
+  let recallTarget: { id: string; label: string } | null = null;
   let lastNavEmit = 0;
   let lastNavSnap: { x: number; z: number; facing: number; yaw: number; primary: string | null; zone: string | null } | null = null;
 
@@ -88,7 +89,7 @@ export function createDayController(deps: DayControllerDeps) {
     const now = performance.now();
     if (!force && now - lastNavEmit < 50) return;
     const nav = dayScene.navState();
-    const primaryId = resolvePrimaryTargetId(engine, dayScene.targets, nav, new Set(activeHighlightIds));
+    const primaryId = recallTarget ? recallTarget.id : resolvePrimaryTargetId(engine, dayScene.targets, nav, new Set(activeHighlightIds));
     dayScene.setPrimaryTarget(primaryId);
     const zone = dayScene.zone;
     if (
@@ -104,7 +105,8 @@ export function createDayController(deps: DayControllerDeps) {
     lastNavEmit = now;
     lastNavSnap = { x: nav.x, z: nav.z, facing: nav.facing, yaw: nav.cameraYaw, primary: primaryId, zone };
     const primaryTarget = primaryId ? dayScene.targets.find((t) => t.id === primaryId) ?? null : null;
-    const questCompass = primaryTarget ? computeCompass(nav, nav.cameraYaw, { label: fmt(primaryTarget.label), position: primaryTarget.position }) : null;
+    const primaryLabel = primaryTarget ? (recallTarget && primaryTarget.id === recallTarget.id ? recallTarget.label : fmt(primaryTarget.label)) : '';
+    const questCompass = primaryTarget ? computeCompass(nav, nav.cameraYaw, { label: primaryLabel, position: primaryTarget.position }) : null;
     const pinIds = new Set<string>(activeHighlightIds);
     if (primaryId) pinIds.add(primaryId);
     const targets: MapTargetPin[] = [];
@@ -137,20 +139,36 @@ export function createDayController(deps: DayControllerDeps) {
       if (r.quest.ownership_label === 'AI_PROPOSED') aiTargets.add(target);
       else nonAiTargets.add(target);
     }
-    const highlights = engine.targetsOfInterest().filter((id) => nonAiTargets.has(id) || !aiTargets.has(id) && engine.optionalQuests().some((q) => q.quest.ownership_label !== 'AI_PROPOSED'));
+    const highlights = recallTarget
+      ? [recallTarget.id]
+      : engine.targetsOfInterest().filter((id) => nonAiTargets.has(id) || !aiTargets.has(id) && engine.optionalQuests().some((q) => q.quest.ownership_label !== 'AI_PROPOSED'));
     activeHighlightIds = highlights;
-    ui.set({
-      objective: main?.step.objective ? fmt(main.step.objective) : main ? fmt(main.quest.title) : null,
-      quests: engine.optionalQuests().map((q) => ({ title: fmt(q.quest.title), type: q.quest.type, state: q.state })),
-      canEndDay: engine.phase === 'free_after_main',
-    });
+    if (!recallTarget) {
+      ui.set({
+        objective: main?.step.objective ? fmt(main.step.objective) : main ? fmt(main.quest.title) : null,
+        quests: engine.optionalQuests().map((q) => ({ title: fmt(q.quest.title), type: q.quest.type, state: q.state })),
+        canEndDay: engine.phase === 'free_after_main',
+      });
+    }
     dayScene?.setHighlights(highlights);
     syncNavHud(true);
+  }
+
+  function setRecallTarget(target: { id: string; label: string } | null) {
+    recallTarget = target;
+    if (dayScene) refreshHud();
   }
 
   function nearestUseful() {
     if (!dayScene) return null;
     const p = dayScene.playerPosition;
+    if (recallTarget) {
+      const rt = dayScene.targets.find((t) => t.id === recallTarget!.id);
+      if (rt && rt.position.distanceTo(p) <= Math.max(rt.radius, 2.6)) {
+        return { ...rt, label: recallTarget.label };
+      }
+      return null;
+    }
     return dayScene.targets.filter((t) => t.position.distanceTo(p) <= t.radius && engine.peek('interact', t.id))
       .sort((a, b) => a.position.distanceTo(p) - b.position.distanceTo(p))[0] ?? null;
   }
@@ -272,6 +290,7 @@ export function createDayController(deps: DayControllerDeps) {
     lastZoneName = null;
     cachedRegions = [];
     activeHighlightIds = [];
+    recallTarget = null;
     lastNavSnap = null;
     ui.set({ questCompass: null, minimap: null, mapOpen: false });
     dayScene?.dispose();
@@ -281,6 +300,7 @@ export function createDayController(deps: DayControllerDeps) {
 
   function menuRestartDay() {
     if (!currentDay || !dayScene) return;
+    recallTarget = null;
     const queue = getQueue();
     queue.cancelAll();
     if (!engine.restartDay()) return;
@@ -328,6 +348,7 @@ export function createDayController(deps: DayControllerDeps) {
     dayHandle: () => (dayScene && currentDay ? { scene: dayScene, def: currentDay } : null),
     toast,
     refreshHud,
+    setRecallTarget,
     nearestUseful,
     proximity,
     interact,

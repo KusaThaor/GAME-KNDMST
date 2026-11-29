@@ -37,6 +37,27 @@ export type PhoneMessage = { kind: 'sent'; step_id: string; option_id: string; c
 export interface MinigameStats {
   wins: number; losses: number; draws: number; last_played: string | null;
 }
+export type MinigameDifficulty = 'easy' | 'normal' | 'hard';
+export interface MinigameVaultRecord {
+  bestScore: number; wins: number; plays: number;
+}
+export interface DailyQuestRecord {
+  id: string;
+  title: string;
+  description: string;
+  kind: 'play_any' | 'win_any' | 'win_game' | 'play_distinct';
+  targetGameId?: string;
+  minDifficulty?: MinigameDifficulty;
+  target: number;
+  progress: number;
+  rewardCoin: number;
+  claimed: boolean;
+}
+export interface DailyQuestState {
+  date: string;
+  quests: DailyQuestRecord[];
+  played_today: string[];
+}
 interface StoryResult { result: MinigameResult; stars: number | null }
 type DuelResult = 'win' | 'lose' | 'draw';
 
@@ -98,6 +119,12 @@ export interface SaveState {
   public_demo_done: boolean;
   minigames: Record<string, MinigameStats>;
   minigames_story: Record<string, StoryResult>;
+  /** Danh sách ID minigame đã mở khoá để chơi lại tại Kho Minigame Hub 2026. */
+  unlocked_minigames?: string[];
+  /** Kỷ lục chơi lại theo trò / độ khó / đối thủ. */
+  minigame_records?: Record<string, MinigameVaultRecord>;
+  /** Nhiệm vụ hằng ngày tại Hub 2026 (reset theo ngày YYYY-MM-DD). */
+  daily_quests?: DailyQuestState;
   caro: { series: { quan: number; duc: number }; story_result: { result: DuelResult; opponent: string } | null };
   sudoku: { best: Record<string, { time_s: number; stars: number }>; story_result: 'win' | 'lose' | null };
   story: {
@@ -139,9 +166,9 @@ export function getMg(save: SaveState, id: string, opp?: string | null): Minigam
 
 /** Gọi trên bản lưu của phiên chơi; caller phát save_requested sau khi ghi kết quả. */
 export function recordMg(save: SaveState, id: string,
-  round: MinigameResult | { result: MinigameResult; stars?: number | null },
-  opp?: string | null, context: MinigameContext = 'story'): void {
-  const { result, stars } = typeof round === 'string' ? { result: round, stars: null } : round;
+  round: MinigameResult | { result: MinigameResult; stars?: number | null; score?: number | null },
+  opp?: string | null, context: MinigameContext = 'story', difficulty?: MinigameDifficulty | null): void {
+  const { result, stars, score } = typeof round === 'string' ? { result: round, stars: null, score: null } : round;
   const stats = getMg(save, id, opp);
   stats.last_played = new Date().toISOString();
   const outcome = result === 'quit' ? 'lose' : result;
@@ -149,6 +176,21 @@ export function recordMg(save: SaveState, id: string,
   if (outcome === 'lose') stats.losses++;
   if (outcome === 'draw') stats.draws++;
   save.minigames[`${id}.${opp ?? '-'}`] = stats;
+
+  if (result !== 'quit') {
+    const recKey = `${id}:${difficulty ?? 'normal'}:${opp ?? '-'}`;
+    const records = (save.minigame_records ??= {});
+    const prev = records[recKey] ?? { bestScore: 0, wins: 0, plays: 0 };
+    prev.plays++;
+    if (outcome === 'win') prev.wins++;
+    if (typeof score === 'number' && Number.isFinite(score)) prev.bestScore = Math.max(prev.bestScore, score);
+    records[recKey] = prev;
+  }
+
+  if (context === 'story' && result !== 'quit') {
+    const unlocked = (save.unlocked_minigames ??= []);
+    if (!unlocked.includes(id)) unlocked.push(id);
+  }
 
   if (context !== 'story' || Object.hasOwn(save.minigames_story, id)) return;
   save.minigames_story[id] = { result, stars: stars ?? null };

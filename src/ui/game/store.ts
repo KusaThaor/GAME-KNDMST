@@ -1,9 +1,34 @@
+import type { CharacterId } from '../../actors/character/presets';
 import type { MinigameHost } from '../../game/minigames/host';
 import type { MinimapView, QuestCompassView } from '../../game/runtime/navigationHud';
 /** Trạng thái giao diện của game. UI (Preact) chỉ ĐỌC trạng thái này và gọi `UiActions`; không tự đổi tiến trình. */
 import type { Gender } from '../../content/types';
 import { DEFAULT_CAMERA_MODE, type CameraModeId } from '../../config/camera';
 import type { OutfitStyle, RoomDecorStyle } from '../../config/cosmetics';
+
+import type { DailyQuestRecord, MinigameDifficulty } from '../../core/save';
+
+export interface VaultGameView {
+  id: string;
+  title: string;
+  icon: string;
+  description: string;
+  unlockHint: string;
+  unlocked: boolean;
+  supportsNpc: boolean;
+  supportsDifficulty: boolean;
+  defaultOpponentId: string | null;
+  plays: number;
+  wins: number;
+  bestScore: number;
+}
+
+export interface VaultView {
+  games: VaultGameView[];
+  dailyQuests: DailyQuestRecord[];
+  claimableCount: number;
+  wallet: { coin: number; stamp: number };
+}
 
 export interface CosmeticsView {
   roomDecor: RoomDecorStyle;
@@ -20,6 +45,11 @@ export interface RulebookView {
   cipher: { title: string; solution: string; symbols: string[]; note: string };
   rules: { index: number; by: string; text: string }[];
   notes: { label: string; value: string }[];
+  clause6: {
+    title: string;
+    subtitle: string;
+    items: { dayId: string; unlocked: boolean; text: string }[];
+  };
 }
 export interface BoxView {
   compartments: { title: string; open: boolean; artifacts: { id: string; name: string; hook: string; state: string; action: 'first' | 'replay' | null }[] }[];
@@ -95,7 +125,7 @@ export interface UiState {
   /** Có cho người chơi đổi kiểu camera / bật Nhìn tự do không (CAMERA_OPTIONS; mặc định tắt). */
   camOptions: { modeSwitch: boolean; freeLook: boolean };
   pointerLocked: boolean;
-  dialogue: { who: string; color: string; text: string } | null;
+  dialogue: { who: string; color: string; text: string; speakerId?: string; rigId?: CharacterId; grade?: 6 | 9 } | null;
   narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
   titleCard: { title: string; subtitle: string | null; durationMs: number; backdrop?: string | null } | null;
   keyHint: { text: string } | null;
@@ -108,7 +138,7 @@ export interface UiState {
   free: { text: string } | null;
   notice: { title: string; text: string; effect: string } | null;
   /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức); 'book' = lật xem sách trên kệ. */
-  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'book' | null;
+  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | null;
   /** Bật chế độ Demo Tiệm Ký Ức / Hệ thống vật phẩm (chỉ bật ở bản test hoặc khi cấu hình cho phép). */
   shopDemo: boolean;
   box: BoxView | null;
@@ -117,6 +147,7 @@ export interface UiState {
   album: AlbumView | null;
   phone: PhoneView | null;
   cosmetics?: CosmeticsView | null;
+  vault?: VaultView | null;
   /** Số trang sách hiện tại khi mở Sổ lưu bút / sách cũ trên kệ. */
   bookPage?: number;
   /** Trạng thái nhân vật đang ngồi nghỉ trên giường tại phòng 2026. */
@@ -133,13 +164,14 @@ export interface UiState {
   minimap?: MinimapView | null;
   mapOpen?: boolean;
   shutterFlash?: boolean;
+  memoryBlur?: { label: string; hint: string } | null;
 }
 
 export const initialUi: UiState = {
   ready: false, consentAsk: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
   panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
-  questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
+  questCompass: null, minimap: null, mapOpen: false, shutterFlash: false, memoryBlur: null,
 };
 
 export interface UiActions {
@@ -177,6 +209,8 @@ export interface UiActions {
   turnBookPage(delta: number): void;
   topupWallet(currency: 'coin' | 'stamp', amount: number): void;
   resetCosmeticsDemo(): void;
+  playVaultMinigame(gameId: string, opponentId: string | null, difficulty: MinigameDifficulty): void;
+  claimDailyQuest(questId: string): void;
   phoneOpenThread(id: string | null): void;
   phonePick(id: string): void; phoneErase(): void; phoneSend(): void; phoneSendCustom(text: string): void;
   menuRestartDay(): void; menuLeaveDay(): void; menuSafeSpot(): void; menuWipe(): void;

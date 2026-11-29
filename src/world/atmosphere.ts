@@ -47,7 +47,17 @@ export function createAtmosphere(scene: THREE.Scene, deps: AtmosphereDeps, initi
       const c = new THREE.Color(hex);
       tween!.to(target, { r: c.r, g: c.g, b: c.b }, 0);
     };
-    if (scene.fog) color(scene.fog.color, p.fog);
+    if (scene.fog) {
+      color(scene.fog.color, p.fog);
+      if (scene.fog instanceof THREE.Fog) {
+        const [near, far] = presetName === 'rain_shower' ? [18, 85] : presetName === 'rain_overcast' ? [28, 110] : [45, 140];
+        tween.to(scene.fog, { near, far }, 0);
+      }
+    }
+    const cloudMat = clouds?.userData.cloudMat as THREE.MeshBasicMaterial | undefined;
+    if (cloudMat) {
+      color(cloudMat.color, presetName === 'rain_shower' ? '#495563' : presetName === 'rain_overcast' ? '#727e8c' : '#ffffff');
+    }
     if (sky?.material instanceof THREE.ShaderMaterial) {
       for (const [i, band] of ['zenith', 'middle', 'horizon'].entries()) {
         color(sky.material.uniforms[band].value, p.sky[i]);

@@ -100,6 +100,8 @@ export interface DayScene {
   lockCamera(point: CameraPoint | null): void;
   /** Lướt mượt camera tới máy ảnh đặt sẵn trong `durationMs` ms; null = trả về người chơi. */
   dollyCamera(point: CameraPoint | null, durationMs?: number): void;
+  /** Xoay & khóa mượt camera góc cố định khi hội thoại (kiểu Play Together); null = trả về camera người chơi. */
+  focusDialogue?(speakerActor: string | null): void;
   lockWeatherCamera(stepId: string): boolean;
   /** Mọi nhân vật trong danh sách có nằm trong khung của máy ảnh không. */
   allInFrame(cam: THREE.PerspectiveCamera, actors: string[]): boolean;
@@ -118,6 +120,8 @@ export interface DayScene {
   setPlayerOutfit(outfit?: OutfitStyle): void;
   /** Ẩn/hiện actor; nếu là NPC thì đồng thời vô hiệu hóa/kích hoạt lại tương tác & collider. */
   setActorVisible(actor: string, visible: boolean): void;
+  /** Bật/tắt hiệu ứng ký ức nhòe (cuối mỗi Trang trước khi tìm vật chốt). */
+  setMemoryBlur(active: boolean, targetId?: string | null): void;
   /** Đổi ánh sáng/thời tiết sang preset có sẵn (LIGHTING_PRESETS), chuyển trong `tweenSec` giây (0 = ngay). BUG-T1-B. */
   setWeather(preset: string, tweenSec?: number): boolean;
   /** Trạng thái camera/điều khiển — cho công cụ test. `weather` = preset ánh sáng đang dùng. */
@@ -162,6 +166,28 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const { hemi, sun } = addDaylight(scene, { sun: sunOffset.clone(), shadowSize: 24 });
   hemi.color.set(light.hemiSky); hemi.groundColor.set(light.hemiGround); hemi.intensity = light.hemiIntensity;
   sun.color.set(light.sunColor); sun.intensity = light.sunIntensity;
+  const hemiBase = hemi.intensity;
+  const sunBase = sun.intensity;
+  const fogBaseColor = (scene.fog as THREE.Fog).color.clone();
+  const fogBlurColor = new THREE.Color('#c8c2b8');
+  const fogBaseNear = (scene.fog as THREE.Fog).near;
+  const fogBaseFar = (scene.fog as THREE.Fog).far;
+  let memoryBlurActive = false;
+  let memoryBlurFactor = 0;
+
+  // Cột sáng & vòng nhấp nháy đánh dấu đồ vật chốt khi ký ức nhòe
+  const beaconGroup = new THREE.Group();
+  beaconGroup.visible = false;
+  const beaconBeamMat = new THREE.MeshBasicMaterial({ color: '#ffd984', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  const beaconRingMat = new THREE.MeshBasicMaterial({ color: '#ffe599', transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide });
+  const beaconBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.42, 3.2, 16, 1, true), beaconBeamMat);
+  beaconBeam.position.y = 1.6;
+  const beaconRing = new THREE.Mesh(new THREE.RingGeometry(0.58, 0.78, 32), beaconRingMat);
+  beaconRing.rotation.x = -Math.PI / 2;
+  beaconRing.position.y = 0.04;
+  beaconGroup.add(beaconBeam, beaconRing);
+  scene.add(beaconGroup);
+
   const sky = new THREE.Group();
   const dome = skyDome(light.sky);
   sky.add(dome, clouds());
@@ -169,7 +195,16 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   // Điểm gắn chung cho N-05/N-06/N-07/N-13: hạt, bầu không khí, đồ trang trí procedural (không sửa file này để thêm đồ).
   const fx = createFx(scene);
   const updaters: ((dt: number, t: number) => void)[] = [];
-  const dressing = await mountDressing({ scene, world, dayId: day.id, decor, flag: opts.flag ?? (() => undefined), addUpdate: (fn) => { updaters.push(fn); } });
+  const dressing = await mountDressing({
+    scene,
+    world,
+    dayId: day.id,
+    decor,
+    flag: opts.flag ?? (() => undefined),
+    addUpdate: (fn) => { updaters.push(fn); },
+    playerPosition: () => player.root.position,
+    isMemoryBlurred: () => memoryBlurActive,
+  });
   const gizmos = new THREE.Group(); scene.add(gizmos);
 
   const bound = bindDay(day, map, world);
@@ -256,6 +291,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   }, variant?.lighting_preset);
   const tracker = new ZoneTracker(world);
   let forcedMotion: Motion | null = null;
+  let dialogueCamActive = false;
   let onZoneChange: DayScene['onZoneChange'] = null;
 
   const sync = () => { player.root.position.set(ctl.x, ctl.y, ctl.z); player.root.rotation.y = ctl.facing; };
@@ -498,6 +534,27 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       sky.position.set(cam.camera.position.x, 0, cam.camera.position.z);
       atmosphere.update(dt);
       followSun();
+      const targetBlur = memoryBlurActive ? 1 : 0;
+      if (Math.abs(memoryBlurFactor - targetBlur) > 0.001) {
+        memoryBlurFactor = targetBlur > memoryBlurFactor
+          ? Math.min(1, memoryBlurFactor + dt * 1.35)
+          : Math.max(0, memoryBlurFactor - dt * 1.6);
+        const fog = scene.fog as THREE.Fog | null;
+        if (fog) {
+          fog.color.copy(fogBaseColor).lerp(fogBlurColor, memoryBlurFactor);
+          fog.near = fogBaseNear + (9 - fogBaseNear) * memoryBlurFactor;
+          fog.far = fogBaseFar + (42 - fogBaseFar) * memoryBlurFactor;
+        }
+        hemi.intensity = hemiBase * (1 - 0.28 * memoryBlurFactor);
+        sun.intensity = sunBase * (1 - 0.35 * memoryBlurFactor);
+      }
+      if (beaconGroup.visible) {
+        const pulse = Math.sin(t * 3.2);
+        beaconRing.scale.setScalar(1 + 0.16 * pulse);
+        beaconRingMat.opacity = 0.56 + 0.24 * pulse;
+        beaconBeamMat.opacity = 0.16 + 0.08 * Math.sin(t * 2.4);
+        beaconBeam.rotation.y = t * 0.8;
+      }
       for (const m of marks.values()) if (m.gem.visible) { m.gem.rotation.y = t * 1.6; m.gem.position.y = m.baseY + Math.sin(t * 2.4) * 0.08; }
       const primaryTgt = primaryTargetId ? targets.find((x) => x.id === primaryTargetId) : null;
       void primaryTgt;
@@ -565,6 +622,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       return c;
     },
     lockWeatherCamera(stepId) {
+      dialogueCamActive = false;
       const preset = day.weather_by_step?.[stepId];
       const marker = preset && LIGHTING_PRESETS[preset]?.cutsceneMarker;
       if (!marker) return false;
@@ -574,12 +632,68 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       return true;
     },
     lockCamera(point) {
+      dialogueCamActive = false;
       const b = point ? bindCamera(point, world) : null;
       if (b) cam.lock({ position: b.position, look_at: b.look_at, fov: b.fov }); else cam.release();
     },
     dollyCamera(point, durationMs = 900) {
+      dialogueCamActive = false;
       const b = point ? bindCamera(point, world) : null;
       if (b) cam.dollyTo({ position: b.position, look_at: b.look_at, fov: b.fov }, durationMs); else cam.release();
+    },
+    focusDialogue(speakerActor) {
+      if (!speakerActor) {
+        if (dialogueCamActive) { dialogueCamActive = false; cam.release(); }
+        return;
+      }
+      if (dialogueCamActive || cam.isLocked) return;
+
+      let partner = speakerActor !== 'player' && speakerActor !== 'chr_player' ? actors.get(speakerActor) : undefined;
+      if (partner && !partner.root.visible) partner = undefined;
+      if (!partner) {
+        let bestDist = 4.5;
+        for (const [id, av] of actors) {
+          if (id === 'player' || !av.root.visible) continue;
+          const dist = Math.hypot(av.root.position.x - ctl.x, av.root.position.z - ctl.z);
+          if (dist < bestDist) { bestDist = dist; partner = av; }
+        }
+      }
+
+      let lookAt: [number, number, number];
+      let desiredPos: [number, number, number];
+      if (partner) {
+        const px = ctl.x, pz = ctl.z;
+        const nx = partner.root.position.x, nz = partner.root.position.z;
+        const baseY = Math.max(ctl.y, partner.root.position.y);
+        const midX = (px + nx) * 0.5;
+        const midZ = (pz + nz) * 0.5;
+        const dx = nx - px, dz = nz - pz;
+        const len = Math.hypot(dx, dz) || 1;
+        const ux = dx / len, uz = dz / len;
+        // Chọn phía vuông góc gần camera hiện tại hơn để máy không quay ngoắt 180°.
+        const perpA = { x: -uz, z: ux };
+        const perpB = { x: uz, z: -ux };
+        const camX = cam.camera.position.x - midX, camZ = cam.camera.position.z - midZ;
+        const side = (perpA.x * camX + perpA.z * camZ) >= (perpB.x * camX + perpB.z * camZ) ? perpA : perpB;
+        lookAt = [midX, baseY + 0.88, midZ];
+        desiredPos = [midX + side.x * 2.75 - ux * 0.45, baseY + 1.38, midZ + side.z * 2.75 - uz * 0.45];
+      } else {
+        const ang = ctl.facing + 0.45;
+        lookAt = [ctl.x, ctl.y + 0.9, ctl.z];
+        desiredPos = [ctl.x + Math.sin(ang) * 2.55, ctl.y + 1.35, ctl.z + Math.cos(ang) * 2.55];
+      }
+
+      const hit = world.segmentHit(lookAt, desiredPos, 0.25);
+      if (hit !== null && hit > 0.25) {
+        const t = Math.max(0.25, hit * 0.85);
+        desiredPos = [
+          lookAt[0] + (desiredPos[0] - lookAt[0]) * t,
+          lookAt[1] + (desiredPos[1] - lookAt[1]) * t,
+          lookAt[2] + (desiredPos[2] - lookAt[2]) * t,
+        ];
+      }
+      dialogueCamActive = true;
+      cam.dollyTo({ position: desiredPos, look_at: lookAt, fov: 45 }, 460);
     },
     allInFrame(c, refs) {
       c.updateMatrixWorld(true); c.updateProjectionMatrix();
@@ -690,6 +804,23 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (!ok) console.warn(`[dayScene] setWeather: không có preset "${preset}"`);
       return ok;
     },
+    setMemoryBlur(active, targetId) {
+      memoryBlurActive = active;
+      if (active) {
+        for (const [id, av] of actors) {
+          if (id !== 'player') av.setMotion('idle', 0);
+        }
+        const tgt = targetId ? targets.find((x) => x.id === targetId) : null;
+        if (tgt) {
+          beaconGroup.position.set(tgt.position.x, tgt.position.y, tgt.position.z);
+          beaconGroup.visible = true;
+        } else {
+          beaconGroup.visible = false;
+        }
+      } else {
+        beaconGroup.visible = false;
+      }
+    },
     debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing, weather: atmosphere.preset }),
     setActorProp(actor, propId) { actors.get(actor)?.setProp?.(propId); },
     setPlayerOutfit(outfit) {
@@ -704,6 +835,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     dispose() {
       disposed = true;
       for (const m of [...activeMoves.values()]) { activeMoves.delete(m.actor); m.resolve(); }
+      beaconBeam.geometry.dispose(); beaconBeamMat.dispose();
+      beaconRing.geometry.dispose(); beaconRingMat.dispose();
       dressing.dispose(); atmosphere.dispose(); dome.material.dispose(); fx.dispose(); updaters.length = 0; disposeScene(scene); world.dispose();
     },
   };

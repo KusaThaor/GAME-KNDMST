@@ -5,6 +5,7 @@
 import { GAME_CONFIG } from '../../config/game';
 import { HUB_CONFIG, fillCaroScore } from '../../config/hub';
 import { RULEBOOK_CONFIG } from '../../config/rulebook';
+import { CLAUSE_6_META, MEMORY_RECALL_ORDER, resolveMemoryRecall } from '../../config/memoryRecall';
 import type { ContentIndex } from '../../content/indexContent';
 import type { SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
@@ -23,7 +24,7 @@ export function formatGameText(text: string, save: Pick<SaveState, 'player_name'
 }
 
 /** Dựng dữ liệu Cuốn sổ mật mã & Quy tắc Căn cứ (xem lại ở Phòng 2026). */
-export function rulebookView(deps: { save?: Pick<SaveState, 'days' | 'flags' | 'story' | 'player_name'>; fmt: (text: string) => string }): RulebookView {
+export function rulebookView(deps: { save?: Pick<SaveState, 'days' | 'flags' | 'story' | 'player_name' | 'minigames_story' | 'caro'>; fmt: (text: string) => string }): RulebookView {
   const { save, fmt } = deps;
   const dayDone = (id: string) => save?.days?.[id]?.state === 'completed';
   const cipherUnlocked = dayDone('d.g06.01');
@@ -45,7 +46,7 @@ export function rulebookView(deps: { save?: Pick<SaveState, 'days' | 'flags' | '
   }
 
   return {
-    unlocked: cipherUnlocked || rulesUnlocked || notes.length > 0,
+    unlocked: cipherUnlocked || rulesUnlocked || notes.length > 0 || MEMORY_RECALL_ORDER.some((r) => Boolean(save?.flags?.[r.recallFlag]) || dayDone(r.dayId)),
     cipherUnlocked,
     rulesUnlocked,
     cipher: {
@@ -60,11 +61,23 @@ export function rulebookView(deps: { save?: Pick<SaveState, 'days' | 'flags' | '
       text: `${l.head} ${l.tail}`,
     })),
     notes,
+    clause6: {
+      title: CLAUSE_6_META.title,
+      subtitle: CLAUSE_6_META.subtitle,
+      items: MEMORY_RECALL_ORDER.map((r) => {
+        const resolved = resolveMemoryRecall(r.dayId, save);
+        return {
+          dayId: r.dayId,
+          unlocked: Boolean(save?.flags?.[r.recallFlag]) || dayDone(r.dayId),
+          text: resolved?.clause6Fragment ?? r.clause6Fragment,
+        };
+      }),
+    },
   };
 }
 
 /** Dựng dữ liệu bảng Kỷ vật trên kệ (xem lại ký ức). */
-export function boxView(deps: { hub: HubModel; fmt: (text: string) => string; save?: Pick<SaveState, 'days' | 'flags' | 'story' | 'player_name'>; rulebookOpen?: boolean }): BoxView {
+export function boxView(deps: { hub: HubModel; fmt: (text: string) => string; save?: Pick<SaveState, 'days' | 'flags' | 'story' | 'player_name' | 'minigames_story' | 'caro'>; rulebookOpen?: boolean }): BoxView {
   const { hub, fmt, save, rulebookOpen } = deps;
   return {
     compartments: hub.compartments().map((c) => ({

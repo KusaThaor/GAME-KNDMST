@@ -19,6 +19,7 @@ import { BookModal } from './panels/BookModal';
 import { Box3dBar, BoxPanel } from './panels/BoxPanel';
 import { JournalPanel } from './panels/JournalPanel';
 import { MenuModal } from './panels/MenuModal';
+import { MinigameVaultPanel } from './panels/MinigameVaultPanel';
 import { PhonePanel } from './panels/PhonePanel';
 import { ProfileCard } from './panels/ProfileCard';
 import { RoomDecorPanel } from './panels/RoomDecorPanel';
@@ -40,9 +41,17 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       <HudBar s={s} a={a} blocking={blocking} />
       <MinimapOverlay s={s} a={a} blocking={blocking} />
       {s.shutterFlash && <div class="g-shutter-flash" data-testid="shutter-flash" />}
+      {s.memoryBlur && (
+        <div class="g-memory-blur-overlay" data-testid="memory-blur-overlay">
+          <div class="g-memory-blur-pill">
+            <strong>{s.memoryBlur.label}</strong>
+            <span>{s.memoryBlur.hint}</span>
+          </div>
+        </div>
+      )}
       {s.keyHint && !s.titleCard && !blocking && <KeyHintCard keyHint={s.keyHint} />}
       {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
-      {s.dialogue && <DialogueBox dialogue={s.dialogue} touch={touch} a={a} />}
+      {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} touch={touch} a={a} />}
       {s.narrator && <NarratorBanner narrator={s.narrator} touch={touch} a={a} />}
       {s.titleCard && <TitleCardOverlay titleCard={s.titleCard} />}
       {s.choice && <ChoiceBox choice={s.choice} a={a} />}
@@ -62,6 +71,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.panel === 'book' && <BookModal s={s} a={a} />}
       {s.panel === 'room_decor' && <RoomDecorPanel s={s} a={a} />}
       {s.panel === 'wardrobe' && <WardrobePanel s={s} a={a} />}
+      {s.panel === 'vault' && <MinigameVaultPanel s={s} a={a} />}
       {s.shopDemo && s.panel === 'shop' && <ShopDemoPanel s={s} a={a} />}
       {s.panel === 'menu' && <MenuModal s={s} a={a} />}
       {s.feedback && <FeedbackModal a={a} placement={s.feedback} />}

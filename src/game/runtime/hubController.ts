@@ -5,18 +5,22 @@
 import { DEFAULT_OUTFIT, DEFAULT_ROOM_DECOR, type OutfitStyle, type RoomDecorStyle } from '../../config/cosmetics';
 import { HUB_CONFIG } from '../../config/hub';
 import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
+import { getVaultStats, isMinigameUnlocked, MINIGAME_VAULT_ITEMS } from '../../config/minigameVault';
 import { HUB_ARTIFACT_DESCRIPTIONS, HUB_ARTIFACT_LOCKED_LINES, HUB_BOX_HINTS, HUB_BOX_LINES, HUB_DECOR } from '../../config/hubRoom';
 import type { ContentIndex } from '../../content/indexContent';
 import type { AlbumEntry, DialogueLine } from '../../content/types';
 import type { EventBus } from '../../core/eventBus';
-import type { SaveState } from '../../core/save';
+import { recordMg, type MinigameDifficulty, type SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
+import { claimDailyQuest as claimDailyQuestReward, countClaimableDailyQuests, ensureDailyQuests, recordDailyQuestProgress } from '../../systems/dailyQuests';
 import type { PlayerProfile } from '../../systems/dialogue';
 import type { GameFlow } from '../../systems/gameFlow';
 import type { HubModel, PdePresentation } from '../../systems/hub';
 import type { QuestEngine } from '../../systems/questEngine';
 import type { UiState, UiStore } from '../../ui/game/store';
 import type { GameInput } from '../input';
+import { MinigameHost } from '../minigames/host';
+import { getMinigame } from '../minigames/registry';
 import { buildHubScene, type BoxItemView, type HubScene } from '../scenes/hubScene';
 import type { GameView } from '../view';
 import type { PhotoRunner } from './photoRunner';
@@ -139,6 +143,33 @@ export function createHubController(deps: HubControllerDeps) {
     };
   }
 
+  function currentVaultView() {
+    const w = ensureWallet();
+    const dq = ensureDailyQuests(save);
+    return {
+      games: MINIGAME_VAULT_ITEMS.map((m) => {
+        const st = getVaultStats(save, m.id);
+        return {
+          id: m.id,
+          title: m.title,
+          icon: m.icon,
+          description: m.description,
+          unlockHint: m.unlockHint,
+          unlocked: isMinigameUnlocked(save, m.id),
+          supportsNpc: !!m.supportsNpc,
+          supportsDifficulty: !!m.supportsDifficulty,
+          defaultOpponentId: m.defaultOpponentId ?? null,
+          plays: st.plays,
+          wins: st.wins,
+          bestScore: st.bestScore,
+        };
+      }),
+      dailyQuests: dq.quests.map((q) => ({ ...q })),
+      claimableCount: countClaimableDailyQuests(save),
+      wallet: { coin: w.coin, stamp: w.stamp },
+    };
+  }
+
   function refreshHubScene() {
     if (!hubScene) return;
     hubScene.setLighting(hub.lightingPreset());
@@ -191,6 +222,9 @@ export function createHubController(deps: HubControllerDeps) {
     if (p === 'phone') ui.set({ phone: currentPhoneView() });
     if (p === 'room_decor' || p === 'wardrobe' || p === 'shop') {
       ui.set({ cosmetics: currentCosmeticsView() });
+    }
+    if (p === 'vault') {
+      ui.set({ vault: currentVaultView(), cosmetics: currentCosmeticsView() });
     }
   }
 
@@ -527,6 +561,63 @@ export function createHubController(deps: HubControllerDeps) {
     refreshPanels();
   }
 
+  function playVaultMinigame(gameId: string, opponentId: string | null, difficulty: MinigameDifficulty) {
+    if (!isMinigameUnlocked(save, gameId)) return;
+    ui.set({ panel: null });
+    const host = new MinigameHost(getMinigame(gameId), true, {
+      opponentId,
+      difficulty,
+      save: {
+        get: (key) => {
+          const raw = save.flags[`mg.${gameId}.vault.${key}`];
+          if (typeof raw !== 'string') return undefined;
+          try { return JSON.parse(raw); } catch { return undefined; }
+        },
+        set: (key, value) => {
+          const json = JSON.stringify(value);
+          if (json === undefined) delete save.flags[`mg.${gameId}.vault.${key}`];
+          else save.flags[`mg.${gameId}.vault.${key}`] = json;
+        },
+      },
+    }, {
+      changed: () => ui.set({ minigame: host }),
+      started: () => bus.emit('minigame_started', { game_id: gameId, context: 'hub', page_id: null, opponent_id: opponentId, difficulty }),
+      finished(round, duration_s) {
+        recordMg(save, gameId, round, opponentId, 'hub', difficulty);
+        recordDailyQuestProgress(save, { gameId, result: round.result, difficulty });
+        bus.emit('minigame_finished', {
+          game_id: gameId,
+          context: 'hub',
+          page_id: null,
+          opponent_id: opponentId,
+          difficulty,
+          duration_s,
+          result: round.result,
+          stars: round.stars ?? null,
+          hints_used: round.hints_used ?? null,
+          score: round.score ?? null,
+        });
+        bus.emit('save_requested', { reason: 'vault_minigame' });
+        ui.set({ cosmetics: currentCosmeticsView(), vault: currentVaultView() });
+      },
+      next: () => {
+        ui.set({ minigame: null, panel: 'vault', vault: currentVaultView(), cosmetics: currentCosmeticsView() });
+      },
+    });
+    ui.set({ minigame: host });
+  }
+
+  function claimDailyQuest(questId: string) {
+    const reward = claimDailyQuestReward(save, questId, SHOP_DEMO_CONFIG.demo_wallet);
+    if (reward <= 0) return;
+    bus.emit('save_requested', { reason: 'daily_quest_claim' });
+    ui.set({
+      cosmetics: currentCosmeticsView(),
+      vault: currentVaultView(),
+      toast: `Nhận +${reward} Xu Kỷ Niệm!`,
+    });
+  }
+
   function phoneOpenThread(id: string | null) {
     phoneThread = id; phoneDraft = null;
     if (id) {
@@ -650,6 +741,8 @@ export function createHubController(deps: HubControllerDeps) {
     unlockCosmetic,
     topupWallet,
     resetCosmeticsDemo,
+    playVaultMinigame,
+    claimDailyQuest,
     currentCosmeticsView,
     phoneOpenThread,
     phonePick,

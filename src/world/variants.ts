@@ -48,8 +48,8 @@ export function applySchoolDecor(root: Object3D, decor: DecorSet) {
 export const LIGHTING_PRESETS: Record<string, LightingPreset> = {
   morning_sun: { sky: ['#8fc4ef', '#bfe0f7', '#f3ecd9'], fog: '#e6eef0', hemiSky: '#e2f0ff', hemiGround: '#d9c7a6', hemiIntensity: 1.25, sunColor: '#fff1d8', sunIntensity: 1.75, sunPos: [-14, 22, 12] },
   late_afternoon: { sky: ['#7fa9d8', '#f2c9a0', '#f6dcb8'], fog: '#f0dcc4', hemiSky: '#ffe2c2', hemiGround: '#cdb79a', hemiIntensity: 1.1, sunColor: '#ffd29a', sunIntensity: 1.9, sunPos: [16, 12, 10] },
-  rain_overcast: { sky: ['#94abc3', '#c3d6e5', '#ebe7d9'], fog: '#cddce2', hemiSky: '#e3effa', hemiGround: '#d6cbb1', hemiIntensity: 1.65, sunColor: '#fff3d9', sunIntensity: 0.85, sunPos: [-9, 18, 7] },
-  rain_shower: { sky: ['#829bb6', '#b5c8d9', '#dce1dc'], fog: '#c1d1da', hemiSky: '#deebf8', hemiGround: '#cebea7', hemiIntensity: 1.6, sunColor: '#fff1d9', sunIntensity: 0.7, sunPos: [16, 13, 9] },
+  rain_overcast: { sky: ['#4b5868', '#687686', '#8d99a6'], fog: '#7b8794', hemiSky: '#94a4b8', hemiGround: '#6d6b66', hemiIntensity: 1.05, sunColor: '#b8c5d6', sunIntensity: 0.38, sunPos: [-9, 18, 7] },
+  rain_shower: { sky: ['#2c3644', '#465261', '#697582'], fog: '#5b6673', hemiSky: '#78899e', hemiGround: '#52504c', hemiIntensity: 0.82, sunColor: '#9fb0c4', sunIntensity: 0.24, sunPos: [16, 13, 9] },
   after_rain_rainbow: { sky: ['#79acda', '#c4def0', '#ffdfac'], fog: '#e2ded0', hemiSky: '#eaf5ff', hemiGround: '#e1c5a4', hemiIntensity: 1.4, sunColor: '#ffda9d', sunIntensity: 1.85, sunPos: [15, 11, 14] },
   dusk: { sky: ['#696eaa', '#cc9fae', '#ffce9c'], fog: '#cdb7bd', hemiSky: '#cecfea', hemiGround: '#d1aa93', hemiIntensity: 1.1, sunColor: '#ffc38c', sunIntensity: 1.15, sunPos: [20, 7, 9] },
   night_campfire: { sky: ['#253657', '#495c7c', '#827887'], fog: '#60677e', hemiSky: '#acbddb', hemiGround: '#b49380', hemiIntensity: 0.78, sunColor: '#b6ccef', sunIntensity: 0.38, sunPos: [-13, 18, 7] },

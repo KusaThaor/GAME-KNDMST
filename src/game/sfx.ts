@@ -132,6 +132,15 @@ const SFX_SYNTH: Record<string, (ac: AudioContext) => void> = {
     playNoise(ac, { filterType: 'bandpass', freq: 1300, q: 0.9, dur: 0.25, gain: 0.08, attack: 0.01 });
     playTone(ac, { type: 'sine', freq: 420, freqEnd: 760, delay: 0.04, dur: 0.08, gain: 0.05, attack: 0.005 });
   },
+  sfx_memory_blur: (ac) => {
+    playTone(ac, { type: 'sine', freq: 523.25, freqEnd: 392, dur: 0.45, gain: 0.07, attack: 0.04 });
+    playTone(ac, { type: 'triangle', freq: 392, freqEnd: 293.66, delay: 0.14, dur: 0.55, gain: 0.055, attack: 0.04 });
+  },
+  sfx_memory_clear: (ac) => {
+    playTone(ac, { type: 'sine', freq: 440, delay: 0, dur: 0.24, gain: 0.07, attack: 0.015 });
+    playTone(ac, { type: 'sine', freq: 554.37, delay: 0.09, dur: 0.28, gain: 0.075, attack: 0.015 });
+    playTone(ac, { type: 'sine', freq: 659.25, delay: 0.18, dur: 0.42, gain: 0.08, attack: 0.02 });
+  },
 };
 
 const SFX_ALIASES: Record<string, string> = {

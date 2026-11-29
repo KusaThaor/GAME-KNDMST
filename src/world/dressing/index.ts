@@ -22,6 +22,10 @@ export interface DressingCtx {
   flag(name: string): unknown;
   /** Đăng ký hàm chạy mỗi khung hình (nước chảy, cờ bay…). Tự gỡ khi rời Ngày. */
   addUpdate(fn: (dt: number, t: number) => void): void;
+  /** Tuỳ chọn: vị trí hiện tại của người chơi (dùng cho hiệu ứng mờ theo khoảng cách). */
+  playerPosition?: () => THREE.Vector3;
+  /** Tuỳ chọn: cảnh đang ở trạng thái ký ức nhòe cuối Trang hay không. */
+  isMemoryBlurred?: () => boolean;
 }
 
 export interface DressingSet {
