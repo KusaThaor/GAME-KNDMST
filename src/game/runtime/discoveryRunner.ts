@@ -66,9 +66,20 @@ export function createDiscoveryRunner(deps: DiscoveryRunnerDeps) {
   /** Thời điểm (giờ thật, performance.now) hiện câu kết — cùng đồng hồ với hẹn giờ tắt câu suy nghĩ; null = không chờ. */
   let outroAt: number | null = null;
   const tmp = new THREE.Vector3();
+  /** Xong Main thì món `after_main` mở thêm → cập nhật gợi ý Sổ tay. */
+  let offMain: (() => void) | null = null;
 
   const enabled = () => cfg.enabled[deps.env] === true;
-  const publishCount = () => ui.set({ discovery: items.length || day ? { found: foundCount(save, defs), total: defs.length } : null });
+  /** Gợi ý Sổ tay: số món đã mở mà chưa tìm, theo khu (thứ tự khu như danh sách vị trí). */
+  const leftByZone = () => {
+    const left = new Map<string, number>();
+    for (const it of items) if (unlocked(it.def) && !isFound(it.def.id)) left.set(it.spot.zone, (left.get(it.spot.zone) ?? 0) + 1);
+    return [...left].map(([zone, n]) => ({ zone: cfg.hint_zone_names[zone] ?? zone, n }));
+  };
+  const publishCount = () => ui.set({
+    discovery: items.length || day ? { found: foundCount(save, defs), total: defs.length } : null,
+    discoveryLeft: items.length ? leftByZone().map((z) => cfg.hint_template.replace('{n}', String(z.n)).replace('{zone}', z.zone)) : null,
+  });
 
   function mount(s: DayScene, d: MemoryDay) {
     dispose();
@@ -96,6 +107,7 @@ export function createDiscoveryRunner(deps: DiscoveryRunnerDeps) {
     }
     s.scene.add(group);
     publishCount();
+    offMain = bus.on('main_chain_completed', () => publishCount());
     // tìm đủ rồi mà câu kết chưa kịp hiện (vd. tải lại trang ngay sau món cuối) → hiện lần này
     const rec = discoveryRecord(save);
     if (!rec.outro_done && foundCount(save, defs) === defs.length && defs.length > 0) outroAt = performance.now() + 1500;
@@ -103,11 +115,12 @@ export function createDiscoveryRunner(deps: DiscoveryRunnerDeps) {
 
   function dispose() {
     window.clearTimeout(thoughtTimer); window.clearTimeout(toastTimer);
+    offMain?.(); offMain = null;
     outroAt = null;
     for (const it of items) { it.prop.dispose(); disposeSparkle(it.sparkle); }
     group?.removeFromParent();
     items = []; group = null; scene = null; day = null; openZones = new Set();
-    if (ui.get().thought || ui.get().discoveryToast || ui.get().discovery) ui.set({ thought: null, discoveryToast: null, discovery: null });
+    if (ui.get().thought || ui.get().discoveryToast || ui.get().discovery || ui.get().discoveryLeft) ui.set({ thought: null, discoveryToast: null, discovery: null, discoveryLeft: null });
   }
 
   /** Người chơi đang đi tự do (điều khiển được, không có cảnh dàn sẵn/ảnh/minigame). */

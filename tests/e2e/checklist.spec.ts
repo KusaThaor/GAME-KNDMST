@@ -35,3 +35,13 @@ test('bảng việc nhỏ: hiện đủ việc, C → xong việc chụp ảnh, 
   await freeInDay(page);
   await expect(page.locator('[data-testid="checklist"] li[data-item="ck_photo"]')).toHaveAttribute('data-done', 'true');
 });
+
+test('Sổ tay (J) gợi ý còn mấy món chưa tìm ở mỗi khu, không lộ vị trí', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/?play=1&day=d.g06.01');
+  await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+  await freeInDay(page);
+  await page.keyboard.press('KeyJ');
+  // Trang 1 mở 4 món: 2 ở sân (lò cò, chữ khắc thân phượng), 2 ở hành lang (bảng tin, trống trường)
+  await expect(page.locator('[data-testid="journal-discovery-hint"]')).toHaveText('Gợi ý: còn 2 món ở sân trường · còn 2 món ở hành lang.');
+});

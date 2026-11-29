@@ -139,6 +139,8 @@ export interface UiState {
   discoveryToast?: string | null;
   /** Góc khám phá: số món đã tìm / tổng (hiện trong Sổ tay J). null = Ngày này không có Góc khám phá. */
   discovery?: { found: number; total: number } | null;
+  /** Góc khám phá: gợi ý trong Sổ tay, mỗi dòng một khu ("còn 2 món ở hành lang"). null/rỗng = không gợi ý. */
+  discoveryLeft?: string[] | null;
   /** Bảng "Việc nhỏ trước giờ tan trường" của Trang đang chơi. null = Trang này không có bảng. */
   checklist?: { title: string; items: { id: string; label: string; have: number; need: number; done: boolean }[]; done: number; total: number } | null;
   /** Bảng việc nhỏ đang thu gọn (người chơi bấm tiêu đề). Chỉ trong phiên, không lưu. */

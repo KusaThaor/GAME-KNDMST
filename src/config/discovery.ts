@@ -17,4 +17,10 @@ export const DISCOVERY_CONFIG = {
   thought_ms: 3800,
   /** Thông báo góc màn hình "Đã tìm x/8" hiện bao lâu (ms). */
   toast_ms: 2600,
+  /**
+   * Gợi ý trong Sổ tay (J): còn bao nhiêu món CHƯA tìm ở mỗi khu (chỉ món đã mở ở Trang này; không lộ vị trí).
+   * Tên khu hiện trong câu gợi ý. VKU-Q3 (29/11), chữ giao diện PROPOSED.
+   */
+  hint_zone_names: { 'zone.thcs.yard': 'sân trường', 'zone.thcs.corridor': 'hành lang' } as Record<string, string>,
+  hint_template: 'còn {n} món ở {zone}',
 } as const;
