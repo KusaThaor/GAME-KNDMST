@@ -73,6 +73,8 @@ export function DialogueBox({
     side: 'left' as Side,
   };
   const previous = entries.length > 1 ? entries[entries.length - 2] : null;
+  // Câu suy nghĩ: chỉ ẨN model (không gỡ) để khỏi tạo lại WebGL mỗi câu; khung thoại giữ nguyên bề ngang.
+  const hideModel = !!dialogue.thought;
   const rigId = dialogue.rigId ?? 'player1';
   const grade = dialogue.grade ?? 6;
 
@@ -97,7 +99,7 @@ export function DialogueBox({
         >
           {current.who && <div class="g-dlg-name-oval">{current.who}</div>}
           <div class="g-dlg-box">
-            {showCharacter && <span class={`g-dlg-tail is-${current.side}`} aria-hidden="true" />}
+            {showCharacter && !hideModel && <span class={`g-dlg-tail is-${current.side}`} aria-hidden="true" />}
             <div class="text">{current.text}</div>
             <div class="next">{touch ? 'Chạm ▸' : 'Space ▸'}</div>
           </div>
@@ -111,6 +113,7 @@ export function DialogueBox({
           outfit={outfit}
           who={current.who}
           side={current.side}
+          hidden={hideModel}
           talkKey={`${current.id}:${dialogue.speakerId ?? current.who}:${current.text}`}
         />
       )}

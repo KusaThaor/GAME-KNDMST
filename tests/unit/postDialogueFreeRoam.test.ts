@@ -129,3 +129,20 @@ describe('thoại không chỉnh camera (chủ dự án chốt 29/11)', () => {
     expect(cam.lockWeatherCamera).not.toHaveBeenCalled();
   });
 });
+
+describe('câu suy nghĩ — ẩn model nửa người (chủ dự án chốt 29/11)', () => {
+  it('câu có `thought: true` được đánh dấu để ẩn model; câu thường thì không', async () => {
+    const { ui, queue } = makeQueueHarness();
+    const done = queue.playLines([
+      { speaker: 'NPC_A', text: 'Nói thành tiếng' },
+      { speaker: 'NPC_A', text: 'Nghĩ trong đầu', thought: true },
+      { speaker: 'NPC_A', text: 'Nói tiếp' },
+    ]);
+    for (const [text, thought] of [['Nói thành tiếng', false], ['Nghĩ trong đầu', true], ['Nói tiếp', false]] as const) {
+      await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe(text));
+      expect(ui.get().dialogue?.thought, text).toBe(thought);
+      queue.signal('next');
+    }
+    await done;
+  });
+});

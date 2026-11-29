@@ -68,6 +68,7 @@ kbd { display: inline-block; min-width: 24px; text-align: center; padding: 1px 6
 /* --dlg-slot co theo chỗ trống một bên: (bề rộng màn − khung thoại)/2, cộng 14px được phép lấn */
 .g-dlg-char-slot { --dlg-slot: clamp(150px, calc(50vw - min(380px, 50vw - 160px) + 14px), 256px); position: absolute; bottom: 0; width: var(--dlg-slot); height: calc(var(--dlg-slot) * 1.33); z-index: 2; pointer-events: none; transition: opacity .18s ease; animation: g-dlg-char-in .22s ease-out; }
 .g-dlg-char-slot canvas { display: block; width: 100%; height: 100%; }
+.g-dlg-char-slot.is-hidden { visibility: hidden; }
 /* sát mép khung; màn hẹp thì dừng ở mép màn hình */
 .g-dlg-char-slot.is-left { left: max(0px, calc(50% - min(380px, 50% - 160px) - var(--dlg-slot) + 14px)); }
 .g-dlg-char-slot.is-right { right: max(0px, calc(50% - min(380px, 50% - 160px) - var(--dlg-slot) + 14px)); }

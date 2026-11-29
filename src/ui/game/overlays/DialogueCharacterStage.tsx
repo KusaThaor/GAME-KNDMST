@@ -37,6 +37,7 @@ export function DialogueCharacterStage({
   who,
   side,
   talkKey,
+  hidden = false,
 }: {
   rigId: CharacterId;
   grade: 6 | 9;
@@ -44,6 +45,8 @@ export function DialogueCharacterStage({
   who: string;
   side: 'left' | 'right';
   talkKey: string | number;
+  /** Câu suy nghĩ: giữ model trong DOM nhưng không cho thấy. */
+  hidden?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -171,11 +174,11 @@ export function DialogueCharacterStage({
   if (webglFailed) {
     const initial = (who || '?').trim().slice(0, 1).toUpperCase();
     return (
-      <div class={`g-dlg-char-slot is-${side} is-fallback`} aria-label={who}>
+      <div class={`g-dlg-char-slot is-${side} is-fallback${hidden ? ' is-hidden' : ''}`} aria-label={who}>
         <div class="g-dlg-char-fallback-badge">{initial}</div>
       </div>
     );
   }
 
-  return <div class={`g-dlg-char-slot is-${side}`} ref={hostRef} data-speaker-rig={rigId} aria-label={who} />;
+  return <div class={`g-dlg-char-slot is-${side}${hidden ? ' is-hidden' : ''}`} ref={hostRef} data-speaker-rig={rigId} aria-label={who} />;
 }

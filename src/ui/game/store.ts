@@ -126,7 +126,7 @@ export interface UiState {
   /** Có cho người chơi đổi kiểu camera / bật Nhìn tự do không (CAMERA_OPTIONS; mặc định tắt). */
   camOptions: { modeSwitch: boolean; freeLook: boolean };
   pointerLocked: boolean;
-  dialogue: { who: string; color: string; text: string; speakerId?: string; rigId?: CharacterId; grade?: 6 | 9 } | null;
+  dialogue: { who: string; color: string; text: string; speakerId?: string; rigId?: CharacterId; grade?: 6 | 9; thought?: boolean } | null;
   narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
   titleCard: { title: string; subtitle: string | null; durationMs: number; backdrop?: string | null } | null;
   keyHint: { text: string } | null;
