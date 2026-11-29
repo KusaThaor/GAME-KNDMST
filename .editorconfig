@@ -1,0 +1,5 @@
+root = true
+
+# Mọi file văn bản lưu UTF-8 KHÔNG BOM — tránh vỡ font tiếng Việt (tests/unit/encoding.test.ts canh lỗi này).
+[*]
+charset = utf-8

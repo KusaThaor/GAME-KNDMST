@@ -1,19 +1,52 @@
 import type { MinigameHost } from '../../game/minigames/host';
+import type { MinimapView, QuestCompassView } from '../../game/runtime/navigationHud';
 /** Trạng thái giao diện của game. UI (Preact) chỉ ĐỌC trạng thái này và gọi `UiActions`; không tự đổi tiến trình. */
 import type { Gender } from '../../content/types';
 import { DEFAULT_CAMERA_MODE, type CameraModeId } from '../../config/camera';
+import type { OutfitStyle, RoomDecorStyle } from '../../config/cosmetics';
 
+export interface CosmeticsView {
+  roomDecor: RoomDecorStyle;
+  outfit: OutfitStyle;
+  unlockedIds: string[];
+  pagesRestored: number;
+  gender: Gender;
+  wallet: { coin: number; stamp: number };
+}
+export interface RulebookView {
+  unlocked: boolean;
+  cipherUnlocked: boolean;
+  rulesUnlocked: boolean;
+  cipher: { title: string; solution: string; symbols: string[]; note: string };
+  rules: { index: number; by: string; text: string }[];
+  notes: { label: string; value: string }[];
+}
 export interface BoxView {
   compartments: { title: string; open: boolean; artifacts: { id: string; name: string; hook: string; state: string; action: 'first' | 'replay' | null }[] }[];
+  rulebook?: RulebookView;
+  rulebookOpen?: boolean;
 }
 export interface AlbumEntryView {
   id: string; slot_type: string; owned: boolean; text: string | null; url: string | null; isPhoto: boolean;
   variants: number; selected: number;
 }
+export interface PlacedStickerView {
+  id: string; kind: string; x: number; y: number; rotate: number;
+}
+export interface AlbumStyle {
+  paperColor: string;
+  paperPattern: string;
+  coverTheme: string;
+  washiStyle: string;
+}
 export interface AlbumView {
   progress: string;
+  pagesRestored: number;
   coverUrl: string | null;
   pages: { page_id: string; title: string; state: string; entries: AlbumEntryView[]; back: { entry_id: string; text: string } | null; flipped: boolean }[];
+  placedStickers?: Record<string, PlacedStickerView[]>;
+  albumStyle?: AlbumStyle;
+  iapPacks?: string[];
 }
 export interface PhoneView {
   app: string;
@@ -63,8 +96,8 @@ export interface UiState {
   camOptions: { modeSwitch: boolean; freeLook: boolean };
   pointerLocked: boolean;
   dialogue: { who: string; color: string; text: string } | null;
-  narrator: { text: string; channel: 'narrator' | 'world_event' } | null;
-  titleCard: { title: string; subtitle: string | null; durationMs: number } | null;
+  narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
+  titleCard: { title: string; subtitle: string | null; durationMs: number; backdrop?: string | null } | null;
   keyHint: { text: string } | null;
   choice: { who: string; prompt: string | null; options: { id: string; text: string; tone: string | null }[] } | null;
   profile: boolean;
@@ -74,25 +107,54 @@ export interface UiState {
   minigame: MinigameHost | null;
   free: { text: string } | null;
   notice: { title: string; text: string; effect: string } | null;
-  /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức). */
-  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | null;
+  /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức); 'book' = lật xem sách trên kệ. */
+  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'book' | null;
+  /** Bật chế độ Demo Tiệm Ký Ức / Hệ thống vật phẩm (chỉ bật ở bản test hoặc khi cấu hình cho phép). */
+  shopDemo: boolean;
   box: BoxView | null;
-  /** Lớp chữ khi đang nhìn vào Hộp Kỷ Vật: dòng hướng dẫn + tên món dưới con trỏ. */
-  boxView: { hint: string; hover: string | null; first: boolean } | null;
+  /** Lớp chữ khi đang nhìn vào Hộp Kỷ Vật: dòng hướng dẫn + tên món dưới con trỏ + chú thích. */
+  boxView: { hint: string; hover: string | null; hoverDesc?: string | null; hoverIcon?: string | null; first: boolean; hasRulebook?: boolean } | null;
   album: AlbumView | null;
   phone: PhoneView | null;
+  cosmetics?: CosmeticsView | null;
+  /** Số trang sách hiện tại khi mở Sổ lưu bút / sách cũ trên kệ. */
+  bookPage?: number;
+  /** Trạng thái nhân vật đang ngồi nghỉ trên giường tại phòng 2026. */
+  hubSitting?: boolean;
+  /** Trạng thái bật/tắt đèn bàn phòng 2026. */
+  lampOn?: boolean;
   /** Form phản hồi đang mở: 'demo_end' = sau màn kết bản thử; 'exit' = người chơi bấm Thoát (xong form thì rời game). */
   feedback: false | 'demo_end' | 'exit';
   canEndDay: boolean;
   inReplay: boolean;
   wipeArmed: boolean;
   placeholderBanner: boolean;
+  questCompass?: QuestCompassView | null;
+  minimap?: MinimapView | null;
+  mapOpen?: boolean;
+  shutterFlash?: boolean;
+  /** Góc khám phá: câu suy nghĩ của Player hiện bằng ô thoại nhưng KHÔNG khóa điều khiển, tự tắt sau vài giây. */
+  thought?: { who: string; color: string; text: string } | null;
+  /** Góc khám phá: thông báo góc màn hình ("Đã tìm 3/8"). */
+  discoveryToast?: string | null;
+  /** Góc khám phá: số món đã tìm / tổng (hiện trong Sổ tay J). null = Ngày này không có Góc khám phá. */
+  discovery?: { found: number; total: number } | null;
+  /** Góc khám phá: gợi ý trong Sổ tay, mỗi dòng một khu ("còn 2 món ở hành lang"). null/rỗng = không gợi ý. */
+  discoveryLeft?: string[] | null;
+  /** Bảng "Việc nhỏ trước giờ tan trường" của Trang đang chơi. null = Trang này không có bảng. */
+  checklist?: { title: string; items: { id: string; label: string; have: number; need: number; done: boolean }[]; done: number; total: number } | null;
+  /** Bảng việc nhỏ đang thu gọn (người chơi bấm tiêu đề). Chỉ trong phiên, không lưu. */
+  checklistCollapsed?: boolean;
+  /** Thông báo của bảng việc nhỏ ("Xong: …"). */
+  checklistToast?: string | null;
 }
 
 export const initialUi: UiState = {
   ready: false, consentAsk: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
-  panel: null, box: null, boxView: null, album: null, phone: null, feedback: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
+  panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
+  questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
+  thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null,
 };
 
 export interface UiActions {
@@ -113,10 +175,25 @@ export interface UiActions {
   openArtifact(id: string): void;
   /** Bấm một món trong Hộp Kỷ Vật (cận cảnh): đồ linh tinh nói một câu; kỷ vật đang sáng đưa về quá khứ. */
   boxPick(id: string): void;
+  /** Mở modal xem lại Cuốn sổ mật mã & Quy tắc Căn cứ từ Hộp Kỷ Vật / Kệ 2026. */
+  openRulebook(): void;
   albumFlip(pageId: string): void;
   albumSelect(entryId: string, index: number): void;
+  albumPlaceSticker(pageId: string, kind: string, x: number, y: number): void;
+  albumMoveSticker(pageId: string, stickerId: string, x: number, y: number): void;
+  albumRemoveSticker(pageId: string, stickerId: string): void;
+  albumSetStyle(patch: Partial<AlbumStyle>): void;
+  albumBuyIap(packId: string): void;
+  albumResetIap(): void;
+  roomSetDecor(decor: RoomDecorStyle, persist: boolean): void;
+  outfitSet(outfit: OutfitStyle, persist: boolean): void;
+  unlockCosmetic(id: string, currency: 'coin' | 'stamp', price: number): boolean;
+  /** Lật trang trước (-1) hoặc trang sau (+1) của cuốn sách / sổ lưu bút trên kệ. */
+  turnBookPage(delta: number): void;
+  topupWallet(currency: 'coin' | 'stamp', amount: number): void;
+  resetCosmeticsDemo(): void;
   phoneOpenThread(id: string | null): void;
-  phonePick(id: string): void; phoneErase(): void; phoneSend(): void;
+  phonePick(id: string): void; phoneErase(): void; phoneSend(): void; phoneSendCustom(text: string): void;
   menuRestartDay(): void; menuLeaveDay(): void; menuSafeSpot(): void; menuWipe(): void;
   /** Nút Thoát (Menu tạm dừng, cả phòng 2026, Ngày ký ức lẫn lúc đang chơi minigame): hiện Form phản hồi rồi rời game. */
   menuExit(): void;
@@ -125,12 +202,18 @@ export interface UiActions {
   feedbackSkip(): void;
   feedbackSubmitted(): void;
   toggleCameraMode(): void;
+  /** Thu gọn / mở bảng việc nhỏ. */
+  toggleChecklist(): void;
   /** Bật/tắt "Nhìn tự do" (phím L hoặc nút trong Menu). */
   toggleFreeLook(): void;
   /** Nút E ảo (cảm ứng) / bấm gợi ý: tương tác với thứ đang ở gần. */
   interact(): void;
   /** Nút tròn ảo: ý định di chuyển, null = thả tay. */
   stick(v: { forward: number; strafe: number; run: boolean } | null): void;
+  /** Bật/tắt toàn map định vị (phím M hoặc bấm minimap). */
+  toggleMap(): void;
+  /** Chụp ảnh tự sướng mọi lúc và tải về máy (phím C hoặc nút máy ảnh). */
+  takeSelfie(): void;
 }
 
 export interface UiStore {

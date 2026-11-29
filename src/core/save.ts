@@ -8,6 +8,7 @@ import type { MinigameContext, MinigameResult } from './eventBus';
 import type { ContentIndex } from '../content/indexContent';
 import type { FlagValue, Gender, Tone } from '../content/types';
 import { DEFAULT_CAMERA_MODE, type CameraModeId } from '../config/camera';
+import type { HairStyle } from '../actors/character/presets';
 
 export const SAVE_VERSION = 3;
 export const SAVE_KEY = 'htx.save';
@@ -30,14 +31,23 @@ export interface RelationshipState {
 }
 /** Lượt chơi lại một Ngày: trạng thái quest và flag riêng, không ghi đè câu chuyện của lần đầu. */
 export interface ReplayState { memory_day_id: string; quests: Record<string, QuestRecord>; flags: Record<string, FlagValue> }
-/** Tin trong điện thoại lưu bằng ID (bước + lựa chọn, hoặc PDE) — không lưu chữ. */
-export type PhoneMessage = { kind: 'sent'; step_id: string; option_id: string } | { kind: 'pde'; pde_id: string };
+/** Tin trong điện thoại lưu bằng ID (bước + lựa chọn, hoặc PDE), kèm chữ tự gõ cục bộ nếu có. */
+export type PhoneMessage = { kind: 'sent'; step_id: string; option_id: string; custom_text?: string } | { kind: 'pde'; pde_id: string };
 
 export interface MinigameStats {
   wins: number; losses: number; draws: number; last_played: string | null;
 }
 interface StoryResult { result: MinigameResult; stars: number | null }
 type DuelResult = 'win' | 'lose' | 'draw';
+
+export interface RulebookRecord {
+  cipher_symbol?: string;
+  nickname?: string;
+  base_name?: string;
+  base_symbol?: string;
+  custom_rule?: string;
+  promise?: string;
+}
 
 export interface SaveState {
   v: typeof SAVE_VERSION;
@@ -57,6 +67,31 @@ export interface SaveState {
   flags: Record<string, FlagValue>;
   artifacts: Record<string, ArtifactState>;
   album: Record<string, AlbumRecord>;
+  /** Sticker người chơi tự kéo thả trang trí lên từng trang Album (lưu cục bộ theo page_id). */
+  album_stickers?: Record<string, { id: string; kind: string; x: number; y: number; rotate: number }[]>;
+  /** Tùy chỉnh giao diện sổ Album (màu giấy, kiểu giấy, bìa sổ, băng dính). */
+  album_style?: { paperColor: string; paperPattern: string; coverTheme: string; washiStyle: string };
+  /** Các gói vật phẩm IAP đã mở khóa. */
+  album_iap_packs?: string[];
+  /** Tùy chỉnh trang trí Phòng 2026 (tường, rèm, thảm, vật trang trí 3D). */
+  room_decor?: {
+    wallColor: string; floorColor: string; curtainColor: string; rugColors: [string, string, string]; bedColor: string;
+    accentFairyLights: boolean; accentDeskPlant: boolean; accentRocket: boolean; accentCatPlush: boolean;
+  };
+  /** Trang phục & phụ kiện hiện tại của nhân vật người chơi. */
+  player_outfit?: {
+    topKind: 'uniform' | 'hoodie' | 'cardigan' | 'denim' | 'sport';
+    shirtColor: string; trousersColor: string; shoeColor: string;
+    hairColor: string | null;
+    hairStyle?: HairStyle | null;
+    skinColor?: string | null;
+    accessory: 'none' | 'glasses' | 'headphones' | 'cap' | 'ribbon_bow';
+    scarfOverride?: boolean;
+  };
+  /** Danh sách ID vật phẩm trang trí phòng & trang phục đã mở khóa. */
+  unlocked_cosmetics?: string[];
+  /** Ví tiền tệ (Xu Kỷ Niệm & Ngọc Thanh Xuân). */
+  wallet?: { coin: number; stamp: number };
   relationships: Record<string, RelationshipState>;
   pde_done: string[];
   phone: Record<string, PhoneMessage[]>;
@@ -65,13 +100,26 @@ export interface SaveState {
   minigames_story: Record<string, StoryResult>;
   caro: { series: { quan: number; duc: number }; story_result: { result: DuelResult; opponent: string } | null };
   sudoku: { best: Record<string, { time_s: number; stars: number }>; story_result: 'win' | 'lose' | null };
-  story: { valentine: {
-    recipient?: 'duc' | 'chau' | 'quan' | 'ha' | 'group';
-    kind?: 'thanks' | 'tease' | 'invite' | 'group_text' | 'group_drawing';
-    /** Mã câu viết sẵn, kiểu hòm thư và kết quả nhánh trong dữ liệu nội dung. */
-    groupMsg?: string; boxStyle?: string; branch_result?: string;
-  } };
+  story: {
+    valentine: {
+      recipient?: 'duc' | 'chau' | 'quan' | 'ha' | 'group';
+      kind?: 'thanks' | 'tease' | 'invite' | 'group_text' | 'group_drawing';
+      /** Mã câu viết sẵn, kiểu hòm thư và kết quả nhánh trong dữ liệu nội dung. */
+      groupMsg?: string; boxStyle?: string; branch_result?: string;
+    };
+    /** Ghi chú Cuốn sổ mật mã / Quy tắc Căn cứ (Mốc 1 → xem lại ở Phòng 2026). */
+    rulebook?: RulebookRecord;
+  };
   hub: { unlocked: boolean };
+  /**
+   * Góc khám phá sân trường: ID các món đã tìm + câu kết đã hiện chưa (src/systems/discovery.ts).
+   * Trường mới, không đổi SAVE_VERSION: bản lưu cũ thiếu thì `decodeSave` bù giá trị mặc định.
+   */
+  discovery?: { found: string[]; outro_done: boolean };
+  /**
+   * Bảng "Việc nhỏ trước giờ tan trường" theo từng Trang (src/systems/checklist.ts). Trường mới, không đổi SAVE_VERSION.
+   */
+  checklist?: Record<string, { zones: string[]; photos: number; found: number; main: boolean; all_done: boolean }>;
   /** Kiểu điều khiển camera (chỉ lưu cục bộ, không vào analytics). Bản lưu cũ có 'A'/'B' giữ nguyên lựa chọn. */
   /** free_look: tùy chọn "Nhìn tự do" (khóa con trỏ, rê touchpad để nhìn); thiếu = tắt. */
   settings: {
@@ -89,6 +137,7 @@ export function newSave(attemptId: string): SaveState {
     public_demo_done: false,
     minigames: {}, minigames_story: {}, caro: { series: { quan: 3, duc: 3 }, story_result: null },
     sudoku: { best: {}, story_result: null }, story: { valentine: {} }, hub: { unlocked: false },
+    discovery: { found: [], outro_done: false },
     settings: { camera_mode: DEFAULT_CAMERA_MODE, volume: 1, text_speed: 'normal', difficulty: 'normal',
       caro_rule: 'freestyle', sudoku_mistake_mode: 'off' },
   };

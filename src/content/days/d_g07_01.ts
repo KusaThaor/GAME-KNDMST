@@ -52,7 +52,7 @@ export const quests: Quest[] = [
         kind: 'talk',
         with: 'NPC_A',
         objective: 'Chạy vào dưới mái hiên tránh mưa cùng bạn bè',
-        title_card: { id: 'tc_p2_c1', title: 'Lớp 7. Một chiều mưa.', subtitle: 'Giờ ra chơi, mưa đổ ào xuống sân.', duration_ms: 3000 },
+        title_card: { id: 'tc_p2_c1', title: 'Lớp 7. Một chiều mưa.', subtitle: 'Giờ ra chơi, mưa đổ ào xuống sân.', duration_ms: 3000, backdrop: 'assets/backdrops/corridor_rain.jpg' },
         stage: [{ cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: 'start' }],
         lines: [
           { speaker: 'NPC_A', text: 'Vô lẹ mày! Ướt như chuột lột bây giờ!' },
@@ -125,7 +125,10 @@ export const quests: Quest[] = [
         album_entry_id: 'alb.d.g07.01.01',
         objective: 'Chụp lại năm chiếc thuyền giấy trước khi thả đua',
         prompt: 'Bấm chụp khi đủ năm chiếc trong khung',
-        first_line: { speaker: 'NPC_C', text: 'Chụp lại năm chiếc trước khi thả được hông?' },
+        intro_lines: [
+          { speaker: 'NPC_C', text: 'Chụp lại năm chiếc trước khi thả được hông?' },
+          { speaker: 'NPC_A', text: 'Có nè! Máy của mày đó, chụp lẹ đi!' },
+        ],
         stage: [
           { cue: 'prop', actor: 'player', prop: 'camera', at: 'start' },
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_peace', at: 'end' },

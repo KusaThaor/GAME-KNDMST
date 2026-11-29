@@ -13,6 +13,7 @@ import type { Avatar } from '../../actors/player/avatar';
 import { DEFAULT_RIG_ADAPTER, type CharacterRigAdapter } from '../../actors/player/rigAdapter';
 import { DEFAULT_MOVE, PlayerController, type MoveConfig, type MoveIntent } from '../../actors/player/controller';
 import { CAMERA_PRESETS, DEFAULT_CAMERA_PRESET, type CameraPreset } from '../../config/camera';
+import type { OutfitStyle } from '../../config/cosmetics';
 import { GAME_CONFIG } from '../../config/game';
 import type { ContentIndex } from '../../content/indexContent';
 import type { CameraPoint, Gender, MemoryDay, StandZone } from '../../content/types';
@@ -35,7 +36,7 @@ import { disposeScene } from '../view';
 export interface DayTarget { id: string; label: string; position: THREE.Vector3; kind: 'npc' | 'object' | 'marker'; radius: number; zone: string | null }
 /** Ý định của người chơi trong một khung hình. `null` = đang khóa (thoại, bảng, ảnh xem trước…). */
 export interface DayControl { move: MoveIntent | null; look: LookInput | null }
-export interface StandSpot { center: [number, number]; y: number; radius: number }
+export interface StandSpot { center: [number, number]; y: number; radius: number; facing?: number }
 export interface MarkerSpot { x: number; y: number; z: number; facing: number }
 export interface MoveActorOptions {
   /** Dẫn đường: tạm dừng chờ nếu người chơi tụt lại quá ngưỡng (không khóa điều khiển player, có timeout an toàn). */
@@ -59,6 +60,8 @@ export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId'> 
   fetchAsset?: (url: string) => Promise<ArrayBuffer>;
   /** Đọc flag của bản lưu cho đồ trang trí (vd. 'm1.base_decor'). Không truyền → mọi flag là undefined. */
   flag?: (name: string) => unknown;
+  /** Trang phục tùy chỉnh của người chơi. */
+  playerOutfit?: OutfitStyle;
 }
 
 export interface DayScene {
@@ -82,10 +85,15 @@ export interface DayScene {
   portalPrompt(): { id: string; label: string } | null;
   usePortal(): boolean;
   setHighlights(ids: string[]): void;
+  setPrimaryTarget(id: string | null): void;
+  mapRegions(): { zone: string; open: boolean; cx: number; cz: number; hx: number; hz: number; rot: number }[];
+  navState(): { x: number; z: number; facing: number; cameraYaw: number; locked: boolean };
+  selfieCamera(): THREE.PerspectiveCamera;
   /** Vòng đứng khi chụp ảnh, đã đổi từ ID marker ra tọa độ. */
   standSpot(zone: StandZone | null | undefined): StandSpot | null;
   setStandZone(spot: StandSpot | null): void;
   setPlayerMotion(m: Motion | null): void;
+  setPlayerFacing(facing: number): void;
   /** Máy ảnh ảo đặt sẵn (khai trong nội dung của Ngày). null = bản đồ không có marker máy ảnh đó. */
   cameraFor(point: CameraPoint): THREE.PerspectiveCamera | null;
   /** Giữ camera của người chơi ở khung của một máy ảnh đặt sẵn (khung ngắm, cutscene); null = trả lại camera bám theo. */
@@ -103,15 +111,20 @@ export interface DayScene {
   moveActor(actor: string, toMarkerId: string, pace?: 'walk' | 'run', opts?: MoveActorOptions): Promise<void>;
   /** Dịch chuyển tức thời actor tới marker, cập nhật collider & hướng mặt. */
   teleportActor(actor: string, toMarkerId: string): boolean;
-  /** Quay mặt actor về phía actor khác ('player' / 'NPC_*') hoặc marker ID. */
+  /** Quay mặt actor về phía actor khác ('player' / 'NPC_*') hoặc marker ID. Người chơi: camera đặt lại sau lưng nếu không bị khóa. */
   faceActor(actor: string, toward: string): void;
   /** Đặt motion cho actor ('idle' trả player về điều khiển tự do). */
   setActorMotion(actor: string, motion: string): void;
+  setPlayerOutfit(outfit?: OutfitStyle): void;
   /** Ẩn/hiện actor; nếu là NPC thì đồng thời vô hiệu hóa/kích hoạt lại tương tác & collider. */
   setActorVisible(actor: string, visible: boolean): void;
-  /** Trạng thái camera/điều khiển — cho công cụ test. */
-  debug(): { yaw: number; pitch: number; distance: number; cameraDistance: number; locked: boolean; preset: string; state: string; y: number; facing: number };
+  /** Đổi ánh sáng/thời tiết sang preset có sẵn (LIGHTING_PRESETS), chuyển trong `tweenSec` giây (0 = ngay). BUG-T1-B. */
+  setWeather(preset: string, tweenSec?: number): boolean;
+  /** Trạng thái camera/điều khiển — cho công cụ test. `weather` = preset ánh sáng đang dùng. */
+  debug(): { yaw: number; pitch: number; distance: number; cameraDistance: number; locked: boolean; preset: string; state: string; y: number; facing: number; weather: string };
   setActorProp(actor: string, propId: string | null): void;
+  /** Đang có actor tự đi theo cảnh dàn sẵn (`moveActor` chưa tới nơi) — Góc khám phá ẩn món khi đó. */
+  busy(): boolean;
   dispose(): void;
 }
 
@@ -218,9 +231,23 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   }
   const standRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), flat('#ffe27a', { transparent: true, opacity: 0.9 }));
   standRing.rotation.x = -Math.PI / 2; standRing.visible = false; gizmos.add(standRing);
+  const arrowShape = new THREE.Shape();
+  arrowShape.moveTo(0, 0.28);
+  arrowShape.lineTo(0.24, -0.14);
+  arrowShape.lineTo(0, -0.04);
+  arrowShape.lineTo(-0.24, -0.14);
+  arrowShape.closePath();
+  const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 0.05, bevelEnabled: false });
+  arrowGeo.rotateX(Math.PI / 2);
+  arrowGeo.translate(0, 0.025, 0);
+  const questArrow = new THREE.Mesh(arrowGeo, toon('#f2b53a', { emissive: '#9a6200' }));
+  questArrow.visible = false;
+  gizmos.add(questArrow);
+  let primaryTargetId: string | null = null;
+  const selfieCam = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 400);
 
   // ---- Player: hình (Avatar) + điều khiển + camera + theo dõi khu ----
-  const player = rigAdapter.create({ id: rigOf('player'), grade, scarf: decor.scarf, seed: 0 });
+  let player = rigAdapter.create({ id: rigOf('player'), grade, scarf: decor.scarf, seed: 0, outfit: opts.playerOutfit });
   scene.add(player.root);
   actors.set('player', player);
   const move: MoveConfig = { ...DEFAULT_MOVE, walk: GAME_CONFIG.move.walk, run: GAME_CONFIG.move.run };
@@ -237,7 +264,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const handle = (events: TravelEvent[]): void => {
     for (const e of events) {
       if (e.type === 'zone') {
-        world.setViewerZone(e.to);
+        world.setViewerZone(e.to === 'zone.thcs.corridor' ? null : e.to);
         cam.setPreset(presetOf(e.to));
         onZoneChange?.(e.to, e.from);
       } else {
@@ -474,6 +501,10 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       atmosphere.update(dt);
       followSun();
       for (const m of marks.values()) if (m.gem.visible) { m.gem.rotation.y = t * 1.6; m.gem.position.y = m.baseY + Math.sin(t * 2.4) * 0.08; }
+      const primaryTgt = primaryTargetId ? targets.find((x) => x.id === primaryTargetId) : null;
+      void primaryTgt;
+      // Tạm ẩn mũi tên 3D theo yêu cầu
+      questArrow.visible = false;
       fx.update(dt);
       for (const fn of updaters) fn(dt, t);
     },
@@ -494,12 +525,40 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       return true;
     },
     setHighlights(ids) { for (const [id, m] of marks) m.gem.visible = ids.includes(id); },
+    setPrimaryTarget(id) { primaryTargetId = id; },
+    mapRegions() {
+      return world.regions().map((r) => ({ zone: r.zone, open: world.isOpen(r.zone), cx: r.cx, cz: r.cz, hx: r.hx, hz: r.hz, rot: r.rot }));
+    },
+    navState() {
+      return { x: ctl.x, z: ctl.z, facing: ctl.facing, cameraYaw: cam.yaw, locked: cam.isLocked };
+    },
+    selfieCamera() {
+      if (cam.isLocked) return cam.camera;
+      const fx = Math.sin(ctl.facing), fz = Math.cos(ctl.facing);
+      const rx = -fz, rz = fx;
+      const hx = ctl.x, hy = ctl.y + player.height * 0.82, hz = ctl.z;
+      let cx = ctl.x + fx * 1.75 + rx * 0.28;
+      let cy = ctl.y + player.height * 0.96;
+      let cz = ctl.z + fz * 1.75 + rz * 0.28;
+      const hit = world.segmentHit([hx, hy, hz], [cx, cy, cz], 0.18);
+      if (hit !== null) {
+        const k = Math.max(0.45, hit);
+        cx = hx + (cx - hx) * k;
+        cy = hy + (cy - hy) * k;
+        cz = hz + (cz - hz) * k;
+      }
+      selfieCam.position.set(cx, cy, cz);
+      selfieCam.lookAt(ctl.x, ctl.y + player.height * 0.72, ctl.z);
+      selfieCam.updateMatrixWorld(true);
+      return selfieCam;
+    },
     standSpot(zone) { return bindStandZone(zone, world); },
     setStandZone(spot) {
       standRing.visible = !!spot;
       if (spot) { standRing.position.set(spot.center[0], spot.y + 0.035, spot.center[1]); standRing.scale.setScalar(spot.radius); }
     },
     setPlayerMotion(m) { forcedMotion = m; },
+    setPlayerFacing(facing) { ctl.facing = facing; sync(); },
     cameraFor(point) {
       const b = bindCamera(point, world);
       if (!b) return null;
@@ -594,8 +653,11 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const dx = tx - sx, dz = tz - sz;
       if (Math.hypot(dx, dz) < 1e-4) return;
       const yaw = Math.atan2(dx, dz);
-      if (actor === 'player') { ctl.facing = yaw; sync(); }
-      else av.root.rotation.y = yaw;
+      if (actor === 'player') {
+        ctl.facing = yaw; sync();
+        // BUG-T1-B: đạo diễn xoay người chơi thì đặt camera ra sau lưng (đang khóa cho cutscene/ảnh thì để nguyên)
+        if (!cam.isLocked) cam.snapBehind(ctl.facing, ctl);
+      } else av.root.rotation.y = yaw;
     },
     setActorMotion(actor, motion) {
       if (!VALID_MOTIONS.has(motion as Motion)) {
@@ -625,8 +687,23 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         syncNpcColliders();
       }
     },
-    debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing }),
+    setWeather(preset, tweenSec = 0) {
+      const ok = atmosphere.set(preset, tweenSec);
+      if (!ok) console.warn(`[dayScene] setWeather: không có preset "${preset}"`);
+      return ok;
+    },
+    debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing, weather: atmosphere.preset }),
     setActorProp(actor, propId) { actors.get(actor)?.setProp?.(propId); },
+    busy: () => activeMoves.size > 0,
+    setPlayerOutfit(outfit) {
+      const wasVisible = player.root.visible;
+      scene.remove(player.root);
+      player = rigAdapter.create({ id: rigOf('player'), grade, scarf: decor.scarf, seed: 0, outfit });
+      player.root.visible = wasVisible;
+      scene.add(player.root);
+      actors.set('player', player);
+      sync();
+    },
     dispose() {
       disposed = true;
       for (const m of [...activeMoves.values()]) { activeMoves.delete(m.actor); m.resolve(); }

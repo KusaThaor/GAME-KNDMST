@@ -1,5 +1,38 @@
 # DEV_SESSION_HANDOFF
 
+## Tổng rà soát + giữ chân người chơi — 29/11/2026 (ĐỌC TRƯỚC)
+- **Chủ dự án chốt 29/11:** hạn xong bản chơi thử **05/12** (thay 04/12); tên chính thức "Vùng Ký Ức" ở mọi chỗ người chơi thấy + `package.json` name `vung-ky-uc`; ưu tiên tối đa thời gian chơi trong kỳ đo; sửa ám vàng.
+- **Nhánh:** `task/VKU-audit-0512` (xây trên `task/kham-pha-san-truong` → `feat/sprint-0412` @ `cb7bd7f`). Đã push. **Chưa gộp** vào `feat/sprint-0412`/`dev`; chưa đụng `main`.
+- **Đã làm:** (1) ánh sáng mới hết ám vàng — `src/config/look.ts`, `src/render/grade.ts`, `LIGHTING_PRESETS`; (2) đổi tên + test chặn vỡ font/BOM (`tests/unit/encoding.test.ts`), bỏ BOM ở `mg_trang24.test.ts`; (3) bảng "Trước giờ tan trường" (`src/config/checklist.ts`, event `checklist_item_done`); (4) phím C phát `free_photo_taken` + khung Polaroid; (5) Sổ tay gợi ý số món Góc khám phá còn lại theo khu; (6) R-D6 (thoại trước khi chụp Trang 2 Cảnh 4) và UX-1 (nhắc không ghi thông tin cá nhân); (7) **BUG-UI-1**: lời dẫn giữa màn hình che Menu → không bấm được Thoát/Form phản hồi ở phòng 2026 — đã sửa.
+- **Đã test thật:** `tsc` ✓ · `npm test` 666 đạt / 2 bỏ qua · `validate:world` 0 lỗi · build production ✓ · e2e: xem `docs/handoff/AUDIT_VKU_2026-11-29.md` mục 7 · ảnh so sánh ánh sáng chụp tự động (`scripts/light-shots.mjs`).
+- **Chưa test:** FPS laptop thật (shader chỉnh màu chạy mỗi điểm ảnh — nhẹ nhưng chưa đo) · touchpad/điện thoại thật · Firestore thật với `checklist_item_done` · chơi tay trọn Mốc 1 sau thay đổi.
+- **Production đang TẮT** Góc khám phá và bảng việc nhỏ (chữ PROPOSED). Bật = `DISCOVERY_CONFIG.enabled.production` + `CHECKLIST_CONFIG.enabled.production` khi chủ dự án duyệt chữ.
+- **E2E:** 46 đạt / 5 đỏ / 1 bỏ qua; cả 5 ca đỏ cũng đỏ trên bản gốc `a249a03` (do thay đổi phòng 2026 ngày 28/11). Sau BUG-UI-1 còn 4 ca → thẻ BUG-E2E-HUB (prompt ở báo cáo mục 7).
+- **Lỗi thấy chưa sửa:** camera lùi xa sát cây phượng lọt vào tán lá (BUG-CAM-1).
+- **Việc tiếp:** chủ dự án xem ảnh + duyệt chữ → gộp vào `feat/sprint-0412` → `dev` (Preview) → QA-1 chơi tay + FPS → DEP-2. Đề xuất giữ chân còn lại (thêm món khám phá, tương tác môi trường): báo cáo mục 6.
+
+
+## Phiên bổ sung Tiệm Ký Ức (Demo) — 28/11/2026, rạng sáng (ĐỌC TRƯỚC)
+- **Đã làm:** thêm giao diện **Tiệm Ký Ức** (chế độ trưng bày mô hình tiền tệ kép & vật phẩm, bấm vào trả thông báo *"Tính năng đang cập nhật"* hoặc chuyển sang màn **Nạp Tem** khi thiếu Xu/Tem, tham khảo mô hình kim cương hồng/tím NSTT):
+  - `src/config/shopDemo.ts`: cờ `SHOP_DEMO_CONFIG` (**BẬT** ở `test`, **TẮT** ở `production`, hỗ trợ `?shopdemo=1`/`?shopdemo=0`), ví minh họa (`450 Xu Kỷ Niệm`, `50 Tem Thanh Xuân`), danh mục 5 nhóm (Trang trí không gian, Trang phục & Album, Tiện ích, Túi Mù Gacha, Ngoại truyện, Hoạt động sắp tới) và gói Nạp Tem / Đổi Xu / Quảng cáo.
+  - `src/ui/game/panels/shopIcons.tsx`, `src/ui/game/panels/ShopDemoPanel.tsx`, `src/styles.css`: bộ icon SVG nội tuyến (Xu, Tem, túi cửa hàng, vật phẩm), chia rõ từng phân khu, thẻ căn đều, không ghi VNĐ trực tiếp trên thẻ đồ (chỉ hiện giá VNĐ trong tab **Nạp Tem** khi thiếu tiền hoặc bấm `+` trên ví).
+  - Nối vào `src/ui/game/store.ts`, `src/game/game.ts`, `src/ui/game/GameUi.tsx`, `src/ui/game/overlays/HudBar.tsx`, `src/ui/game/panels/MenuModal.tsx`.
+  - `tests/unit/shopDemo.test.ts`: 3 unit test kiểm tra cờ `production`/`test` và dữ liệu danh mục.
+- **Đã kiểm thật (trên cây mã hiện tại, gồm cả các sửa đổi đang mở ở `src/` như minimap, selfie, album IAP):** `npx tsc --noEmit` ✓ · `npx vitest run --pool=vmThreads` **45/46 file đạt (634 đạt / 2 bỏ qua)** · `npm run validate:world` **0 lỗi** · `VERCEL_ENV=production npm run build` ✓.
+- **Chưa kiểm:** Playwright E2E (`npx playwright test --workers=1`) và chơi tay kiểm tra giao diện trực tiếp trên trình duyệt sau lần sửa mới nhất.
+- **Lưu ý:** Không đụng `main`. Bản `production` tự động tắt Tiệm Ký Ức (`enabled_in_production = false`).
+
+## Chốt phiên — 27/11/2026, trưa (ĐỌC TRƯỚC)
+- **Chủ dự án chốt 27/11:** ưu tiên **Mốc 1** cho bản đo 05–15/12 (Mốc 2 = Giai đoạn 3) → đã sửa `CLAUDE.md` §3.1 và §6. `FIREBASE_SERVICE_ACCOUNT` đã bật trên Vercel. R-D6 đưa vào sprint.
+- **Đã làm:** viết lại `docs/handoff/SPRINT_TASKS_2026-11-26.md`: mỗi task có cột **Agent** (Claude Code Sonnet/Opus, Project thiết kế, Chủ dự án, Cả nhóm), prompt dán được, tiêu chí xong; thẻ chi tiết GIT-1, DEP-1b, R-D6, UX-1, INT-1 (Integrator), QA-1 (mẫu biên bản), BUG-xx, DEP-2; Giai đoạn 2–3 có prompt rút gọn.
+- **DEP-1 — đã kiểm thật trên Preview** (`https://kndmst-git-dev-game-kndmst.vercel.app`, `dev` @ `14fa8b6`):
+  - `/api/health`: `ok`, `environment: test`, `server_build: 14fa8b6`, `firebase: configured`.
+  - `/api/collect`: lô `pipeline_test` ghi Firestore thật (`accepted:1`); gửi lại → `duplicate:true`; khóa `player_name` bị bỏ; Origin lạ → 403. Lô kiểm có `build_version = 20261127-dep1smoke`.
+  - Chrome headless: trang chủ + `?play=1` 0 lỗi console, 0 tài nguyên 4xx/5xx, 6 GLB 200; bấm "Đồng ý" → vào Phòng 2026, game tự gửi `/api/collect` 2 lần (200). Bundle có đủ 3 bản sửa (Trang 1, Trang 2 R-D5, Trang 4).
+- **Chưa test:** chơi tay trọn Mốc 1 bằng người · FPS laptop thật · `/api/feedback` thật · xem dữ liệu trong Firestore console (phiên không mở được console).
+- **Còn dở:** GIT-1 — xóa 15 nhánh cũ (proxy phiên chặn; chủ dự án chạy lệnh ở thẻ #1). `main` chưa đụng.
+- **Việc tiếp (theo thứ tự):** #1 GIT-1 → #2 DEP-1b chơi tay Preview → #3 R-D6 + #4 UX-1 (Claude Code · Sonnet) → #5 INT-1 gộp → #6 QA-1 → #7 BUG-xx → #8 DEP-2 khi chủ dự án nói "lên main".
+
 ## Audit Đợt 1–3 + R-D5 — 26/11/2026, tối (ĐỌC TRƯỚC)
 - **Chủ dự án duyệt 26/11:** (1) gộp bản vá audit · (2) Trang 2 chỉ chọn điều ước một lần · (3) dọn 15 nhánh cũ · (4) đưa lên `dev` (Preview). **Chưa** duyệt `main`.
 - **Đã làm & gộp vào `feat/sprint-0412`:**

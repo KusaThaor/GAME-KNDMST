@@ -1,6 +1,9 @@
 import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
+import '@fontsource/patrick-hand/400.css';
+import '@fontsource/caveat/600.css';
+import '@fontsource/caveat/700.css';
 import './styles.css';
 import { Tracker } from './analytics/tracker';
 import { RELEASES } from './content/release';
@@ -51,7 +54,7 @@ function renderHome() {
   app.innerHTML = `
     <main class="home">
       <h1>Vùng Ký Ức</h1>
-      <p class="sub">Những ngày mình còn nhỏ — game 3D trên trình duyệt. Bản đang xây dựng.</p>
+      <p class="sub">Vùng Ký Ức — game 3D trên trình duyệt. Bản đang xây dựng.</p>
       <p class="build">build ${__BUILD_VERSION__} · môi trường ${__APP_ENV__}</p>
       ${HAS_GAME ? `<p><a class="play" href="?play=1">▶ Chơi bản khung</a></p>` : ''}
       ${__DEV_TOOLS__ ? `

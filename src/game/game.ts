@@ -3,14 +3,16 @@
  * Luồng: Boot → Hub(intro|idle) → chuyển cảnh → Ngày ký ức → kết Ngày → chuyển cảnh → Hub.
  */
 import { CAMERA_OPTIONS, DEFAULT_CAMERA_MODE, isCameraMode, isControl } from '../config/camera';
-import { GAME_CONFIG } from '../config/game';
+import { DRAFT_QUESTS, GAME_CONFIG } from '../config/game';
 import { ALBUM_CONFIG } from '../config/album';
 import { HUB_CONFIG } from '../config/hub';
+import { PHOTO_CONFIG, SELFIE_FRAME } from '../config/photo';
+import { isShopDemoEnabled } from '../config/shopDemo';
 import { attachAnalytics } from '../analytics/bridge';
 import { ActivePlaytime } from '../analytics/heartbeat';
 import { Tracker } from '../analytics/tracker';
 import { indexContent, type ContentIndex } from '../content/indexContent';
-import { CONTENT, contentConfig } from '../content/pack';
+import { CONTENT, contentConfig, packForSession } from '../content/pack';
 import type { Gender, MemoryDay } from '../content/types';
 import { formatReport, validateContent } from '../content/validate';
 import { EventBus } from '../core/eventBus';
@@ -37,8 +39,9 @@ import { createStepReactions } from './runtime/stepReactions';
 import { formatGameText } from './runtime/uiAdapters';
 import type { DayScene } from './scenes/dayScene';
 import type { BoxItemView, HubPlayer } from './scenes/hubScene';
-import { playTransitionSound } from './sfx';
+import { playSfx, playTransitionSound } from './sfx';
 import { createGameView, type GameView } from './view';
+import { framePolaroid, polaroidCaption } from '../render/polaroid';
 
 export type TransitionHook = (kind: 'to_day' | 'to_hub', info: { day?: MemoryDay }) => void | Promise<void>;
 const transitionHooks: TransitionHook[] = [];
@@ -52,6 +55,8 @@ export interface GameHandle {
   hubView(): { player: HubPlayer; nearest: string | null; boxOpen: boolean; boxBlend: number; items: (BoxItemView & { clickable: boolean })[] } | null;
   hubTeleport(x: number, z: number, yaw?: number): boolean;
   hubPick(px: number, py: number): string | null;
+  /** Góc khám phá: trạng thái từng món trong Ngày đang chơi (công cụ test). */
+  discovery(): ReturnType<ReturnType<typeof createDayController>['discovery']['debug']>;
 }
 
 export interface RunOptions { prepareSave?: (save: SaveState, idx: ContentIndex) => void; castName?: string; artStyle?: string }
@@ -59,8 +64,11 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function runGame(container: HTMLElement, opts: RunOptions = {}): Promise<GameHandle> {
   const t0 = performance.now();
-  const idx = indexContent(CONTENT, contentConfig(__APP_ENV__, opts.castName));
-  const report = validateContent(CONTENT, idx.config);
+  // BUG-T1-A: bản test mặc định ẩn Side/Daily nháp; ?drafts=1 (hoặc DRAFT_QUESTS.show_in_test) bật lại.
+  const showDrafts = __DEV_TOOLS__ && (DRAFT_QUESTS.show_in_test || new URLSearchParams(location.search).get(DRAFT_QUESTS.url_param) === '1');
+  const pack = packForSession(CONTENT, __APP_ENV__, showDrafts);
+  const idx = indexContent(pack, contentConfig(__APP_ENV__, opts.castName));
+  const report = validateContent(pack, idx.config);
   if (report.errors.length) console.error(`[content] gói nội dung có lỗi:\n${formatReport(report)}`);
 
   const store = new SaveStore(window.localStorage);
@@ -110,15 +118,16 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const stepHooks = createStepHooks();
   stepHooks.register(createStepReactions({ idx, bus, engine, ui, getQueue: () => queue, getDayScene: dayCtrl.scene }));
   stepHooks.register(createPropHook(dayCtrl.scene));
-  stepHooks.register(createStageRunner({ getDayScene: dayCtrl.scene }));
+  stepHooks.register(createStageRunner({ getDayScene: dayCtrl.scene, setFade: (on) => ui.set({ fade: { on, label: '' } }) }));
   stepHooks.register(createNarrativeRunner({ ui, fmt, conditions: engine.conditions, getQueue: () => queue, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay }));
   queue = createPresentationQueue({
     idx, save, engine, ui, introId, profile, fmt, getDayScene: dayCtrl.scene, refreshHud: dayCtrl.refreshHud,
     runPhoto: (s, alive) => photo.runPhoto(s, alive), runMinigame, hooks: stepHooks,
   });
   photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay });
+  const setCursor = (cursor: string) => { view.stage.renderer.domElement.style.cursor = cursor; };
   const hubCtrl = createHubController({
-    idx, save, bus, engine, album, hub, flow, ui, input, view, queue, photo, introId, introDone, profile, fmt, setPrompt, refreshHud: dayCtrl.refreshHud, goDay,
+    idx, save, bus, engine, album, hub, flow, ui, input, view, queue, photo, introId, introDone, profile, fmt, setPrompt, setCursor, refreshHud: dayCtrl.refreshHud, goDay,
   });
 
   async function fadeTo(label: string, kind: 'to_day' | 'to_hub', day?: MemoryDay) {
@@ -126,7 +135,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     playTransitionSound(kind);
     await Promise.all([sleep(480), ...transitionHooks.map((h) => h(kind, { day }))]);
   }
-  const teardown = () => { view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
+  const teardown = () => { setCursor(''); view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
   async function goHub() { queue.cancelAll(); await fadeTo('Năm 2026', 'to_hub'); teardown(); hubCtrl.mount(); }
   async function goDay(dayId: string, replay: boolean, resume: boolean) {
     const day = idx.days.get(dayId);
@@ -137,6 +146,19 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   /** Rời game = về trang chủ (bỏ `?play=1`). Tiến trình đã lưu ở `save_requested`; analytics tự gửi nốt khi `pagehide`. */
   const leaveGame = () => { location.href = location.pathname; };
+
+  let capturingSelfie = false;
+  function downloadBlob(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   const actions: GameHandle['actions'] = {
     consent: (granted) => { tracker.setConsent(granted ? 'granted' : 'denied'); ui.set({ consentAsk: false }); queue.signal('consent'); },
@@ -158,14 +180,30 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     hubClick: (id) => hubCtrl.hubClick(id, actions.openPanel),
     openPanel(p) {
       const s = ui.get();
+      if (p === 'shop' && !s.shopDemo) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
-      if ((s.mode === 'day' && p !== 'menu' && p !== 'journal') || (s.mode === 'hub' && p === 'journal')) return;
-      ui.set({ panel: p, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
+      if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && p === 'room_decor'))) return;
+      ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
     },
     closePanel: () => { ui.set({ panel: null, wipeArmed: false, boxView: null }); hubCtrl.onClosePanel(); },
-    openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, albumFlip: hubCtrl.albumFlip, albumSelect: hubCtrl.albumSelect,
-    phoneOpenThread: hubCtrl.phoneOpenThread, phonePick: hubCtrl.phonePick, phoneErase: hubCtrl.phoneErase, phoneSend: hubCtrl.phoneSend,
+    openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, openRulebook: () => hubCtrl.openRulebook(actions.openPanel), albumFlip: hubCtrl.albumFlip, albumSelect: hubCtrl.albumSelect,
+    albumPlaceSticker: hubCtrl.albumPlaceSticker, albumMoveSticker: hubCtrl.albumMoveSticker, albumRemoveSticker: hubCtrl.albumRemoveSticker,
+    albumSetStyle: hubCtrl.albumSetStyle, albumBuyIap: hubCtrl.albumBuyIap, albumResetIap: hubCtrl.albumResetIap,
+    roomSetDecor: hubCtrl.roomSetDecor,
+    outfitSet: (outfit, persist) => {
+      hubCtrl.outfitSet(outfit, persist);
+      if (persist) dayCtrl.refreshPlayerOutfit();
+    },
+    unlockCosmetic: hubCtrl.unlockCosmetic,
+    topupWallet: hubCtrl.topupWallet,
+    resetCosmeticsDemo: hubCtrl.resetCosmeticsDemo,
+    turnBookPage: (delta) => {
+      const cur = ui.get().bookPage ?? 0;
+      const next = Math.max(0, Math.min(2, cur + delta));
+      ui.set({ bookPage: next });
+    },
+    phoneOpenThread: hubCtrl.phoneOpenThread, phonePick: hubCtrl.phonePick, phoneErase: hubCtrl.phoneErase, phoneSend: hubCtrl.phoneSend, phoneSendCustom: hubCtrl.phoneSendCustom,
     menuRestartDay: dayCtrl.menuRestartDay, menuLeaveDay: dayCtrl.menuLeaveDay, menuSafeSpot: dayCtrl.menuSafeSpot,
     menuWipe: () => { if (!ui.get().wipeArmed) ui.set({ wipeArmed: true }); else void store.wipe(photos).then(() => { location.href = `${location.pathname}?play=1`; }); },
     menuExit: () => {
@@ -194,7 +232,45 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (placement === 'exit') leaveGame();
     },
     feedbackCancel: () => { if (ui.get().feedback === 'exit') ui.set({ feedback: false }); },
+    toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),
     toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => input.setStick(v),
+    toggleMap: () => {
+      const s = ui.get();
+      if (s.mode !== 'day' || s.fade.on || s.profile || s.consentAsk || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
+      ui.set({ mapOpen: !s.mapOpen });
+    },
+    takeSelfie: async () => {
+      const s = ui.get();
+      if (capturingSelfie || !s.mode || s.fade.on || s.consentAsk || s.profile || s.minigame) return;
+      const day = dayCtrl.scene();
+      const hubSc = hubCtrl.scene();
+      const target = s.mode === 'day' ? day : hubSc;
+      if (!target) return;
+      capturingSelfie = true;
+      try {
+        if (s.mode === 'day' && day) day.setGizmosVisible(false);
+        const cam = s.mode === 'day' && day ? day.selfieCamera() : hubSc!.camera;
+        const shot = view.capture(target.scene, cam, PHOTO_CONFIG.jpeg);
+        if (s.mode === 'day' && day) day.setGizmosVisible(true);
+        playSfx('sfx_camera_shutter');
+        ui.set({ shutterFlash: true });
+        window.setTimeout(() => ui.set({ shutterFlash: false }), 180);
+        const year = s.mode === 'day' ? idx.pack.school_years.find((y) => y.id === idx.days.get(save.current.memory_day_id ?? '')?.school_year_id) : null;
+        const blob = await framePolaroid(await shot, polaroidCaption(SELFIE_FRAME.caption, year ? `${year.start_year}–${year.end_year}` : '2026'), PHOTO_CONFIG.jpeg.quality);
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        downloadBlob(blob, `vung-ky-uc-${stamp}.jpg`);
+        dayCtrl.toast('Đã chụp & lưu ảnh tự sướng về máy!', 2200);
+        // Ảnh tự chụp trong Trang: đo (free_photo_taken đã có trong danh sách event) + bảng việc nhỏ.
+        if (s.mode === 'day' && save.current.memory_day_id) {
+          bus.emit('free_photo_taken', { memory_day_id: save.current.memory_day_id, zone_id: save.current.zone_id ?? null });
+        }
+      } catch {
+        if (s.mode === 'day' && day) day.setGizmosVisible(true);
+        dayCtrl.toast('Không chụp được ảnh lúc này', 2200);
+      } finally {
+        capturingSelfie = false;
+      }
+    },
   };
 
   bus.on('day_end_prompt', (e) => ui.set({ endPrompt: { open: e.open_side_quests.length } }));
@@ -205,7 +281,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   function continueKey(): boolean {
     const s = ui.get();
-    if ((s.panel && s.panel !== 'box3d') || s.fade.on) return false;
+    if ((s.panel && s.panel !== 'box3d') || s.mapOpen || s.fade.on) return false;
     if (s.dialogue || s.narrator || s.notice) { actions.next(); return true; }
     if (s.dayEnd) { actions.continueDayEnd(); return true; }
     if (s.minigame) return false;
@@ -216,22 +292,23 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   input.onKey((code) => {
     const s = ui.get();
     if (code === 'Space' || code === 'Enter') return continueKey();
+    if (isControl('film_camera', code)) { void actions.takeSelfie(); return true; }
+    if (isControl('map', code) && s.mode === 'day') { actions.toggleMap(); return true; }
     if (isControl('interact', code)) interact();
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && s.choice && !s.panel) { const o = s.choice.options[Number(code.slice(-1)) - 1]; if (o) actions.choose(o.id); }
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && s.photo?.phase === 'pick' && !s.panel) actions.photoPick(Number(code.slice(-1)) - 1);
-    else if (isControl('menu', code)) { if (s.panel) actions.closePanel(); else actions.openPanel('menu'); }
+    else if (isControl('menu', code)) { if (s.mapOpen) ui.set({ mapOpen: false }); else if (s.panel) actions.closePanel(); else actions.openPanel('menu'); }
     else if (isControl('journal', code) && s.mode === 'day') { if (s.panel === 'journal') actions.closePanel(); else actions.openPanel('journal'); }
     else if (isControl('camera_mode', code) && !queue.locked()) dayCtrl.toggleCameraMode();
     else if (isControl('free_look', code) && s.mode === 'day' && !queue.locked()) dayCtrl.toggleFreeLook();
-    // Phím C (film_camera) để dành cho máy ảnh cầm tay/cuộn phim — chưa làm, không gán việc khác.
   });
-  input.setLockGuard(() => ui.get().mode === 'day' && !queue.locked());
+  input.setLockGuard(() => ui.get().mode === 'day' && !queue.locked() && !ui.get().mapOpen);
   input.onLockChange((isLocked, byUser) => { ui.set({ pointerLocked: isLocked }); if (!isLocked && byUser && ui.get().mode === 'day' && !ui.get().panel) actions.openPanel('menu'); });
   input.onLockError(() => { if (ui.get().mode === 'day') dayCtrl.toast('Trình duyệt không cho khóa chuột — vẫn xoay được bằng cách bấm giữ rồi kéo', 5000); });
   input.setFreeLook(!!save.settings.free_look);
   input.onPointer((kind, x, y) => { if (!hubCtrl.handlePointer(kind, x, y, interact) && kind === 'click') interact(); });
   input.onDeviceChange((d) => ui.set({ device: d }));
-  ui.set({ freeLook: !!save.settings.free_look, camOptions: camOpts, device: input.device });
+  ui.set({ freeLook: !!save.settings.free_look, camOptions: camOpts, device: input.device, cosmetics: hubCtrl.currentCosmeticsView() });
 
   const heartbeat = new ActivePlaytime({ now: () => performance.now(), onBeat: (ms) => tracker.track('active_heartbeat', { active_delta_ms: ms, memory_day_id: engine.dayId, step_id: engine.mainStep()?.step.id ?? null }) });
   input.onActivity(() => heartbeat.markInput());
@@ -243,9 +320,20 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     return f || s || !input.stick ? { forward: f, strafe: s, run: input.held('run') } : { forward: input.stick.forward, strafe: input.stick.strafe, run: input.stick.run || input.held('run') };
   };
 
+  ui.subscribe((s) => view.setRenderPaused(!!s.minigame));
   mountGameUi(uiEl, ui, actions);
-  view.start((dt, t) => { queue.runTickers(dt); dayCtrl.tick(dt, t, moveIntent); hubCtrl.tick(dt, t, moveIntent); });
-  ui.set({ ready: true, placeholderBanner: idx.releaseDays.some((d) => d.main_chain.some((q) => idx.quests.get(q)?.ownership_label === 'AI_PROPOSED')) });
+  view.start((dt, t) => {
+    queue.runTickers(dt);
+    if (ui.get().minigame) return;
+    dayCtrl.tick(dt, t, moveIntent);
+    hubCtrl.tick(dt, t, moveIntent);
+  });
+  const shopDemo = isShopDemoEnabled(__APP_ENV__, location.search);
+  ui.set({
+    ready: true,
+    shopDemo,
+    placeholderBanner: idx.releaseDays.some((d) => d.main_chain.some((q) => idx.quests.get(q)?.ownership_label === 'AI_PROPOSED')),
+  });
 
   void (async () => {
     if (tracker.consent === 'unknown') { ui.set({ consentAsk: true }); await queue.wait('consent'); }
@@ -264,6 +352,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     idx, save, bus, engine, album, hub, flow, ui, actions, view, photos, tracker, store, input,
     day: dayCtrl.dayHandle, hubPoint: (id) => hubCtrl.hubPoint(container, id), hubView: hubCtrl.hubView,
     hubTeleport: hubCtrl.hubTeleport, hubPick: (px, py) => hubCtrl.hubPick(container, px, py),
+    discovery: () => dayCtrl.discovery.debug(),
   };
 }
 

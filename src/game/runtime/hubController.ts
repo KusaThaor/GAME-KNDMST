@@ -2,8 +2,10 @@
  * Điều khiển phòng 2026 (Hub): cảnh 3D phòng trọ, Hộp Kỷ Vật, Album, Điện thoại,
  * chuỗi Present-day Event (`hubSettle`/`presentPde`) và tương tác gần/chuột ở Hub.
  */
+import { DEFAULT_OUTFIT, DEFAULT_ROOM_DECOR, type OutfitStyle, type RoomDecorStyle } from '../../config/cosmetics';
 import { HUB_CONFIG } from '../../config/hub';
-import { HUB_BOX_HINTS, HUB_BOX_LINES, HUB_DECOR } from '../../config/hubRoom';
+import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
+import { HUB_ARTIFACT_DESCRIPTIONS, HUB_ARTIFACT_LOCKED_LINES, HUB_BOX_HINTS, HUB_BOX_LINES, HUB_DECOR } from '../../config/hubRoom';
 import type { ContentIndex } from '../../content/indexContent';
 import type { AlbumEntry, DialogueLine } from '../../content/types';
 import type { EventBus } from '../../core/eventBus';
@@ -22,7 +24,7 @@ import type { PresentationQueue } from './presentationQueue';
 
 /** Cờ trong bản lưu: đã gửi Form phản hồi (ở màn kết hoặc khi bấm Thoát) → không hiện form lần nữa. */
 export const FEEDBACK_SENT_FLAG = 'hub.feedback_sent';
-import { albumView, boxView, phoneView } from './uiAdapters';
+import { albumView, boxView, phoneView, rulebookView } from './uiAdapters';
 
 export interface HubControllerDeps {
   idx: ContentIndex;
@@ -42,6 +44,7 @@ export interface HubControllerDeps {
   profile: () => PlayerProfile;
   fmt: (text: string) => string;
   setPrompt: (id: string | null, prompt: UiState['prompt']) => void;
+  setCursor: (cursor: string) => void;
   refreshHud: () => void;
   goDay: (dayId: string, replay: boolean, resume: boolean) => Promise<void>;
 }
@@ -49,7 +52,7 @@ export interface HubControllerDeps {
 export function createHubController(deps: HubControllerDeps) {
   const {
     idx, save, bus, engine, album, hub, flow, ui, input, view, queue, photo,
-    introId, introDone, profile, fmt, setPrompt, refreshHud, goDay,
+    introId, introDone, profile, fmt, setPrompt, setCursor, refreshHud, goDay,
   } = deps;
 
   let hubScene: HubScene | null = null;
@@ -62,32 +65,78 @@ export function createHubController(deps: HubControllerDeps) {
   let hubMouseHover: string | null = null;
   let boxBusy = false;
   let boxLinesSaid = false;
+  let rulebookOpenRequest = false;
 
   const firstArtifactId = () => idx.artifactOfDay(idx.releaseDays[0]?.id ?? '')?.id ?? null;
   /** Lần đầu = kỷ vật của Trang đầu tiên đang sáng (chưa chơi Trang 1): chỉ món đó bấm được. */
   const boxFirstTime = () => { const id = firstArtifactId(); return !!id && hub.canOpen(id) === 'first'; };
 
   /** Các món đang nằm trong hộp: kỷ vật chưa lên kệ (theo thứ tự Trang) + đồ linh tinh. */
-  function boxItems(): (BoxItemView & { clickable: boolean; name: string })[] {
-    const first = boxFirstTime();
+  function boxItems(): (BoxItemView & { clickable: boolean; name: string; desc: string; icon?: string })[] {
     const arts = hub.compartments().filter((c) => c.open).flatMap((c) => c.artifacts)
       .filter((x) => x.state === 'glowing' || x.state === 'dim')
-      .map(({ artifact, state }) => ({
-        id: artifact.id,
-        kind: 'artifact' as const,
-        shape: artifact.shape ?? 'box',
-        name: fmt(artifact.name),
-        state: state === 'glowing' ? 'glow' as const : 'dim' as const,
-        clickable: state === 'glowing' || !first,                       // lần đầu: món mờ không bấm được
-      }));
-    const decor = HUB_DECOR.map((d) => ({ id: d.id, kind: 'decor' as const, shape: d.shape, name: d.name, state: 'normal' as const, clickable: !first }));
+      .map(({ artifact, state }) => {
+        const meta = HUB_ARTIFACT_DESCRIPTIONS[artifact.id] ?? {
+          desc: state === 'glowing' ? 'Kỷ vật đang sáng · Bấm để quay về quá khứ' : 'Kỷ vật chưa mở · Cần nhớ lại các trang trước',
+          icon: state === 'glowing' ? '✨' : '📦',
+        };
+        return {
+          id: artifact.id,
+          kind: 'artifact' as const,
+          shape: artifact.shape ?? 'box',
+          name: fmt(artifact.name),
+          desc: meta.desc,
+          icon: meta.icon ?? (state === 'glowing' ? '✨' : '📦'),
+          state: state === 'glowing' ? 'glow' as const : 'dim' as const,
+          clickable: true, // Mọi vật trong hộp đều có thể tương tác xem chú thích và độc thoại
+        };
+      });
+    const decor = HUB_DECOR.map((d) => ({
+      id: d.id,
+      kind: 'decor' as const,
+      shape: d.shape,
+      name: d.name,
+      desc: d.desc,
+      icon: d.shape === 'pencil_case' ? '✏️' : d.shape === 'eraser' ? '🧼' : d.shape === 'ruler' ? '📐' : d.shape === 'scarf' ? '🧣' : d.shape === 'notebooks' ? '📓' : '📷',
+      state: 'normal' as const,
+      clickable: true,
+    }));
     return [...arts, ...decor];
   }
 
   function refreshBox() {
     if (ui.get().panel !== 'box3d') return;
     const first = boxFirstTime();
-    ui.set({ boxView: { hint: first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal, hover: ui.get().boxView?.hover ?? null, first } });
+    ui.set({
+      boxView: {
+        hint: first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal,
+        hover: ui.get().boxView?.hover ?? null,
+        hoverDesc: ui.get().boxView?.hoverDesc ?? null,
+        hoverIcon: ui.get().boxView?.hoverIcon ?? null,
+        first,
+        hasRulebook: rulebookView({ save, fmt }).unlocked,
+      },
+    });
+  }
+
+  function ensureWallet() {
+    return (save.wallet ??= {
+      coin: SHOP_DEMO_CONFIG.demo_wallet.coin,
+      stamp: SHOP_DEMO_CONFIG.demo_wallet.stamp,
+    });
+  }
+
+  function currentCosmeticsView() {
+    const w = ensureWallet();
+    const prog = album.progress();
+    return {
+      roomDecor: save.room_decor ?? { ...DEFAULT_ROOM_DECOR },
+      outfit: save.player_outfit ?? { ...DEFAULT_OUTFIT },
+      unlockedIds: [...(save.unlocked_cosmetics ?? [])],
+      pagesRestored: prog.pages_restored,
+      gender: save.appearance.gender,
+      wallet: { coin: w.coin, stamp: w.stamp },
+    };
   }
 
   function refreshHubScene() {
@@ -95,6 +144,8 @@ export function createHubController(deps: HubControllerDeps) {
     hubScene.setLighting(hub.lightingPreset());
     hubScene.setShelf(hub.shelf());
     hubScene.setBoxItems(boxItems());
+    hubScene.setBoxHint(!introDone() && ui.get().panel !== 'box3d');
+    hubScene.setRoomDecor(save.room_decor ?? DEFAULT_ROOM_DECOR);
   }
 
   /** Nói vài câu khi đang nhìn vào hộp (không chuyển cảnh). */
@@ -104,7 +155,16 @@ export function createHubController(deps: HubControllerDeps) {
   }
 
   function currentAlbumView() {
-    return albumView({ idx, album, photoUrls: photo.photoUrls, flipped, fmt });
+    return albumView({
+      idx,
+      album,
+      photoUrls: photo.photoUrls,
+      flipped,
+      placedStickers: save.album_stickers,
+      albumStyle: save.album_style,
+      iapPacks: save.album_iap_packs,
+      fmt,
+    });
   }
 
   function currentPhoneView() {
@@ -125,10 +185,13 @@ export function createHubController(deps: HubControllerDeps) {
 
   function refreshPanels() {
     const p = ui.get().panel;
-    if (p === 'box') ui.set({ box: boxView({ hub, fmt }) });
+    if (p === 'box') ui.set({ box: boxView({ hub, save, fmt, rulebookOpen: rulebookOpenRequest }) });
     if (p === 'box3d') { refreshBox(); hubScene?.setBoxItems(boxItems()); }
-    if (p === 'album') { ui.set({ album: currentAlbumView() }); loadAlbumPhotos(); }
+    if (p === 'album') { ui.set({ album: currentAlbumView(), cosmetics: currentCosmeticsView() }); loadAlbumPhotos(); }
     if (p === 'phone') ui.set({ phone: currentPhoneView() });
+    if (p === 'room_decor' || p === 'wardrobe' || p === 'shop') {
+      ui.set({ cosmetics: currentCosmeticsView() });
+    }
   }
 
   function presentPde(p: PdePresentation): Promise<boolean> {
@@ -178,18 +241,25 @@ export function createHubController(deps: HubControllerDeps) {
     hubScene = buildHubScene(idx.pack.hub, HUB_CONFIG);
     refreshHubScene();
     view.setScene(hubScene.scene, hubScene.camera);
-    ui.set({ mode: 'hub', inReplay: false, canEndDay: false, panel: null, dayEnd: null, fade: { on: false, label: '' } });
+    ui.set({ mode: 'hub', inReplay: false, canEndDay: false, panel: null, dayEnd: null, fade: { on: false, label: '' }, cosmetics: currentCosmeticsView() });
     bus.emit('hub_entered', { first });
     if (flow.state === 'to_hub') flow.dispatch('scene_ready');
     void queue.enqueue(hubSettle);
   }
 
   function dispose() {
+    setCursor('');
     hubScene?.dispose();
     hubScene = null;
   }
 
-  const hubLabel = (id: string | null) => (id ? idx.pack.hub.interactables.find((i) => i.id === id)?.label ?? null : null);
+  const hubLabel = (id: string | null) => {
+    if (!id) return null;
+    if (id === 'itr.hub.lamp') return hubScene?.lampOn ? 'Tắt đèn bàn' : 'Bật đèn bàn';
+    if (id === 'itr.hub.bed') return hubScene?.isSitting ? 'Đứng dậy khỏi giường' : 'Nằm / Ngồi lên giường nghỉ';
+    if (id === 'itr.hub.book') return 'Mở tập hồ sơ báo cáo tài chính (Q4/2026)';
+    return idx.pack.hub.interactables.find((i) => i.id === id)?.label ?? null;
+  };
 
   /** Mỗi khung hình: vật trong tầm với + đang nhìn về phía nó → gợi ý "E"; vật dưới con trỏ (trong tầm) được ưu tiên. */
   function hubProximity() {
@@ -204,11 +274,47 @@ export function createHubController(deps: HubControllerDeps) {
     if (queue.locked() || engine.context?.kind !== 'hub') return;
     const r = engine.trigger('interact', id);
     if (r) { hub.refresh(); void queue.enqueue(hubSettle); }
+    if (id === 'itr.hub.album') { openPanel('album'); return; }
+    if (id === 'itr.hub.phone') { openPanel('phone'); return; }
+    if (id === 'itr.hub.lamp') {
+      const on = hubScene?.toggleLamp() ?? true;
+      ui.set({ lampOn: on });
+      void queue.enqueue(async () => {
+        await queue.playLines([
+          on
+            ? { speaker: 'player', text: 'Ánh đèn bàn vàng ấm áp… Cảm giác như lúc còn thức khuya ôn bài thi ngày xưa.' }
+            : { speaker: 'player', text: 'Tắt bớt đèn cho dịu mắt một chút.' },
+        ]);
+      });
+      return;
+    }
+    if (id === 'itr.hub.bed') {
+      const sitting = hubScene?.toggleSitting() ?? false;
+      ui.set({ hubSitting: sitting });
+      if (sitting) {
+        void queue.enqueue(async () => {
+          await queue.playLines([
+            { speaker: 'narrator', text: 'Bạn ngồi tựa vào mép giường. Không gian căn phòng trọ nhỏ bỗng trở nên thật yên ả.' },
+            { speaker: 'player', text: 'Nằm nghỉ một lát… Nhớ lại hồi cấp hai, phòng ngủ ở nhà lúc nào cũng bừa bộn sách vở.' },
+          ]);
+        });
+      } else {
+        ui.set({ toast: 'Đã đứng dậy khỏi giường' });
+      }
+      return;
+    }
+    if (id === 'itr.hub.book') {
+      sayBox([
+        { speaker: 'player', text: 'Tập hồ sơ tài chính năm 2026... Số liệu, KPI, deadline ngập đầu.' },
+      ]);
+      ui.set({ bookPage: 0 });
+      openPanel('book');
+      return;
+    }
     if (!introDone()) return;
     if (id === 'itr.hub.memory_box') openPanel('box3d');
     else if (id === 'itr.hub.shelf') openPanel('box');           // kệ: danh sách kỷ vật đã xong, xem lại ký ức
-    else if (id === 'itr.hub.album') openPanel('album');
-    else if (id === 'itr.hub.phone') openPanel('phone');
+    else if (id === 'itr.hub.rulebook' && !r) { rulebookOpenRequest = true; openPanel('box'); }
   }
 
   function interact(openPanel: (p: NonNullable<UiState['panel']>) => void) {
@@ -229,9 +335,17 @@ export function createHubController(deps: HubControllerDeps) {
     const s = ui.get();
     if (s.panel !== 'box3d' || s.dialogue || s.notice || s.choice || s.fade.on || boxBusy) return;
     const item = boxItems().find((x) => x.id === id);
-    if (!item?.clickable) return;                                       // lần đầu: chỉ mẩu giấy mật lệnh bấm được
-    if (item.kind === 'decor') { const d = HUB_DECOR.find((x) => x.id === id); if (d) void queue.enqueue(async () => { await sayBox(d.lines); }); return; }
-    if (!hub.canOpen(id)) { void queue.enqueue(async () => { await sayBox(HUB_BOX_LINES.locked); }); return; }   // chưa tới lượt: chỉ nói, không chuyển cảnh
+    if (!item) return;
+    if (item.kind === 'decor') {
+      const d = HUB_DECOR.find((x) => x.id === id);
+      if (d) void queue.enqueue(async () => { await sayBox(d.lines); });
+      return;
+    }
+    if (!hub.canOpen(id)) {
+      const lockedLines = HUB_ARTIFACT_LOCKED_LINES[id] ?? HUB_BOX_LINES.locked;
+      void queue.enqueue(async () => { await sayBox(lockedLines); });
+      return;
+    }
     if (flow.state !== 'hub_idle') return;
     // Kỷ vật đang sáng: Player nói câu móc (hook_2026) rồi về quá khứ — cùng một đường với trước đây (hub.openArtifact → goDay).
     const art = idx.artifacts.get(id);
@@ -250,17 +364,30 @@ export function createHubController(deps: HubControllerDeps) {
   }
 
   function onOpenPanel(p: NonNullable<UiState['panel']>) {
+    setCursor('');
     if (p === 'box') hub.refresh();
+    else rulebookOpenRequest = false;
     if (p === 'album') album.markViewed();
     if (p === 'phone') { phoneThread = null; phoneDraft = null; }
     hubScene?.setBoxOpen(p === 'box3d');
+    hubScene?.setBoxHint(!introDone() && p !== 'box3d');
     if (p === 'box3d') {
       hubMouseHover = null;
       hubScene?.setBoxItems(boxItems());
-      ui.set({ boxView: { hint: '', hover: null, first: false } });
+      const first = boxFirstTime();
+      ui.set({
+        boxView: {
+          hint: first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal,
+          hover: null,
+          hoverDesc: null,
+          hoverIcon: null,
+          first,
+          hasRulebook: rulebookView({ save, fmt }).unlocked,
+        },
+      });
       if (!boxLinesSaid) {
         boxLinesSaid = true;
-        const lines = boxFirstTime() ? HUB_BOX_LINES.open_first : HUB_BOX_LINES.open_again;
+        const lines = first ? HUB_BOX_LINES.open_first : HUB_BOX_LINES.open_again;
         void queue.enqueue(async () => { if (ui.get().panel === 'box3d') await sayBox(lines); });
       }
     }
@@ -268,7 +395,11 @@ export function createHubController(deps: HubControllerDeps) {
   }
 
   function onClosePanel() {
+    setCursor('');
+    rulebookOpenRequest = false;
     hubScene?.setBoxOpen(false);
+    hubScene?.setBoxHint(!introDone());
+    hubScene?.setRoomDecor(save.room_decor ?? DEFAULT_ROOM_DECOR);
   }
 
   function albumFlip(pageId: string) {
@@ -285,6 +416,114 @@ export function createHubController(deps: HubControllerDeps) {
     if (!album.selectVariant(entryId, index)) return;
     photo.revokeUrl(entryId);
     bus.emit('save_requested', { reason: 'album_select' });
+    refreshPanels();
+  }
+
+  function albumPlaceSticker(pageId: string, kind: string, x: number, y: number) {
+    const list = (save.album_stickers ??= {})[pageId] ??= [];
+    const tilts = [-14, -7, 6, 12, -10, 8];
+    list.push({
+      id: `stk_${crypto.randomUUID().slice(0, 8)}`,
+      kind,
+      x: Math.max(4, Math.min(92, Math.round(x * 10) / 10)),
+      y: Math.max(4, Math.min(90, Math.round(y * 10) / 10)),
+      rotate: tilts[list.length % tilts.length],
+    });
+    bus.emit('save_requested', { reason: 'album_sticker' });
+    refreshPanels();
+  }
+
+  function albumMoveSticker(pageId: string, stickerId: string, x: number, y: number) {
+    const item = save.album_stickers?.[pageId]?.find((s) => s.id === stickerId);
+    if (!item) return;
+    item.x = Math.max(4, Math.min(92, Math.round(x * 10) / 10));
+    item.y = Math.max(4, Math.min(90, Math.round(y * 10) / 10));
+    bus.emit('save_requested', { reason: 'album_sticker' });
+    refreshPanels();
+  }
+
+  function albumRemoveSticker(pageId: string, stickerId: string) {
+    const list = save.album_stickers?.[pageId];
+    if (!list) return;
+    const next = list.filter((s) => s.id !== stickerId);
+    if (next.length === list.length) return;
+    save.album_stickers![pageId] = next;
+    bus.emit('save_requested', { reason: 'album_sticker' });
+    refreshPanels();
+  }
+
+  function albumSetStyle(patch: Partial<{ paperColor: string; paperPattern: string; coverTheme: string; washiStyle: string }>) {
+    save.album_style = {
+      paperColor: save.album_style?.paperColor ?? 'cream',
+      paperPattern: save.album_style?.paperPattern ?? 'dots',
+      coverTheme: save.album_style?.coverTheme ?? 'classic',
+      washiStyle: save.album_style?.washiStyle ?? 'amber',
+      ...patch,
+    };
+    bus.emit('save_requested', { reason: 'album_style' });
+    refreshPanels();
+  }
+
+  function albumBuyIap(packId: string) {
+    const list = (save.album_iap_packs ??= []);
+    if (!list.includes(packId)) list.push(packId);
+    bus.emit('save_requested', { reason: 'album_iap' });
+    refreshPanels();
+  }
+
+  function albumResetIap() {
+    save.album_iap_packs = [];
+    save.album_style = { paperColor: 'cream', paperPattern: 'dots', coverTheme: 'classic', washiStyle: 'amber' };
+    bus.emit('save_requested', { reason: 'album_iap_reset' });
+    refreshPanels();
+  }
+
+  function roomSetDecor(decor: RoomDecorStyle, persist: boolean) {
+    hubScene?.setRoomDecor(decor);
+    if (persist) {
+      save.room_decor = { ...decor, rugColors: [...decor.rugColors] as [string, string, string] };
+      bus.emit('save_requested', { reason: 'room_decor' });
+      refreshPanels();
+    }
+  }
+
+  function outfitSet(outfit: OutfitStyle, persist: boolean) {
+    if (persist) {
+      save.player_outfit = { ...outfit };
+      bus.emit('save_requested', { reason: 'player_outfit' });
+      refreshPanels();
+    }
+  }
+
+  function unlockCosmetic(id: string, currency: 'coin' | 'stamp', price: number): boolean {
+    const unlocked = (save.unlocked_cosmetics ??= []);
+    if (unlocked.includes(id)) return true;
+    const w = ensureWallet();
+    if (w[currency] < price) return false;
+    w[currency] -= price;
+    unlocked.push(id);
+    bus.emit('save_requested', { reason: 'cosmetic_unlock' });
+    ui.set({ cosmetics: currentCosmeticsView() });
+    refreshPanels();
+    return true;
+  }
+
+  function topupWallet(currency: 'coin' | 'stamp', amount: number) {
+    const w = ensureWallet();
+    w[currency] += Math.max(0, Math.round(amount));
+    bus.emit('save_requested', { reason: 'wallet_topup' });
+    ui.set({ cosmetics: currentCosmeticsView() });
+    refreshPanels();
+  }
+
+  function resetCosmeticsDemo() {
+    save.unlocked_cosmetics = [];
+    save.room_decor = { ...DEFAULT_ROOM_DECOR, rugColors: [...DEFAULT_ROOM_DECOR.rugColors] };
+    save.player_outfit = { ...DEFAULT_OUTFIT };
+    save.wallet = { coin: SHOP_DEMO_CONFIG.demo_wallet.coin, stamp: SHOP_DEMO_CONFIG.demo_wallet.stamp };
+    hubScene?.setRoomDecor(save.room_decor);
+    bus.emit('save_requested', { reason: 'cosmetics_reset' });
+    ui.set({ cosmetics: currentCosmeticsView() });
     refreshPanels();
   }
 
@@ -307,24 +546,50 @@ export function createHubController(deps: HubControllerDeps) {
     refreshPanels();
     if (ok) void queue.enqueue(hubSettle);
   }
+  function phoneSendCustom(text: string) {
+    const clean = text.trim();
+    const step = engine.activeSteps().map((r) => r.step).find((s) => s.kind === 'compose_message' && s.thread_id === phoneThread);
+    if (!step || !clean) return;
+    const ok = engine.complete(step.id, { text: clean });
+    phoneDraft = null;
+    refreshPanels();
+    if (ok) void queue.enqueue(hubSettle);
+  }
+
+  const hubActionable = (id: string | null) => {
+    if (!id) return false;
+    if (id === 'itr.hub.album' || id === 'itr.hub.phone' || id === 'itr.hub.lamp' || id === 'itr.hub.bed' || id === 'itr.hub.book') return true;
+    if (!introDone()) return id === 'itr.hub.memory_box';
+    return id === 'itr.hub.memory_box' || id === 'itr.hub.shelf' || id === 'itr.hub.rulebook' || engine.peek('interact', id);
+  };
 
   function handlePointer(kind: 'move' | 'click', x: number, y: number, onInteract: () => void): boolean {
     if (!hubScene || engine.context?.kind !== 'hub') return false;
     const s = ui.get();
     if (s.panel === 'box3d') {
-      // cận cảnh hộp: rê chuột lên món nào thì món đó sáng + hiện tên; bấm để chọn
+      // cận cảnh hộp: rê chuột lên món nào thì món đó sáng + hiện tên và chú thích; bấm để chọn
       const busy = !!(s.dialogue || s.notice || s.choice || s.fade.on) || boxBusy;
       const id = busy ? null : hubScene.pick(x, y);
-      const item = id ? boxItems().find((i) => i.id === id && i.clickable) ?? null : null;
+      const item = id ? boxItems().find((i) => i.id === id) ?? null : null;
       hubScene.setHover(item?.id ?? null);
-      if ((item?.name ?? null) !== (s.boxView?.hover ?? null) && s.boxView) ui.set({ boxView: { ...s.boxView, hover: item?.name ?? null } });
+      setCursor(item ? 'pointer' : '');
+      if (s.boxView) {
+        const hoverName = item?.name ?? null;
+        const hoverDesc = item?.desc ?? null;
+        const hoverIcon = item?.icon ?? null;
+        if (hoverName !== s.boxView.hover || hoverDesc !== s.boxView.hoverDesc) {
+          ui.set({ boxView: { ...s.boxView, hover: hoverName, hoverDesc, hoverIcon } });
+        }
+      }
       if (kind === 'click' && item) boxPick(item.id);
       return true;
     }
     if (kind === 'move' && input.device !== 'touch') hubCursor = { x, y };
     // đi lại trong phòng: vật dưới con trỏ chỉ tính khi đứng đủ gần; bấm chuột = tương tác (vật dưới con trỏ, hoặc vật gần nhất)
     const id = queue.locked() ? null : hubScene.pick(x, y);
-    hubMouseHover = id && hubScene.reachable(id) ? id : null;
+    const hoverId = id && hubScene.reachable(id) && hubActionable(id) ? id : null;
+    hubMouseHover = hoverId;
+    setCursor(hoverId ? 'pointer' : '');
     if (kind === 'click') onInteract();
     return true;
   }
@@ -333,12 +598,28 @@ export function createHubController(deps: HubControllerDeps) {
     if (!hubScene) return;
     const free = !queue.locked();
     const drag = input.takeLook();                    // luôn đọc để chuyển động lúc đang khóa không dồn lại
-    const touch = input.device === 'touch';
-    hubScene.update(dt, t, { move: free ? moveIntent() : null, cursor: free && !touch ? hubCursor : null, drag: free && touch ? drag : null });
+    // Phím mũi tên Left / Right dùng để xoay người (Arrow turn), còn WASD dùng để di chuyển
+    const turnKey = (input.down.has('ArrowLeft') ? 1 : 0) - (input.down.has('ArrowRight') ? 1 : 0);
+    const mv = moveIntent();
+    const move = free && mv ? {
+      forward: mv.forward,
+      strafe: (input.down.has('KeyD') ? 1 : 0) - (input.down.has('KeyA') ? 1 : 0) || (input.stick ? mv.strafe : 0),
+      run: mv.run,
+    } : null;
+    hubScene.update(dt, t, {
+      move,
+      cursor: free ? hubCursor : null,
+      drag: free && (drag.dx || drag.dy) ? drag : null,
+      turn: free ? turnKey : 0,
+    });
+    if (ui.get().hubSitting !== hubScene.isSitting) {
+      ui.set({ hubSitting: hubScene.isSitting });
+    }
     hubProximity();
   }
 
   return {
+    scene: () => hubScene,
     mount,
     dispose,
     hubSettle,
@@ -349,15 +630,32 @@ export function createHubController(deps: HubControllerDeps) {
     hubClick,
     interact,
     openArtifact,
+    openRulebook: (openPanel: (p: NonNullable<UiState['panel']>) => void) => {
+      rulebookOpenRequest = true;
+      openPanel('box');
+    },
     onOpenPanel,
     onClosePanel,
     refreshPanels,
     albumFlip,
     albumSelect,
+    albumPlaceSticker,
+    albumMoveSticker,
+    albumRemoveSticker,
+    albumSetStyle,
+    albumBuyIap,
+    albumResetIap,
+    roomSetDecor,
+    outfitSet,
+    unlockCosmetic,
+    topupWallet,
+    resetCosmeticsDemo,
+    currentCosmeticsView,
     phoneOpenThread,
     phonePick,
     phoneErase,
     phoneSend,
+    phoneSendCustom,
     handlePointer,
     tick,
     hubPoint: (container: HTMLElement, id: string) => {
@@ -372,7 +670,7 @@ export function createHubController(deps: HubControllerDeps) {
         nearest: hubScene.nearest(),
         boxOpen: hubScene.boxOpen,
         boxBlend: hubScene.boxBlend,
-        items: boxItems().map(({ id, kind, shape, state, clickable }) => ({ id, kind, shape, state, clickable })),
+        items: boxItems().map(({ id, kind, shape, state, clickable, name, desc }) => ({ id, kind, shape, state, clickable, name, desc })),
       }
       : null),
     hubTeleport: (x: number, z: number, yaw?: number) => {

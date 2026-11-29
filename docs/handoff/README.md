@@ -1,4 +1,4 @@
-# Bàn giao — Vùng Ký Ức (cập nhật 22/11/2026)
+# Bàn giao — Vùng Ký Ức (cập nhật 22/11/2026; hạn + báo cáo cập nhật 29/11)
 
 File này mở đầu. Đọc hết trong 2 phút rồi sang [`../NEXT_SPRINT_TASK_BOARD.md`](../NEXT_SPRINT_TASK_BOARD.md) — **bảng việc duy nhất** (đã gộp `SPRINT_TASKS.md` cũ).
 
@@ -12,7 +12,7 @@ File này mở đầu. Đọc hết trong 2 phút rồi sang [`../NEXT_SPRINT_TA
 Không gộp vào `main` khi chủ dự án chưa đồng ý. Không `push --force`.
 
 ## Mục tiêu bản đo
-Hạn dựng: **04/12/2026**. Kỳ đo: **05–15/12**.
+Hạn xong bản chơi thử: **05/12/2026** (chốt 29/11). Kỳ đo: **06–15/12** (chốt 29/11). *(Phạm vi mới nhất: CLAUDE.md §3 — Mốc 1 = Hub 2026 + Trang 1→4; dòng phạm vi bên dưới là bản 22/11 đã thay.)* Báo cáo mới nhất: [`AUDIT_VKU_2026-11-29.md`](AUDIT_VKU_2026-11-29.md).
 Phạm vi (chủ dự án chốt 22/11): **Mốc 1 đầy đủ (Trang 1→4) + Mốc 2 chỉ tuyến Main (Trang 5→9)**, kết demo sau Trang 9 (có timeskip ngắn trước đó). Side/Daily, Khu Vui Chơi, Tầng B: cắt hoặc stub, không vào production. Thiết kế đầy đủ vẫn nằm trong `docs/gdd/`.
 Asset (D3): mọi asset mới dựng bằng **Procedural Three.js**, không Blender; chỉ dùng lại GLB đã có ở `public/assets/`.
 

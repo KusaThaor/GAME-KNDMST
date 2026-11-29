@@ -19,7 +19,7 @@ function boxAt(w: number, h: number, d: number, color: string, x: number, y0: nu
   return m;
 }
 
-/** Một đoạn tường rào (thân + mũ), cùng kiểu tường trường trong GLB (wallYellow + trim). */
+/** Một đoạn tường rào (thân + mũ), cùng kiểu tường trường trong GLB (wallLime + trim). */
 function wallSegment(s: WallSeg): THREE.Mesh[] {
   const { wallH, wallT, capH, capPad } = BACKYARD;
   const alongX = Math.abs(s.x1 - s.x0) >= Math.abs(s.z1 - s.z0);
@@ -27,7 +27,7 @@ function wallSegment(s: WallSeg): THREE.Mesh[] {
   const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
   const [w, d] = alongX ? [len, wallT] : [wallT, len];
   const [cw, cd] = alongX ? [len + capPad, wallT + capPad] : [wallT + capPad, len + capPad];
-  return [boxAt(w, wallH, d, PAL.wallYellow, cx, 0, cz), boxAt(cw, capH, cd, PAL.trim, cx, wallH, cz)];
+  return [boxAt(w, wallH, d, PAL.wallLime, cx, 0, cz), boxAt(cw, capH, cd, PAL.trim, cx, wallH, cz)];
 }
 
 /** Vị trí cột: hai đầu mỗi đoạn + mỗi `pillarStep` mét (bỏ điểm trùng). */

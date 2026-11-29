@@ -9,10 +9,11 @@
  * Đèn bàn là vật tự sáng (emissive), không phải nguồn sáng — xem ghi chú ở bộ đèn bên dưới. [K2: ghép N-08 vào khung hub-2026]
  */
 import * as THREE from 'three';
+import type { RoomDecorStyle } from '../../config/cosmetics';
 import type { HubConfig } from '../../config/hub';
 import { HUB_ROOM } from '../../config/hubRoom';
 import type { Artifact, HubContent } from '../../content/types';
-import { toon } from '../../render/materials';
+import { flat, toon } from '../../render/materials';
 import { mergeStatic } from '../../render/merge';
 import { PAL, box } from '../../world/school/props';
 import { enableShadows } from '../../world/props/common/helpers';
@@ -29,8 +30,10 @@ export interface HubControl {
   move: HubMove | null;
   /** Vị trí con trỏ chuột (NDC, -1..1): nhìn về phía con trỏ. */
   cursor: { x: number; y: number } | null;
-  /** Kéo trên màn hình cảm ứng (px, cộng dồn từ khung trước). */
+  /** Kéo chuột hoặc cảm ứng (px, cộng dồn từ khung trước). */
   drag: { dx: number; dy: number } | null;
+  /** Xoay góc nhìn bằng phím mũi tên (-1 quay phải, +1 quay trái). */
+  turn?: number;
 }
 /** Một món trong Hộp Kỷ Vật. `glow` = món kế tiếp (bấm được để về quá khứ); `dim` = chưa tới lượt. */
 export interface BoxItemView { id: string; kind: 'artifact' | 'decor'; shape: string; state: 'glow' | 'normal' | 'dim' }
@@ -61,6 +64,16 @@ export interface HubScene {
   /** 0 = góc nhìn thứ nhất, 1 = camera đã lướt xong vào cận cảnh hộp. */
   readonly boxBlend: number;
   setBoxItems(items: BoxItemView[]): void;
+  /** Bật/tắt vòng sáng và mũi tên gợi ý bấm vào Hộp Kỷ Vật. */
+  setBoxHint(visible: boolean): void;
+  /** Áp dụng gói/màu trang trí phòng 2026 theo thời gian thực. */
+  setRoomDecor(decor: RoomDecorStyle): void;
+  /** Bật / tắt đèn bàn làm việc. */
+  toggleLamp(): boolean;
+  readonly lampOn: boolean;
+  /** Ngồi lên / đứng dậy khỏi giường. */
+  toggleSitting(): boolean;
+  readonly isSitting: boolean;
   dispose(): void;
 }
 
@@ -161,31 +174,132 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   const decor = new THREE.Group();
   const fix = (m: THREE.Object3D, x: number, y: number, z: number, rotY = 0, rotZ = 0) => { m.position.set(x, y, z); m.rotation.y = rotY; m.rotation.z = rotZ; decor.add(m); return enableShadows(m); };
   const C = R.colors;
+  // Vật liệu động của vỏ phòng & đồ trang trí lớn (cho phép đổi màu trực tiếp khi trang trí phòng 2026).
+  const floorMat = toon(C.floor);
+  const wallMat = toon(C.wall);
+  const wallSideMat = toon(C.wall_side);
+  const bedMat = toon(C.bed);
+  const curtainMat = toon(C.curtain);
+  const mkColoredBox = (w: number, h: number, d: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  };
   // Vỏ phòng chỉ NHẬN bóng: nếu trần/tường đổ bóng thì đèn hướng (đặt trên cao) bị trần che hết → cả phòng nằm trong bóng,
   // chỉ còn đèn bán cầu → tối và ngả màu (một nguyên nhân của ám vàng trước K2).
   const shell = (m: THREE.Mesh, x: number, y: number, z: number) => { fix(m, x, y, z); m.castShadow = false; return m; };
-  shell(box(R.size.w, 0.1, R.size.d, C.floor), 0, -0.05, 0);                        // sàn
-  shell(box(R.size.w, 0.08, R.size.d, C.ceiling), 0, H + 0.04, 0);                  // trần
-  shell(box(R.size.w, H, 0.12, C.wall), 0, H / 2, -Dz - 0.06);                     // tường có cửa sổ
-  shell(box(R.size.w, H, 0.12, C.wall), 0, H / 2, Dz + 0.06);                      // tường sau lưng
-  shell(box(0.12, H, R.size.d, C.wall_side), -W - 0.06, H / 2, 0);                 // tường trái
-  shell(box(0.12, H, R.size.d, C.wall_side), W + 0.06, H / 2, 0);                  // tường phải
+  shell(mkColoredBox(R.size.w, 0.1, R.size.d, floorMat), 0, -0.05, 0);                  // sàn
+  shell(box(R.size.w, 0.08, R.size.d, C.ceiling), 0, H + 0.04, 0);                    // trần
+  shell(mkColoredBox(R.size.w, H, 0.12, wallMat), 0, H / 2, -Dz - 0.06);              // tường có cửa sổ
+  shell(mkColoredBox(R.size.w, H, 0.12, wallMat), 0, H / 2, Dz + 0.06);               // tường sau lưng
+  shell(mkColoredBox(0.12, H, R.size.d, wallSideMat), -W - 0.06, H / 2, 0);           // tường trái
+  shell(mkColoredBox(0.12, H, R.size.d, wallSideMat), W + 0.06, H / 2, 0);            // tường phải
   // cửa sổ (N-08): khung tĩnh gộp; ô kính + trăng sao đổi theo preset
   const WX = L.window.x, WIN_Y = 1.65 - 0.08 - 1.1 / 2, WZ = -Dz + 0.05;
   const win = makeNightWindow(1.5, 1.1);
   fix(win.frame, WX, WIN_Y, WZ);
   win.pane.position.add(new THREE.Vector3(WX, WIN_Y, WZ)); room.add(win.pane);
   win.sky.position.set(WX, WIN_Y, WZ); room.add(win.sky);
-  fix(box(2.5, 0.03, 0.03, PAL.trunkDark), WX, 2.38, -Dz + 0.12);                 // thanh treo rèm
-  for (const dx of [-1.05, 1.05]) { const c = makeCurtain(0.4, 1.44, 6, C.curtain); c.position.set(WX + dx, 0.92, -Dz + 0.11); room.add(c); }
+  fix(box(2.5, 0.03, 0.03, PAL.trunkDark), WX, 2.38, -Dz + 0.12);                     // thanh treo rèm
+  for (const dx of [-1.05, 1.05]) {
+    const c = makeCurtain(0.4, 1.44, 6, C.curtain);
+    c.material = curtainMat;
+    c.position.set(WX + dx, 0.92, -Dz + 0.11);
+    room.add(c);
+  }
   // khung ảnh tường (N-08) — góc trái tường cửa sổ, trên Hộp Kỷ Vật
   fix(makeWallFrame(0.46, 0.34, '#9db7c9'), -2.65, 1.58, -Dz, 0, 0.02);
   fix(makeWallFrame(0.3, 0.4, '#e2d3bd'), -2.03, 1.83, -Dz, 0, -0.03);
   fix(makeWallFrame(0.36, 0.26, PAL.leaf2), -2.13, 1.38, -Dz, 0, 0.015);
-  fix(makeRug(1.4, 0.95, C.rug), L.rug.x, 0, L.rug.z);                               // thảm giữa phòng
+  const rug = makeRug(1.4, 0.95, C.rug);
+  const rugMats: THREE.MeshToonMaterial[] = [];
+  rug.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mat = (m.material as THREE.MeshToonMaterial).clone();
+    m.material = mat;
+    rugMats.push(mat);
+  });
+  fix(rug, L.rug.x, 0, L.rug.z);                                                      // thảm giữa phòng
   // giường sát tường phải, đầu giường phía sau lưng
-  fix(box(1.5, 0.42, 2.2, C.bed, 0.06), L.bed.x, 0.21, L.bed.z);
+  const bedBox = mkColoredBox(1.5, 0.42, 2.2, bedMat);
+  fix(bedBox, L.bed.x, 0.21, L.bed.z);
   fix(box(0.6, 0.12, 0.4, C.pillow, 0.05), L.bed.x, 0.48, L.bed.z + 0.8);
+
+  // ---- Vật trang trí 3D mở khóa thêm (đồng bộ với Trang Trí Phòng 2026) ----
+  const deskPlantGroup = new THREE.Group();
+  {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.048, 0.09, 12), toon('#c87654'));
+    pot.position.y = 0.045;
+    const leafMat = toon('#65a86b');
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), leafMat);
+      lf.scale.set(1.2, 0.55, 0.7);
+      lf.position.set(Math.cos(a) * 0.04, 0.105 + (i % 2) * 0.02, Math.sin(a) * 0.04);
+      deskPlantGroup.add(lf);
+    }
+    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), toon('#f28599'));
+    flower.position.set(0, 0.135, 0);
+    deskPlantGroup.add(pot, flower);
+    deskPlantGroup.position.set(L.desk.x - 0.7, 0.82, L.desk.z - 0.16);
+    deskPlantGroup.visible = false;
+    room.add(deskPlantGroup);
+  }
+
+  const catPlushGroup = new THREE.Group();
+  {
+    const fur = toon('#f5cfa0');
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), fur);
+    body.scale.set(1.1, 0.85, 1.3); body.position.y = 0.09;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), fur);
+    head.position.set(0, 0.17, 0.1);
+    const earMat = toon('#e89aa8');
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.05, 6), earMat);
+      ear.position.set(s * 0.048, 0.24, 0.09);
+      catPlushGroup.add(ear);
+    }
+    catPlushGroup.add(body, head);
+    catPlushGroup.position.set(L.bed.x - 0.18, 0.42, L.bed.z + 0.3);
+    catPlushGroup.rotation.y = -0.5;
+    catPlushGroup.visible = false;
+    room.add(catPlushGroup);
+  }
+
+  const rocketGroup = new THREE.Group();
+  {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.22, 12), toon('#fffdf6'));
+    body.position.y = 0.11;
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.09, 12), toon('#d8332a'));
+    nose.position.y = 0.265;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const fin = box(0.015, 0.07, 0.05, '#d8332a');
+      fin.position.set(Math.cos(a) * 0.05, 0.035, Math.sin(a) * 0.05);
+      fin.rotation.y = -a;
+      rocketGroup.add(fin);
+    }
+    rocketGroup.add(body, nose);
+    rocketGroup.position.set(L.shelf.x - 0.55, 1.45 + 0.55 + 0.025, -Dz + 0.16);
+    rocketGroup.visible = false;
+    room.add(rocketGroup);
+  }
+
+  const fairyLightsGroup = new THREE.Group();
+  {
+    const bulbMat = flat('#ffe47a');
+    for (let i = 0; i < 11; i++) {
+      const u = i / 10;
+      const x = -2.1 + u * 4.2;
+      const sag = Math.sin(u * Math.PI) * 0.16;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), bulbMat);
+      b.position.set(x, 2.34 - sag, -Dz + 0.09);
+      fairyLightsGroup.add(b);
+    }
+    fairyLightsGroup.visible = false;
+    room.add(fairyLightsGroup);
+  }
   // bàn học dưới kệ
   fix(box(1.9, 0.08, 0.8, C.desk), L.desk.x, 0.78, L.desk.z);
   for (const [dx, dz] of [[-0.85, -0.3], [0.85, -0.3], [-0.85, 0.3], [0.85, 0.3]]) fix(box(0.08, 0.76, 0.08, C.desk_leg), L.desk.x + dx, 0.38, L.desk.z + dz);
@@ -204,6 +318,14 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   lampGlow.name = 'lamp:glow'; lampGlow.rotation.x = -Math.PI / 2;
   lampGlow.position.set(L.desk.x + 0.55, 0.823, L.desk.z - 0.05); lampGlow.scale.set(1, 0.85, 1); lampGlow.renderOrder = 1;
   room.add(lampGlow);
+  let lampOn = true;
+  function setLampState(on: boolean) {
+    lampOn = on;
+    shadeMat.emissiveIntensity = on ? 1 : 0;
+    bulbMat.color.copy(on ? BULB_ON : BULB_OFF);
+    lampGlow.visible = on;
+    glowMat.opacity = on ? 0.22 : 0;
+  }
   // đồ trang trí K2 (kệ sách, tủ áo, ghế, cửa, cây, đèn trần, bảng ghim, móc balo) — gộp riêng một nhóm
   room.add(mergeStatic(buildHubDecor(R.decor)));
 
@@ -239,11 +361,37 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   const rulebook = put(makeRulebook(), L.rulebook.x, 1.45 + 0.025, -Dz + 0.18);
   rulebook.rotation.y = 0.3;
   items.set('itr.hub.rulebook', rulebook); spots.set('itr.hub.rulebook', L.rulebook);
+  // Đèn bàn có thể bật / tắt
+  items.set('itr.hub.lamp', lamp); spots.set('itr.hub.lamp', { x: L.desk.x + 0.7, z: L.desk.z - 0.2 });
+  // Giường ngủ có thể nằm / ngồi nghỉ
+  const bedHit = put(box(1.5, 0.5, 2.2, '#000000', 0), L.bed.x, 0.25, L.bed.z);
+  bedHit.visible = false;
+  items.set('itr.hub.bed', bedHit); spots.set('itr.hub.bed', { x: L.bed.x - 0.55, z: L.bed.z });
+  // Sách lưu bút trên kệ sách tường trái (decor.bookshelf x = -3.34)
+  const bookProp = makeRulebook();
+  bookProp.scale.setScalar(0.85);
+  bookProp.rotation.y = Math.PI / 2 + 0.15;
+  const bookItem = put(bookProp, -3.22, 1.05, -0.6);
+  items.set('itr.hub.book', bookItem); spots.set('itr.hub.book', { x: -2.85, z: -0.6 });
+
   for (const it of hub.interactables) if (!items.has(it.id)) {
     const p = { x: it.position?.[0] ?? 0, z: it.position?.[1] ?? 0 };
     items.set(it.id, put(box(0.3, 0.3, 0.3, '#c0b090'), p.x, 0.15, p.z)); spots.set(it.id, p);
   }
   const shelfItems = new THREE.Group(); shelfItems.position.set(L.shelf.x, 1.48, -Dz + 0.16); room.add(shelfItems);
+
+  // Vòng sáng + mũi tên nổi gợi ý bấm vào Hộp Kỷ Vật lúc mở đầu.
+  const boxHintRingMat = flat('#f2b53a', { transparent: true, opacity: 0.85 });
+  const boxHintRing = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.84, 36), boxHintRingMat);
+  boxHintRing.rotation.x = -Math.PI / 2; boxHintRing.position.y = 0.025;
+  const boxHintGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), toon('#f2b53a', { emissive: '#9a6200' }));
+  boxHintGem.position.y = 0.85;
+  const boxHintGroup = new THREE.Group();
+  boxHintGroup.name = 'hub:box-hint';
+  boxHintGroup.position.set(L.memory_box.x, 0, L.memory_box.z);
+  boxHintGroup.add(boxHintRing, boxHintGem);
+  boxHintGroup.visible = false;
+  room.add(boxHintGroup);
 
   room.add(mergeStatic(decor));
 
@@ -257,7 +405,9 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   ];
   const body = R.move.body_radius;
   const p: HubPlayer = { x: R.spawn.x, z: R.spawn.z, yaw: 0, pitch: R.look.base_pitch_deg * D2R };
+  let bodyYaw = p.yaw;
   let yawT = p.yaw, pitchT = p.pitch;
+  let pitchBase = p.pitch;
   function settle(x: number, z: number) {
     let nx = clamp(x, -W + body, W - body), nz = clamp(z, -Dz + body, Dz - body);
     for (const r of rects) {
@@ -277,12 +427,29 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   // lookAt của camera quay trục −Z về phía mục tiêu (Object3D thường quay +Z) → phải dùng một camera tạm
   const boxCamQ = (() => { const o = new THREE.PerspectiveCamera(); o.position.copy(boxCamPos); o.lookAt(L.memory_box.x, 0.12, L.memory_box.z); return o.quaternion.clone(); })();
   let boxOpen = false, blend = 0;
+  let eyeHeight: number = R.eye_height;
+  let sitting = false;
+  function setSittingState(sit: boolean) {
+    sitting = sit;
+    if (sit) {
+      settle(L.bed.x - 0.55, L.bed.z);
+      bodyYaw = -Math.PI / 2;
+      yawT = -Math.PI / 2;
+      pitchBase = -0.05;
+      pitchT = -0.05;
+      eyeHeight = 0.98;
+    } else {
+      eyeHeight = R.eye_height;
+      pitchBase = base;
+    }
+  }
+
   const lookCfg = R.look;
-  const maxYaw = lookCfg.max_yaw_deg * D2R, pUp = lookCfg.pitch_up_deg * D2R, pDown = -lookCfg.pitch_down_deg * D2R, base = lookCfg.base_pitch_deg * D2R;
+  const pUp = lookCfg.pitch_up_deg * D2R, pDown = -lookCfg.pitch_down_deg * D2R, base = lookCfg.base_pitch_deg * D2R;
   const curve = (v: number) => { const a = Math.abs(v); return a <= lookCfg.dead_zone ? 0 : Math.sign(v) * Math.min(1, (a - lookCfg.dead_zone) / (1 - lookCfg.dead_zone)); };
   const forwardOf = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
   function placeCamera() {
-    fpPos.set(p.x, R.eye_height, p.z);
+    fpPos.set(p.x, eyeHeight, p.z);
     fpE.set(p.pitch, p.yaw, 0, 'YXZ'); fpQ.setFromEuler(fpE);
     const e = blend * blend * (3 - 2 * blend);
     camera.position.lerpVectors(fpPos, boxCamPos, e);
@@ -316,19 +483,43 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     get player() { return { ...p }; },
     get boxOpen() { return boxOpen; },
     get boxBlend() { return blend; },
+    toggleLamp() {
+      setLampState(!lampOn);
+      return lampOn;
+    },
+    get lampOn() { return lampOn; },
+    toggleSitting() {
+      setSittingState(!sitting);
+      return sitting;
+    },
+    get isSitting() { return sitting; },
     update(dt, t, ctl) {
-      if (ctl?.cursor) {
-        yawT = -curve(ctl.cursor.x) * maxYaw;
-        const cy = curve(ctl.cursor.y);
-        pitchT = cy >= 0 ? base + cy * (pUp - base) : base + cy * (base - pDown);
-      }
+      // 1. Kéo chuột hoặc chạm cảm ứng (drag): xoay góc nhìn 360 độ tự do
       if (ctl?.drag && (ctl.drag.dx || ctl.drag.dy)) {
-        yawT = clamp(yawT - ctl.drag.dx * lookCfg.touch_deg_per_px * D2R, -maxYaw, maxYaw);
-        pitchT = clamp(pitchT - ctl.drag.dy * lookCfg.touch_deg_per_px * D2R, pDown, pUp);
+        bodyYaw -= ctl.drag.dx * lookCfg.touch_deg_per_px * D2R;
+        pitchBase = clamp(pitchBase - ctl.drag.dy * lookCfg.touch_deg_per_px * D2R, pDown, pUp);
+      }
+      // 2. Phím mũi tên (ArrowLeft / ArrowRight): xoay người 360 độ mượt mà
+      if (ctl?.turn) {
+        bodyYaw += ctl.turn * 2.5 * dt;
+      }
+      // 3. Rê chuột (cursor): liếc nhìn tự nhiên theo vị trí con trỏ chuột trong góc cố định (±35°),
+      // TUYỆT ĐỐI KHÔNG quay vòng vòng liên tục khi chuột ở mép màn hình.
+      if (ctl?.cursor && !boxOpen) {
+        const cy = curve(ctl.cursor.y);
+        pitchT = cy >= 0 ? pitchBase + cy * (pUp - pitchBase) : pitchBase + cy * (pitchBase - pDown);
+        const headYaw = -curve(ctl.cursor.x) * (35 * D2R);
+        yawT = bodyYaw + headYaw;
+      } else {
+        yawT = bodyYaw;
+        pitchT = pitchBase;
       }
       const k = 1 - Math.exp(-lookCfg.follow * dt);
       p.yaw += (yawT - p.yaw) * k; p.pitch += (pitchT - p.pitch) * k;
       const mv = ctl?.move;
+      if (mv && sitting && (mv.forward || mv.strafe)) {
+        setSittingState(false);
+      }
       if (mv && !boxOpen && (mv.forward || mv.strafe)) {
         const f = forwardOf(p.yaw), r = { x: -f.z, z: f.x };
         const len = Math.hypot(mv.forward, mv.strafe) || 1;
@@ -339,8 +530,13 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
       placeCamera();
       lidPivot.rotation.x = THREE.MathUtils.lerp(lidPivot.rotation.x, boxOpen ? -1.9 : 0, 0.12);
       for (const [id, obj] of items) {
-        const k2 = id === hover && !boxOpen ? 1.06 + Math.sin(t * 6) * 0.012 : 1;
-        if (id !== 'itr.hub.memory_box') obj.scale.setScalar(THREE.MathUtils.lerp(obj.scale.x, k2, 0.25));
+        const k2 = id === hover && !boxOpen ? (id === 'itr.hub.memory_box' ? 1.03 : 1.06 + Math.sin(t * 6) * 0.012) : 1;
+        obj.scale.setScalar(THREE.MathUtils.lerp(obj.scale.x, k2, 0.25));
+      }
+      if (boxHintGroup.visible) {
+        boxHintGem.rotation.y = t * 1.8;
+        boxHintGem.position.y = 0.85 + Math.sin(t * 3) * 0.06;
+        boxHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
       }
       for (const [id, it] of boxItems) {
         const s = id === hover && boxOpen ? 1.15 : 1;
@@ -380,7 +576,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     reachable(id) { return distTo(id) <= R.reach; },
     teleport(x, z, yaw) {
       settle(x, z);
-      if (yaw !== undefined) { p.yaw = yawT = clamp(yaw, -maxYaw, maxYaw); }
+      if (yaw !== undefined) { p.yaw = yawT = bodyYaw = yaw; }
       placeCamera();
     },
     setLighting(name) {
@@ -392,6 +588,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
       win.pane.material.color.set(config.window_colors[pr.window]);
       win.sky.visible = pr.window === 'night';
       const lampK = clamp(pr.lamp, 0, 1);
+      lampOn = lampK > 0;
       shadeMat.emissiveIntensity = lampK;
       bulbMat.color.copy(BULB_OFF).lerp(BULB_ON, lampK);
       glowMat.opacity = 0.22 * lampK; lampGlow.visible = lampK > 0;
@@ -406,6 +603,19 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
       });
     },
     setBoxOpen(open) { boxOpen = open; if (!open) hover = null; },
+    setBoxHint(visible) { boxHintGroup.visible = visible; },
+    setRoomDecor(d) {
+      wallMat.color.set(d.wallColor);
+      wallSideMat.color.set(d.wallColor).multiplyScalar(0.95);
+      floorMat.color.set(d.floorColor);
+      curtainMat.color.set(d.curtainColor);
+      bedMat.color.set(d.bedColor);
+      rugMats.forEach((m, i) => { if (d.rugColors[i]) m.color.set(d.rugColors[i]); });
+      fairyLightsGroup.visible = d.accentFairyLights;
+      deskPlantGroup.visible = d.accentDeskPlant;
+      rocketGroup.visible = d.accentRocket;
+      catPlushGroup.visible = d.accentCatPlush;
+    },
     setBoxItems(list) {
       clearBoxItems();
       let artIndex = 0;

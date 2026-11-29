@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { cleanComment, COMMENT_LIMIT } from '../../../api/feedback';
+import { FEEDBACK_TEXT } from '../../config/feedback';
 import { RELEASES } from '../../content/release';
 
 export function FeedbackForm({ skip, submitted, cancel }: { skip(): void; submitted(): void; cancel?: () => void }) {
@@ -54,6 +55,7 @@ export function FeedbackForm({ skip, submitted, cancel }: { skip(): void; submit
       </label>
       <label>Ý kiến khác (không bắt buộc, tối đa 300 ký tự)
         <textarea name="comment" maxLength={COMMENT_LIMIT} placeholder="Vui lòng bỏ tên và thông tin liên hệ." />
+        <small class="g-hint" data-testid="feedback-privacy-note">{FEEDBACK_TEXT.privacy_note}</small>
       </label>
       {error && <p role="alert">{error}</p>}
       <div class="g-row"><button class="primary" type="submit">{busy ? 'Đang gửi…' : 'Gửi phản hồi'}</button>

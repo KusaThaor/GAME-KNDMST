@@ -201,6 +201,39 @@ describe('photoRunner (R-B3) — bỏ MULTI_SHOT hardcode, shot_prompts, countdo
     expect(resolved?.key).not.toBe(autoPhotoKey('alb.d.g06.01.01'));
   });
 
+  it('R-D6: intro_lines phát TRƯỚC khi hiện khung ngắm; first_line vẫn phát SAU lần chụp 1', async () => {
+    const h = makeRunnerHarness();
+    const order: string[] = [];
+    let lastDialogue = '', lastPhase = '';
+    const off = h.ui.subscribe((s) => {
+      if (s.dialogue && s.dialogue.text !== lastDialogue) order.push(`thoai:${s.dialogue.text}`);
+      lastDialogue = s.dialogue?.text ?? '';
+      if (s.photo?.phase === 'ready' && lastPhase !== 'ready') order.push('khung');
+      lastPhase = s.photo?.phase ?? '';
+    });
+    const step: Extract<Step, { kind: 'photo' }> = {
+      id: 'q_m1_main_01.s02', kind: 'photo', mode: 'handheld', camera_id: 'cam.d0601.grocery',
+      subjects: ['player', 'NPC_A'], album_entry_id: 'alb.d.g06.01.01',
+      intro_lines: [{ speaker: 'NPC_C', text: 'Câu mở 1' }, { speaker: 'NPC_A', text: 'Câu mở 2' }],
+      first_line: { speaker: 'NPC_B', text: 'Sau lần 1' },
+    };
+    const done = h.runner.runPhoto(step, () => true);
+    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Câu mở 1'));
+    expect(h.ui.get().photo).toBeFalsy();
+    h.queue.signal('next');
+    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Câu mở 2'));
+    h.queue.signal('next');
+    await vi.waitFor(() => expect(h.ui.get().photo?.phase).toBe('ready'));
+    h.queue.signal('photo_start');
+    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Sau lần 1'));
+    h.queue.signal('next');
+    await vi.waitFor(() => expect(h.ui.get().photo?.phase).toBe('preview'));
+    h.queue.signal('photo_decide', 'keep');
+    await done;
+    off();
+    expect(order).toEqual(['thoai:Câu mở 1', 'thoai:Câu mở 2', 'khung', 'thoai:Sau lần 1']);
+  });
+
   it('hẹn giờ 10s với hide_pose, countdown_lines, after_lines lọc flag và gọi hooks.stage(end)/after trước complete', async () => {
     const step: Extract<Step, { kind: 'photo' }> = {
       id: 'q_m1_main_01.s02',

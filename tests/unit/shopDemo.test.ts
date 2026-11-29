@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BLIND_BOX_CONFIG,
+  isShopDemoEnabled,
+  SHOP_DEMO_CONFIG,
+  SHOP_DEMO_ITEMS,
+  SHOP_NAV_TABS,
+  TOPUP_PACKS,
+} from '../../src/config/shopDemo';
+import { IAP_PACKS, STICKER_CATALOG } from '../../src/ui/game/panels/albumCatalog';
+
+describe('shopDemo config & catalog', () => {
+  it('production theo đúng cờ enabled_in_production (chủ dự án bật 29/11), ?shopdemo không đổi được', () => {
+    expect(SHOP_DEMO_CONFIG.enabled_in_production).toBe(true);
+    expect(isShopDemoEnabled('production')).toBe(SHOP_DEMO_CONFIG.enabled_in_production);
+    expect(isShopDemoEnabled('production', '?shopdemo=0')).toBe(SHOP_DEMO_CONFIG.enabled_in_production);
+  });
+
+  it('chỉ trưng bày: không có lệnh gọi thanh toán hay mạng nào trong Tiệm', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../../src/ui/game/panels/ShopDemoPanel.tsx', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/fetch\(|XMLHttpRequest|checkout|stripe|momo|zalopay|vnpay/i);
+  });
+
+  it('bật mặc định ở test và hỗ trợ ?shopdemo=0 / ?shopdemo=1', () => {
+    expect(isShopDemoEnabled('test')).toBe(SHOP_DEMO_CONFIG.enabled_in_test);
+    expect(isShopDemoEnabled('test', '?shopdemo=0')).toBe(false);
+    expect(isShopDemoEnabled('test', '?shopdemo=1')).toBe(true);
+  });
+
+  it('đầy đủ mục cửa hàng, gói nạp và không chứa chữ demo hay [PLACEHOLDER]', () => {
+    expect(SHOP_NAV_TABS.length).toBeGreaterThanOrEqual(5);
+    expect(SHOP_DEMO_ITEMS.length).toBeGreaterThanOrEqual(12);
+    expect(TOPUP_PACKS.length).toBeGreaterThanOrEqual(4);
+    expect(BLIND_BOX_CONFIG.singleRoll.price).toBe(100);
+    for (const item of SHOP_DEMO_ITEMS) {
+      expect(item.id.length).toBeGreaterThan(0);
+      expect(item.title.length).toBeGreaterThan(0);
+      expect(item.actionLabel.length).toBeGreaterThan(0);
+    }
+    const serialized = JSON.stringify({ SHOP_DEMO_CONFIG, SHOP_DEMO_ITEMS, TOPUP_PACKS, BLIND_BOX_CONFIG });
+    expect(serialized).not.toContain('[PLACEHOLDER]');
+    expect(serialized.toLowerCase()).not.toContain('demo minh họa');
+  });
+
+  it('albumCatalog đồng bộ đơn vị tiền tệ Xu/Ngọc và không chứa nhãn Demo IAP hay VNĐ trực tiếp', () => {
+    expect(IAP_PACKS.length).toBe(3);
+    expect(STICKER_CATALOG.length).toBeGreaterThanOrEqual(15);
+    for (const p of IAP_PACKS) {
+      expect(['coin', 'stamp']).toContain(p.currency);
+      expect(p.price).toBeGreaterThan(0);
+    }
+    const raw = JSON.stringify(IAP_PACKS);
+    expect(raw).not.toContain('000đ');
+    expect(raw.toLowerCase()).not.toContain('demo iap');
+  });
+});

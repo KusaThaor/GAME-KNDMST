@@ -29,12 +29,12 @@ export function classBlock(o: ClassBlockOpts): THREE.Group {
   add(box(L, 0.04, C, '#e4dccb'), 0, base + 0.02, -C / 2);                       // nền hành lang
   add(box(L + 0.3, 0.3, D + 0.25, PAL.trim), 0, base + FH, -D / 2 + 0.05);        // sàn tầng 2
   add(box(L + 0.3, 0.3, D + 0.25, PAL.trim), 0, base + FH * 2, -D / 2 + 0.05);    // trần tầng 2
-  add(box(L, FH * 2, 0.22, PAL.wallYellow), 0, base + FH, -D);                    // tường sau
-  for (const s of [-1, 1]) add(box(0.24, FH * 2, D, PAL.wallYellow), s * L / 2, base + FH, -D / 2);
+  add(box(L, FH * 2, 0.22, PAL.wallLime), 0, base + FH, -D);                    // tường sau
+  for (const s of [-1, 1]) add(box(0.24, FH * 2, D, PAL.wallLime), s * L / 2, base + FH, -D / 2);
 
   for (let f = 0; f < 2; f++) {
     const y0 = base + f * FH + (f ? 0.15 : 0);
-    add(box(L, FH, 0.22, PAL.wallYellow), 0, y0 + FH / 2, -C);                   // tường trước phòng
+    add(box(L, FH, 0.22, PAL.wallLime), 0, y0 + FH / 2, -C);                   // tường trước phòng
     add(box(L, 0.22, 0.24, PAL.wallCream), 0, y0 + 0.11, -C + 0.02);              // chân tường
     for (let i = 0; i <= o.rooms; i++) {
       add(box(0.42, FH, 0.42, PAL.trim, 0.03), -L / 2 + i * RW, y0 + FH / 2, -0.21);  // cột hành lang
