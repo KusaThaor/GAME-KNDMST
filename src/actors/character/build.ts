@@ -26,6 +26,10 @@ export interface CharacterRig {
   handL: THREE.Group; handR: THREE.Group;
   /** Slot gắn/gỡ đạo cụ cầm tay động (R-B3). */
   handPropSlot: THREE.Group;
+  /** Nhóm đầu (hộp sọ + tóc + mặt). */
+  face: THREE.Group;
+  /** Mọi nét mặt (mắt, chân mày, má hồng, miệng) — NPC nền gỡ hết để "không có mặt". */
+  faceFeatures: THREE.Object3D[];
   eyes: { open: THREE.Object3D[]; happy: THREE.Object3D[] };
   mouth: { smile: THREE.Object3D; open: THREE.Object3D; flat: THREE.Object3D };
   ponytail?: THREE.Object3D;
@@ -60,7 +64,7 @@ function dimsFor(grade: Grade, look: GradeLook): Dims {
 }
 
 // ---------- dựng nhân vật ----------
-export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: boolean; outfit?: OutfitStyle } = {}): CharacterRig {
+export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: boolean; outfit?: OutfitStyle; aodai?: boolean } = {}): CharacterRig {
   const baseDef = CHARACTERS[id];
   const outfit = opts.outfit;
   const hairColor = outfit?.hairColor ?? baseDef.hairColor;
@@ -79,7 +83,8 @@ export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: bo
   const shoeHex = outfit?.shoeColor ?? UNIFORM.shoe;
   const shirt = toon(shirtHex);
   const trousers = toon(trousersHex);
-  const topKind = outfit?.topKind ?? 'uniform';
+  // 'aodai' = thân áo trơn, tay dài (cô giáo nền); không phải món trong Tủ đồ
+  const topKind = opts.aodai ? 'aodai' : outfit?.topKind ?? 'uniform';
 
   const root = new THREE.Group(); root.name = `char:${id}:g${grade}`;
   const hips = new THREE.Group(); hips.position.y = d.legLen; root.add(hips);
@@ -139,7 +144,7 @@ export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: bo
   }
 
   // tay (tay áo ngắn hoặc dài theo kiểu áo)
-  const longSleeve = topKind === 'hoodie' || topKind === 'cardigan' || topKind === 'denim';
+  const longSleeve = topKind === 'hoodie' || topKind === 'cardigan' || topKind === 'denim' || topKind === 'aodai';
   const mkArm = (s: number) => {
     const g = new THREE.Group(); g.position.set(s * (d.torsoW / 2 + d.armR * 0.3), d.torsoH - d.armR * 1.6, 0); torso.add(g);
     g.rotation.z = s * 0.1;
@@ -171,6 +176,7 @@ export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: bo
   // mắt
   const eyeMat = flat('#2b201e');
   const eyesOpen: THREE.Object3D[] = [], eyesHappy: THREE.Object3D[] = [];
+  const cheeksAndBrows: THREE.Object3D[] = [];
   const k = R / 0.3;
   for (const s of [-1, 1]) {
     const eye = new THREE.Group(); onSphere(eye, R * 0.985, s * 0.34, -0.06); face.add(eye);
@@ -183,8 +189,10 @@ export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: bo
     eyesHappy.push(happy);
     const brow = mesh(rbox(0.075 * k, 0.016, 0.012, 0.006), toon(def.hairColor, { outline: false }));
     onSphere(brow, R * 0.995, s * 0.34, 0.2); brow.rotateZ(-s * 0.08); face.add(brow);
+    cheeksAndBrows.push(brow);
     const blush = new THREE.Mesh(cached('blush', () => new THREE.CircleGeometry(0.048, 18)), flat('#f2958f', { transparent: true, opacity: 0.5 }));
     onSphere(blush, R * 1.0, s * 0.62, -0.22, 0.004); blush.scale.set(k * 1.1, k * 0.75, 1); face.add(blush);
+    cheeksAndBrows.push(blush);
   }
   // miệng
   const mouthMat = flat('#7a3a33');
@@ -197,6 +205,8 @@ export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: bo
   const rig: CharacterRig = {
     def, grade, look, root, hips, torso, head, legL, legR, armL: aL.g, armR: aR.g, handL: aL.hand, handR: aR.hand,
     handPropSlot,
+    face,
+    faceFeatures: [...eyesOpen, ...eyesHappy, ...cheeksAndBrows, smile, open, flatMouth],
     eyes: { open: eyesOpen, happy: eyesHappy }, mouth: { smile, open, flat: flatMouth }, dims: d,
     setExpression(e) {
       const happyEyes = e === 'happy';

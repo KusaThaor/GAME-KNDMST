@@ -26,6 +26,12 @@ export interface DressingCtx {
   playerPosition?: () => THREE.Vector3;
   /** Tuỳ chọn: cảnh đang ở trạng thái ký ức nhòe cuối Trang hay không. */
   isMemoryBlurred?: () => boolean;
+  /** Tuỳ chọn: bước chính đang chạy lúc dựng cảnh. */
+  stepId?: string | null;
+  /** Tuỳ chọn: được gọi mỗi khi Ngày chuyển sang bước mới. */
+  onStep?: (fn: (stepId: string) => void) => void;
+  /** Tuỳ chọn: vị trí camera đang nhìn (để ẩn thứ chắn sát ống kính). */
+  cameraPosition?: () => THREE.Vector3 | null;
 }
 
 export interface DressingSet {
