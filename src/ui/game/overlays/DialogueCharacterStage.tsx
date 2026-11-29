@@ -136,6 +136,7 @@ export function DialogueCharacterStage({
       ro?.disconnect();
       stageRef.current = null;
       cache.clear();
+      renderer.forceContextLoss();
       renderer.dispose();
     };
   }, []);

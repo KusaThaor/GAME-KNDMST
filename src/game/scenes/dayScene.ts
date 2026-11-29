@@ -596,7 +596,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   };
 
   return {
-    scene, camera: cam.camera, targets, playerPosition: player.root.position, problems,
+    scene, camera: cam.camera, targets, get playerPosition() { return player.root.position; }, problems,
     get placeholder() { return world.isPlaceholder; },
     get zone() { return tracker.zone; },
     get rainShelter() { return atmosphere.shelter; },

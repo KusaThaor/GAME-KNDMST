@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as THREE from 'three';
-import { buildCharacter } from '../../../actors/character/build';
+import { buildCharacter, type CharacterRig } from '../../../actors/character/build';
 import { CharacterAnimator } from '../../../actors/character/animate';
 import {
   DEFAULT_OUTFIT,
@@ -24,8 +24,11 @@ type LockMeta = { id: string; title: string; rule: CosmeticUnlockRule };
 function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female'; outfit: OutfitStyle }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const yawRef = useRef(0.35);
-  const outfitRef = useRef(outfit);
-  outfitRef.current = outfit;
+  const stageRef = useRef<{
+    scene: THREE.Scene;
+    rig: CharacterRig | null;
+    anim: CharacterAnimator | null;
+  } | null>(null);
 
   useEffect(() => {
     const el = hostRef.current;
@@ -54,7 +57,7 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
 
     let renderer: THREE.WebGLRenderer | null = null;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -64,11 +67,7 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
       return;
     }
 
-    const rigId = gender === 'female' ? 'player2' : 'player1';
-    const rig = buildCharacter(rigId, 6, { outfit });
-    const anim = new CharacterAnimator(rig);
-    rig.root.rotation.y = yawRef.current;
-    scene.add(rig.root);
+    stageRef.current = { scene, rig: null, anim: null };
 
     let raf = 0;
     let lastT = performance.now();
@@ -76,8 +75,11 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
-      rig.root.rotation.y = yawRef.current;
-      anim.update(dt);
+      const st = stageRef.current;
+      if (st?.rig && st?.anim) {
+        st.rig.root.rotation.y = yawRef.current;
+        st.anim.update(dt);
+      }
       renderer?.render(scene, camera);
       raf = requestAnimationFrame(renderLoop);
     };
@@ -102,8 +104,27 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      renderer?.dispose();
+      stageRef.current = null;
+      if (renderer) {
+        renderer.forceContextLoss();
+        renderer.dispose();
+      }
     };
+  }, []);
+
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!st) return;
+    if (st.rig) {
+      st.scene.remove(st.rig.root);
+    }
+    const rigId = gender === 'female' ? 'player2' : 'player1';
+    const rig = buildCharacter(rigId, 6, { outfit });
+    const anim = new CharacterAnimator(rig);
+    rig.root.rotation.y = yawRef.current;
+    st.scene.add(rig.root);
+    st.rig = rig;
+    st.anim = anim;
   }, [gender, outfit]);
 
   return (

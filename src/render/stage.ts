@@ -29,6 +29,13 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
   renderer.toneMappingExposure = TONE_MAPPING.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;           // three r18x đã bỏ PCFSoft (tự lùi về PCF); độ mềm bóng = sun.shadow.radius
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    console.warn('[stage] WebGL context lost; default prevented for recovery');
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    console.info('[stage] WebGL context restored');
+  });
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
