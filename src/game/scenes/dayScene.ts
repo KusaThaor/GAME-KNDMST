@@ -18,6 +18,7 @@ import { GAME_CONFIG } from '../../config/game';
 import type { ContentIndex } from '../../content/indexContent';
 import type { CameraPoint, Gender, MemoryDay, StandZone } from '../../content/types';
 import { toon, flat } from '../../render/materials';
+import { canvasTexture } from '../../render/canvasTex';
 import { createFx } from '../../render/fx';
 import { addDaylight } from '../../render/stage';
 import { ART_STYLES, DEFAULT_ART_STYLE, type ArtStyle } from '../../render/style';
@@ -127,6 +128,18 @@ export interface DayScene {
   /** Trạng thái camera/điều khiển — cho công cụ test. `weather` = preset ánh sáng đang dùng. */
   debug(): { yaw: number; pitch: number; distance: number; cameraDistance: number; locked: boolean; preset: string; state: string; y: number; facing: number; weather: string };
   setActorProp(actor: string, propId: string | null): void;
+  /**
+   * Nhân vật chạy tới chỗ người chơi (đuổi theo vị trí hiện tại), dừng trước mặt và quay nhìn. Ở quá xa hoặc bị tường che
+   * thì xuất hiện lại gần đó rồi chạy nốt; kẹt dọc đường thì được đặt cạnh người chơi — cốt truyện không kẹt.
+   * Trả false khi cảnh bị hủy giữa chừng.
+   */
+  approachPlayer(actor: string): Promise<boolean>;
+  /** Vị trí + hướng mặt hiện tại của một nhân vật; null = không có nhân vật đó. */
+  actorPose(actor: string): MarkerSpot | null;
+  /** Bong bóng thoại "…" trên đầu các NPC trong danh sách (NPC bị ẩn / đang chạy thì không hiện). Danh sách rỗng = ẩn hết. */
+  setTalkBubbles(ids: readonly string[]): void;
+  /** Bong bóng đang hiện và chỗ của nó — cho công cụ test. */
+  talkBubbles(): { id: string; x: number; y: number; z: number }[];
   /** Đang có actor tự đi theo cảnh dàn sẵn (`moveActor` chưa tới nơi) — Góc khám phá ẩn món khi đó. */
   busy(): boolean;
   dispose(): void;
@@ -367,6 +380,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     waitTimedOut: boolean;
     lastSyncX: number;
     lastSyncZ: number;
+    /** Đuổi theo người chơi: đích cập nhật mỗi khung, tới cách ngần này mét thì dừng. */
+    follow?: number;
     resolve: () => void;
   }
   const activeMoves = new Map<string, ActiveMove>();
@@ -396,8 +411,10 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       let cz = isPlayer ? ctl.z : av.root.position.z;
       let cf = isPlayer ? ctl.facing : av.root.rotation.y;
 
+      if (m.follow !== undefined) m.to = { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 };
       const dx = m.to.x - cx, dz = m.to.z - cz;
       const dist = Math.hypot(dx, dz);
+      if (m.follow !== undefined && dist <= m.follow) { finishMove(m); continue; }
       if (dist <= 0.25) {
         const r = resolveForActor(m.actor, m.to.x, m.to.z, cy);
         const g = world.ground(r.x, r.z, cy);
@@ -515,6 +532,62 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     prev.resolve();
   };
 
+  // ---- Nhân vật chạy tới người chơi (cảnh mở đầu) ----
+  const APPROACH = { stop: 1.3, near: 1.9, from: 6, max_run_from: 14, max_seconds: 5 };
+  const EYE = 0.9;
+  /** Đoạn thẳng ngang tầm ngực từ người chơi tới (x, z) không bị tường che. */
+  const clearFromPlayer = (x: number, y: number, z: number) => world.segmentHit([ctl.x, ctl.y + EYE, ctl.z], [x, y + EYE, z], 0.15) === null;
+  /**
+   * Chỗ đứng trống cách người chơi khoảng `radius` mét, cùng mặt sàn, không bị che. Ưu tiên phía camera đang đứng
+   * (sau lưng người chơi theo góc nhìn) để nhân vật chạy vào khung hình từ phía sau.
+   */
+  const spotNearPlayer = (actor: string, radius: number): { x: number; y: number; z: number } | null => {
+    for (const r of [radius, radius * 0.7, radius * 0.45]) {
+      for (const off of [0.5, -0.5, 1.2, -1.2, 0, 2, -2, 2.7, -2.7, Math.PI]) {
+        const a = cam.yaw + off;
+        const x = ctl.x + Math.sin(a) * r, z = ctl.z + Math.cos(a) * r;
+        const g = world.ground(x, z, ctl.y);
+        if (g === null || Math.abs(g - ctl.y) > 0.3) continue;
+        const res = resolveForActor(actor, x, z, g);
+        if (Math.hypot(res.x - x, res.z - z) > 0.15 || !clearFromPlayer(x, g, z)) continue;
+        return { x, y: g, z };
+      }
+    }
+    return null;
+  };
+  const facingPlayer = (x: number, z: number) => Math.atan2(ctl.x - x, ctl.z - z);
+  const putActor = (actor: string, p: { x: number; y: number; z: number }) => updateNpcState(actor, p.x, p.y, p.z, facingPlayer(p.x, p.z), true);
+
+  // ---- Bong bóng thoại trên đầu NPC ----
+  let bubbleTexture: THREE.CanvasTexture | null = null;
+  let bubbleMaterial: THREE.SpriteMaterial | null = null;
+  const bubbles = new Map<string, THREE.Sprite>();
+  let wantedBubbles = new Set<string>();
+  const makeBubble = (id: string): THREE.Sprite => {
+    bubbleTexture ??= canvasTexture(128, 112, (g) => {
+      g.lineWidth = 6; g.strokeStyle = '#3a2c26'; g.fillStyle = '#fffaee';
+      g.beginPath(); g.moveTo(44, 70); g.lineTo(52, 106); g.lineTo(76, 74); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(64, 46, 58, 40, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(49, 80); g.lineTo(72, 80); g.lineTo(54, 98); g.closePath(); g.fill();
+      g.fillStyle = '#3a2c26';
+      for (const x of [40, 64, 88]) { g.beginPath(); g.arc(x, 47, 7.5, 0, Math.PI * 2); g.fill(); }
+    });
+    bubbleMaterial ??= new THREE.SpriteMaterial({ map: bubbleTexture, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+    const sprite = new THREE.Sprite(bubbleMaterial);
+    sprite.name = `talk-bubble:${id}`;
+    sprite.scale.set(0.5, 0.44, 1);
+    gizmos.add(sprite);                      // chung nhóm với vòng đánh dấu nên tự ẩn khi chụp ảnh
+    return sprite;
+  };
+  const refreshBubbles = (t: number) => {
+    for (const id of wantedBubbles) if (!bubbles.has(id) && npcTargets.has(id)) bubbles.set(id, makeBubble(id));
+    for (const [id, sprite] of bubbles) {
+      const av = actors.get(id);
+      sprite.visible = !!av && wantedBubbles.has(id) && npcVisible.get(id) !== false && !activeMoves.has(id);
+      if (sprite.visible) sprite.position.set(av!.root.position.x, av!.root.position.y + av!.height + 0.42 + Math.sin(t * 2.6) * 0.04, av!.root.position.z);
+    }
+  };
+
   return {
     scene, camera: cam.camera, targets, playerPosition: player.root.position, problems,
     get placeholder() { return world.isPlaceholder; },
@@ -559,6 +632,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         beaconBeam.rotation.y = t * 0.8;
       }
       for (const m of marks.values()) if (m.gem.visible) { m.gem.rotation.y = t * 1.6; m.gem.position.y = m.baseY + Math.sin(t * 2.4) * 0.08; }
+      refreshBubbles(t);
       const primaryTgt = primaryTargetId ? targets.find((x) => x.id === primaryTargetId) : null;
       void primaryTgt;
       // Tạm ẩn mũi tên 3D theo yêu cầu
@@ -678,6 +752,38 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         });
       });
     },
+    async approachPlayer(actor) {
+      const av = actors.get(actor);
+      if (disposed || !av || actor === 'player') return false;
+      cancelMove(actor);
+      const at = av.root.position;
+      if (Math.hypot(at.x - ctl.x, at.z - ctl.z) > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.5 || !clearFromPlayer(at.x, at.y, at.z)) {
+        const start = spotNearPlayer(actor, APPROACH.from) ?? spotNearPlayer(actor, APPROACH.stop);
+        if (start) putActor(actor, start);
+      }
+      await new Promise<void>((resolve) => {
+        activeMoves.set(actor, {
+          actor, to: { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 }, pace: 'run', follow: APPROACH.stop, opts: { maxDuration: APPROACH.max_seconds },
+          steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false, lastSyncX: av.root.position.x, lastSyncZ: av.root.position.z, resolve,
+        });
+      });
+      if (disposed) return false;
+      if (Math.hypot(av.root.position.x - ctl.x, av.root.position.z - ctl.z) > APPROACH.near) {
+        putActor(actor, spotNearPlayer(actor, APPROACH.stop) ?? { x: ctl.x + Math.sin(ctl.facing) * 0.9, y: ctl.y, z: ctl.z + Math.cos(ctl.facing) * 0.9 });
+      }
+      av.setMotion('idle', 0);
+      putActor(actor, av.root.position);
+      return true;
+    },
+    actorPose(actor) {
+      const av = actors.get(actor);
+      return av ? { x: av.root.position.x, y: av.root.position.y, z: av.root.position.z, facing: actor === 'player' ? ctl.facing : av.root.rotation.y } : null;
+    },
+    setTalkBubbles(ids) {
+      wantedBubbles = new Set(ids);
+      refreshBubbles(0);
+    },
+    talkBubbles: () => [...bubbles].filter(([, s]) => s.visible).map(([id, s]) => ({ id, x: s.position.x, y: s.position.y, z: s.position.z })),
     teleportActor(actor, toMarkerId) {
       const av = actors.get(actor);
       const spot = markerSpot(toMarkerId);
@@ -784,6 +890,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       for (const m of [...activeMoves.values()]) { activeMoves.delete(m.actor); m.resolve(); }
       beaconBeam.geometry.dispose(); beaconBeamMat.dispose();
       beaconRing.geometry.dispose(); beaconRingMat.dispose();
+      bubbles.clear(); bubbleMaterial?.dispose(); bubbleTexture?.dispose();
       dressing.dispose(); atmosphere.dispose(); dome.material.dispose(); fx.dispose(); updaters.length = 0; disposeScene(scene); world.dispose();
     },
   };

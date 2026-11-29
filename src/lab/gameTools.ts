@@ -278,6 +278,9 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
     if (s.free) return click('free-continue') ? 'free' : 'wait';
+    // Cảnh mở đầu: bấm "Bỏ qua" hướng dẫn rồi đợi nhân vật tự chạy tới (không bấm E được, không dịch chuyển đi chỗ khác).
+    if (s.keyHint && click('tutorial-skip')) return 'tutorial-skip';
+    if (h.openingPhase() !== 'off') return 'wait';
     if (s.mode === 'day') { if (s.panel) { click('close'); return 'close'; } return botDay(opts); }
     if (s.mode === 'hub') return botHub();
     return 'wait';
@@ -310,6 +313,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       listeners: h.input.listenerCount,
       toast: h.ui.get().toast,
       hub: h.hubView(),
+      opening: h.openingPhase(),
       discovery: { items: h.discovery(), save: h.save.discovery ?? null, thought: h.ui.get().thought?.text ?? null, toast: h.ui.get().discoveryToast ?? null, count: h.ui.get().discovery ?? null },
       ui: { panel: h.ui.get().panel, dialogue: h.ui.get().dialogue?.text ?? null, narrator: h.ui.get().narrator?.text ?? null, titleCard: h.ui.get().titleCard?.title ?? null, who: h.ui.get().dialogue?.who ?? null, objective: h.ui.get().objective, feedback: h.ui.get().feedback, prompt: h.ui.get().prompt?.text ?? null },
     }),

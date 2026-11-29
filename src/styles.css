@@ -921,6 +921,9 @@ body.game canvas { display: block; }
 .g-title-card-title { font-size: clamp(26px, 4vw, 38px); font-weight: 800; line-height: 1.25; }
 .g-title-card-sub { margin-top: 8px; font-size: clamp(15px, 2.2vw, 20px); font-style: italic; opacity: .92; }
 @keyframes g-title-card { 0% { opacity: 0; } 17% { opacity: 1; } 83% { opacity: 1; } 100% { opacity: 0; } }
+/* Thẻ mở màn Ngày: đủ rõ ngay (màn tối tan ra là thấy), chỉ mờ dần lúc kết thúc */
+.g-title-card.instant { animation-name: g-title-card-instant; }
+@keyframes g-title-card-instant { 0% { opacity: 1; } 83% { opacity: 1; } 100% { opacity: 0; } }
 
 .g-narrator-backdrop { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: rgba(18, 14, 11, .42); animation: g-narrator-bg-in .35s ease-out forwards; }
 .g-narrator-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(2.5px) brightness(.58) saturate(.94); transform: scale(1.04); opacity: .92; }

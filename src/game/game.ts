@@ -59,6 +59,8 @@ export interface GameHandle {
   hubPick(px: number, py: number): string | null;
   /** Góc khám phá: trạng thái từng món trong Ngày đang chơi (công cụ test). */
   discovery(): ReturnType<ReturnType<typeof createDayController>['discovery']['debug']>;
+  /** Cảnh mở đầu đang ở chặng nào ('off' = không có) — công cụ test. */
+  openingPhase(): ReturnType<ReturnType<typeof createDayController>['openingPhase']>;
 }
 
 export interface RunOptions { prepareSave?: (save: SaveState, idx: ContentIndex) => void; castName?: string; artStyle?: string }
@@ -110,7 +112,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const setPrompt = (id: string | null, prompt: UiState['prompt']) => { if (id !== promptId) { promptId = id; ui.set({ prompt }); } };
 
   let queue!: PresentationQueue;
-  const dayCtrl = createDayController({ idx, save, bus, engine, flow, ui, input, view, getQueue: () => queue, style, camOpts, fmt, setPrompt, goHub });
+  let narrative!: ReturnType<typeof createNarrativeRunner>;
+  const dayCtrl = createDayController({ idx, save, bus, engine, flow, ui, input, view, getQueue: () => queue, style, camOpts, fmt, setPrompt, goHub, openTitleCard: (step, alive) => narrative.openTitleCard(step, alive) });
   const runMinigame = createMinigameRunner({ save, bus, engine, ui, getQueue: () => queue });
   let photo!: ReturnType<typeof createPhotoRunner>;
   /**
@@ -121,7 +124,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   stepHooks.register(createStepReactions({ idx, bus, engine, ui, getQueue: () => queue, getDayScene: dayCtrl.scene }));
   stepHooks.register(createPropHook(dayCtrl.scene));
   stepHooks.register(createStageRunner({ getDayScene: dayCtrl.scene, setFade: (on) => ui.set({ fade: { on, label: '' } }) }));
-  stepHooks.register(createNarrativeRunner({ ui, fmt, conditions: engine.conditions, getQueue: () => queue, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay }));
+  narrative = createNarrativeRunner({ ui, fmt, conditions: engine.conditions, getQueue: () => queue, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay });
+  stepHooks.register(narrative);
   queue = createPresentationQueue({
     idx, save, engine, ui, introId, profile, fmt, getDayScene: dayCtrl.scene, refreshHud: dayCtrl.refreshHud,
     runPhoto: (s, alive) => photo.runPhoto(s, alive), runMinigame, hooks: stepHooks,
@@ -262,6 +266,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     feedbackCancel: () => { if (ui.get().feedback === 'exit') ui.set({ feedback: false }); },
     toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),
     toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => input.setStick(v),
+    skipTutorial: dayCtrl.skipTutorial,
     toggleMap: () => {
       const s = ui.get();
       if (s.mode !== 'day' || s.fade.on || s.profile || s.consentAsk || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
@@ -288,6 +293,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         downloadBlob(blob, `vung-ky-uc-${stamp}.jpg`);
         dayCtrl.toast('Đã chụp & lưu ảnh tự sướng về máy!', 2200);
+        if (s.mode === 'day') dayCtrl.notePhoto();
         // Ảnh tự chụp trong Trang: đo (free_photo_taken đã có trong danh sách event) + bảng việc nhỏ.
         if (s.mode === 'day' && save.current.memory_day_id) {
           bus.emit('free_photo_taken', { memory_day_id: save.current.memory_day_id, zone_id: save.current.zone_id ?? null });
@@ -402,6 +408,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     day: dayCtrl.dayHandle, hubPoint: (id) => hubCtrl.hubPoint(container, id), hubView: hubCtrl.hubView,
     hubTeleport: hubCtrl.hubTeleport, hubPick: (px, py) => hubCtrl.hubPick(container, px, py),
     discovery: () => dayCtrl.discovery.debug(),
+    openingPhase: dayCtrl.openingPhase,
   };
 }
 

@@ -53,6 +53,8 @@ export const M2_MARKERS = [
 export const M1_MARKERS = [
   // Trang 1 — Cảnh 1 (BUG-T1-B): Đức nhặt vở, dừng trước mặt người chơi vừa xuất hiện (spawn.thcs.yard [3; 11], nhìn bắc)
   marker('spot', 'spot.thcs.notebook_drop', Z.yard, [3, 0, 8.8], 0),
+  // Trang 1 — mở màn (29/11): Đức đứng xa phía trước, lệch đông, trong lúc người chơi làm hướng dẫn điều khiển; xong mới chạy tới
+  marker('spot', 'spot.thcs.duc_start', Z.yard, [5.5, 0, 3.2], -0.31),
   // Trang 1 — Cảnh 2: bảng phân lớp + cửa lớp
   marker('spot', 'spot.thcs.class_list_1', Z.corridor, [-5.0, CORRIDOR_Y, -20.5], PI),            // Đức đứng cạnh người chơi trước bảng (itr.thcs.class_list)
   marker('spot', 'spot.thcs.class_door', Z.corridor, [-1.0, CORRIDOR_Y, -20.9], -PI / 2),         // Châu đứng trước cửa lớp (khe tường x −1,6…−0,4) ngoái về phía bảng

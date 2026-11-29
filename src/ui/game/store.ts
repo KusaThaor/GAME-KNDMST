@@ -5,6 +5,7 @@ import type { MinimapView, QuestCompassView } from '../../game/runtime/navigatio
 import type { Gender } from '../../content/types';
 import { DEFAULT_CAMERA_MODE, type CameraModeId } from '../../config/camera';
 import type { OutfitStyle, RoomDecorStyle } from '../../config/cosmetics';
+import type { TutorialStepId } from '../../config/opening';
 
 import type { DailyQuestRecord, MinigameDifficulty } from '../../core/save';
 
@@ -127,8 +128,10 @@ export interface UiState {
   pointerLocked: boolean;
   dialogue: { who: string; color: string; text: string; speakerId?: string; rigId?: CharacterId; grade?: 6 | 9 } | null;
   narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
-  titleCard: { title: string; subtitle: string | null; durationMs: number; backdrop?: string | null } | null;
-  keyHint: { text: string } | null;
+  /** `instant` = thẻ mở màn Ngày: hiện đủ ngay từ khung hình đầu (không mờ dần vào, không lộ cảnh 3D phía sau). */
+  titleCard: { title: string; subtitle: string | null; durationMs: number; backdrop?: string | null; instant?: boolean } | null;
+  /** Hướng dẫn điều khiển đầu cảnh (config/opening.ts): các bước và bước nào đã làm xong. */
+  keyHint: { steps: { id: TutorialStepId; done: boolean }[] } | null;
   choice: { who: string; prompt: string | null; options: { id: string; text: string; tone: string | null }[] } | null;
   profile: boolean;
   endPrompt: { open: number } | null;
@@ -244,6 +247,8 @@ export interface UiActions {
   interact(): void;
   /** Nút tròn ảo: ý định di chuyển, null = thả tay. */
   stick(v: { forward: number; strafe: number; run: boolean } | null): void;
+  /** Bấm "Bỏ qua" trên thẻ hướng dẫn điều khiển. */
+  skipTutorial(): void;
   /** Bật/tắt toàn map định vị (phím M hoặc bấm minimap). */
   toggleMap(): void;
   /** Chụp ảnh tự sướng mọi lúc và tải về máy (phím C hoặc nút máy ảnh). */

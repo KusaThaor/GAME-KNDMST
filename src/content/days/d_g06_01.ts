@@ -20,12 +20,13 @@ export const day: MemoryDay = {
   main_chain: ['q_m1_main_01'],
   side_quests: ['q_m1_ai_side_01'],
   daily_pool: ['q_m1_ai_daily_01'],
-  // BUG-T1-B: đầu Ngày Đức đứng ngay trước chỗ người chơi xuất hiện (Cảnh 1 nhặt vở), Châu ở cửa lớp (Cảnh 2).
+  // BUG-T1-B + mở màn 29/11: đầu Ngày Đức đứng xa phía trước chỗ người chơi xuất hiện, chạy tới sau phần hướng dẫn
+  // (Cảnh 1 nhặt vở, config/opening.ts), Châu ở cửa lớp (Cảnh 2).
   // Các bước sau tự dời cả người chơi lẫn hai bạn bằng cue (khuất sau màn tối): s02 trong lớp, s03 sân đá cầu,
   // s04 trước bảng đen, s05 bậc thềm tiệm tạp hóa (khung cam.thcs.grocery, ảnh bộ ba s07). s06/s07 đặt lại chỗ đứng
   // để khi tải lại giữa chừng (tiếp tục Ngày) ảnh bộ ba vẫn đúng.
   npc_placements: [
-    { actor: 'NPC_A', marker: 'spot.thcs.notebook_drop', motion: 'idle' },
+    { actor: 'NPC_A', marker: 'spot.thcs.duc_start', motion: 'idle' },
     { actor: 'NPC_B', marker: 'spot.thcs.class_door', motion: 'idle' },
   ],
   interactables: [
@@ -69,6 +70,7 @@ export const quests: Quest[] = [
             text: 'Một tiếng "bịch" vang lên phía sau. Cuốn vở bài tập trượt trên nền xi măng, dừng ngay trước mũi giày một cậu bạn đang chạy hớt hải.',
             sfx: 'sfx_book_drop',
             backdrop: 'assets/backdrops/yard_morning.jpg',
+            duration_ms: 6000,
           }],
         },
         stage: [

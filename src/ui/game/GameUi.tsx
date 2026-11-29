@@ -50,12 +50,12 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
           </div>
         </div>
       )}
-      {s.keyHint && !s.titleCard && !blocking && <KeyHintCard keyHint={s.keyHint} />}
+      {s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && <KeyHintCard keyHint={s.keyHint} touch={touch} a={a} />}
       {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
       {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} touch={touch} a={a} />}
       {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && <ThoughtBox thought={s.thought} />}
       {s.discoveryToast && !s.fade.on && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}
-      {s.mode === 'day' && s.checklist && !s.fade.on && !s.titleCard && !s.narrator && !s.photo && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
+      {s.mode === 'day' && s.checklist && !s.keyHint && !s.fade.on && !s.titleCard && !s.narrator &&!s.photo && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
       {s.checklistToast && !s.fade.on && !s.minigame && <div class="hud-checklist-toast" data-testid="checklist-toast">{s.checklistToast}</div>}
       {s.narrator && <NarratorBanner narrator={s.narrator} touch={touch} a={a} />}
       {s.titleCard && <TitleCardOverlay titleCard={s.titleCard} />}

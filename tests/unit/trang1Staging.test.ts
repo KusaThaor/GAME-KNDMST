@@ -107,7 +107,8 @@ describe('BUG-T1-B — chạy cue Trang 1 trên bản đồ map_thcs thật', ()
   it('s01: Đức đứng gần chỗ người chơi xuất hiện (sân), không ở tiệm tạp hóa', () => {
     expect(zoneOf(ds.playerPosition)).toBe(Z('yard'));
     expect(zoneOf(npc('NPC_A'))).toBe(Z('yard'));
-    expect(npc('NPC_A').distanceTo(ds.playerPosition)).toBeLessThan(4);
+    // 29/11: đứng xa hơn (trước là 2,2 m) để còn đoạn chạy tới sau phần hướng dẫn — xem npcApproachBubble.test.ts
+    expect(npc('NPC_A').distanceTo(ds.playerPosition)).toBeLessThan(14);
   });
 
   it('s02→s05: sau khi bước bắt đầu, người chơi + bạn đứng đúng khu; s05 ánh sáng hoàng hôn', async () => {
