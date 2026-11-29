@@ -2,6 +2,7 @@
  * Hàng đợi trình diễn: mọi thoại, lựa chọn, thông báo, bước tự hiện chạy tuần tự và hủy sạch khi chuyển cảnh.
  */
 import { GAME_CONFIG } from '../../config/game';
+import type { CharacterId } from '../../actors/character/presets';
 import type { ContentIndex, StepRef } from '../../content/indexContent';
 import type { DialogueLine, Step } from '../../content/types';
 import type { SaveState } from '../../core/save';
@@ -10,6 +11,23 @@ import type { QuestEngine } from '../../systems/questEngine';
 import type { UiStore } from '../../ui/game/store';
 import type { DayScene } from '../scenes/dayScene';
 import { createStepHooks, type StepHooks } from './stepHooks';
+
+const KNOWN_RIGS = new Set<CharacterId>(['duc', 'quan', 'chau', 'ha', 'player1', 'player2']);
+
+function resolveSpeakerRig(speaker: string, idx: ContentIndex, gender: 'male' | 'female'): CharacterId {
+  if (speaker === 'player' || speaker === 'chr_player') return gender === 'female' ? 'player2' : 'player1';
+  const chr = idx.resolveActor(speaker);
+  const rigId = chr?.age_variants?.AGE_G6_7?.rig_id ?? chr?.age_variants?.AGE_G8_9?.rig_id;
+  if (rigId && KNOWN_RIGS.has(rigId as CharacterId)) return rigId as CharacterId;
+  const stripped = speaker.replace(/^chr_/, '');
+  if (KNOWN_RIGS.has(stripped as CharacterId)) return stripped as CharacterId;
+  return gender === 'female' ? 'player2' : 'player1';
+}
+
+function resolveDayGrade(dayId: string | null | undefined, idx: ContentIndex): 6 | 9 {
+  const sy = dayId ? idx.days.get(dayId)?.school_year_id : undefined;
+  return sy === 'g08' || sy === 'g09' || sy === 'g10' || sy === 'g11' || sy === 'g12' ? 9 : 6;
+}
 
 export const CANCEL = Symbol('cancel');
 const PRESENT = new Set<Step['kind']>(['cutscene', 'choice', 'photo', 'minigame', 'free', 'album_restore']);
@@ -35,6 +53,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
   const hooks = deps.hooks ?? createStepHooks();
   let epoch = 0;
   let chain: Promise<void> = Promise.resolve();
+  let pauseBeforeNext = false;
   const presented = new Set<string>();
   const tickers = new Set<(dt: number) => void>();
   const waiters = new Map<string, (v: unknown) => void>();
@@ -50,6 +69,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
   };
   const cancelAll = () => {
     epoch++;
+    pauseBeforeNext = false;
     ui.get().minigame?.dispose();
     for (const [slot, w] of [...waiters]) { waiters.delete(slot); w(CANCEL); }
     tickers.clear(); presented.clear();
@@ -75,7 +95,20 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
         ui.set({ dialogue: null, narrator: { text: fmt(l.text), channel: 'narrator' } });
       } else {
         const chr = idx.resolveActor(l.speaker);
-        ui.set({ narrator: null, dialogue: { who: speakerName(l.speaker, idx, profile()), color: chr?.ui_color ?? '#3a2c26', text: fmt(l.text) } });
+        const rigId = resolveSpeakerRig(l.speaker, idx, profile().gender);
+        const grade = resolveDayGrade(engine.dayId, idx);
+        // Không chỉnh camera khi thoại (chủ dự án chốt 29/11): người chơi giữ góc nhìn tự do.
+        ui.set({
+          narrator: null,
+          dialogue: {
+            who: speakerName(l.speaker, idx, profile()),
+            color: chr?.ui_color ?? '#3a2c26',
+            text: fmt(l.text),
+            speakerId: l.speaker,
+            rigId,
+            grade,
+          },
+        });
       }
       if ((await wait('next')) === CANCEL || ep !== epoch) return false;
     }
@@ -97,12 +130,14 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
    * `body` trả false = bị hủy giữa chừng (không gọi after/complete). Dùng cho cả bước "tự hiện" và talk/interact ở dayController.
    */
   async function runStep(s: Step, alive: () => boolean, body: () => Promise<boolean>, complete: () => void): Promise<boolean> {
+    if (ui.get().free && s.kind !== 'free') ui.set({ free: null });
     if (!(await hooks.before(s, alive))) return false;
     if (s.stage?.length) { await hooks.stage(s, 'start'); if (!alive()) return false; }
     if (!(await body()) || !alive()) return false;
     if (s.stage?.length) { await hooks.stage(s, 'end'); if (!alive()) return false; }
     if (!(await hooks.after(s, alive))) return false;
     complete();
+    if (s.kind !== 'free') pauseBeforeNext = true;
     return true;
   }
 
@@ -159,16 +194,40 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
     }
   }
 
-  /** Trình diễn mọi bước đang chờ thuộc loại "tự hiện" cho tới khi hết. */
-  async function drain(): Promise<void> {
+  /** Trình diễn mọi bước đang chờ thuộc loại "tự hiện", nhường quyền di chuyển/bấm nút sau mỗi đoạn thoại. */
+  async function drain(opts?: { resume?: boolean }): Promise<void> {
+    if (opts?.resume) pauseBeforeNext = false;
     for (;;) {
       refreshHud();
       const next = engine.activeSteps().find((r) => PRESENT.has(r.step.kind) && !presented.has(r.step.id));
-      if (!next) return;
+      if (!next) {
+        pauseBeforeNext = false;
+        return;
+      }
+      if (pauseBeforeNext && next.step.kind !== 'free') {
+        ui.set({ free: { text: 'Tự do di chuyển · Bấm nút hoặc Đi tiếp khi sẵn sàng' } });
+        return;
+      }
+      pauseBeforeNext = false;
       presented.add(next.step.id);
       await presentStep(next);
+      if (next.step.kind !== 'free' && !ui.get().dayEnd && !ui.get().endPrompt) {
+        pauseBeforeNext = true;
+      }
     }
   }
+
+  /** Tiếp tục mạch trình diễn sau khoảng tự do di chuyển / tương tác nút. */
+  const continueFree = () => {
+    if (waiters.has('free')) {
+      signal('free');
+      return;
+    }
+    if (ui.get().free) {
+      ui.set({ free: null });
+      void enqueue(() => drain({ resume: true }));
+    }
+  };
 
   return {
     getEpoch: () => epoch,
@@ -180,6 +239,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
     playLines,
     notice,
     drain,
+    continueFree,
     runStep,
     hooks,
     addTicker: (fn: (dt: number) => void) => { tickers.add(fn); },

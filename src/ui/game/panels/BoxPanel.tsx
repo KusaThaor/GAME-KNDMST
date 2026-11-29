@@ -109,6 +109,18 @@ export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
                 <p class="g-hint">{RULEBOOK_CONFIG.locked_hint}</p>
               )}
             </section>
+
+            <section class="g-rulebook-sec">
+              <h4>4. {rb.clause6.title}</h4>
+              <p class="g-hint">{rb.clause6.subtitle}</p>
+              <ul class="g-rulebook-notes">
+                {rb.clause6.items.map((item) => (
+                  <li class={item.unlocked ? '' : 'g-rulebook-blurred'} title={item.unlocked ? undefined : 'Hoàn thành Trang ký ức tương ứng để nhớ lại'}>
+                    {item.unlocked ? item.text : 'Lời hứa năm nào đang nhòe đi — cần tìm lại kỷ vật ở Trang ký ức.'}
+                  </li>
+                ))}
+              </ul>
+            </section>
           </div>
         </div>
       </Pop>

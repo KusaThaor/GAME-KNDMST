@@ -1,11 +1,114 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { OutfitStyle } from '../../../config/cosmetics';
 import type { UiActions, UiState } from '../store';
+import { DialogueCharacterStage } from './DialogueCharacterStage';
 
-export function DialogueBox({ dialogue, touch, a }: { dialogue: NonNullable<UiState['dialogue']>; touch: boolean; a: UiActions }) {
+type Side = 'left' | 'right';
+
+interface DialogueEntry {
+  id: number;
+  who: string;
+  text: string;
+  side: Side;
+}
+
+export function DialogueBox({
+  dialogue,
+  outfit,
+  touch,
+  a,
+}: {
+  dialogue: NonNullable<UiState['dialogue']>;
+  outfit?: OutfitStyle;
+  touch: boolean;
+  a: UiActions;
+}) {
+  const seqRef = useRef(0);
+  const lastKeyRef = useRef('');
+  const lastSideRef = useRef<Side | null>(null);
+  const lastWhoRef = useRef<string | null>(null);
+  const sideMapRef = useRef(new Map<string, Side>());
+  const [entries, setEntries] = useState<DialogueEntry[]>([]);
+
+  useEffect(() => {
+    const key = `${dialogue.who}::${dialogue.text}`;
+    if (key === lastKeyRef.current) return;
+    lastKeyRef.current = key;
+
+    let side: Side;
+    const prevSide = lastSideRef.current;
+    const prevWho = lastWhoRef.current;
+    const known = dialogue.who ? sideMapRef.current.get(dialogue.who) : undefined;
+
+    if (!prevSide) {
+      side = 'left';
+    } else if (dialogue.who && dialogue.who === prevWho) {
+      side = prevSide;
+    } else if (known && known !== prevSide) {
+      side = known;
+    } else {
+      side = prevSide === 'left' ? 'right' : 'left';
+    }
+
+    if (dialogue.who) sideMapRef.current.set(dialogue.who, side);
+    lastSideRef.current = side;
+    lastWhoRef.current = dialogue.who;
+
+    const nextEntry: DialogueEntry = {
+      id: ++seqRef.current,
+      who: dialogue.who,
+      text: dialogue.text,
+      side,
+    };
+    setEntries((prev) => [...prev.slice(-1), nextEntry]);
+  }, [dialogue.who, dialogue.text]);
+
+  const current = entries[entries.length - 1] ?? {
+    id: 0,
+    who: dialogue.who,
+    text: dialogue.text,
+    side: 'left' as Side,
+  };
+  const previous = entries.length > 1 ? entries[entries.length - 2] : null;
+  const rigId = dialogue.rigId ?? 'player1';
+  const grade = dialogue.grade ?? 6;
+
   return (
-    <div class="hud-dialogue g-click" data-testid="dialogue" data-act="next" onClick={a.next}>
-      {dialogue.who && <div class="who" style={{ color: dialogue.color }}>{dialogue.who}</div>}
-      <div class="text">{dialogue.text}</div>
-      <div class="next">{touch ? 'Chạm ▸' : 'Space ▸'}</div>
+    <div class="g-dlg-stage">
+      {/* Khung thoại luôn cố định ở chính giữa màn hình; câu cũ chỉ đẩy thẳng lên trên */}
+      <div class="g-dlg-stack">
+        {previous && (
+          <div key={previous.id} class="g-dlg-row is-prev">
+            {previous.who && <div class="g-dlg-name-oval">{previous.who}</div>}
+            <div class="g-dlg-box">
+              <div class="g-dlg-prev-text">{previous.text}</div>
+            </div>
+          </div>
+        )}
+        <div
+          key={current.id}
+          class="g-dlg-row is-current g-click"
+          data-testid="dialogue"
+          data-act="next"
+          onClick={a.next}
+        >
+          {current.who && <div class="g-dlg-name-oval">{current.who}</div>}
+          <div class="g-dlg-box">
+            <span class={`g-dlg-tail is-${current.side}`} aria-hidden="true" />
+            <div class="text">{current.text}</div>
+            <div class="next">{touch ? 'Chạm ▸' : 'Space ▸'}</div>
+          </div>
+        </div>
+      </div>
+      {/* Model 3D thật đứng ở bên trái hoặc phải cạnh khung thoại trung tâm */}
+      <DialogueCharacterStage
+        rigId={rigId}
+        grade={grade}
+        outfit={outfit}
+        who={current.who}
+        side={current.side}
+        talkKey={`${current.id}:${dialogue.speakerId ?? current.who}:${current.text}`}
+      />
     </div>
   );
 }

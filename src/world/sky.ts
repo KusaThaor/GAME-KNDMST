@@ -53,19 +53,17 @@ export function starField() {
   return stars;
 }
 
-let cloudMat: THREE.MeshBasicMaterial | null = null;
 export function clouds(): THREE.Group {
   const g = new THREE.Group();
   g.name = 'clouds';
-  if (!cloudMat) {
-    cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true, opacity: 0.95 });
-    cloudMat.userData.outlineParameters = { visible: false };
-  }
+  const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true, opacity: 0.95 });
+  mat.userData.outlineParameters = { visible: false };
+  g.userData.cloudMat = mat;
   const spots: [number, number, number, number][] = [[-60, 40, -120, 1.2], [20, 52, -140, 1.6], [80, 38, -110, 1], [-20, 60, -150, 1.3]];
   for (const [x, y, z, s] of spots) {
     const c = new THREE.Group();
     for (let i = 0; i < 5; i++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(5 + (i % 3) * 2, 12, 8), cloudMat);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(5 + (i % 3) * 2, 12, 8), mat);
       b.position.set((i - 2) * 6, Math.sin(i * 1.7) * 2, Math.cos(i) * 2); b.scale.y = 0.6; c.add(b);
     }
     c.position.set(x, y, z); c.scale.setScalar(s); g.add(c);

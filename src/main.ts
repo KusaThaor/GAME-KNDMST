@@ -10,7 +10,7 @@ import { RELEASES } from './content/release';
 
 /**
  * Điểm vào. `?play=1` mở game (chỉ khi bản phát hành của môi trường này có Ngày ký ức — xem content/release.ts).
- * Ở môi trường test có thêm các trang thử (?lab=sheet, ?lab=yard), công cụ test của game (?day=&step=, ?bot=release, ?cast=)
+ * Ở môi trường test có thêm các trang thử (?lab=sheet, ?lab=yard, ?lab=noodle), công cụ test của game (?day=&step=, ?bot=release, ?cast=)
  * và nút kiểm tra đường ống dữ liệu. Ở production các công cụ này bị loại khỏi bản build (__DEV_TOOLS__ = false).
  */
 const app = document.getElementById('app')!;
@@ -29,6 +29,11 @@ async function boot() {
     document.body.classList.add('lab');
     const { runYardScene } = await import('./lab/yardScene');
     runYardScene(app, params);
+    return;
+  }
+  if (lab === 'noodle') {
+    const { runStandaloneNoodle } = await import('./lab/standaloneNoodle');
+    runStandaloneNoodle(app);
     return;
   }
   if (params.has('play') && HAS_GAME) { await startGame(); return; }
@@ -64,6 +69,7 @@ function renderHome() {
           <li><a href="?lab=sheet&grade=6">Bảng nhân vật lớp 6</a> · <a href="?lab=sheet&grade=9">lớp 9</a> · <a href="?lab=sheet&grade=6&motion=mix">các dáng</a> · <a href="?lab=sheet&grade=6&motion=walk">đi bộ</a></li>
           <li><a href="?lab=yard">Góc sân trường — camera thứ ba</a> · <a href="?lab=yard&view=wide">toàn cảnh</a></li>
           <li>Thử nghiệm S2: <a href="?lab=yard&fx=dust&intro=1&tweak=1">bụi nắng + camera lướt + bảng chỉnh</a> · <a href="?lab=yard&asset=desk">bàn học từ Blender</a></li>
+          <li><a href="?lab=noodle">Minigame Bóp mì gói (chơi riêng)</a></li>
         </ul>
         <h2>Công cụ test của game</h2>
         <ul>

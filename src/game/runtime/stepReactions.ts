@@ -13,7 +13,8 @@ import type { QuestEngine } from '../../systems/questEngine';
 import type { UiStore } from '../../ui/game/store';
 import type { M1BaseController } from '../../world/dressing/sets/m1_base';
 import type { M1Trang2Controller } from '../../world/dressing/sets/m1_trang2';
-import { playSfx } from '../sfx';
+import { RAIN_SHELTER } from '../../config/weather';
+import { playSfx, type SfxOpts } from '../sfx';
 import type { DayScene } from '../scenes/dayScene';
 import type { PresentationQueue } from './presentationQueue';
 import type { StepHookPart } from './stepHooks';
@@ -24,8 +25,8 @@ export interface StepReactionsDeps {
   engine: Pick<QuestEngine, 'dayId' | 'flag'>;
   ui: Pick<UiStore, 'set' | 'get'>;
   getQueue: () => Pick<PresentationQueue, 'enqueue' | 'playLines'>;
-  getDayScene: () => Pick<DayScene, 'scene'> | null;
-  sfx?: (cue: string) => void;
+  getDayScene: () => (Pick<DayScene, 'scene'> & Partial<Pick<DayScene, 'rainShelter'>>) | null;
+  sfx?: (cue: string, opts?: SfxOpts) => void;
 }
 
 const WEATHER_SFX: Record<string, string> = {
@@ -69,7 +70,12 @@ export function createStepReactions(deps: StepReactionsDeps): StepHookPart & { d
 
   const playWeatherSfx = (preset: string | undefined) => {
     const cue = preset ? WEATHER_SFX[preset] : undefined;
-    if (cue) play(cue);
+    if (!cue) return;
+    // Đang trong lớp / dưới mái hiên: tiếng mưa, sấm vọng vào trầm và nhỏ hơn (lowpass).
+    const shelter = getDayScene()?.rainShelter ?? 'open';
+    if (shelter === 'open') { play(cue); return; }
+    const a = RAIN_SHELTER.audio[shelter];
+    play(cue, { muffle: { lowpass_hz: a.lowpass_hz, gain: a.gain / RAIN_SHELTER.audio.open.gain * 0.6 } });
   };
 
   const offs = [

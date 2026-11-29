@@ -1,5 +1,6 @@
 import { CAMERA_MODES } from '../../../config/camera';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
+import { isVaultEnabled } from '../../../config/minigameVault';
 import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
 import { TouchInteract, TouchStick } from '../TouchControls';
@@ -68,6 +69,11 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
                 <span class="g-hud-cur"><CoinSvg size={15} /> {wallet.coin}</span>
                 <span class="g-hud-cur"><StampSvg size={15} /> {wallet.stamp}</span>
                 <span class="g-shop-hud-label"><ShopBagSvg size={14} /> {SHOP_DEMO_CONFIG.ui.hud_button_label}</span>
+              </button>
+            )}
+            {s.mode === 'hub' && isVaultEnabled(__APP_ENV__) && (
+              <button data-act="minigame-vault" title="Kho trò chơi & Nhiệm vụ ngày" onClick={() => a.openPanel('vault')}>
+                🎮 Kho trò chơi
               </button>
             )}
             {s.mode === 'hub' && (

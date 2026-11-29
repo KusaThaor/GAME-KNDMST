@@ -49,7 +49,7 @@ export interface MoveActorOptions {
   maxDuration?: number;
 }
 
-export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId'> {
+export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId' | 'rainAudio'> {
   /** Phong cách hình ảnh (mặc định: DEFAULT_ART_STYLE trong render/style.ts). */
   style?: ArtStyle;
   /** Tải lại trang giữa Ngày: đứng ở điểm xuất hiện của khu này thay vì điểm xuất hiện của Ngày. */
@@ -75,6 +75,8 @@ export interface DayScene {
   readonly placeholder: boolean;
   /** Khu người chơi đang đứng. */
   readonly zone: string | null;
+  /** Chỗ đứng so với mưa (ngoài trời / dưới mái che / trong nhà) — thời tiết môi trường, không phải nhòe ký ức. */
+  readonly rainShelter?: 'open' | 'covered' | 'indoor';
   onZoneChange: ((to: string, from: string | null) => void) | null;
   update(dt: number, t: number, ctl: DayControl): void;
   /** Đặt người chơi tới một điểm (tự bám sàn, tự đẩy ra khỏi vật cản). */
@@ -118,6 +120,8 @@ export interface DayScene {
   setPlayerOutfit(outfit?: OutfitStyle): void;
   /** Ẩn/hiện actor; nếu là NPC thì đồng thời vô hiệu hóa/kích hoạt lại tương tác & collider. */
   setActorVisible(actor: string, visible: boolean): void;
+  /** Bật/tắt hiệu ứng ký ức nhòe (cuối mỗi Trang trước khi tìm vật chốt). */
+  setMemoryBlur(active: boolean, targetId?: string | null): void;
   /** Đổi ánh sáng/thời tiết sang preset có sẵn (LIGHTING_PRESETS), chuyển trong `tweenSec` giây (0 = ngay). BUG-T1-B. */
   setWeather(preset: string, tweenSec?: number): boolean;
   /** Trạng thái camera/điều khiển — cho công cụ test. `weather` = preset ánh sáng đang dùng. */
@@ -164,6 +168,28 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const { hemi, sun } = addDaylight(scene, { sun: sunOffset.clone(), shadowSize: 24 });
   hemi.color.set(light.hemiSky); hemi.groundColor.set(light.hemiGround); hemi.intensity = light.hemiIntensity;
   sun.color.set(light.sunColor); sun.intensity = light.sunIntensity;
+  const hemiBase = hemi.intensity;
+  const sunBase = sun.intensity;
+  const fogBaseColor = (scene.fog as THREE.Fog).color.clone();
+  const fogBlurColor = new THREE.Color('#c8c2b8');
+  const fogBaseNear = (scene.fog as THREE.Fog).near;
+  const fogBaseFar = (scene.fog as THREE.Fog).far;
+  let memoryBlurActive = false;
+  let memoryBlurFactor = 0;
+
+  // Cột sáng & vòng nhấp nháy đánh dấu đồ vật chốt khi ký ức nhòe
+  const beaconGroup = new THREE.Group();
+  beaconGroup.visible = false;
+  const beaconBeamMat = new THREE.MeshBasicMaterial({ color: '#ffd984', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+  const beaconRingMat = new THREE.MeshBasicMaterial({ color: '#ffe599', transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide });
+  const beaconBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.42, 3.2, 16, 1, true), beaconBeamMat);
+  beaconBeam.position.y = 1.6;
+  const beaconRing = new THREE.Mesh(new THREE.RingGeometry(0.58, 0.78, 32), beaconRingMat);
+  beaconRing.rotation.x = -Math.PI / 2;
+  beaconRing.position.y = 0.04;
+  beaconGroup.add(beaconBeam, beaconRing);
+  scene.add(beaconGroup);
+
   const sky = new THREE.Group();
   const dome = skyDome(light.sky);
   sky.add(dome, clouds());
@@ -171,7 +197,16 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   // Điểm gắn chung cho N-05/N-06/N-07/N-13: hạt, bầu không khí, đồ trang trí procedural (không sửa file này để thêm đồ).
   const fx = createFx(scene);
   const updaters: ((dt: number, t: number) => void)[] = [];
-  const dressing = await mountDressing({ scene, world, dayId: day.id, decor, flag: opts.flag ?? (() => undefined), addUpdate: (fn) => { updaters.push(fn); } });
+  const dressing = await mountDressing({
+    scene,
+    world,
+    dayId: day.id,
+    decor,
+    flag: opts.flag ?? (() => undefined),
+    addUpdate: (fn) => { updaters.push(fn); },
+    playerPosition: () => player.root.position,
+    isMemoryBlurred: () => memoryBlurActive,
+  });
   const gizmos = new THREE.Group(); scene.add(gizmos);
 
   const bound = bindDay(day, map, world);
@@ -255,6 +290,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const cam = new CameraManager(presetOf(null), world);
   const atmosphere = createAtmosphere(scene, {
     sun, hemi, fx, sky: dome, sunOffset, day, camera: cam.camera, bus: opts.bus, stepId: opts.stepId,
+    world, playerPos: () => ({ x: ctl.x, z: ctl.z }), rainAudio: opts.rainAudio,
   }, variant?.lighting_preset);
   const tracker = new ZoneTracker(world);
   let forcedMotion: Motion | null = null;
@@ -483,6 +519,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     scene, camera: cam.camera, targets, playerPosition: player.root.position, problems,
     get placeholder() { return world.isPlaceholder; },
     get zone() { return tracker.zone; },
+    get rainShelter() { return atmosphere.shelter; },
     get onZoneChange() { return onZoneChange; },
     set onZoneChange(fn) { onZoneChange = fn; },
     update(dt, t, c) {
@@ -500,6 +537,27 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       sky.position.set(cam.camera.position.x, 0, cam.camera.position.z);
       atmosphere.update(dt);
       followSun();
+      const targetBlur = memoryBlurActive ? 1 : 0;
+      if (Math.abs(memoryBlurFactor - targetBlur) > 0.001) {
+        memoryBlurFactor = targetBlur > memoryBlurFactor
+          ? Math.min(1, memoryBlurFactor + dt * 1.35)
+          : Math.max(0, memoryBlurFactor - dt * 1.6);
+        const fog = scene.fog as THREE.Fog | null;
+        if (fog) {
+          fog.color.copy(fogBaseColor).lerp(fogBlurColor, memoryBlurFactor);
+          fog.near = fogBaseNear + (9 - fogBaseNear) * memoryBlurFactor;
+          fog.far = fogBaseFar + (42 - fogBaseFar) * memoryBlurFactor;
+        }
+        hemi.intensity = hemiBase * (1 - 0.28 * memoryBlurFactor);
+        sun.intensity = sunBase * (1 - 0.35 * memoryBlurFactor);
+      }
+      if (beaconGroup.visible) {
+        const pulse = Math.sin(t * 3.2);
+        beaconRing.scale.setScalar(1 + 0.16 * pulse);
+        beaconRingMat.opacity = 0.56 + 0.24 * pulse;
+        beaconBeamMat.opacity = 0.16 + 0.08 * Math.sin(t * 2.4);
+        beaconBeam.rotation.y = t * 0.8;
+      }
       for (const m of marks.values()) if (m.gem.visible) { m.gem.rotation.y = t * 1.6; m.gem.position.y = m.baseY + Math.sin(t * 2.4) * 0.08; }
       const primaryTgt = primaryTargetId ? targets.find((x) => x.id === primaryTargetId) : null;
       void primaryTgt;
@@ -692,6 +750,23 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (!ok) console.warn(`[dayScene] setWeather: không có preset "${preset}"`);
       return ok;
     },
+    setMemoryBlur(active, targetId) {
+      memoryBlurActive = active;
+      if (active) {
+        for (const [id, av] of actors) {
+          if (id !== 'player') av.setMotion('idle', 0);
+        }
+        const tgt = targetId ? targets.find((x) => x.id === targetId) : null;
+        if (tgt) {
+          beaconGroup.position.set(tgt.position.x, tgt.position.y, tgt.position.z);
+          beaconGroup.visible = true;
+        } else {
+          beaconGroup.visible = false;
+        }
+      } else {
+        beaconGroup.visible = false;
+      }
+    },
     debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing, weather: atmosphere.preset }),
     setActorProp(actor, propId) { actors.get(actor)?.setProp?.(propId); },
     busy: () => activeMoves.size > 0,
@@ -707,6 +782,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     dispose() {
       disposed = true;
       for (const m of [...activeMoves.values()]) { activeMoves.delete(m.actor); m.resolve(); }
+      beaconBeam.geometry.dispose(); beaconBeamMat.dispose();
+      beaconRing.geometry.dispose(); beaconRingMat.dispose();
       dressing.dispose(); atmosphere.dispose(); dome.material.dispose(); fx.dispose(); updaters.length = 0; disposeScene(scene); world.dispose();
     },
   };

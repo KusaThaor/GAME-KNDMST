@@ -46,6 +46,48 @@ kbd { display: inline-block; min-width: 24px; text-align: center; padding: 1px 6
 .hud-dialogue .next { position: absolute; right: 20px; bottom: 10px; font-size: 13px; opacity: .55; font-weight: 700; }
 .hud-dialogue .choices { margin-top: 10px; display: grid; gap: 6px; }
 .hud-dialogue .choice { display: flex; gap: 8px; align-items: center; font-size: 17px; }
+/* Khung thoại cố định chính giữa (chỉ cuộn thẳng lên trên), viền đồng nhất một màu, model 3D thật đứng hai bên */
+.g-dlg-stage { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.g-dlg-stack { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(620px, calc(100% - 440px)); z-index: 3; display: flex; flex-direction: column; gap: 10px; }
+.g-dlg-row { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: 100%; }
+.g-dlg-row.is-prev { opacity: .72; transform: scale(.98); transform-origin: bottom center; animation: g-dlg-slide-up .24s ease-out; pointer-events: none; }
+.g-dlg-row.is-current { animation: g-dlg-enter .22s ease-out; cursor: pointer; }
+.g-dlg-name-oval { display: inline-flex; align-items: center; justify-content: center; min-width: 80px; padding: 3px 16px; border-radius: 999px; border: 2px solid var(--ink); background: var(--ink); color: #fffdf7; font-weight: 800; font-size: 14px; line-height: 1.25; box-shadow: 0 2px 0 rgba(58,44,38,.22); margin-left: 16px; margin-bottom: -10px; z-index: 2; }
+.g-dlg-box { position: relative; width: 100%; box-sizing: border-box; background: rgba(255, 250, 238, .97); border: 2.5px solid var(--ink); border-radius: 10px; padding: 16px 22px 14px; box-shadow: 0 4px 0 rgba(58,44,38,.26); }
+.g-dlg-row.is-current .g-dlg-box { min-height: 78px; padding-bottom: 24px; }
+.g-dlg-row.is-prev .g-dlg-box { background: rgba(248, 242, 228, .92); padding: 14px 20px 11px; }
+.g-dlg-box .text { font-size: 18px; line-height: 1.42; color: var(--ink); font-weight: 600; }
+.g-dlg-prev-text { font-size: 15.5px; line-height: 1.38; color: var(--ink); font-weight: 600; }
+.g-dlg-box .next { position: absolute; right: 14px; bottom: 7px; font-size: 12px; opacity: .58; font-weight: 800; }
+.g-dlg-tail { position: absolute; bottom: 16px; width: 13px; height: 13px; background: rgba(255, 250, 238, .97); border: 0 solid var(--ink); transform: rotate(45deg); }
+.g-dlg-tail.is-left { left: -8px; border-left-width: 2.5px; border-bottom-width: 2.5px; }
+.g-dlg-tail.is-right { right: -8px; border-right-width: 2.5px; border-top-width: 2.5px; }
+.g-dlg-char-slot { position: absolute; bottom: 0; width: 256px; height: 340px; z-index: 2; pointer-events: none; transition: opacity .18s ease; animation: g-dlg-char-in .22s ease-out; }
+.g-dlg-char-slot canvas { display: block; width: 100%; height: 100%; }
+.g-dlg-char-slot.is-left { right: calc(50% + min(310px, calc(50% - 220px)) - 14px); }
+.g-dlg-char-slot.is-right { left: calc(50% + min(310px, calc(50% - 220px)) - 14px); }
+.g-dlg-char-slot.is-fallback { display: grid; place-items: end center; padding-bottom: 20px; }
+.g-dlg-char-fallback-badge { width: 76px; height: 76px; border-radius: 50%; border: 2.5px solid var(--ink); background: #fffaf0; color: var(--ink); display: grid; place-items: center; font-weight: 800; font-size: 28px; box-shadow: 0 3px 0 rgba(58,44,38,.24); }
+@keyframes g-dlg-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes g-dlg-slide-up { from { opacity: 1; transform: translateY(16px); } to { opacity: .72; transform: translateY(0) scale(.98); } }
+@keyframes g-dlg-char-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 960px) {
+  .g-dlg-stack { width: min(520px, calc(100% - 310px)); }
+  .g-dlg-char-slot { width: 184px; height: 248px; }
+  .g-dlg-char-slot.is-left { right: calc(50% + min(260px, calc(50% - 155px)) - 10px); }
+  .g-dlg-char-slot.is-right { left: calc(50% + min(260px, calc(50% - 155px)) - 10px); }
+}
+@media (max-width: 640px) {
+  .g-dlg-stack { bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100% - 144px); gap: 8px; }
+  .g-dlg-char-slot { width: 128px; height: 174px; bottom: env(safe-area-inset-bottom); }
+  .g-dlg-char-slot.is-left { right: calc(100% - 108px); }
+  .g-dlg-char-slot.is-right { left: calc(100% - 108px); }
+  .g-dlg-box { padding: 14px 14px 12px; }
+  .g-dlg-row.is-current .g-dlg-box { min-height: 64px; padding-bottom: 22px; }
+  .g-dlg-box .text { font-size: 16px; }
+  .g-dlg-prev-text { font-size: 14px; }
+  .g-dlg-name-oval { font-size: 12.5px; padding: 2px 12px; margin-left: 12px; }
+}
 .hud-debug { position: absolute; right: 12px; top: 12px; font: 12px ui-monospace, monospace; background: rgba(0,0,0,.55); color: #fff; padding: 4px 8px; border-radius: 6px; }
 
 /* --- game (khung) --- */
@@ -2064,4 +2106,46 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .hud-checklist { top: calc(58px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: 210px; font-size: 12.5px; }
   .g-ui .hud-checklist-head { font-size: 15px; padding: 4px 10px; }
   .hud-checklist-toast { transform: none; top: calc(58px + env(safe-area-inset-top)); left: auto; right: calc(12px + env(safe-area-inset-right)); font-size: 12.5px; }
+}
+
+/* Hiệu ứng ký ức nhòe cuối mỗi Trang (Cách 1) & dòng Điều 6 bị nhòe trong Sổ luật */
+.g-memory-blur-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  backdrop-filter: saturate(0.45) sepia(0.18) blur(1px);
+  background: radial-gradient(circle at center, transparent 42%, rgba(28, 24, 20, 0.36) 100%);
+  transition: opacity 0.45s ease;
+}
+
+.g-memory-blur-pill {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: rgba(34, 30, 26, 0.78);
+  color: #fff6e6;
+  border: 1px solid rgba(255, 224, 166, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  font-size: 13px;
+  text-align: center;
+}
+
+.g-memory-blur-pill strong {
+  color: #ffd98e;
+  font-size: 13px;
+}
+
+.g-rulebook-blurred {
+  filter: blur(4.5px);
+  user-select: none;
+  opacity: 0.65;
+  transition: filter 0.3s ease;
 }

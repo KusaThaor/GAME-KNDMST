@@ -4,6 +4,7 @@
  * Thắng: 10 lượt chuyền liên tiếp không hụt · Thua: hụt 3 lần. Dù thắng hay thua, lượt cuối Đức đá hụt,
  * cầu bay vào bụi cây (kịch bản Trang 1 bước 3) — trò diễn cảnh đó rồi mới báo kết quả.
  */
+import { VAULT_NPCS } from '../../../config/minigameVault';
 import { createHiDpiCanvas, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
 import type { MinigameModule, MinigameResult } from '../types';
@@ -23,6 +24,28 @@ export const FOOTBAG = {
   outroMs: 1300,
 } as const;
 
+export interface FootbagConfig {
+  perfectMs: number;
+  goodMs: number;
+  earlyIgnoreMs: number;
+  winStreak: number;
+  maxMisses: number;
+  gapStartMs: number;
+  gapEndMs: number;
+  leadInMs: number;
+  outroMs: number;
+}
+
+export function footbagConfigFor(difficulty?: string | null): FootbagConfig {
+  if (difficulty === 'easy') {
+    return { ...FOOTBAG, perfectMs: 110, goodMs: 210, winStreak: 7, maxMisses: 4, gapStartMs: 1600, gapEndMs: 1150 };
+  }
+  if (difficulty === 'hard') {
+    return { ...FOOTBAG, perfectMs: 60, goodMs: 120, winStreak: 14, maxMisses: 2, gapStartMs: 1200, gapEndMs: 700 };
+  }
+  return { ...FOOTBAG };
+}
+
 export type Judge = 'perfect' | 'good' | 'miss';
 
 /** Luật thuần (thời gian tính bằng ms của đồng hồ trò, đã trừ lúc tạm dừng). */
@@ -37,32 +60,34 @@ export class FootbagLogic {
   /** Lúc người chơi chuyền lượt trước (đầu chu kỳ bay đi – bay về). */
   prevTarget: number;
   last: { judge: Judge; at: number } | null = null;
+  readonly cfg: FootbagConfig;
 
-  constructor(start = 0) {
-    this.target = start + FOOTBAG.leadInMs;
+  constructor(start = 0, cfg: FootbagConfig = FOOTBAG) {
+    this.cfg = cfg;
+    this.target = start + this.cfg.leadInMs;
     this.prevTarget = this.target - this.gap();
   }
 
   gap() {
-    const k = Math.min(this.streak, FOOTBAG.winStreak - 1) / (FOOTBAG.winStreak - 1);
-    return FOOTBAG.gapStartMs + (FOOTBAG.gapEndMs - FOOTBAG.gapStartMs) * k;
+    const k = Math.min(this.streak, this.cfg.winStreak - 1) / Math.max(1, this.cfg.winStreak - 1);
+    return this.cfg.gapStartMs + (this.cfg.gapEndMs - this.cfg.gapStartMs) * k;
   }
 
-  static judge(deltaMs: number): Judge {
+  static judge(deltaMs: number, cfg: Pick<FootbagConfig, 'perfectMs' | 'goodMs'> = FOOTBAG): Judge {
     const d = Math.abs(deltaMs);
-    return d <= FOOTBAG.perfectMs ? 'perfect' : d <= FOOTBAG.goodMs ? 'good' : 'miss';
+    return d <= cfg.perfectMs ? 'perfect' : d <= cfg.goodMs ? 'good' : 'miss';
   }
 
   press(t: number): Judge | null {
-    if (this.state !== 'playing' || t < this.target - FOOTBAG.earlyIgnoreMs) return null;
-    const j = FootbagLogic.judge(t - this.target);
+    if (this.state !== 'playing' || t < this.target - this.cfg.earlyIgnoreMs) return null;
+    const j = FootbagLogic.judge(t - this.target, this.cfg);
     this.resolve(j, t);
     return j;
   }
 
   /** Gọi mỗi khung hình: cầu rơi quá cửa sổ mà chưa bấm = hụt. */
   update(t: number): Judge | null {
-    if (this.state !== 'playing' || t <= this.target + FOOTBAG.goodMs) return null;
+    if (this.state !== 'playing' || t <= this.target + this.cfg.goodMs) return null;
     this.resolve('miss', t);
     return 'miss';
   }
@@ -72,12 +97,12 @@ export class FootbagLogic {
     if (judge === 'miss') {
       this.misses++;
       this.streak = 0;
-      if (this.misses >= FOOTBAG.maxMisses) this.state = 'lose';
+      if (this.misses >= this.cfg.maxMisses) this.state = 'lose';
     } else {
       this.streak++;
       this.passes++;
       this.best = Math.max(this.best, this.streak);
-      if (this.streak >= FOOTBAG.winStreak) this.state = 'win';
+      if (this.streak >= this.cfg.winStreak) this.state = 'win';
     }
     this.prevTarget = this.target;
     this.target += this.gap();
@@ -105,8 +130,12 @@ export default {
     'Chuyền 10 lượt liên tiếp là thắng; hụt 3 lần là thua.',
   ] },
   mount(el, ctx) {
+    const cfg = footbagConfigFor(ctx.difficulty);
+    const npcMeta = VAULT_NPCS.find((n) => n.id === ctx.opponentId);
+    const oppName = npcMeta ? npcMeta.name.split(' ')[0] : 'Đức';
+    const diffLabel = ctx.difficulty === 'easy' ? 'Dễ' : ctx.difficulty === 'hard' ? 'Khó' : ctx.difficulty === 'normal' ? 'Thường' : null;
     const { canvas, ctx: g } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-footbag', cursor: 'pointer' });
-    const logic = new FootbagLogic(0);
+    const logic = new FootbagLogic(0, cfg);
     let done = false, endAt = 0;
 
     const draw = () => {
@@ -115,7 +144,7 @@ export default {
       g.fillStyle = '#5f9a4a';
       for (const [dx, dy, r] of [[0, 0, 30], [28, 6, 24], [-24, 10, 22]]) { g.beginPath(); g.arc(BUSH.x + dx, BUSH.y + dy, r, 0, Math.PI * 2); g.fill(); }
       // hai người
-      for (const [p, name] of [[ME, ''], [DUC, 'Đức']] as const) {
+      for (const [p, name] of [[ME, ''], [DUC, oppName]] as const) {
         g.fillStyle = '#fff7e2'; g.strokeStyle = MG_INK; g.lineWidth = 2;
         g.beginPath(); g.arc(p.x, p.y - 46, 12, 0, Math.PI * 2); g.fill(); g.stroke();
         g.beginPath(); g.moveTo(p.x, p.y - 34); g.lineTo(p.x, p.y - 8); g.lineTo(p.x - 10, p.y + 10); g.moveTo(p.x, p.y - 8); g.lineTo(p.x + 10, p.y + 10); g.stroke();
@@ -130,14 +159,14 @@ export default {
         const left = logic.target - tt;
         const span = (logic.target - logic.prevTarget) / 2;
         if (left < span) {
-          g.strokeStyle = Math.abs(left) <= FOOTBAG.goodMs ? '#2f8f3a' : '#c58a1a';
+          g.strokeStyle = Math.abs(left) <= cfg.goodMs ? '#2f8f3a' : '#c58a1a';
           g.beginPath(); g.arc(land.x, land.y, Math.max(2, RING + left * 0.12), 0, Math.PI * 2); g.stroke();
         }
       }
-      // quả cầu: nửa đầu chu kỳ bay sang Đức, nửa sau bay về điểm rơi; hết ván thì Đức đá vào bụi cây
+      // quả cầu: nửa đầu chu kỳ bay sang NPC, nửa sau bay về điểm rơi; hết ván thì NPC đá vào bụi cây
       let ball: { x: number; y: number };
       if (done) {
-        ball = arc(DUC, BUSH, Math.min(1, (tt - (endAt - FOOTBAG.outroMs)) / (FOOTBAG.outroMs * 0.7)), 90);
+        ball = arc(DUC, BUSH, Math.min(1, (tt - (endAt - cfg.outroMs)) / (cfg.outroMs * 0.7)), 90);
       } else {
         const k = (tt - logic.prevTarget) / (logic.target - logic.prevTarget);
         ball = k < 0.5 ? arc(land, DUC, Math.max(0, k * 2), 110) : arc(DUC, land, Math.min(1.2, (k - 0.5) * 2), 110);
@@ -147,9 +176,13 @@ export default {
       g.beginPath(); g.moveTo(ball.x - 6, ball.y - 4); g.lineTo(ball.x, ball.y - 18); g.lineTo(ball.x + 6, ball.y - 4); g.stroke();
       // bảng số
       g.fillStyle = MG_INK; g.textAlign = 'left'; g.font = mgFont(16);
-      g.fillText(`Chuyền liên tiếp: ${logic.streak}/${FOOTBAG.winStreak}`, 14, 24);
-      g.textAlign = 'right';
-      g.fillText(`Hụt: ${logic.misses}/${FOOTBAG.maxMisses}`, W - 14, 24);
+      g.fillText(`Chuyền liên tiếp: ${logic.streak}/${cfg.winStreak}`, 14, 24);
+      if (diffLabel) {
+        g.textAlign = 'center'; g.font = mgFont(13, 700);
+        g.fillText(`Mức: ${diffLabel}`, W / 2, 24);
+      }
+      g.textAlign = 'right'; g.font = mgFont(16);
+      g.fillText(`Hụt: ${logic.misses}/${cfg.maxMisses}`, W - 14, 24);
       if (logic.last && tt - logic.last.at < 600) {
         g.textAlign = 'center'; g.font = mgFont(22);
         g.fillStyle = logic.last.judge === 'miss' ? MG_RED : '#2f8f3a';
@@ -164,8 +197,8 @@ export default {
         logic.update(t);
         if (logic.state !== 'playing') {
           done = true;
-          endAt = t + FOOTBAG.outroMs;
-          loop.startOutro(FOOTBAG.outroMs, () => logic.result());
+          endAt = t + cfg.outroMs;
+          loop.startOutro(cfg.outroMs, () => logic.result());
         }
       },
       onDraw: draw,

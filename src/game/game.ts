@@ -7,7 +7,9 @@ import { DRAFT_QUESTS, GAME_CONFIG } from '../config/game';
 import { ALBUM_CONFIG } from '../config/album';
 import { HUB_CONFIG } from '../config/hub';
 import { PHOTO_CONFIG, SELFIE_FRAME } from '../config/photo';
+import { MEMORY_RECALL_BY_DAY, resolveMemoryRecall, type MemoryRecallDef } from '../config/memoryRecall';
 import { isShopDemoEnabled } from '../config/shopDemo';
+import { isVaultEnabled } from '../config/minigameVault';
 import { attachAnalytics } from '../analytics/bridge';
 import { ActivePlaytime } from '../analytics/heartbeat';
 import { Tracker } from '../analytics/tracker';
@@ -135,14 +137,37 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     playTransitionSound(kind);
     await Promise.all([sleep(480), ...transitionHooks.map((h) => h(kind, { day }))]);
   }
-  const teardown = () => { setCursor(''); view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
+  let pendingRecall: { def: MemoryRecallDef; dayEnd: NonNullable<UiState['dayEnd']> } | null = null;
+  const teardown = () => { pendingRecall = null; ui.set({ memoryBlur: null }); setCursor(''); view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
   async function goHub() { queue.cancelAll(); await fadeTo('Năm 2026', 'to_hub'); teardown(); hubCtrl.mount(); }
   async function goDay(dayId: string, replay: boolean, resume: boolean) {
     const day = idx.days.get(dayId);
     if (!day) return;
     queue.cancelAll(); await fadeTo(fmt(day.title), 'to_day', day); teardown(); await dayCtrl.mount(day, replay, resume);
   }
-  const interact = () => { if (engine.context?.kind === 'hub') hubCtrl.interact(actions.openPanel); else dayCtrl.interact(); };
+  const interact = () => {
+    if (pendingRecall && promptId === pendingRecall.def.targetId) {
+      const rec = pendingRecall;
+      pendingRecall = null;
+      save.flags[rec.def.recallFlag] = true;
+      bus.emit('save_requested', { reason: 'memory_recall' });
+      dayCtrl.setRecallTarget(null);
+      const ds = dayCtrl.scene();
+      ds?.setMemoryBlur(false);
+      ds?.setHighlights([]);
+      ds?.setPrimaryTarget(null);
+      ui.set({ memoryBlur: null, prompt: null, objective: null });
+      promptId = null;
+      playSfx('sfx_memory_clear');
+      const resolved = resolveMemoryRecall(rec.def.dayId, save);
+      void (async () => {
+        await queue.playLines(resolved?.adultReflection ?? rec.def.adultReflection);
+        if (!ui.get().fade.on) ui.set({ dayEnd: rec.dayEnd });
+      })();
+      return;
+    }
+    if (engine.context?.kind === 'hub') hubCtrl.interact(actions.openPanel); else dayCtrl.interact();
+  };
 
   /** Rời game = về trang chủ (bỏ `?play=1`). Tiến trình đã lưu ở `save_requested`; analytics tự gửi nốt khi `pagehide`. */
   const leaveGame = () => { location.href = location.pathname; };
@@ -176,14 +201,15 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endDayNow: () => engine.requestEndDay(),
     photoStart: () => queue.signal('photo_start'), photoPose: photo.pose,
     photoKeep: () => queue.signal('photo_decide', 'keep'), photoRetry: () => queue.signal('photo_decide', 'retry'), photoPick: photo.pick,
-    freeContinue: () => queue.signal('free'), interact,
+    freeContinue: () => queue.continueFree(), interact,
     hubClick: (id) => hubCtrl.hubClick(id, actions.openPanel),
     openPanel(p) {
       const s = ui.get();
       if (p === 'shop' && !s.shopDemo) return;
+      if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
-      if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && p === 'room_decor'))) return;
+      if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
       ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
     },
     closePanel: () => { ui.set({ panel: null, wipeArmed: false, boxView: null }); hubCtrl.onClosePanel(); },
@@ -198,6 +224,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     unlockCosmetic: hubCtrl.unlockCosmetic,
     topupWallet: hubCtrl.topupWallet,
     resetCosmeticsDemo: hubCtrl.resetCosmeticsDemo,
+    playVaultMinigame: hubCtrl.playVaultMinigame,
+    claimDailyQuest: hubCtrl.claimDailyQuest,
     turnBookPage: (delta) => {
       const cur = ui.get().bookPage ?? 0;
       const next = Math.max(0, Math.min(2, cur + delta));
@@ -276,7 +304,28 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   bus.on('day_end_prompt', (e) => ui.set({ endPrompt: { open: e.open_side_quests.length } }));
   bus.on('day_completed', (e) => {
     flow.dispatch('day_completed'); queue.clearTickers(); promptId = null;
-    ui.set({ dayEnd: { title: fmt(idx.days.get(e.day_id)?.title ?? e.day_id), replay: e.is_replay }, endPrompt: null, canEndDay: false, prompt: null, photo: null, free: null });
+    const dayEnd = { title: fmt(idx.days.get(e.day_id)?.title ?? e.day_id), replay: e.is_replay };
+    const rec = !e.is_replay ? MEMORY_RECALL_BY_DAY[e.day_id] : undefined;
+    if (rec && !save.flags[rec.recallFlag] && dayCtrl.scene()) {
+      pendingRecall = { def: rec, dayEnd };
+      const ds = dayCtrl.scene()!;
+      ds.setMemoryBlur(true, rec.targetId);
+      dayCtrl.setRecallTarget({ id: rec.targetId, label: rec.promptLabel });
+      ui.set({
+        memoryBlur: { label: rec.label, hint: rec.blurHint },
+        objective: rec.objective,
+        endPrompt: null,
+        canEndDay: false,
+        prompt: null,
+        photo: null,
+        free: null,
+      });
+      playSfx('sfx_memory_blur');
+      dayCtrl.proximity();
+      void queue.playLines(rec.blurThought);
+      return;
+    }
+    ui.set({ dayEnd, endPrompt: null, canEndDay: false, prompt: null, photo: null, free: null });
   });
 
   function continueKey(): boolean {
