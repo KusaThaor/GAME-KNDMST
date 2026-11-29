@@ -11,6 +11,7 @@ import { CAMERA_PRESETS } from '../src/config/camera';
 import { CONTENT } from '../src/content/pack';
 import { WORLD_INDEXES, WORLD_MANIFESTS } from '../src/world/maps';
 import type { WorldIndex, WorldManifest, WorldProblem } from '../src/world/types';
+import { isSeatMarker } from '../src/world/types';
 import { formatProblems, validateWorld, validateWorldContent } from '../src/world/validate';
 import { buildWorldIndex, loadWorld } from '../src/world/world';
 
@@ -52,7 +53,7 @@ export async function checkMarkerPlaces(manifest: WorldManifest, fetchAsset: (ur
     const [x, y, z] = m.position;
     const g = world.ground(x, z, y);
     if (g === null) out.push({ level, code: 'marker_no_floor', zone: m.zone, ref: m.id, message: `Marker "${m.id}" không có sàn (FLOOR_*) bên dưới — nhân vật không đứng được ở đó` });
-    else if (world.collision.blocked(x, z, g)) out.push({ level, code: 'marker_blocked', zone: m.zone, ref: m.id, message: `Marker "${m.id}" nằm trong một vật cản (COLLIDER_*) — dời marker ra chỗ trống` });
+    else if (!isSeatMarker(m.id) && world.collision.blocked(x, z, g)) out.push({ level, code: 'marker_blocked', zone: m.zone, ref: m.id, message: `Marker "${m.id}" nằm trong một vật cản (COLLIDER_*) — dời marker ra chỗ trống` });
     if (m.kind === 'spawn' && world.zoneAt(x, z) !== m.zone) out.push({ level: 'warn', code: 'spawn_outside_zone', zone: m.zone, ref: m.id, message: `Điểm xuất hiện "${m.id}" nằm ngoài khối ranh của khu ${m.zone}` });
   }
   world.dispose();

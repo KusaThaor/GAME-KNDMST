@@ -60,6 +60,11 @@ export const M1_MARKERS = [
   marker('interact', 'itr.thcs.desk3', Z.classroom, [-6.9, CORRIDOR_Y, -28.4], PI / 2),           // người chơi, phía tây bàn, nhìn về bảng đen
   marker('spot', 'spot.thcs.desk3_1', Z.classroom, [-6.05, CORRIDOR_Y, -29.4], 0),                // Đức, khe giữa bàn và tường sau
   marker('spot', 'spot.thcs.desk3_2', Z.classroom, [-5.2, CORRIDOR_Y, -28.4], -PI / 2),           // Châu, khe giữa dãy bàn 2 và 3
+  // Trang 1 — Cảnh 3 (chủ dự án chốt 29/11): đang giờ học, cả ba NGỒI. Người chơi + Đức cùng ghế băng bàn r2c1,
+  // Châu ngồi bàn trên (r3c1, gần bảng đen hơn) quay xuống nói chuyện. Ghế băng ở mép tây mỗi bàn (x ≈ cx − 0,25).
+  marker('spot', 'seat.thcs.d0601_player', Z.classroom, [-6.3, CORRIDOR_Y, -28.1], PI / 2),
+  marker('spot', 'seat.thcs.d0601_duc', Z.classroom, [-6.3, CORRIDOR_Y, -28.7], PI / 2),
+  marker('spot', 'seat.thcs.d0601_chau', Z.classroom, [-4.6, CORRIDOR_Y, -28.4], -PI / 2),
   ...cameraPair('cam.thcs.desk3', Z.classroom, [-7.6, 1.45, -27.4], [-6.05, 0.86, -28.4]),        // ĐẨY-MÁY vào mặt bàn (mảnh giấy)
   // Trang 1 — Cảnh 4: bụi cây ven vòng đá cầu (cầu rơi vào); R-B4 dời cụm makeFootbagSpot về itr này
   marker('interact', 'itr.thcs.shuttle_bush', Z.yard, [14.6, 0, 9.2], 0.86),

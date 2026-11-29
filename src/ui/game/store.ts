@@ -45,11 +45,12 @@ export interface RulebookView {
   cipher: { title: string; solution: string; symbols: string[]; note: string };
   rules: { index: number; by: string; text: string }[];
   notes: { label: string; value: string }[];
+  /** null = Ký ức nhòe / Điều 6 đang tạm ẩn (MEMORY_RECALL_CONFIG). */
   clause6: {
     title: string;
     subtitle: string;
     items: { dayId: string; unlocked: boolean; text: string }[];
-  };
+  } | null;
 }
 export interface BoxView {
   compartments: { title: string; open: boolean; artifacts: { id: string; name: string; hook: string; state: string; action: 'first' | 'replay' | null }[] }[];

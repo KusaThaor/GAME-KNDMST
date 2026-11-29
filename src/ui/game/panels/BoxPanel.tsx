@@ -100,7 +100,7 @@ export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
               )}
             </section>
 
-            <section class="g-rulebook-sec">
+            {rb.clause6 && <section class="g-rulebook-sec">
               <h4>4. {rb.clause6.title}</h4>
               <p class="g-hint">{rb.clause6.subtitle}</p>
               <ul class="g-rulebook-notes">
@@ -110,7 +110,7 @@ export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
                   </li>
                 ))}
               </ul>
-            </section>
+            </section>}
           </div>
         </div>
       </Pop>

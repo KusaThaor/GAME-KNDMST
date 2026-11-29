@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEMORY_RECALL_ORDER, resolveMemoryRecall } from '../../src/config/memoryRecall';
+import { MEMORY_RECALL_CONFIG, MEMORY_RECALL_ORDER, resolveMemoryRecall } from '../../src/config/memoryRecall';
 import { newSave } from '../../src/core/save';
 import { rulebookView } from '../../src/game/runtime/uiAdapters';
 
@@ -33,16 +33,25 @@ describe('Cách 1 · memoryRecall & Điều 6 Sổ luật', () => {
     const save = newSave('rb-recall');
     const fmt = (s: string) => s;
 
-    const lockedView = rulebookView({ save, fmt });
-    expect(lockedView.clause6.items).toHaveLength(MEMORY_RECALL_ORDER.length);
-    expect(lockedView.clause6.items.every((i) => !i.unlocked)).toBe(true);
+    const lockedView = rulebookView({ save, fmt, memoryRecall: true });
+    expect(lockedView.clause6!.items).toHaveLength(MEMORY_RECALL_ORDER.length);
+    expect(lockedView.clause6!.items.every((i) => !i.unlocked)).toBe(true);
 
     save.flags['m1.recall.d.g06.01'] = true;
     save.flags['m1.recall.d.g07.01'] = true;
-    const partialView = rulebookView({ save, fmt });
-    expect(partialView.clause6.items[0].unlocked).toBe(true);
-    expect(partialView.clause6.items[1].unlocked).toBe(true);
-    expect(partialView.clause6.items[2].unlocked).toBe(false);
-    expect(partialView.clause6.items[3].unlocked).toBe(false);
+    const partialView = rulebookView({ save, fmt, memoryRecall: true });
+    expect(partialView.clause6!.items[0].unlocked).toBe(true);
+    expect(partialView.clause6!.items[1].unlocked).toBe(true);
+    expect(partialView.clause6!.items[2].unlocked).toBe(false);
+    expect(partialView.clause6!.items[3].unlocked).toBe(false);
+  });
+});
+
+describe('Ký ức nhòe tạm ẩn (chủ dự án 29/11)', () => {
+  it('mặc định tắt: Sổ luật không có mục Điều 6', () => {
+    expect(MEMORY_RECALL_CONFIG.enabled).toBe(false);
+    const save = newSave('rb-off');
+    save.flags['m1.recall.d.g06.01'] = true;
+    expect(rulebookView({ save, fmt: (s: string) => s }).clause6).toBeNull();
   });
 });

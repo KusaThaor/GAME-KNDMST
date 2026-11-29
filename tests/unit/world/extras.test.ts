@@ -15,6 +15,7 @@ import { boxCollider, cameraPair, marker } from '../../../src/world/extras';
 import { WORLD_INDEXES } from '../../../src/world/maps';
 import { BACKYARD, EXTRAS, M2_MARKERS } from '../../../src/world/maps/map_thcs.extras';
 import type { MarkerKind, WorldExtras } from '../../../src/world/types';
+import { isSeatMarker } from '../../../src/world/types';
 import { validateWorld, validateWorldContent } from '../../../src/world/validate';
 import { DEFAULT_DECOR, LIGHTING_PRESETS } from '../../../src/world/variants';
 import { loadWorld, World, WORLD_EXTRAS } from '../../../src/world/world';
@@ -143,7 +144,7 @@ describe('World Extras trên bản đồ thật map_thcs', () => {
       const g = world.ground(m.position[0], m.position[2], m.position[1]);
       expect(g, m.id).not.toBeNull();
       expect(g!, m.id).toBeCloseTo(m.position[1], 2);
-      expect(world.collision.blocked(m.position[0], m.position[2], g!), m.id).toBe(false);
+      if (!isSeatMarker(m.id)) expect(world.collision.blocked(m.position[0], m.position[2], g!), m.id).toBe(false);
       expect(world.zoneAt(m.position[0], m.position[2]), m.id).toBe(m.zone);
     }
   });

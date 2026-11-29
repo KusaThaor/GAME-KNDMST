@@ -4,7 +4,10 @@ import type { CharacterRig } from './build';
  * Animation thủ tục (không cần file animation): đứng thở, chớp mắt, đi/chạy theo tốc độ,
  * nói, 3 kiểu tạo dáng, reo mừng. GDD 10.1.
  */
-export type Motion = 'idle' | 'walk' | 'run' | 'talk' | 'pose_peace' | 'pose_wave' | 'pose_tada' | 'cheer';
+export type Motion = 'idle' | 'walk' | 'run' | 'talk' | 'pose_peace' | 'pose_wave' | 'pose_tada' | 'cheer' | 'sit';
+
+/** Cao mặt ghế băng lớp học (m, tính từ sàn) — đo trên map_thcs: mặt ghế y 0,56, sàn y 0,15. */
+export const SEAT_HEIGHT_M = 0.41;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -104,6 +107,15 @@ export class CharacterAnimator {
       case 'pose_tada':      // dang rộng hai tay "ta-da" ngang trên vai
         aLz = 1.85; aRz = -1.85; aLx = aRx = 0.28; headX = -0.08;
         break;
+      case 'sit': {          // ngồi ghế băng: đùi duỗi ra trước dưới gầm bàn, hai tay đặt lên mặt bàn
+        rootY = SEAT_HEIGHT_M + d.legR * 0.8 - d.legLen;
+        r.legL.rotation.x = r.legR.rotation.x = -1.35;
+        r.hips.position.y = d.legLen;
+        r.torso.rotation.x = 0.06; r.torso.rotation.y = 0;
+        aLx = aRx = -0.95; aLz = 0.18; aRz = -0.18;
+        headX += 0.06;
+        break;
+      }
       case 'cheer': {        // nhảy reo, hai tay giơ cao
         const j = Math.abs(Math.sin(t * 5.5));
         rootY = j * 0.16;
