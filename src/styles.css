@@ -889,7 +889,9 @@ body.game canvas { display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10;
+  /* BUG-UI-1 (29/11): từng là 10 → phủ lên Menu/Form phản hồi/bảng, bấm "Thoát" không được khi lời dẫn đang hiện.
+     3 = ngang thẻ/bảng; Menu (4), Form, Đồng ý… vẽ sau nên luôn nằm trên. */
+  z-index: 3;
   pointer-events: auto;
   cursor: pointer;
   padding: 24px;
