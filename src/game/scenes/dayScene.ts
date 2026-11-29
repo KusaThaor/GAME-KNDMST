@@ -145,7 +145,7 @@ export interface DayScene {
   dispose(): void;
 }
 
-const VALID_MOTIONS = new Set<Motion>(['idle', 'walk', 'run', 'talk', 'pose_peace', 'pose_wave', 'pose_tada', 'cheer']);
+const VALID_MOTIONS = new Set<Motion>(['idle', 'walk', 'run', 'talk', 'pose_peace', 'pose_wave', 'pose_tada', 'cheer', 'sit']);
 const turnToward = (cur: number, want: number, k: number) => cur + Math.atan2(Math.sin(want - cur), Math.cos(want - cur)) * Math.min(1, k);
 
 const GRADE_FOR_VARIANT = { AGE_G6_7: 6, AGE_G8_9: 9 } as const;
@@ -598,6 +598,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     update(dt, t, c) {
       const playerAuto = activeMoves.has('player');
       if (!playerAuto) {
+        // Đang ngồi mà người chơi bấm đi → đứng dậy.
+        if (forcedMotion === 'sit' && c.move && (c.move.forward || c.move.strafe)) forcedMotion = null;
         ctl.update(dt, c.move, cam.yaw);
         if (c.move) handle(tracker.update(ctl.x, ctl.z));
         sync();
@@ -792,11 +794,20 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         return false;
       }
       cancelMove(actor);
+      // Chỗ ngồi (`seat.*`) nằm trong khối va chạm bàn ghế → đặt đúng chỗ, không đẩy ra ngoài.
+      const exact = toMarkerId.startsWith('seat.');
       if (actor === 'player') {
         forcedMotion = null;
-        place({ x: spot.x, y: spot.y, z: spot.z, facing: spot.facing }, true);
+        if (exact) {
+          ctl.teleport(spot.x, spot.z, spot.facing, spot.y);
+          sync();
+          handle(tracker.arrive(ctl.x, ctl.z));
+          cam.snapBehind(ctl.facing, ctl);
+        } else {
+          place({ x: spot.x, y: spot.y, z: spot.z, facing: spot.facing }, true);
+        }
       } else {
-        const r = resolveForActor(actor, spot.x, spot.z, spot.y);
+        const r = exact ? { x: spot.x, z: spot.z } : resolveForActor(actor, spot.x, spot.z, spot.y);
         const g = world.ground(r.x, r.z, spot.y);
         const rx = g !== null ? r.x : spot.x, rz = g !== null ? r.z : spot.z, ry = g ?? spot.y;
         av.setMotion('idle', 0);

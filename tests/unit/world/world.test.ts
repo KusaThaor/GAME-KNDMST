@@ -2,6 +2,7 @@
  * Bản đồ THẬT của game (6 file GLB xuất từ Blender trong public/assets/world/map_thcs/) chạy qua đúng mã của game:
  * loadWorld → va chạm → PlayerController → ZoneTracker → bindDay. Không cần trình duyệt.
  */
+import { isSeatMarker } from '../../../src/world/types';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_MOVE, PlayerController } from '../../../src/actors/player/controller';
@@ -51,7 +52,7 @@ describe('nạp bản đồ map_thcs', () => {
   it('mọi điểm tương tác và chỗ đứng đều tới được: có sàn, không nằm trong vật cản', () => {
     for (const m of world.allMarkers().filter((x) => x.kind === 'interact' || x.kind === 'spot')) {
       expect(world.ground(m.position[0], m.position[2], m.position[1]), m.id).not.toBeNull();
-      expect(world.collision.blocked(m.position[0], m.position[2], m.position[1]), m.id).toBe(false);
+      if (!isSeatMarker(m.id)) expect(world.collision.blocked(m.position[0], m.position[2], m.position[1]), m.id).toBe(false);
     }
   });
 

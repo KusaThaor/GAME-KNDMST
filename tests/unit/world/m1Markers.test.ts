@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { bindCamera } from '../../../src/world/dayBindings';
 import { M1_MARKERS, EXTRAS } from '../../../src/world/maps/map_thcs.extras';
 import type { MarkerKind } from '../../../src/world/types';
+import { isSeatMarker } from '../../../src/world/types';
 import { loadWorld, type World } from '../../../src/world/world';
 import { readAsset } from '../../../scripts/world-cli';
 import { THCS, Z } from './helpers';
@@ -14,6 +15,7 @@ import { THCS, Z } from './helpers';
 const CONTRACT: Record<string, [MarkerKind, string]> = {
   'spot.thcs.class_list_1': ['spot', 'corridor'], 'spot.thcs.class_door': ['spot', 'corridor'],
   'itr.thcs.desk3': ['interact', 'classroom'], 'spot.thcs.desk3_1': ['spot', 'classroom'], 'spot.thcs.desk3_2': ['spot', 'classroom'], 'cam.thcs.desk3': ['camera', 'classroom'],
+  'seat.thcs.d0601_player': ['spot', 'classroom'], 'seat.thcs.d0601_duc': ['spot', 'classroom'], 'seat.thcs.d0601_chau': ['spot', 'classroom'],
   'itr.thcs.shuttle_bush': ['interact', 'yard'], 'spot.thcs.shuttle_bush': ['spot', 'yard'],
   // BUG-T1-B — chỗ đứng dàn cảnh Trang 1
   'spot.thcs.notebook_drop': ['spot', 'yard'],
@@ -59,7 +61,7 @@ describe('R-D0 — marker Mốc 1 (Trang 1–4)', () => {
         const g = world.ground(m!.position[0], m!.position[2], m!.position[1]);
         expect(g, id).not.toBeNull();
         expect(g!, id).toBeCloseTo(m!.position[1], 2);
-        expect(world.collision.blocked(m!.position[0], m!.position[2], g!), id).toBe(false);
+        if (!isSeatMarker(id)) expect(world.collision.blocked(m!.position[0], m!.position[2], g!), id).toBe(false);
       }
     }
   });

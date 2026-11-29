@@ -96,14 +96,22 @@ export const quests: Quest[] = [
         level: 'min',
         objective: 'Ghép ký hiệu giải mật lệnh của Đức',
         stage: [
-          // Cảnh 3 — trong lớp, ba bạn quanh bàn gần cửa sổ
+          // Cảnh 3 — đang giờ học: người chơi + Đức ngồi cạnh nhau, Châu ngồi bàn trên quay xuống.
+          // Không chỉnh camera (chủ dự án chốt 29/11) — người chơi giữ góc nhìn tự do.
           { cue: 'fade', on: true, at: 'start' },
-          { cue: 'teleport', actor: 'player', to: 'itr.thcs.desk3', at: 'start' },
-          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.desk3_1', at: 'start' },
-          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.desk3_2', at: 'start' },
+          { cue: 'teleport', actor: 'player', to: 'seat.thcs.d0601_player', at: 'start' },
+          { cue: 'teleport', actor: 'NPC_A', to: 'seat.thcs.d0601_duc', at: 'start' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'seat.thcs.d0601_chau', at: 'start' },
+          { cue: 'motion', actor: 'player', motion: 'sit', at: 'start' },
+          { cue: 'motion', actor: 'NPC_A', motion: 'sit', at: 'start' },
+          { cue: 'motion', actor: 'NPC_B', motion: 'sit', at: 'start' },
           { cue: 'fade', on: false, at: 'start' },
-          { cue: 'camera', camera_id: 'cam.d0601.desk3', dolly_ms: 800, at: { line: 0 } },
-          { cue: 'camera', camera_id: null, dolly_ms: 600, at: 'end' },
+          // Hết cảnh: đứng dậy ra cạnh bàn (không kẹt trong ghế), khuất sau màn tối
+          { cue: 'fade', on: true, at: 'end' },
+          { cue: 'teleport', actor: 'player', to: 'itr.thcs.desk3', at: 'end' },
+          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.desk3_1', at: 'end' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.desk3_2', at: 'end' },
+          { cue: 'fade', on: false, at: 'end' },
         ],
         intro_lines: [
           { speaker: 'NPC_A', text: 'Ê, đọc đi! Mật lệnh tuyệt mật đó.' },

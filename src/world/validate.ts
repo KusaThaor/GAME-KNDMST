@@ -7,6 +7,7 @@
  */
 import type { ContentPack } from '../content/types';
 import type { MarkerKind, WorldExtras, WorldIndex, WorldManifest, WorldProblem } from './types';
+import { isSeatMarker } from './types';
 import { WORLD_EXTRAS } from './world';
 
 const ZONE_ID = /^zone\.[a-z0-9_]+\.[a-z0-9_]+$/;
@@ -114,7 +115,7 @@ export function validateWorld(manifest: WorldManifest, rawIndex: WorldIndex | un
     if (!zi.markers.some((m) => m.kind === 'spawn')) warn('no_spawn', `Khu ${z.id} không có điểm xuất hiện (SPAWN_*)`, z.id, z.id);
     for (const m of zi.markers) {
       const prefix = MARKER_PREFIX[m.kind];
-      if (prefix && !m.id.startsWith(prefix)) warn('marker_prefix', `Marker "${m.id}" (loại ${m.kind}) nên bắt đầu bằng "${prefix}"`, m.id, z.id);
+      if (prefix && !m.id.startsWith(prefix) && !(m.kind === 'spot' && isSeatMarker(m.id))) warn('marker_prefix', `Marker "${m.id}" (loại ${m.kind}) nên bắt đầu bằng "${prefix}"`, m.id, z.id);
       if (m.kind === 'zone') { if (m.id !== z.id) err('zone_id_mismatch', `File của khu ${z.id} chứa khối ranh mang ID "${m.id}"`, m.id, z.id); continue; }
       const k = `${m.kind}:${m.id}`;
       if (owner.has(k)) err('duplicate_id', `ID "${m.id}" (loại ${m.kind}) có ở cả khu ${owner.get(k)} và ${z.id}`, m.id, z.id);

@@ -1,4 +1,10 @@
 /**
+ * Chỗ ngồi (`seat.*`, loại spot): cố ý nằm trong khối va chạm bàn ghế — nhân vật được đặt đúng chỗ
+ * và ngồi xuống (motion `sit`), không bị đẩy ra. Validator bỏ qua lỗi "nằm trong vật cản" cho loại này.
+ */
+export const isSeatMarker = (id: string): boolean => id.startsWith('seat.');
+
+/**
  * Kiểu dữ liệu của hệ thống thế giới (S2). Xem docs/S2_WORLD_ARCHITECTURE.md.
  *
  * Tầng A — World Definition: `WorldManifest` (file JSON trong src/world/maps/).
