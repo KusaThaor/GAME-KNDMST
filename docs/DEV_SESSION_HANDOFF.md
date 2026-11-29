@@ -1,5 +1,16 @@
 # DEV_SESSION_HANDOFF
 
+## Tổng rà soát + giữ chân người chơi — 29/11/2026 (ĐỌC TRƯỚC)
+- **Chủ dự án chốt 29/11:** hạn xong bản chơi thử **05/12** (thay 04/12); tên chính thức "Vùng Ký Ức" ở mọi chỗ người chơi thấy + `package.json` name `vung-ky-uc`; ưu tiên tối đa thời gian chơi trong kỳ đo; sửa ám vàng.
+- **Nhánh:** `task/VKU-audit-0512` (xây trên `task/kham-pha-san-truong` → `feat/sprint-0412` @ `cb7bd7f`). Đã push. **Chưa gộp** vào `feat/sprint-0412`/`dev`; chưa đụng `main`.
+- **Đã làm:** (1) ánh sáng mới hết ám vàng — `src/config/look.ts`, `src/render/grade.ts`, `LIGHTING_PRESETS`; (2) đổi tên + test chặn vỡ font/BOM (`tests/unit/encoding.test.ts`), bỏ BOM ở `mg_trang24.test.ts`; (3) bảng "Trước giờ tan trường" (`src/config/checklist.ts`, event `checklist_item_done`); (4) phím C phát `free_photo_taken` + khung Polaroid; (5) Sổ tay gợi ý số món Góc khám phá còn lại theo khu; (6) R-D6 (thoại trước khi chụp Trang 2 Cảnh 4) và UX-1 (nhắc không ghi thông tin cá nhân).
+- **Đã test thật:** `tsc` ✓ · `npm test` 666 đạt / 2 bỏ qua · `validate:world` 0 lỗi · build production ✓ · e2e: xem `docs/handoff/AUDIT_VKU_2026-11-29.md` mục 7 · ảnh so sánh ánh sáng chụp tự động (`scripts/light-shots.mjs`).
+- **Chưa test:** FPS laptop thật (shader chỉnh màu chạy mỗi điểm ảnh — nhẹ nhưng chưa đo) · touchpad/điện thoại thật · Firestore thật với `checklist_item_done` · chơi tay trọn Mốc 1 sau thay đổi.
+- **Production đang TẮT** Góc khám phá và bảng việc nhỏ (chữ PROPOSED). Bật = `DISCOVERY_CONFIG.enabled.production` + `CHECKLIST_CONFIG.enabled.production` khi chủ dự án duyệt chữ.
+- **Lỗi thấy chưa sửa:** camera lùi xa sát cây phượng lọt vào tán lá (BUG-CAM-1).
+- **Việc tiếp:** chủ dự án xem ảnh + duyệt chữ → gộp vào `feat/sprint-0412` → `dev` (Preview) → QA-1 chơi tay + FPS → DEP-2. Đề xuất giữ chân còn lại (thêm món khám phá, tương tác môi trường): báo cáo mục 6.
+
+
 ## Phiên bổ sung Tiệm Ký Ức (Demo) — 28/11/2026, rạng sáng (ĐỌC TRƯỚC)
 - **Đã làm:** thêm giao diện **Tiệm Ký Ức** (chế độ trưng bày mô hình tiền tệ kép & vật phẩm, bấm vào trả thông báo *"Tính năng đang cập nhật"* hoặc chuyển sang màn **Nạp Tem** khi thiếu Xu/Tem, tham khảo mô hình kim cương hồng/tím NSTT):
   - `src/config/shopDemo.ts`: cờ `SHOP_DEMO_CONFIG` (**BẬT** ở `test`, **TẮT** ở `production`, hỗ trợ `?shopdemo=1`/`?shopdemo=0`), ví minh họa (`450 Xu Kỷ Niệm`, `50 Tem Thanh Xuân`), danh mục 5 nhóm (Trang trí không gian, Trang phục & Album, Tiện ích, Túi Mù Gacha, Ngoại truyện, Hoạt động sắp tới) và gói Nạp Tem / Đổi Xu / Quảng cáo.

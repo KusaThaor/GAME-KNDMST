@@ -47,7 +47,9 @@ npx playwright test --workers=1       # e2e: 37 đạt / 1 bỏ qua (22/11, ~32 
 npm run dev                           # rồi mở /?play=1
 ```
 
-## 6. Trạng thái một dòng (27/11)
+## 6. Trạng thái một dòng (27/11; bổ sung 29/11)
+29/11: R-D6, UX-1, ánh sáng mới, bảng việc nhỏ, gợi ý Sổ tay, khung Polaroid nằm ở `task/VKU-audit-0512` (chưa gộp) — xem `docs/handoff/AUDIT_VKU_2026-11-29.md`.
+
 Mốc 1 (Phòng 2026 → Trang 1–4 → Album → `AloNhau` → kết) **chơi xuyên suốt với thoại đã duyệt, minigame thật, Form phản hồi khi Thoát**; Preview `dev` chạy, ghi Firestore thật được. **Còn lại trước 05/12:** R-D6, chơi tay QA-1 + FPS laptop thật, lên Production khi chủ dự án duyệt. Chi tiết: `docs/handoff/SPRINT_TASKS_2026-11-26.md`.
 
 ## 7. Số hóa kịch bản (Antigravity/Gemini)
