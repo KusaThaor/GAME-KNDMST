@@ -90,7 +90,7 @@ export interface SaveState {
   };
   /** Danh sách ID vật phẩm trang trí phòng & trang phục đã mở khóa. */
   unlocked_cosmetics?: string[];
-  /** Ví tiền tệ (Xu Kỷ Niệm & Tem Thanh Xuân). */
+  /** Ví tiền tệ (Xu Kỷ Niệm & Ngọc Thanh Xuân). */
   wallet?: { coin: number; stamp: number };
   relationships: Record<string, RelationshipState>;
   pde_done: string[];

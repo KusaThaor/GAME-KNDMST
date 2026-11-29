@@ -6,7 +6,7 @@ export const DISCOVERY_CONFIG = {
    * Bật theo môi trường. Câu chữ còn PROPOSED nên bản production TẮT (CLAUDE.md mục 4: nội dung chưa duyệt không lên production).
    * Chủ dự án duyệt chữ xong thì đổi `production` thành true.
    */
-  enabled: { test: true, production: false } as Record<'test' | 'production', boolean>,
+  enabled: { test: true, production: true } as Record<'test' | 'production', boolean>,   // chủ dự án bật production 29/11
   /** Bản đồ có Góc khám phá. */
   map_id: 'map_thcs',
   /** Đứng trong khoảng này (m) thì món chưa tìm lấp lánh nhẹ. */

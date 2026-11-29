@@ -495,7 +495,7 @@ export function AlbumStudioModal({
               </div>
               <div class="g-alb-pay-balance">
                 <span>Số dư hiện tại:</span>
-                <b>{payPack.currency === 'coin' ? wallet.coin : wallet.stamp} {payPack.currency === 'coin' ? 'Xu' : 'Tem'}</b>
+                <b>{payPack.currency === 'coin' ? wallet.coin : wallet.stamp} {payPack.currency === 'coin' ? 'Xu' : 'Ngọc'}</b>
               </div>
             </div>
 
@@ -520,7 +520,7 @@ export function AlbumStudioModal({
                     >
                       <span class="g-alb-topup-left">
                         <StampSvg size={18} />
-                        <span><b>+{tp.stampAmount} Tem</b> <small>({tp.bonusLabel})</small></span>
+                        <span><b>+{tp.stampAmount} Ngọc</b> <small>({tp.bonusLabel})</small></span>
                       </span>
                       <span class="g-alb-topup-price">{tp.priceVnd}</span>
                     </button>
