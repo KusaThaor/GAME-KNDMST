@@ -49,7 +49,7 @@ export interface MoveActorOptions {
   maxDuration?: number;
 }
 
-export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId'> {
+export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId' | 'rainAudio'> {
   /** Phong cách hình ảnh (mặc định: DEFAULT_ART_STYLE trong render/style.ts). */
   style?: ArtStyle;
   /** Tải lại trang giữa Ngày: đứng ở điểm xuất hiện của khu này thay vì điểm xuất hiện của Ngày. */
@@ -75,6 +75,8 @@ export interface DayScene {
   readonly placeholder: boolean;
   /** Khu người chơi đang đứng. */
   readonly zone: string | null;
+  /** Chỗ đứng so với mưa (ngoài trời / dưới mái che / trong nhà) — thời tiết môi trường, không phải nhòe ký ức. */
+  readonly rainShelter?: 'open' | 'covered' | 'indoor';
   onZoneChange: ((to: string, from: string | null) => void) | null;
   update(dt: number, t: number, ctl: DayControl): void;
   /** Đặt người chơi tới một điểm (tự bám sàn, tự đẩy ra khỏi vật cản). */
@@ -288,6 +290,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const cam = new CameraManager(presetOf(null), world);
   const atmosphere = createAtmosphere(scene, {
     sun, hemi, fx, sky: dome, sunOffset, day, camera: cam.camera, bus: opts.bus, stepId: opts.stepId,
+    world, playerPos: () => ({ x: ctl.x, z: ctl.z }), rainAudio: opts.rainAudio,
   }, variant?.lighting_preset);
   const tracker = new ZoneTracker(world);
   let forcedMotion: Motion | null = null;
@@ -517,6 +520,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     scene, camera: cam.camera, targets, playerPosition: player.root.position, problems,
     get placeholder() { return world.isPlaceholder; },
     get zone() { return tracker.zone; },
+    get rainShelter() { return atmosphere.shelter; },
     get onZoneChange() { return onZoneChange; },
     set onZoneChange(fn) { onZoneChange = fn; },
     update(dt, t, c) {

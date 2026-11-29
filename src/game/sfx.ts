@@ -3,6 +3,9 @@
  * Trình duyệt chặn trước thao tác đầu hoặc chạy headless/test không có AudioContext → bỏ qua im lặng, không lỗi.
  */
 let ctx: AudioContext | null = null;
+/** Nút đích tạm thời cho một lần phát (dùng để nén tiếng mưa khi đứng trong nhà). null = loa. */
+let routeTo: AudioNode | null = null;
+const out = (ac: AudioContext): AudioNode => routeTo ?? ac.destination;
 
 function getAudioContext(): AudioContext | null {
   try {
@@ -41,7 +44,7 @@ function playTone(ac: AudioContext, opts: ToneOpts): void {
   g.gain.setValueAtTime(0.0001, start);
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain), start + atk);
   g.gain.exponentialRampToValueAtTime(0.0001, start + opts.dur);
-  osc.connect(g).connect(ac.destination);
+  osc.connect(g).connect(out(ac));
   osc.start(start);
   osc.stop(start + opts.dur + 0.02);
 }
@@ -77,7 +80,7 @@ function playNoise(ac: AudioContext, opts: NoiseOpts): void {
   g.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain), start + atk);
   g.gain.exponentialRampToValueAtTime(0.0001, start + opts.dur);
 
-  src.connect(filter).connect(g).connect(ac.destination);
+  src.connect(filter).connect(g).connect(out(ac));
   src.start(start);
   src.stop(start + opts.dur + 0.02);
 }
@@ -156,8 +159,13 @@ const SFX_ALIASES: Record<string, string> = {
 
 export const KNOWN_SFX_CUES: readonly string[] = Object.keys(SFX_SYNTH);
 
+export interface SfxOpts {
+  /** Nén âm qua lowpass (Hz) + hạ âm lượng — nghe như từ ngoài hiên vọng vào. */
+  muffle?: { lowpass_hz: number; gain: number };
+}
+
 /** Phát một mã âm thanh (`sfx_*`); thiếu AudioContext hoặc không rõ mã → bỏ qua im lặng. */
-export function playSfx(cue: string): void {
+export function playSfx(cue: string, opts?: SfxOpts): void {
   try {
     if (!cue) return;
     const key = SFX_ALIASES[cue] ?? cue;
@@ -165,7 +173,57 @@ export function playSfx(cue: string): void {
     if (!synth) return;
     const ac = getAudioContext();
     if (!ac) return;
+    if (opts?.muffle) {
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = opts.muffle.lowpass_hz;
+      const g = ac.createGain();
+      g.gain.value = opts.muffle.gain;
+      lp.connect(g).connect(ac.destination);
+      routeTo = lp;
+      try { synth(ac); } finally { routeTo = null; }
+      setTimeout(() => { try { lp.disconnect(); g.disconnect(); } catch { /* đã ngắt */ } }, 3000);
+      return;
+    }
     synth(ac);
+  } catch { routeTo = null; /* không có âm thanh cũng không sao */ }
+}
+
+/** Tiếng mưa nền liên tục (một vòng nhiễu lặp → lowpass → gain). */
+let rainBed: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
+
+/**
+ * Đặt tiếng mưa nền: `gain` = 0 → tắt dần. `lowpass_hz` thấp = nghe trầm, như mưa ngoài hiên khi ngồi trong lớp.
+ * Đổi mức mượt trong ~0,6 giây. Không có AudioContext → bỏ qua im lặng.
+ */
+export function setRainAmbience(gain: number, lowpass_hz: number): void {
+  try {
+    if (gain <= 0 && !rainBed) return;
+    const ac = getAudioContext();
+    if (!ac) return;
+    if (!rainBed) {
+      const len = Math.floor(ac.sampleRate * 2);
+      const buffer = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource();
+      src.buffer = buffer; src.loop = true;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = lowpass_hz; filter.Q.value = 0.4;
+      const g = ac.createGain();
+      g.gain.value = 0.0001;
+      src.connect(filter).connect(g).connect(ac.destination);
+      src.start();
+      rainBed = { src, filter, gain: g };
+    }
+    const now = ac.currentTime;
+    rainBed.filter.frequency.setTargetAtTime(Math.max(80, lowpass_hz), now, 0.2);
+    rainBed.gain.gain.setTargetAtTime(Math.max(0.0001, gain), now, 0.2);
+    if (gain <= 0) {
+      const bed = rainBed;
+      rainBed = null;
+      setTimeout(() => { try { bed.src.stop(); bed.src.disconnect(); bed.filter.disconnect(); bed.gain.disconnect(); } catch { /* đã dừng */ } }, 1200);
+    }
   } catch { /* không có âm thanh cũng không sao */ }
 }
 

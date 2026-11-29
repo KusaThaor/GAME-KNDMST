@@ -343,6 +343,32 @@ describe('stepReactions — collect lines_by_target, bộ đếm 0/3 và StageCu
   });
 });
 
+describe('stepReactions — tiếng mưa đổi trời nghe trầm khi đứng trong nhà / dưới mái che', () => {
+  it('ngoài trời phát bình thường; trong lớp / hành lang phát kèm lowpass + nhỏ hơn', () => {
+    const { idx } = makeCollectPack();
+    const bus = new EventBus();
+    const engine = new QuestEngine({ idx, save: newSave('test'), bus });
+    const ui = createUiStore();
+    const log: { cue: string; muffle?: { lowpass_hz: number; gain: number } }[] = [];
+    let shelter: 'open' | 'covered' | 'indoor' = 'open';
+    const reactions = createStepReactions({
+      idx, bus, engine, ui,
+      getQueue: () => ({ enqueue: (fn) => fn(), playLines: async () => true }),
+      getDayScene: () => ({ scene: new THREE.Scene(), rainShelter: shelter }),
+      sfx: (cue, opts) => log.push({ cue, muffle: opts?.muffle }),
+    });
+    const fire = () => bus.emit('step_activated', { quest_id: 'q_m1_main_03', step_id: 'q_m1_main_03.s03', kind: 'cutscene', is_replay: false, resumed: false });
+    fire();
+    shelter = 'indoor'; fire();
+    shelter = 'covered'; fire();
+    expect(log.map((l) => l.cue)).toEqual(['sfx_birds_after_rain', 'sfx_birds_after_rain', 'sfx_birds_after_rain']);
+    expect(log[0].muffle).toBeUndefined();
+    expect(log[1].muffle!.lowpass_hz).toBeLessThan(log[2].muffle!.lowpass_hz);
+    expect(log[1].muffle!.gain).toBeLessThan(1);
+    reactions.dispose();
+  });
+});
+
 describe('m1_base / m1_trang2 / m1_common — biến đổi 3D tức thì & vị trí marker (R-B4)', () => {
   it('m1_base (d.g07.02): ẩn đồ ban đầu, hiện ngay decor theo choice_made, hiện sổ/biển theo tiến trình', async () => {
     const { idx } = makeCollectPack();

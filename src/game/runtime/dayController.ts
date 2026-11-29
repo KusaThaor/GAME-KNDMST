@@ -14,6 +14,7 @@ import type { UiState, UiStore } from '../../ui/game/store';
 import { formatProblems } from '../../world/validate';
 import type { GameInput } from '../input';
 import { buildDayScene, type DayControl, type DayScene } from '../scenes/dayScene';
+import { setRainAmbience } from '../sfx';
 import type { GameView } from '../view';
 import {
   computeCompass,
@@ -243,6 +244,7 @@ export function createDayController(deps: DayControllerDeps) {
       stepId: engine.mainStep()?.step.id,
       startZone: resume ? save.current.zone_id : null,
       playerOutfit: save.player_outfit,
+      rainAudio: setRainAmbience,
     });
     if (ep !== queue.getEpoch()) { scene.dispose(); return; }       // người chơi đã rời đi trong lúc tải
     currentDay = day; dayScene = scene;
