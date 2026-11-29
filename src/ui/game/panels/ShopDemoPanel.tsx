@@ -167,7 +167,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
               <button
                 type="button"
                 class="g-wallet-pill stamp"
-                title={`${wallet.stamp_label} — Bấm để nạp thêm Tem`}
+                title={`${wallet.stamp_label} — Bấm để nạp thêm Ngọc`}
                 data-act="wallet-stamp-topup"
                 onClick={() => { playSfx('sfx_tick'); setNav('topup'); }}
               >
@@ -276,7 +276,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                 <section class="g-shop-section" data-section="topup-stamps">
                   <div class="g-shop-section-head">
                     <div>
-                      <h3>Nạp Tem Thanh Xuân</h3>
+                      <h3>Nạp Ngọc Thanh Xuân</h3>
                       <p>Nhận thưởng x2 cho gói nạp lần đầu · Dùng để mở không gian, ngoại truyện và trang phục</p>
                     </div>
                   </div>
@@ -301,7 +301,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                         <div class="g-topup-amount">
                           {pack.isPass ? <ItemArtSvg kind="pass" size={34} /> : <StampSvg size={28} />}
                           <b>+{pack.stampAmount}</b>
-                          <small>Tem</small>
+                          <small>Ngọc</small>
                         </div>
                         <h4>{pack.title}</h4>
                         <p class="g-topup-bonus">{pack.bonusLabel}</p>
@@ -317,7 +317,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                   <div class="g-shop-section-head">
                     <div>
                       <h3>Đổi Xu Kỷ Niệm & Nhận Xu Miễn Phí</h3>
-                      <p>Quy đổi từ Tem Thanh Xuân hoặc xem quảng cáo ngắn tại tiệm tạp hóa</p>
+                      <p>Quy đổi từ Ngọc Thanh Xuân hoặc xem quảng cáo ngắn tại tiệm tạp hóa</p>
                     </div>
                   </div>
                   <div class="g-exchange-grid">
@@ -414,8 +414,8 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                 </div>
                 <p>
                   {modal.currency === 'stamp'
-                    ? `Số dư hiện tại của bạn là ${modal.current} ${wallet.stamp_label}. Bạn có muốn nạp thêm Tem để sở hữu vật phẩm này không?`
-                    : `Số dư hiện tại của bạn là ${modal.current} ${wallet.coin_label}. Bạn có thể đổi từ Tem Thanh Xuân hoặc xem quảng cáo nhận thêm Xu.`}
+                    ? `Số dư hiện tại của bạn là ${modal.current} ${wallet.stamp_label}. Bạn có muốn nạp thêm Ngọc để sở hữu vật phẩm này không?`
+                    : `Số dư hiện tại của bạn là ${modal.current} ${wallet.coin_label}. Bạn có thể đổi từ Ngọc Thanh Xuân hoặc xem quảng cáo nhận thêm Xu.`}
                 </p>
                 <div class="g-row">
                   <button type="button" data-act="close-shortage" onClick={() => setModal(null)}>

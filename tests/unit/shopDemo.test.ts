@@ -10,10 +10,16 @@ import {
 import { IAP_PACKS, STICKER_CATALOG } from '../../src/ui/game/panels/albumCatalog';
 
 describe('shopDemo config & catalog', () => {
-  it('tắt ở production kể cả khi có ?shopdemo=1', () => {
-    expect(SHOP_DEMO_CONFIG.enabled_in_production).toBe(false);
-    expect(isShopDemoEnabled('production')).toBe(false);
-    expect(isShopDemoEnabled('production', '?shopdemo=1')).toBe(false);
+  it('production theo đúng cờ enabled_in_production (chủ dự án bật 29/11), ?shopdemo không đổi được', () => {
+    expect(SHOP_DEMO_CONFIG.enabled_in_production).toBe(true);
+    expect(isShopDemoEnabled('production')).toBe(SHOP_DEMO_CONFIG.enabled_in_production);
+    expect(isShopDemoEnabled('production', '?shopdemo=0')).toBe(SHOP_DEMO_CONFIG.enabled_in_production);
+  });
+
+  it('chỉ trưng bày: không có lệnh gọi thanh toán hay mạng nào trong Tiệm', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../../src/ui/game/panels/ShopDemoPanel.tsx', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/fetch\(|XMLHttpRequest|checkout|stripe|momo|zalopay|vnpay/i);
   });
 
   it('bật mặc định ở test và hỗ trợ ?shopdemo=0 / ?shopdemo=1', () => {
@@ -37,7 +43,7 @@ describe('shopDemo config & catalog', () => {
     expect(serialized.toLowerCase()).not.toContain('demo minh họa');
   });
 
-  it('albumCatalog đồng bộ đơn vị tiền tệ Xu/Tem và không chứa nhãn Demo IAP hay VNĐ trực tiếp', () => {
+  it('albumCatalog đồng bộ đơn vị tiền tệ Xu/Ngọc và không chứa nhãn Demo IAP hay VNĐ trực tiếp', () => {
     expect(IAP_PACKS.length).toBe(3);
     expect(STICKER_CATALOG.length).toBeGreaterThanOrEqual(15);
     for (const p of IAP_PACKS) {

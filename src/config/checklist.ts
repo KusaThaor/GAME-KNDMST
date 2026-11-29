@@ -1,6 +1,6 @@
 /**
  * Bảng "Việc nhỏ trước giờ tan trường" (VKU-R2, 29/11) — danh sách việc nhỏ hiện ở góc trái khi đi trong một Trang,
- * để người chơi luôn có việc tiếp theo và ở lại lâu hơn (mục tiêu bản đo 05–15/12: tăng thời gian chơi).
+ * để người chơi luôn có việc tiếp theo và ở lại lâu hơn (mục tiêu bản đo 06–15/12: tăng thời gian chơi).
  * Chữ trên bảng là chữ giao diện, trạng thái **PROPOSED** (Claude soạn, chủ dự án sửa thẳng ở đây).
  * Logic: src/systems/checklist.ts · chạy trong Ngày: src/game/runtime/checklistRunner.ts.
  */
@@ -26,8 +26,8 @@ export interface ChecklistItemDef {
 
 export const CHECKLIST_CONFIG = {
   /** Chủ dự án duyệt chữ xong thì bật `production`. */
-  enabled: { test: true, production: false } as Record<'test' | 'production', boolean>,
-  status: 'PROPOSED' as const,
+  enabled: { test: true, production: true } as Record<'test' | 'production', boolean>,   // chủ dự án duyệt chữ + bật 29/11
+  status: 'HUMAN_CANON' as 'PROPOSED' | 'HUMAN_CANON',
   /** Bản đồ có bảng việc nhỏ. */
   map_ids: ['map_thcs'] as readonly string[],
   title: 'Trước giờ tan trường',

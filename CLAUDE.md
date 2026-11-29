@@ -1,7 +1,7 @@
 # CLAUDE.md — đọc trước khi làm bất cứ việc gì trong repo này
 
 Game 3D trên web **"Vùng Ký Ức"** (dự án môn KNĐMST; tên cũ "Hành Trình Thanh Xuân" đã bỏ 25/11 — repo, Vercel, Firebase giữ tên cũ).
-Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự án chốt 29/11, thay 04/12). Kỳ đo: **05–15/12**.
+Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự án chốt 29/11, thay 04/12). Kỳ đo: **06–15/12** (chốt 29/11).
 
 ## 1. Mở file nào trước
 | Thứ tự | File | Để làm gì |
@@ -48,7 +48,7 @@ npm run dev                           # rồi mở /?play=1
 ```
 
 ## 6. Trạng thái một dòng (27/11; bổ sung 29/11)
-29/11: R-D6, UX-1, ánh sáng mới, bảng việc nhỏ, gợi ý Sổ tay, khung Polaroid nằm ở `task/VKU-audit-0512` (chưa gộp) — xem `docs/handoff/AUDIT_VKU_2026-11-29.md`.
+29/11: R-D6, UX-1, ánh sáng mới, bảng việc nhỏ, gợi ý Sổ tay, khung Polaroid **đã gộp `feat/sprint-0412` (PR #24)**. Chủ dự án bật ở production: Góc khám phá, bảng việc nhỏ, Tiệm Ký Ức (trưng bày, không thanh toán thật); tiền tệ đổi chữ "Tem" → "Ngọc" (khớp icon kim cương). Xem `docs/handoff/AUDIT_VKU_2026-11-29.md`.
 
 Mốc 1 (Phòng 2026 → Trang 1–4 → Album → `AloNhau` → kết) **chơi xuyên suốt với thoại đã duyệt, minigame thật, Form phản hồi khi Thoát**; Preview `dev` chạy, ghi Firestore thật được. **Còn lại trước 05/12:** R-D6, chơi tay QA-1 + FPS laptop thật, lên Production khi chủ dự án duyệt. Chi tiết: `docs/handoff/SPRINT_TASKS_2026-11-26.md`.
 

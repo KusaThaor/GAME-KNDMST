@@ -1,5 +1,5 @@
 /**
- * Bộ icon SVG nội tuyến cho Tiệm Ký Ức và ví tiền tệ (Xu Kỷ Niệm, Tem Thanh Xuân).
+ * Bộ icon SVG nội tuyến cho Tiệm Ký Ức và ví tiền tệ (Xu Kỷ Niệm, Ngọc Thanh Xuân).
  * Dùng SVG thuần để hiển thị đồng nhất trên mọi hệ điều hành, không phụ thuộc font emoji.
  */
 
@@ -35,7 +35,7 @@ export function CoinSvg({ size = 18 }: { size?: number }) {
   );
 }
 
-/** Icon Tem Thanh Xuân (lấy cảm hứng từ kim cương hồng-tím NSTT kết hợp tem thư). */
+/** Icon Ngọc Thanh Xuân (lấy cảm hứng từ kim cương hồng-tím NSTT kết hợp tem thư). */
 export function StampSvg({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
