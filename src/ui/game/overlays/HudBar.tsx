@@ -3,21 +3,12 @@ import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { isVaultEnabled } from '../../../config/minigameVault';
 import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
-import { TouchInteract, TouchStick } from '../TouchControls';
+import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchControls';
 
 /** Dòng hướng dẫn xoay camera trên máy tính: theo kiểu camera, hoặc theo "Nhìn tự do" nếu đang bật. */
 function lookHint(s: UiState): string {
   if (s.freeLook && s.cameraMode !== 'B') return s.pointerLocked ? 'Rê touchpad/chuột để nhìn · Esc để thả' : 'Bấm vào màn hình để nhìn tự do (L để tắt)';
   return CAMERA_MODES[s.cameraMode].hint;
-}
-
-function CameraIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-      <circle cx="12" cy="13" r="4" />
-    </svg>
-  );
 }
 
 export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking: boolean }) {
@@ -42,7 +33,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             )}
           </div>
           <div class="g-buttons">
-            {canSelfie && (
+            {canSelfie && !touch && (
               <button
                 class="g-btn-icon"
                 data-act="selfie"
@@ -93,7 +84,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
         </div>
       )}
       {s.toast && <div class="hud-zone" data-testid="toast">{s.toast}</div>}
-      {s.mode === 'day' && !s.fade.on && !blocking && !s.photo && (
+      {s.mode === 'day' && !s.fade.on && !blocking && !s.photo && !(touch && s.keyHint) && (
         s.device === 'touch'
           ? <div class="hud-keys" data-testid="keys" data-device="touch">Kéo nút tròn để đi · Kéo màn hình để xoay · Chụm 2 ngón để phóng</div>
           : <div class="hud-keys" data-testid="keys" data-device="keyboard"><kbd>WASD</kbd> đi · <kbd>Shift</kbd> chạy · <kbd>E</kbd> tương tác · {lookHint(s)} · lăn chuột để phóng · touchpad: vuốt 2 ngón ngang để xoay, dọc để phóng</div>
@@ -108,6 +99,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
       )}
       {touch && (s.mode === 'day' || s.mode === 'hub') && !s.fade.on && !blocking && (!s.photo || (s.photo.phase === 'countdown' && !s.photo.posed)) && <TouchStick a={a} />}
       {touch && (s.mode === 'day' || s.mode === 'hub') && s.prompt && !blocking && !s.photo && <TouchInteract a={a} text={s.prompt.text} />}
+      {touch && canSelfie && !blocking && !s.photo && !s.narrator && !s.titleCard && <TouchCamera a={a} />}
     </>
   );
 }

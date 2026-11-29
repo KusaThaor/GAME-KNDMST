@@ -24,7 +24,7 @@ Nguồn sự thật trong code:
 | Sổ tay | `J` (hoặc `Tab`), nút "Sổ tay" góc trên phải | |
 | Menu | `Esc`, nút "Menu" góc trên phải | |
 | Phòng 2026 | **đi lại góc nhìn thứ nhất** (như `feat/hub-2026`): `W A S D`/mũi tên đi theo hướng đang nhìn, giữ `Shift` chạy; **rê chuột** về phía nào thì nhìn về phía đó (không cần bấm, giới hạn ±65° ngang, không quay vòng); cảm ứng: kéo màn hình để nhìn. Lại gần đồ vật đang nhìn → `E` hoặc bấm chuột để tương tác; Hộp Kỷ Vật mở cận cảnh 3D, bấm món đang sáng; `Esc` đóng hộp / mở menu | Camera đi lại, có va chạm với tường và đồ đạc (số liệu ở `src/config/hubRoom.ts`). Thay "Camera cố định" từ K2 (24/11) |
-| (để dành) Máy ảnh cầm tay / cuộn phim | `C` | Chưa làm, không gán việc khác |
+| Chụp ảnh nhanh | `C`, hoặc nút máy ảnh (cảm ứng: nút tròn "Chụp" phía trên nút E) | Lưu ảnh JPEG về máy |
 
 **Dòng hướng dẫn đang hiện dưới màn hình:**
 > `WASD` đi · `Shift` chạy · `E` tương tác · Kéo chuột để xoay camera · lăn chuột để phóng · touchpad: vuốt 2 ngón ngang để xoay, dọc để phóng
@@ -54,6 +54,12 @@ Nút tròn và nút E chỉ hiện khi người chơi đang dùng cảm ứng (m
 - Riêng touchpad: dạy "vuốt 2 ngón sang ngang để xoay, lên/xuống để phóng" — vừa giữ WASD vừa vuốt được.
 - Hiện lại được từ Menu.
 - Không gửi thông tin thiết bị hay bước hướng dẫn vào analytics nếu chưa duyệt (không thêm event mới).
+
+## 3b. Đã làm 29/11 (nhánh `feat/controls-story-ux`, chờ chủ dự án chơi thử)
+- Đầu Trang 1: thẻ bối cảnh → thẻ "Làm thử" (chạy, chụp ảnh, xoay camera; có nút "Bỏ qua") → 5 s sau Đức tự chạy tới → lời dẫn rơi vở → thoại.
+- Số giây và câu chữ ở `src/config/opening.ts`; logic ở `src/game/runtime/openingRunner.ts`. Không làm gì thì sau 45 s hướng dẫn tự đóng.
+- Bong bóng "…" trên đầu NPC đang có chuyện để nói. Nút tròn ảo hiện chữ "Đi bộ" / "Đang chạy" và vòng ngưỡng chạy.
+- Chưa làm: hiện lại hướng dẫn từ Menu; dạy lại gần/ra xa, E, Sổ tay.
 
 ## 4. Tính năng đang TẮT (code còn, bật lại được)
 Bật trong `CAMERA_OPTIONS` (`src/config/camera.ts`). Bản test có thể bật tạm bằng `?camtest=1`, chỉ để chạy test tự động.

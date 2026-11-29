@@ -1003,8 +1003,17 @@ body.game canvas { display: block; }
 }
 @keyframes g-pulse-hint { 0%, 100% { opacity: 0.55; transform: translateY(0); } 50% { opacity: 0.95; transform: translateY(3px); } }
 
-.g-key-hint { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: calc(68px + env(safe-area-inset-top)); background: rgba(255, 250, 238, .92); border: 2px solid var(--ink); border-radius: 12px; padding: 7px 12px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 0 rgba(58,44,38,.22); pointer-events: none; max-width: calc(100% - 48px); }
+.g-key-hint { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: calc(68px + env(safe-area-inset-top)); z-index: 2; width: 300px; max-width: calc(100% - 48px); background: rgba(255, 250, 238, .94); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 12px 10px; font-size: 13.5px; font-weight: 700; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 2px 0 rgba(58,44,38,.22); pointer-events: none; }
+.g-key-hint-head { display: flex; align-items: center; gap: 8px; }
+.g-key-hint-count { flex: 1; font-weight: 800; }
+.g-ui .g-key-hint-head button { padding: 3px 12px; font-size: 13px; }
 .g-key-hint-badge { background: #f2b53a; border: 1.5px solid var(--ink); border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.g-key-hint ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.g-key-hint li { display: flex; align-items: center; gap: 8px; line-height: 1.3; }
+.g-key-hint li .box { flex: 0 0 18px; height: 18px; border: 2px solid var(--ink); border-radius: 5px; background: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #2f7a3a; }
+.g-key-hint li.done { opacity: .62; }
+.g-key-hint li.done .box { background: #e6f4dc; }
+.g-key-hint.all-done { border-color: #2f7a3a; }
 
 /* --- S2 Chặng 2: chơi bằng cảm ứng / touchpad (điện thoại dọc + ngang, máy có tai thỏ) --- */
 /* Vùng chơi: không cuộn, không phóng trang, không chọn chữ, không menu giữ lâu, không kéo-để-tải-lại.
@@ -1025,8 +1034,17 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-stick-zone.floating { pointer-events: auto; }
 .g-stick { position: absolute; left: 28px; bottom: 40px; border-radius: 50%; background: rgba(255,250,238,.28); border: 3px solid rgba(255,250,238,.75); box-shadow: 0 2px 10px rgba(58,44,38,.25); pointer-events: auto; touch-action: none; display: grid; place-items: center; }
 .g-stick.on { background: rgba(255,250,238,.4); }
-.g-stick.run { border-color: #f2b53a; }
-.g-knob { width: 46%; height: 46%; border-radius: 50%; background: rgba(255,250,238,.95); border: 2px solid var(--ink); box-shadow: 0 2px 0 rgba(58,44,38,.3); pointer-events: none; }
+.g-stick.run { border-color: #f2b53a; background: rgba(242,181,58,.34); box-shadow: 0 0 0 5px rgba(242,181,58,.35), 0 0 18px rgba(242,181,58,.7); }
+.g-stick-ring { position: absolute; border-radius: 50%; border: 2px dashed rgba(255,250,238,.75); pointer-events: none; }
+.g-stick.run .g-stick-ring { border-style: solid; border-color: #f2b53a; }
+.g-knob { width: 46%; height: 46%; border-radius: 50%; background: rgba(255,250,238,.95); border: 2px solid var(--ink); box-shadow: 0 2px 0 rgba(58,44,38,.3); pointer-events: none; display: grid; place-items: center; font: 900 26px/1 Nunito, sans-serif; color: var(--ink); }
+.g-stick.run .g-knob { background: #f2b53a; }
+.g-stick-gait { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; background: rgba(255,250,238,.94); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; pointer-events: none; }
+.g-stick.run .g-stick-gait { background: #f2b53a; font-size: 14px; }
+/* nút máy ảnh cảm ứng — góc dưới phải, phía trên nút E */
+.g-ui .g-touch-camera { position: absolute; right: calc(24px + env(safe-area-inset-right)); bottom: calc(132px + env(safe-area-inset-bottom)); z-index: 2; width: 64px; height: 64px; padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(255,250,238,.95); box-shadow: 0 3px 0 rgba(58,44,38,.3); }
+.g-ui .g-touch-camera span { font-size: 11px; font-weight: 800; line-height: 1; }
+.g-ui .g-touch-camera:active { transform: scale(.94); background: #ffd978; }
 /* nút E ảo (tương tác) — góc dưới phải */
 .g-ui .g-touch-e { position: absolute; right: calc(24px + env(safe-area-inset-right)); bottom: calc(48px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 999px; font-size: 16px; max-width: calc(100% - 200px); }
 .g-touch-e b { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #f2b53a; border: 2px solid var(--ink); font-size: 22px; flex: none; }
@@ -2151,4 +2169,105 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   user-select: none;
   opacity: 0.65;
   transition: filter 0.3s ease;
+}
+
+/* ===== RESPONSIVE HUD (29/11): điện thoại dọc + ngang, laptop nhỏ. Đặt CUỐI file để thắng các luật HUD phía trên. ===== */
+/* Thanh nổi giữa màn hình: `left: 50%` làm bề rộng tự co chỉ còn nửa màn → đặt theo nội dung, chặn theo bề ngang màn. */
+.g-free, .hud-prompt { width: max-content; max-width: calc(100% - 24px); }
+
+/* Màn tới 1440 px (gồm laptop 1366/1440: hàng nút ở phòng 2026 dài ~900 px) hoặc màn thấp: nút trên một hàng riêng (được xuống dòng), mục tiêu nằm hàng dưới — không đè nhau. */
+@media (max-width: 1440px), (max-height: 500px) {
+  .g-top { height: auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left)); pointer-events: none; }
+  .g-top .g-buttons { position: static; order: 1; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .g-ui .g-top .g-buttons button { padding: 5px 9px; font-size: 13px; white-space: nowrap; }
+  .g-top .g-top-left { position: static; order: 2; max-width: calc(100% - 112px); }
+  .g-top .hud-objective { max-width: 100%; font-size: 13px; line-height: 1.3; padding: 5px 10px 5px 8px; border-radius: 14px; }
+  /* dòng chữ gợi ý mờ chiếm chỗ trên điện thoại; thẻ hướng dẫn đầu cảnh đã dạy các thao tác này */
+  .g-ui[data-device="touch"] .hud-keys { display: none; }
+  .g-card.g-fullmap { padding: 10px 12px; gap: 6px; }
+}
+
+/* Điện thoại DỌC */
+@media (max-width: 600px) {
+  .g-ui .g-top .g-buttons .g-shop-hud-label { display: none; }
+  .g-ui .g-minimap { top: calc(120px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 92px; height: 92px; }
+  .hud-zone { top: calc(226px + env(safe-area-inset-top)); width: max-content; max-width: calc(100% - 24px); text-align: center; }
+  .hud-checklist { top: calc(120px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: min(210px, calc(100% - 120px)); max-height: 34%; overflow: auto; }
+  .hud-checklist-toast { top: calc(222px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); }
+  .g-key-hint { top: calc(120px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: calc(100% - 116px); font-size: 12.5px; padding: 7px 9px 8px; }
+  .hud-discovery { top: calc(222px + env(safe-area-inset-top)); }
+}
+/* Cảm ứng dọc: thanh "Đi tiếp" và gợi ý nằm TRÊN cụm nút tròn / máy ảnh / E */
+@media (max-width: 600px) and (orientation: portrait) {
+  .g-ui[data-device="touch"] .g-free { bottom: calc(212px + env(safe-area-inset-bottom)); }
+  /* thoại: khung rộng gần hết màn, nhân vật đứng sau lưng khung thay vì ép khung vào giữa; ẩn câu trước cho thoáng */
+  .g-dlg-stack { width: calc(100% - 20px); }
+  .g-dlg-row.is-prev { display: none; }
+  .g-dlg-char-slot { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .g-dlg-char-slot.is-left { right: auto; left: 0; }
+  .g-dlg-char-slot.is-right { left: auto; right: 0; }
+}
+
+/* Điện thoại NGANG (màn thấp) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-ui .g-minimap { top: calc(56px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 92px; height: 92px; }
+  .g-ui .g-minimap-zone-badge { bottom: 5px; font-size: 9.5px; padding: 1px 6px; }
+  .hud-zone { top: calc(60px + env(safe-area-inset-top)); font-size: 17px; }
+  .hud-checklist { top: calc(94px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: 210px; max-height: calc(100% - 104px); overflow: auto; font-size: 12.5px; }
+  .g-key-hint { top: calc(56px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: 268px; font-size: 12px; padding: 6px 9px 7px; gap: 4px; }
+  .g-key-hint ul { gap: 2px; }
+  .g-key-hint li .box { flex-basis: 15px; height: 15px; font-size: 11px; }
+  .g-ui .g-key-hint-head button { min-height: 32px; }
+  .g-ui[data-device="touch"] .g-free { bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .hud-discovery { top: calc(154px + env(safe-area-inset-top)); }
+  .g-card, .g-panel { max-height: calc(100% - 12px); padding: 12px 16px; gap: 7px; }
+  .g-photo img { max-height: 44vh; }
+  .hud-dialogue { bottom: 8px; min-height: 0; max-height: calc(100% - 16px); overflow: auto; padding: 10px 16px 12px; }
+  .hud-dialogue .text { font-size: 16px; }
+  .hud-dialogue .choice { font-size: 14.5px; }
+  .g-dlg-stack { bottom: 8px; gap: 6px; }
+  .g-dlg-row.is-prev { display: none; }
+  .g-dlg-char-slot { width: 128px; height: 174px; }
+  .g-dlg-char-slot.is-left { right: calc(50% + min(260px, calc(50% - 140px)) - 8px); }
+  .g-dlg-char-slot.is-right { left: calc(50% + min(260px, calc(50% - 140px)) - 8px); }
+  .g-dlg-stack { width: min(520px, calc(100% - 270px)); }
+}
+
+/* Tủ đồ trên màn hẹp/thấp: cột phải được phép co (1fr trần không co dưới bề rộng 5 tab → tràn mép phải), cả thân cuộn chung. */
+@media (max-width: 720px), (max-height: 500px) {
+  .g-wardrobe-backdrop { padding: 8px; }
+  .g-ui .g-panel.g-wardrobe-modal { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 12px; gap: 8px; }
+  .g-wardrobe-grid { grid-template-columns: minmax(0, 1fr); overflow-y: auto; gap: 10px; }
+  .g-wardrobe-left, .g-wardrobe-right { min-width: 0; }
+  .g-wardrobe-right { min-height: auto; }
+  .g-wardrobe-tabs { display: flex; overflow-x: auto; border-radius: 14px; scrollbar-width: none; flex: none; }
+  .g-wardrobe-tabs .g-decor-tab { flex: 1 0 auto; padding: 6px 10px; }
+  .g-wardrobe-list { flex: none; max-height: none; overflow: visible; }
+  .g-wardrobe-stage-wrap { height: 220px; flex: none; }
+  .g-wardrobe-sub { display: none; }
+}
+/* Điện thoại ngang: xem trước nhân vật bên trái, danh sách bên phải */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 560px) {
+  .g-wardrobe-grid { grid-template-columns: 200px minmax(0, 1fr); }
+  .g-wardrobe-stage-wrap { height: 180px; }
+}
+
+/* Tiệm Ký Ức trên màn thấp: 5 tab xếp dọc cao hơn màn → xếp ngang như bản dọc, phần hàng hóa tự cuộn. */
+@media (max-height: 500px) {
+  .g-panel.g-shop-shell { width: calc(100vw - 16px); height: calc(100vh - 12px); height: calc(100dvh - 12px); max-height: none; padding: 8px 12px; gap: 6px; }
+  .g-shop-head { padding-bottom: 6px; gap: 8px; }
+  .g-shop-sub { display: none; }
+  .g-shop-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+  .g-shop-nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1.5px dashed rgba(58,44,38,.18); padding: 0 0 5px; }
+  .g-ui .g-shop-nav-btn { white-space: nowrap; flex: none; padding: 5px 10px; font-size: 12.5px; }
+}
+/* Điện thoại ngang: chừa hai góc dưới cho nút tròn và cụm máy ảnh / E */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-ui[data-device="touch"] .g-free { max-width: calc(100% - 300px); font-size: 13px; gap: 8px; padding: 6px 10px; }
+  .g-ui[data-device="touch"] .hud-checklist { max-height: max(88px, calc(100% - 252px)); }
+}
+
+/* Laptop nhỏ / máy tính bảng: mục tiêu đã xuống hàng hai → bảng việc nhỏ và thẻ hướng dẫn hạ xuống dưới nó */
+@media (min-width: 601px) and (max-width: 1440px) and (min-height: 501px) {
+  .hud-checklist, .hud-checklist-toast, .g-key-hint { top: calc(108px + env(safe-area-inset-top)); }
 }

@@ -385,6 +385,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   });
   const shopDemo = isShopDemoEnabled(__APP_ENV__, location.search);
   ui.set({
+    // Màn nhỏ (điện thoại dọc/ngang): bảng việc nhỏ thu gọn sẵn cho đỡ che cảnh; người chơi bấm tiêu đề để mở.
+    checklistCollapsed: window.matchMedia('(max-width: 600px), (max-height: 500px)').matches,
     ready: true,
     shopDemo,
     placeholderBanner: idx.releaseDays.some((d) => d.main_chain.some((q) => idx.quests.get(q)?.ownership_label === 'AI_PROPOSED')),
