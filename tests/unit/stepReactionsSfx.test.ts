@@ -424,6 +424,31 @@ describe('m1_base / m1_trang2 / m1_common — biến đổi 3D tức thì & vị
     reactions.dispose();
   });
 
+  it('m1_base: hiệu ứng hiện ra của decor / sổ / biển lớn dần rồi đứng yên ở scale 1 với nhịp khung hình thật', async () => {
+    const bus = new EventBus();
+    const ctx = makeMockDressingCtx('d.g07.02', { bus });
+    const obj = (await m1BaseSet.build(ctx)) as THREE.Group;
+    ctx.scene.add(obj);
+    const items = ['m1_base:decor', 'ruleBook:merged', 'baseSign:merged'].map((n) => obj.getObjectByName(n)!);
+
+    bus.emit('choice_made', { step_id: 'q_m1_main_03.s03', choice_id: 'c_m1_03_decor', option_id: 'flowers', tone: 'gentle', measured: true, is_replay: false });
+    bus.emit('minigame_finished', { game_id: 'mg_rules', context: 'story', page_id: 'd.g07.02', opponent_id: null, difficulty: null, result: 'complete', duration_s: 5, stars: 3, hints_used: 0, score: null });
+
+    // dt dao động quanh 60 fps như trong game (stage.ts còn chặn dt ≤ 0,1 s) — 1 giây là quá đủ cho hiệu ứng 0,25 s.
+    const frames = [0.0167, 0.012, 0.021, 0.0155, 0.018];
+    const trace = items.map((o) => [o.scale.x]);
+    for (let i = 0; i < 60; i++) {
+      for (const u of ctx.updates) u(frames[i % frames.length], i / 60);
+      items.forEach((o, k) => trace[k].push(o.scale.x));
+    }
+
+    for (const [k, o] of items.entries()) {
+      // không bao giờ co lại giữa hai khung hình (co lại = rung giật)
+      trace[k].forEach((s, i) => { if (i) expect(s, `${o.name} khung ${i}`).toBeGreaterThanOrEqual(trace[k][i - 1]); });
+      expect(o.scale.toArray(), o.name).toEqual([1, 1, 1]);
+    }
+  });
+
   it('m1_base hỗ trợ nhận bus trực tiếp qua DressingCtx và gỡ listener khi dispose', async () => {
     const bus = new EventBus();
     const ctx = makeMockDressingCtx('d.g07.02', { bus });

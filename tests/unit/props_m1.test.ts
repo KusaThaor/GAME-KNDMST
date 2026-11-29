@@ -309,6 +309,28 @@ describe('Đạo cụ Procedural Three.js Mốc 1 (N-06)', () => {
       checkMinY(decor);
       expect(countTriangles(decor)).toBeLessThanOrEqual(1500);
     });
+
+    // OutlineEffect vẽ viền bằng mặt sau: tấm phẳng một mặt có viền, nhìn từ phía sau, thành mảng đặc màu viền.
+    it.each(['paper', 'flowers', 'photos'] as const)('Bộ "%s": mesh một mặt có viền phải là khối kín', (style) => {
+      for (const o of makeBaseDecor(style).children) {
+        const mesh = o as THREE.Mesh;
+        const mat = mesh.material as THREE.MeshToonMaterial;
+        if (mat.side !== THREE.FrontSide || mat.userData.outlineParameters?.visible === false) continue;
+        const pos = mesh.geometry.getAttribute('position');
+        const key = (i: number) => [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => Math.round(v * 1e5)).join(',');
+        const edges = new Map<string, number>();
+        for (let t = 0; t < pos.count; t += 3) {
+          const k = [key(t), key(t + 1), key(t + 2)];
+          for (const [a, b] of [[k[0], k[1]], [k[1], k[2]], [k[2], k[0]]]) {
+            if (a === b) continue;   // tam giác suy biến ở chóp nón / cực cầu
+            const e = a < b ? `${a}|${b}` : `${b}|${a}`;
+            edges.set(e, (edges.get(e) ?? 0) + 1);
+          }
+        }
+        const open = [...edges.values()].filter((n) => n % 2 === 1).length;
+        expect(open, `${style} #${mat.color.getHexString()}: số cạnh hở`).toBe(0);
+      }
+    });
   });
 
   describe('PX-33 · 3 điểm khảo sát Căn cứ (surveySpots)', () => {

@@ -6,6 +6,10 @@ import { groundAtZero } from '../common/helpers';
 
 export type BaseDecorStyle = 'paper' | 'flowers' | 'photos';
 
+/** Chi tiết mảnh (dây, cuống, kẹp): đủ dày để không lăn tăn khi camera nhích, và bỏ viền vì viền dày hơn cả lõi. */
+const THIN_R = 0.008;
+const thin = (color: string) => toon(color, { outline: false });
+
 /**
  * Tạo bộ trang trí bằng giấy màu: dây cờ tam giác, chuỗi hạc giấy thả buông, hộp giấy màu.
  */
@@ -17,8 +21,8 @@ function makePaperDecor(): THREE.Group {
 
   // Dây treo ngang
   const span = 2.2;
-  const ropeGeo = new THREE.CylinderGeometry(0.003, 0.003, span, 6);
-  const rope = new THREE.Mesh(ropeGeo, toon('#8d99ae'));
+  const ropeGeo = new THREE.CylinderGeometry(THIN_R, THIN_R, span, 6);
+  const rope = new THREE.Mesh(ropeGeo, thin('#8d99ae'));
   rope.rotation.z = Math.PI / 2;
   rope.position.set(0, 1.8, 0);
   root.add(rope);
@@ -92,7 +96,7 @@ function makeFlowersDecor(): THREE.Group {
   root.add(bottle);
 
   // Nhánh hoa cúc dại vàng & xuyến chi trắng
-  const stemMat = toon(PAL.leaf3);
+  const stemMat = thin(PAL.leaf3);
   const flowerWhite = toon('#ffffff');
   const flowerYellow = toon('#ffd166');
 
@@ -101,7 +105,7 @@ function makeFlowersDecor(): THREE.Group {
     const tilt = 0.25 + (i % 3) * 0.12;
     const len = 0.18 + (i % 4) * 0.04;
 
-    const stemGeo = new THREE.CylinderGeometry(0.003, 0.003, len, 5);
+    const stemGeo = new THREE.CylinderGeometry(THIN_R, THIN_R, len, 5);
     const stem = new THREE.Mesh(stemGeo, stemMat);
     stem.position.set(Math.cos(angle) * 0.015, bottleH + (len * 0.5), Math.sin(angle) * 0.015);
     stem.rotation.set(Math.sin(angle) * tilt, 0, Math.cos(angle) * tilt);
@@ -109,7 +113,9 @@ function makeFlowersDecor(): THREE.Group {
 
     // Bông hoa trên đỉnh cành
     const fR = 0.028;
-    const blossom = new THREE.Mesh(new THREE.CircleGeometry(fR, 6), i % 2 === 0 ? flowerWhite : flowerYellow);
+    // Khối dẹt, không dùng tấm phẳng: tấm một mặt nhìn từ sau chỉ còn thấy lớp viền → hoa hoá mảng nâu.
+    const blossom = new THREE.Mesh(new THREE.SphereGeometry(fR, 8, 5), i % 2 === 0 ? flowerWhite : flowerYellow);
+    blossom.scale.z = 0.35;
     blossom.position.set(
       Math.cos(angle) * 0.015 + Math.sin(angle) * tilt * len,
       bottleH + len,
@@ -146,8 +152,8 @@ function makePhotosDecor(): THREE.Group {
 
   // Dây thừng mảnh treo ảnh
   const ropeLen = 1.8;
-  const ropeGeo = new THREE.CylinderGeometry(0.003, 0.003, ropeLen, 6);
-  const rope = new THREE.Mesh(ropeGeo, toon('#8d99ae'));
+  const ropeGeo = new THREE.CylinderGeometry(THIN_R, THIN_R, ropeLen, 6);
+  const rope = new THREE.Mesh(ropeGeo, thin('#8d99ae'));
   rope.rotation.z = Math.PI / 2;
   rope.position.set(0, 1.5, 0);
   root.add(rope);
@@ -156,7 +162,7 @@ function makePhotosDecor(): THREE.Group {
   const photoW = 0.14;
   const photoH = 0.11;
   const photoMat = toon(PAL.trim);
-  const clipMat = toon('#b08968');
+  const clipMat = thin('#b08968');
 
   for (let i = 0; i < 4; i++) {
     const px = -ropeLen * 0.36 + i * (ropeLen * 0.24);
@@ -164,12 +170,12 @@ function makePhotosDecor(): THREE.Group {
 
     // Tấm ảnh giấy trắng kem
     const pMesh = new THREE.Mesh(new THREE.BoxGeometry(photoW, photoH, 0.003), photoMat);
-    pMesh.position.set(px, py, 0.01);
+    pMesh.position.set(px, py, 0.011);   // mặt sau ảnh nằm ngoài sợi dây
     pMesh.rotation.z = ((i % 2) * 2 - 1) * 0.06;
     root.add(pMesh);
 
     // Kẹp gỗ nhỏ góc trên
-    const clipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.026, 0.008), clipMat);
+    const clipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.03, 0.012), clipMat);
     clipMesh.position.set(px, 1.5, 0.012);
     root.add(clipMesh);
   }
@@ -185,10 +191,9 @@ function makePhotosDecor(): THREE.Group {
 
   // 2 tấm ảnh dán mặt bàn bằng băng keo
   for (let k = 0; k < 2; k++) {
-    const pFlat = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.09), photoMat);
-    pFlat.rotation.x = -Math.PI / 2;
+    const pFlat = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.004, 0.09), photoMat);
     pFlat.position.set(0.15 + k * 0.18, 0.002, 0.1);
-    pFlat.rotation.z = k * 0.3 - 0.15;
+    pFlat.rotation.y = k * 0.3 - 0.15;
     root.add(pFlat);
   }
 

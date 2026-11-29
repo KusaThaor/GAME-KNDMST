@@ -74,6 +74,7 @@ const m1BaseSet: DressingSet = {
         const s = 0.2 + 0.8 * (1 - Math.pow(1 - next, 3));
         obj.scale.setScalar(s);
         if (next >= 1) anims.delete(obj);
+        else anims.set(obj, next);   // phải lưu tiến độ: thiếu dòng này scale chạy theo dt từng khung → rung giật mãi
       }
     });
 
