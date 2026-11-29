@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getMinigame } from '../../src/game/minigames/registry';
 import { BASE_BUILD, BaseBuildLogic } from '../../src/game/minigames/games/mg_base_build';
 import { BOAT, BoatLogic, makeCourse, powerAt, zoneOf, type FoldId } from '../../src/game/minigames/games/mg_boat';

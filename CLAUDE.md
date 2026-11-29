@@ -1,7 +1,7 @@
 # CLAUDE.md — đọc trước khi làm bất cứ việc gì trong repo này
 
-Game 3D trên web **"Hành Trình Thanh Xuân — Những Ngày Mình Còn Nhỏ"** (dự án môn KNĐMST).
-Cập nhật 27/11/2026 (mục 1 bảng việc, mục 3.1). Hạn bản playtest: **04/12/2026**. Kỳ đo: **05–15/12**.
+Game 3D trên web **"Vùng Ký Ức"** (dự án môn KNĐMST; tên cũ "Hành Trình Thanh Xuân" đã bỏ 25/11 — repo, Vercel, Firebase giữ tên cũ).
+Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự án chốt 29/11, thay 04/12). Kỳ đo: **05–15/12**.
 
 ## 1. Mở file nào trước
 | Thứ tự | File | Để làm gì |
