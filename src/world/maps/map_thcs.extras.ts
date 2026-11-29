@@ -147,6 +147,38 @@ const shedHalf = () => {
   return { hx: (rotated ? s.d : s.w) / 2, hz: (rotated ? s.w : s.d) / 2 };
 };
 
+/**
+ * Cây chặn CAMERA: GLB chỉ có vật cản thân để chặn người (`camera=False`, tán không có gì) nên camera từng chui vào
+ * lá hoặc thân, cả màn hình một màu. Thân + mỗi khối lá = một trụ tròn, cùng số đo với `tree()` trong
+ * tools/blender/world/gen_map_thcs.py (sửa cây thì sửa cả đây). Không đổi việc đi lại: trụ thân (0,3 m) nằm lọt
+ * trong vật cản thân của GLB (0,35 m); đáy tán thấp nhất ≈ 2,3 m, trên đầu người (1,4 m).
+ */
+const treeCameraColliders = (slug: string, zone: string, x: number, z: number, trunkH: number, crownR: number, flat = 1): ExtraCollider[] => {
+  const top = trunkH + crownR * 0.35;
+  // [lệch x, lệch z, cao tâm, bán kính, hệ số dẹt]
+  const blobs = [
+    [0, 0, top, crownR, 0.62],
+    [crownR * 0.55, 0.3, top - 0.3, crownR * 0.7, 0.6],
+    [-crownR * 0.5, -0.4, top + 0.1, crownR * 0.65, 0.6],
+    [0.2, crownR * 0.5, top - 0.2, crownR * 0.6, 0.6],
+  ];
+  const pillar = (id: string, cx: number, cz: number, r: number, y0: number, y1: number): ExtraCollider =>
+    ({ id, zone, type: 'circle', r, cx, cz, hx: r, hz: r, rot: 0, y0, y1, blocksCamera: true });
+  return [
+    pillar(`camtrunk_${slug}`, x, z, 0.3, 0, trunkH),
+    ...blobs.map(([dx, dz, y, r, sy], i) => pillar(`crown_${slug}_${i + 1}`, x + dx, z + dz, r, y - r * sy * flat, y + r * sy * flat)),
+  ];
+};
+
+const TREE_CAMERA_COLLIDERS: ExtraCollider[] = [
+  ...treeCameraColliders('phuong', Z.yard, -12, -6, 3.8, 3.6, 0.75),
+  ...treeCameraColliders('bang', Z.yard, 12, -8, 3.2, 3.0, 0.6),
+  ...[-10, 0, 10].flatMap((z, i) => treeCameraColliders(`west_${i + 1}`, Z.yard, -31.8, z, 2.6, 1.9)),
+  ...treeCameraColliders('east_1', Z.yard, 23.6, 12, 2.8, 2.0),
+  ...treeCameraColliders('field_lone', Z.field, 48, -14, 3.0, 2.6),
+  ...treeCameraColliders('base_big', Z.base, 40.6, -33.6, 3.6, 3.2),
+];
+
 export const EXTRAS: WorldExtras = {
   map_id: 'map_thcs',
   markers: [
@@ -174,6 +206,7 @@ export const EXTRAS: WorldExtras = {
   disableColliders: ['wall_fence_east'],
   hideVisuals: [{ zone: Z.yard, node: 'WALL_fence_east' }],
   colliders: [
+    ...TREE_CAMERA_COLLIDERS,
     ...BACKYARD.eastFence.map(wallCollider),
     ...BACKYARD.perimeter.map(wallCollider),
     boxCollider('backyard_shed', Z.field, BACKYARD.shed.cx - shedHalf().hx, BACKYARD.shed.cz - shedHalf().hz, BACKYARD.shed.cx + shedHalf().hx, BACKYARD.shed.cz + shedHalf().hz, BACKYARD.shed.h + 0.4),
