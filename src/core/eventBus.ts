@@ -47,6 +47,8 @@ export interface GameEvents {
   save_requested: { reason: string };
   /** Góc khám phá: tìm thấy một món LẦN ĐẦU (bấm lại món đã tìm không phát). `page_id` = Trang đang chơi (d.gNN.KK). */
   discovery_found: { item_id: string; page_id: string };
+  /** Bảng việc nhỏ: một việc vừa xong trong Trang. `done`/`total` = số việc xong / số việc trên bảng của Trang đó. */
+  checklist_item_done: { item_id: string; page_id: string; done: number; total: number };
 }
 export type GameEventName = keyof GameEvents;
 type Handler<K extends GameEventName> = (payload: GameEvents[K]) => void;

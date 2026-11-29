@@ -68,6 +68,7 @@ export function attachAnalytics(deps: { bus: EventBus; idx: ContentIndex; save: 
     bus.on('free_photo_taken', (e) => T('free_photo_taken', { memory_day_id: e.memory_day_id, zone_id: e.zone_id })),
     bus.on('zone_entered', (e) => T('zone_entered', { memory_day_id: e.memory_day_id, zone_id: e.zone_id })),
     bus.on('discovery_found', (e) => T('discovery_found', { item_id: e.item_id, page_id: e.page_id })),
+    bus.on('checklist_item_done', (e) => T('checklist_item_done', { item_id: e.item_id, page_id: e.page_id, done: e.done, total: e.total })),
     bus.on('day_end_answered', (e) => T('skip_prompt_answered', { answer: e.answer, open_side_quests: e.open_side_quests })),
     bus.on('album_page_restored', (e) => T('album_page_restored', { page_id: e.page_id })),
     bus.on('album_viewed', (e) => T('album_viewed', { pages_restored: e.pages_restored })),

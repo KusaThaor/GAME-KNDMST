@@ -231,6 +231,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (placement === 'exit') leaveGame();
     },
     feedbackCancel: () => { if (ui.get().feedback === 'exit') ui.set({ feedback: false }); },
+    toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),
     toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => input.setStick(v),
     toggleMap: () => {
       const s = ui.get();
@@ -257,6 +258,10 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         downloadBlob(blob, `vung-ky-uc-${stamp}.jpg`);
         dayCtrl.toast('Đã chụp & lưu ảnh tự sướng về máy!', 2200);
+        // Ảnh tự chụp trong Trang: đo (free_photo_taken đã có trong danh sách event) + bảng việc nhỏ.
+        if (s.mode === 'day' && save.current.memory_day_id) {
+          bus.emit('free_photo_taken', { memory_day_id: save.current.memory_day_id, zone_id: save.current.zone_id ?? null });
+        }
       } catch {
         if (s.mode === 'day' && day) day.setGizmosVisible(true);
         dayCtrl.toast('Không chụp được ảnh lúc này', 2200);

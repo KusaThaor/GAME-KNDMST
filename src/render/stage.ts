@@ -28,7 +28,7 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
   renderer.toneMapping = TONE_MAPPING_MODES[TONE_MAPPING.mode];
   renderer.toneMappingExposure = TONE_MAPPING.exposure;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;           // three r18x đã bỏ PCFSoft (tự lùi về PCF); độ mềm bóng = sun.shadow.radius
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();

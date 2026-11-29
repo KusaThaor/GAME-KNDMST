@@ -17,6 +17,8 @@ export const EVENT_NAMES = [
   'zone_entered', 'interactable_viewed', 'skip_prompt_answered',
   // Góc khám phá sân trường (28/11): một món tìm thấy lần đầu — item_id + page_id. Chờ chủ dự án thêm vào danh sách đo.
   'discovery_found',
+  // Bảng "Việc nhỏ trước giờ tan trường" (29/11): một việc xong — item_id, page_id, done, total. Đo độ giữ chân.
+  'checklist_item_done',
   'album_page_restored', 'album_viewed', 'photo_back_viewed', 'pd_quest_step',
   'active_heartbeat',
   'feedback_shown', 'feedback_submitted', 'feedback_skipped',

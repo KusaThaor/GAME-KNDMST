@@ -23,6 +23,7 @@ import {
   type MapTargetPin,
   type MapZoneRegion,
 } from './navigationHud';
+import { createChecklistRunner } from './checklistRunner';
 import { createDiscoveryRunner } from './discoveryRunner';
 import type { PresentationQueue } from './presentationQueue';
 import { resolveZoneName } from './zoneNames';
@@ -62,6 +63,8 @@ export function createDayController(deps: DayControllerDeps) {
   let lastNavSnap: { x: number; z: number; facing: number; yaw: number; primary: string | null; zone: string | null } | null = null;
   /** Góc khám phá sân trường (map_thcs): món nhỏ giấu quanh sân, chỉ hiện khi đi tự do. */
   const discovery = createDiscoveryRunner({ idx, save, bus, engine, ui, getQueue, env: __APP_ENV__ === 'production' ? 'production' : 'test' });
+  /** Bảng "Việc nhỏ trước giờ tan trường" (VKU-R2): việc nhỏ để người chơi luôn có điều tiếp theo để làm. */
+  const checklist = createChecklistRunner({ save, bus, ui, env: __APP_ENV__ === 'production' ? 'production' : 'test' });
 
   function toast(text: string | null, ms = 2600) {
     window.clearTimeout(toastTimer);
@@ -235,6 +238,13 @@ export function createDayController(deps: DayControllerDeps) {
     if (scene.problems.length) console.warn(`[world] ${day.map_id}:\n${formatProblems(scene.problems)}`);
     view.setScene(scene.scene, scene.camera);
     discovery.mount(scene, day);
+    checklist.mount(day, {
+      zonesAvailable: day.open_zones?.length ?? new Set(scene.mapRegions().map((r) => r.zone)).size,
+      discoveryAvailable: discovery.debug().filter((it) => it.unlocked && !it.found).length,
+      mainDone: engine.phase === 'end_prompt' || engine.phase === 'free_after_main'
+        || (day.main_chain.length > 0 && day.main_chain.every((q) => save.quests[q]?.state === 'completed')),
+      currentZone: scene.zone,
+    });
     input.setLookMode(CAMERA_MODES[save.settings.camera_mode].look);
     // Tên khu hiện thoáng khi bước vào; `zone_entered` ghi một lần cho mỗi khu trong một lượt vào Ngày.
     const zoneName = (id: string | null) => resolveZoneName(day, id, engine, idx);
@@ -279,6 +289,7 @@ export function createDayController(deps: DayControllerDeps) {
     activeHighlightIds = [];
     lastNavSnap = null;
     ui.set({ questCompass: null, minimap: null, mapOpen: false });
+    checklist.dispose();
     discovery.dispose();
     dayScene?.dispose();
     dayScene = null;
@@ -347,6 +358,7 @@ export function createDayController(deps: DayControllerDeps) {
     menuSafeSpot,
     refreshPlayerOutfit: () => dayScene?.setPlayerOutfit(save.player_outfit),
     discovery,
+    checklist,
     tick,
   };
 }
