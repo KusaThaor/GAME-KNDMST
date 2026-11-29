@@ -11,35 +11,48 @@ export function NarratorBanner({
   a: UiActions;
 }) {
   const fullText = narrator.text || '';
-  const [displayedLength, setDisplayedLength] = useState(0);
+  // chữ đã gõ gắn với đúng câu đang hiện: sang câu mới thì tự về 0, không nháy độ dài của câu cũ
+  const [typed, setTyped] = useState({ text: fullText, length: 0 });
+  const displayedLength = typed.text === fullText ? typed.length : 0;
   const isTyping = displayedLength < fullText.length;
   const isTypingRef = useRef(isTyping);
   isTypingRef.current = isTyping;
+  const timerRef = useRef<number | null>(null);
+  const stopTimer = () => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    timerRef.current = null;
+  };
+  /** Hiện đủ câu ngay và HỦY nhịp gõ — không hủy thì nhịp kế tiếp ghi đè, chữ tụt lại. */
+  const finishTyping = () => {
+    stopTimer();
+    isTypingRef.current = false;       // lần bấm kế tiếp (kể cả trước khi vẽ lại) đã tính là "đóng"
+    setTyped({ text: fullText, length: fullText.length });
+  };
 
   useEffect(() => {
-    setDisplayedLength(0);
+    stopTimer();
+    setTyped({ text: fullText, length: 0 });
     if (!fullText) return;
 
     let idx = 0;
     // Tốc độ gõ phím mượt mà, cozy (~24ms mỗi ký tự)
-    const interval = setInterval(() => {
+    timerRef.current = window.setInterval(() => {
       idx += 1;
-      setDisplayedLength(idx);
-      if (idx >= fullText.length) {
-        clearInterval(interval);
-      }
+      setTyped({ text: fullText, length: idx });
+      if (idx >= fullText.length) stopTimer();
     }, 24);
 
-    return () => clearInterval(interval);
+    return stopTimer;
   }, [fullText]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.key === ' ' || e.code === 'Enter') {
         if (isTypingRef.current) {
+          // chặn tại đây để phím này không đồng thời đóng khung (game.ts · continueKey)
           e.preventDefault();
           e.stopPropagation();
-          setDisplayedLength(fullText.length);
+          finishTyping();
         }
       }
     };
@@ -49,13 +62,8 @@ export function NarratorBanner({
 
   const handleClick = (e: MouseEvent) => {
     e.stopPropagation();
-    if (isTyping) {
-      // Khi đang gõ: click hoàn thành toàn bộ đoạn chữ
-      setDisplayedLength(fullText.length);
-    } else {
-      // Khi đã gõ xong: click chuyển sang câu kế tiếp
-      a.next();
-    }
+    if (isTypingRef.current) finishTyping();   // đang gõ: hiện toàn bộ đoạn chữ
+    else a.next();                             // đã đủ chữ: đóng / sang câu kế ngay
   };
 
   const visibleText = fullText.slice(0, displayedLength);
