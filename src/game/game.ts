@@ -9,6 +9,7 @@ import { HUB_CONFIG } from '../config/hub';
 import { PHOTO_CONFIG } from '../config/photo';
 import { MEMORY_RECALL_BY_DAY, resolveMemoryRecall, type MemoryRecallDef } from '../config/memoryRecall';
 import { isShopDemoEnabled } from '../config/shopDemo';
+import { isVaultEnabled } from '../config/minigameVault';
 import { attachAnalytics } from '../analytics/bridge';
 import { ActivePlaytime } from '../analytics/heartbeat';
 import { Tracker } from '../analytics/tracker';
@@ -202,6 +203,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     openPanel(p) {
       const s = ui.get();
       if (p === 'shop' && !s.shopDemo) return;
+      if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
       if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getVaultStats, isMinigameUnlocked } from '../../src/config/minigameVault';
+import { getVaultStats, isMinigameUnlocked, isVaultEnabled } from '../../src/config/minigameVault';
 import { newSave, recordMg } from '../../src/core/save';
 import { FootbagLogic, footbagConfigFor } from '../../src/game/minigames/games/mg_footbag';
 import { OanQuanLogic } from '../../src/game/minigames/games/mg_oan_quan';
@@ -110,5 +110,12 @@ describe('Daily Quest & Thưởng Xu Kỷ Niệm', () => {
     const nextDay = ensureDailyQuests(save, '2026-11-29');
     expect(nextDay.date).toBe('2026-11-29');
     expect(nextDay.quests.every((q) => q.progress === 0 && !q.claimed)).toBe(true);
+  });
+});
+
+describe('Kho trò chơi chỉ bật ở bản test (chưa duyệt vào game chính)', () => {
+  it('test/Preview: bật; production: tắt', () => {
+    expect(isVaultEnabled('test')).toBe(true);
+    expect(isVaultEnabled('production')).toBe(false);
   });
 });

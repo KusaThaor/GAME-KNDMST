@@ -1,5 +1,19 @@
 import type { MinigameDifficulty, SaveState } from '../core/save';
 
+/**
+ * Bật/tắt Kho trò chơi (kèm Nhiệm vụ ngày) theo môi trường.
+ * Chưa được chủ dự án duyệt vào game chính → mặc định chỉ có ở bản test / Preview.
+ * Muốn đưa lên production: đổi `enabled_in_production` thành true (cần chủ dự án đồng ý).
+ */
+export const VAULT_CONFIG = {
+  enabled_in_test: true,
+  enabled_in_production: false,
+} as const;
+
+export function isVaultEnabled(appEnv: 'test' | 'production'): boolean {
+  return appEnv === 'production' ? VAULT_CONFIG.enabled_in_production : VAULT_CONFIG.enabled_in_test;
+}
+
 export interface VaultMinigameMeta {
   id: string;
   title: string;
