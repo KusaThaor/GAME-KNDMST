@@ -102,8 +102,6 @@ export interface DayScene {
   lockCamera(point: CameraPoint | null): void;
   /** Lướt mượt camera tới máy ảnh đặt sẵn trong `durationMs` ms; null = trả về người chơi. */
   dollyCamera(point: CameraPoint | null, durationMs?: number): void;
-  /** Xoay & khóa mượt camera góc cố định khi hội thoại (kiểu Play Together); null = trả về camera người chơi. */
-  focusDialogue?(speakerActor: string | null): void;
   lockWeatherCamera(stepId: string): boolean;
   /** Mọi nhân vật trong danh sách có nằm trong khung của máy ảnh không. */
   allInFrame(cam: THREE.PerspectiveCamera, actors: string[]): boolean;
@@ -294,7 +292,6 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   }, variant?.lighting_preset);
   const tracker = new ZoneTracker(world);
   let forcedMotion: Motion | null = null;
-  let dialogueCamActive = false;
   let onZoneChange: DayScene['onZoneChange'] = null;
 
   const sync = () => { player.root.position.set(ctl.x, ctl.y, ctl.z); player.root.rotation.y = ctl.facing; };
@@ -626,7 +623,6 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       return c;
     },
     lockWeatherCamera(stepId) {
-      dialogueCamActive = false;
       const preset = day.weather_by_step?.[stepId];
       const marker = preset && LIGHTING_PRESETS[preset]?.cutsceneMarker;
       if (!marker) return false;
@@ -636,68 +632,12 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       return true;
     },
     lockCamera(point) {
-      dialogueCamActive = false;
       const b = point ? bindCamera(point, world) : null;
       if (b) cam.lock({ position: b.position, look_at: b.look_at, fov: b.fov }); else cam.release();
     },
     dollyCamera(point, durationMs = 900) {
-      dialogueCamActive = false;
       const b = point ? bindCamera(point, world) : null;
       if (b) cam.dollyTo({ position: b.position, look_at: b.look_at, fov: b.fov }, durationMs); else cam.release();
-    },
-    focusDialogue(speakerActor) {
-      if (!speakerActor) {
-        if (dialogueCamActive) { dialogueCamActive = false; cam.release(); }
-        return;
-      }
-      if (dialogueCamActive || cam.isLocked) return;
-
-      let partner = speakerActor !== 'player' && speakerActor !== 'chr_player' ? actors.get(speakerActor) : undefined;
-      if (partner && !partner.root.visible) partner = undefined;
-      if (!partner) {
-        let bestDist = 4.5;
-        for (const [id, av] of actors) {
-          if (id === 'player' || !av.root.visible) continue;
-          const dist = Math.hypot(av.root.position.x - ctl.x, av.root.position.z - ctl.z);
-          if (dist < bestDist) { bestDist = dist; partner = av; }
-        }
-      }
-
-      let lookAt: [number, number, number];
-      let desiredPos: [number, number, number];
-      if (partner) {
-        const px = ctl.x, pz = ctl.z;
-        const nx = partner.root.position.x, nz = partner.root.position.z;
-        const baseY = Math.max(ctl.y, partner.root.position.y);
-        const midX = (px + nx) * 0.5;
-        const midZ = (pz + nz) * 0.5;
-        const dx = nx - px, dz = nz - pz;
-        const len = Math.hypot(dx, dz) || 1;
-        const ux = dx / len, uz = dz / len;
-        // Chọn phía vuông góc gần camera hiện tại hơn để máy không quay ngoắt 180°.
-        const perpA = { x: -uz, z: ux };
-        const perpB = { x: uz, z: -ux };
-        const camX = cam.camera.position.x - midX, camZ = cam.camera.position.z - midZ;
-        const side = (perpA.x * camX + perpA.z * camZ) >= (perpB.x * camX + perpB.z * camZ) ? perpA : perpB;
-        lookAt = [midX, baseY + 0.88, midZ];
-        desiredPos = [midX + side.x * 2.75 - ux * 0.45, baseY + 1.38, midZ + side.z * 2.75 - uz * 0.45];
-      } else {
-        const ang = ctl.facing + 0.45;
-        lookAt = [ctl.x, ctl.y + 0.9, ctl.z];
-        desiredPos = [ctl.x + Math.sin(ang) * 2.55, ctl.y + 1.35, ctl.z + Math.cos(ang) * 2.55];
-      }
-
-      const hit = world.segmentHit(lookAt, desiredPos, 0.25);
-      if (hit !== null && hit > 0.25) {
-        const t = Math.max(0.25, hit * 0.85);
-        desiredPos = [
-          lookAt[0] + (desiredPos[0] - lookAt[0]) * t,
-          lookAt[1] + (desiredPos[1] - lookAt[1]) * t,
-          lookAt[2] + (desiredPos[2] - lookAt[2]) * t,
-        ];
-      }
-      dialogueCamActive = true;
-      cam.dollyTo({ position: desiredPos, look_at: lookAt, fov: 45 }, 460);
     },
     allInFrame(c, refs) {
       c.updateMatrixWorld(true); c.updateProjectionMatrix();

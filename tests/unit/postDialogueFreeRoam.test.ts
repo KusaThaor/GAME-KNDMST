@@ -7,7 +7,7 @@ import { QuestEngine } from '../../src/systems/questEngine';
 import { createUiStore } from '../../src/ui/game/store';
 import { makeConfig, makePack } from './fixtures/pack';
 
-function makeQueueHarness() {
+function makeQueueHarness(getDayScene: () => unknown = () => null) {
   const pack = makePack();
   pack.quests = [
     {
@@ -52,7 +52,7 @@ function makeQueueHarness() {
     introId: idx.pack.hub.intro_quest_id,
     profile: () => ({ player_name: save.player_name, gender: save.appearance.gender }),
     fmt: (t) => t,
-    getDayScene: () => null,
+    getDayScene: getDayScene as never,
     refreshHud: vi.fn(),
     runPhoto: async () => {},
     runMinigame: async () => {},
@@ -107,5 +107,25 @@ describe('post-dialogue free-roam pause', () => {
     expect(engine.mainStep()?.step.id).toBe('q_m1_main_01.s03');
     expect(ui.get().dialogue).toBeNull();
     expect(queue.locked()).toBe(false);
+  });
+});
+
+describe('thoại không chỉnh camera (chủ dự án chốt 29/11)', () => {
+  it('trong và sau đoạn thoại: không khóa / lướt camera; khung thoại vẫn có model 3D nửa người', async () => {
+    const cam = { lockCamera: vi.fn(), dollyCamera: vi.fn(), lockWeatherCamera: vi.fn() };
+    const scene = { ...cam, setStandZone: vi.fn(), setPlayerMotion: vi.fn() };
+    const { engine, ui, queue } = makeQueueHarness(() => scene);
+    engine.trigger('interact', 'NPC_A');
+    const step1 = engine.mainStep()!.step;
+    const p1 = queue.enqueue(async () => {
+      await queue.runStep(step1, () => true, () => queue.playLines(step1.kind === 'talk' ? step1.lines : [], step1), () => engine.complete(step1.id));
+    });
+    await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Câu thoại 1'));
+    expect(ui.get().dialogue?.rigId).toBeTruthy();
+    queue.signal('next');
+    await p1;
+    expect(cam.lockCamera).not.toHaveBeenCalled();
+    expect(cam.dollyCamera).not.toHaveBeenCalled();
+    expect(cam.lockWeatherCamera).not.toHaveBeenCalled();
   });
 });

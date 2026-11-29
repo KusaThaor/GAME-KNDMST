@@ -75,7 +75,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
     tickers.clear(); presented.clear();
     ui.set({ dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, photo: null, minigame: null, free: null, notice: null, endPrompt: null, profile: false });
     const dayScene = getDayScene();
-    dayScene?.setStandZone(null); dayScene?.setPlayerMotion(null); dayScene?.focusDialogue?.(null); dayScene?.lockCamera(null);
+    dayScene?.setStandZone(null); dayScene?.setPlayerMotion(null); dayScene?.lockCamera(null);
   };
 
   const locked = () => {
@@ -92,13 +92,12 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
       const l = resolveLines([lines[i]], engine.conditions)[0];
       if (!l) continue;
       if (l.speaker === 'narrator') {
-        getDayScene()?.focusDialogue?.(null);
         ui.set({ dialogue: null, narrator: { text: fmt(l.text), channel: 'narrator' } });
       } else {
         const chr = idx.resolveActor(l.speaker);
         const rigId = resolveSpeakerRig(l.speaker, idx, profile().gender);
         const grade = resolveDayGrade(engine.dayId, idx);
-        getDayScene()?.focusDialogue?.(l.speaker);
+        // Không chỉnh camera khi thoại (chủ dự án chốt 29/11): người chơi giữ góc nhìn tự do.
         ui.set({
           narrator: null,
           dialogue: {
@@ -113,7 +112,6 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
       }
       if ((await wait('next')) === CANCEL || ep !== epoch) return false;
     }
-    getDayScene()?.focusDialogue?.(null);
     ui.set({ dialogue: null, narrator: null });
     return true;
   }
