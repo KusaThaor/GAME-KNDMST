@@ -125,7 +125,10 @@ export const quests: Quest[] = [
         album_entry_id: 'alb.d.g07.01.01',
         objective: 'Chụp lại năm chiếc thuyền giấy trước khi thả đua',
         prompt: 'Bấm chụp khi đủ năm chiếc trong khung',
-        first_line: { speaker: 'NPC_C', text: 'Chụp lại năm chiếc trước khi thả được hông?' },
+        intro_lines: [
+          { speaker: 'NPC_C', text: 'Chụp lại năm chiếc trước khi thả được hông?' },
+          { speaker: 'NPC_A', text: 'Có nè! Máy của mày đó, chụp lẹ đi!' },
+        ],
         stage: [
           { cue: 'prop', actor: 'player', prop: 'camera', at: 'start' },
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_peace', at: 'end' },

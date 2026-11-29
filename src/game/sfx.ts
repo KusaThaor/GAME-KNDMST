@@ -93,6 +93,11 @@ const SFX_SYNTH: Record<string, (ac: AudioContext) => void> = {
       playNoise(ac, { filterType: 'lowpass', freq: 420, delay, dur: 0.06, gain: 0.05, attack: 0.003 });
     }
   },
+  /** Góc khám phá kp_08: một tiếng "tùng" nhỏ (nhẹ hơn hồi trống ra chơi). */
+  sfx_school_drum_single: (ac) => {
+    playTone(ac, { type: 'sine', freq: 120, freqEnd: 55, dur: 0.32, gain: 0.11, attack: 0.006 });
+    playNoise(ac, { filterType: 'lowpass', freq: 380, dur: 0.06, gain: 0.035, attack: 0.003 });
+  },
   sfx_shuttle_kick: (ac) => {
     playTone(ac, { type: 'triangle', freq: 270, freqEnd: 110, dur: 0.09, gain: 0.11, attack: 0.004 });
     playNoise(ac, { filterType: 'highpass', freq: 1800, dur: 0.06, gain: 0.04, attack: 0.003 });
@@ -131,6 +136,15 @@ const SFX_SYNTH: Record<string, (ac: AudioContext) => void> = {
   sfx_water_splash: (ac) => {
     playNoise(ac, { filterType: 'bandpass', freq: 1300, q: 0.9, dur: 0.25, gain: 0.08, attack: 0.01 });
     playTone(ac, { type: 'sine', freq: 420, freqEnd: 760, delay: 0.04, dur: 0.08, gain: 0.05, attack: 0.005 });
+  },
+  /** Bảng việc nhỏ: xong một việc — hai nốt nhẹ đi lên. */
+  sfx_checklist_tick: (ac) => {
+    playTone(ac, { type: 'triangle', freq: 660, dur: 0.09, gain: 0.05, attack: 0.004 });
+    playTone(ac, { type: 'triangle', freq: 880, delay: 0.08, dur: 0.12, gain: 0.05, attack: 0.004 });
+  },
+  /** Bảng việc nhỏ: xong hết — ba nốt rải. */
+  sfx_checklist_all: (ac) => {
+    for (const [i, f] of [523, 659, 784, 1047].entries()) playTone(ac, { type: 'triangle', freq: f, delay: i * 0.09, dur: 0.16, gain: 0.05, attack: 0.004 });
   },
 };
 

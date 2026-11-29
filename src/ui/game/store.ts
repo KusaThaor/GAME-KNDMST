@@ -133,6 +133,20 @@ export interface UiState {
   minimap?: MinimapView | null;
   mapOpen?: boolean;
   shutterFlash?: boolean;
+  /** Góc khám phá: câu suy nghĩ của Player hiện bằng ô thoại nhưng KHÔNG khóa điều khiển, tự tắt sau vài giây. */
+  thought?: { who: string; color: string; text: string } | null;
+  /** Góc khám phá: thông báo góc màn hình ("Đã tìm 3/8"). */
+  discoveryToast?: string | null;
+  /** Góc khám phá: số món đã tìm / tổng (hiện trong Sổ tay J). null = Ngày này không có Góc khám phá. */
+  discovery?: { found: number; total: number } | null;
+  /** Góc khám phá: gợi ý trong Sổ tay, mỗi dòng một khu ("còn 2 món ở hành lang"). null/rỗng = không gợi ý. */
+  discoveryLeft?: string[] | null;
+  /** Bảng "Việc nhỏ trước giờ tan trường" của Trang đang chơi. null = Trang này không có bảng. */
+  checklist?: { title: string; items: { id: string; label: string; have: number; need: number; done: boolean }[]; done: number; total: number } | null;
+  /** Bảng việc nhỏ đang thu gọn (người chơi bấm tiêu đề). Chỉ trong phiên, không lưu. */
+  checklistCollapsed?: boolean;
+  /** Thông báo của bảng việc nhỏ ("Xong: …"). */
+  checklistToast?: string | null;
 }
 
 export const initialUi: UiState = {
@@ -140,6 +154,7 @@ export const initialUi: UiState = {
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
   panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
+  thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null,
 };
 
 export interface UiActions {
@@ -187,6 +202,8 @@ export interface UiActions {
   feedbackSkip(): void;
   feedbackSubmitted(): void;
   toggleCameraMode(): void;
+  /** Thu gọn / mở bảng việc nhỏ. */
+  toggleChecklist(): void;
   /** Bật/tắt "Nhìn tự do" (phím L hoặc nút trong Menu). */
   toggleFreeLook(): void;
   /** Nút E ảo (cảm ứng) / bấm gợi ý: tương tác với thứ đang ở gần. */

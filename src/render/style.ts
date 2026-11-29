@@ -6,6 +6,7 @@
  * Xem docs/ART_STYLE_CHANGE_GUIDE.md.
  */
 import * as THREE from 'three';
+import { MAP_MATERIAL_PALETTE } from '../config/look';
 import { toon } from './materials';
 
 export interface ArtStyle {
@@ -30,7 +31,7 @@ const matKey = (style: string, src: THREE.MeshStandardMaterial, color: THREE.Col
 export const ART_STYLES: Record<string, ArtStyle> = {
   /** Phong cách hiện tại của game: toon 3 bậc sáng + viền nét vẽ, cùng kiểu với nhân vật. */
   toon_outline: {
-    id: 'toon_outline', label: 'Toon 3 bậc + viền', palette: {}, shadows: true,
+    id: 'toon_outline', label: 'Toon 3 bậc + viền', palette: MAP_MATERIAL_PALETTE, shadows: true,
     material(src, color) {
       // Có texture: vật liệu riêng của bản đồ này (được giải phóng cùng scene — xem disposeScene).
       if (src.map) { const t = toon(color, {}).clone(); t.map = src.map; t.needsUpdate = true; return t; }

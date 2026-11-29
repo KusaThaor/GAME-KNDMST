@@ -6,7 +6,7 @@ import { CAMERA_OPTIONS, DEFAULT_CAMERA_MODE, isCameraMode, isControl } from '..
 import { DRAFT_QUESTS, GAME_CONFIG } from '../config/game';
 import { ALBUM_CONFIG } from '../config/album';
 import { HUB_CONFIG } from '../config/hub';
-import { PHOTO_CONFIG } from '../config/photo';
+import { PHOTO_CONFIG, SELFIE_FRAME } from '../config/photo';
 import { isShopDemoEnabled } from '../config/shopDemo';
 import { attachAnalytics } from '../analytics/bridge';
 import { ActivePlaytime } from '../analytics/heartbeat';
@@ -41,6 +41,7 @@ import type { DayScene } from './scenes/dayScene';
 import type { BoxItemView, HubPlayer } from './scenes/hubScene';
 import { playSfx, playTransitionSound } from './sfx';
 import { createGameView, type GameView } from './view';
+import { framePolaroid, polaroidCaption } from '../render/polaroid';
 
 export type TransitionHook = (kind: 'to_day' | 'to_hub', info: { day?: MemoryDay }) => void | Promise<void>;
 const transitionHooks: TransitionHook[] = [];
@@ -54,6 +55,8 @@ export interface GameHandle {
   hubView(): { player: HubPlayer; nearest: string | null; boxOpen: boolean; boxBlend: number; items: (BoxItemView & { clickable: boolean })[] } | null;
   hubTeleport(x: number, z: number, yaw?: number): boolean;
   hubPick(px: number, py: number): string | null;
+  /** Góc khám phá: trạng thái từng món trong Ngày đang chơi (công cụ test). */
+  discovery(): ReturnType<ReturnType<typeof createDayController>['discovery']['debug']>;
 }
 
 export interface RunOptions { prepareSave?: (save: SaveState, idx: ContentIndex) => void; castName?: string; artStyle?: string }
@@ -229,6 +232,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (placement === 'exit') leaveGame();
     },
     feedbackCancel: () => { if (ui.get().feedback === 'exit') ui.set({ feedback: false }); },
+    toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),
     toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => input.setStick(v),
     toggleMap: () => {
       const s = ui.get();
@@ -251,10 +255,15 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
         playSfx('sfx_camera_shutter');
         ui.set({ shutterFlash: true });
         window.setTimeout(() => ui.set({ shutterFlash: false }), 180);
-        const blob = await shot;
+        const year = s.mode === 'day' ? idx.pack.school_years.find((y) => y.id === idx.days.get(save.current.memory_day_id ?? '')?.school_year_id) : null;
+        const blob = await framePolaroid(await shot, polaroidCaption(SELFIE_FRAME.caption, year ? `${year.start_year}–${year.end_year}` : '2026'), PHOTO_CONFIG.jpeg.quality);
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         downloadBlob(blob, `vung-ky-uc-${stamp}.jpg`);
         dayCtrl.toast('Đã chụp & lưu ảnh tự sướng về máy!', 2200);
+        // Ảnh tự chụp trong Trang: đo (free_photo_taken đã có trong danh sách event) + bảng việc nhỏ.
+        if (s.mode === 'day' && save.current.memory_day_id) {
+          bus.emit('free_photo_taken', { memory_day_id: save.current.memory_day_id, zone_id: save.current.zone_id ?? null });
+        }
       } catch {
         if (s.mode === 'day' && day) day.setGizmosVisible(true);
         dayCtrl.toast('Không chụp được ảnh lúc này', 2200);
@@ -343,6 +352,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     idx, save, bus, engine, album, hub, flow, ui, actions, view, photos, tracker, store, input,
     day: dayCtrl.dayHandle, hubPoint: (id) => hubCtrl.hubPoint(container, id), hubView: hubCtrl.hubView,
     hubTeleport: hubCtrl.hubTeleport, hubPick: (px, py) => hubCtrl.hubPick(container, px, py),
+    discovery: () => dayCtrl.discovery.debug(),
   };
 }
 

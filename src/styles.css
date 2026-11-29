@@ -889,7 +889,9 @@ body.game canvas { display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10;
+  /* BUG-UI-1 (29/11): từng là 10 → phủ lên Menu/Form phản hồi/bảng, bấm "Thoát" không được khi lời dẫn đang hiện.
+     3 = ngang thẻ/bảng; Menu (4), Form, Đồng ý… vẽ sau nên luôn nằm trên. */
+  z-index: 3;
   pointer-events: auto;
   cursor: pointer;
   padding: 24px;
@@ -2034,3 +2036,32 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-rulebook-arrow { font-weight: 800; opacity: .65; }
 .g-rulebook-list, .g-rulebook-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.5; }
 .g-rulebook-notes li { background: rgba(255, 255, 255, .72); border: 1px dashed rgba(58,44,38,.25); border-radius: 8px; padding: 6px 10px; }
+
+/* ===== Góc khám phá sân trường (Cách B) ===== */
+/* Câu suy nghĩ: cùng ô thoại nhưng không bấm được, không chờ Space, mờ nhẹ để phân biệt với thoại chính */
+.g-ui .hud-thought { pointer-events: none; min-height: 0; padding: 12px 24px 14px; background: rgba(255, 250, 238, .9); animation: g-thought-in .25s ease-out; }
+.g-ui .hud-thought .text { font-style: italic; }
+@keyframes g-thought-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* Thông báo góc màn hình "Đã tìm x/8": dưới bản đồ nhỏ, góc phải */
+.hud-discovery { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: calc(216px + env(safe-area-inset-top)); z-index: 2; background: rgba(255, 250, 238, .95); border: 2px solid var(--ink); border-radius: 12px; padding: 5px 12px; font-weight: 800; font-size: 15px; box-shadow: 0 2px 0 rgba(58,44,38,.25); pointer-events: none; animation: g-discovery-in .25s ease-out; }
+@keyframes g-discovery-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) { .hud-discovery { top: calc(172px + env(safe-area-inset-top)); font-size: 13px; } }
+
+/* ===== Bảng "Việc nhỏ trước giờ tan trường" (VKU-R2) — góc trái, dưới mục tiêu ===== */
+.hud-checklist { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: calc(74px + env(safe-area-inset-top)); z-index: 2; width: 268px; background: rgba(255, 250, 238, .9); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 2px 0 rgba(58,44,38,.25); font-size: 14px; pointer-events: auto; }
+.g-ui .hud-checklist-head { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; cursor: pointer; font-weight: 800; font-family: 'Patrick Hand', 'Nunito', sans-serif; font-size: 17px; }
+.g-ui .hud-checklist-head .count { font-family: 'Nunito', sans-serif; font-size: 13px; background: #f2b53a; border: 2px solid var(--ink); border-radius: 999px; padding: 0 8px; }
+.hud-checklist.all-done .g-ui .hud-checklist-head .count { background: #8fc77a; }
+.hud-checklist ul { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 4px; }
+.hud-checklist li { display: flex; align-items: center; gap: 8px; line-height: 1.3; }
+.hud-checklist li .box { flex: 0 0 16px; height: 16px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #2f7a3a; }
+.hud-checklist li .label { flex: 1; }
+.hud-checklist li .n { font-size: 12px; font-weight: 800; opacity: .7; }
+.hud-checklist li.done .label { text-decoration: line-through; opacity: .6; }
+.hud-checklist li.done .box { background: #e6f4dc; }
+.hud-checklist-toast { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: calc(74px + env(safe-area-inset-top)); transform: translateX(284px); z-index: 3; background: #e6f4dc; border: 2px solid var(--ink); border-radius: 12px; padding: 5px 12px; font-weight: 800; font-size: 14px; box-shadow: 0 2px 0 rgba(58,44,38,.25); pointer-events: none; animation: g-discovery-in .25s ease-out; }
+@media (max-width: 720px) {
+  .hud-checklist { top: calc(58px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: 210px; font-size: 12.5px; }
+  .g-ui .hud-checklist-head { font-size: 15px; padding: 4px 10px; }
+  .hud-checklist-toast { transform: none; top: calc(58px + env(safe-area-inset-top)); left: auto; right: calc(12px + env(safe-area-inset-right)); font-size: 12.5px; }
+}

@@ -1,7 +1,7 @@
 # CLAUDE.md — đọc trước khi làm bất cứ việc gì trong repo này
 
-Game 3D trên web **"Hành Trình Thanh Xuân — Những Ngày Mình Còn Nhỏ"** (dự án môn KNĐMST).
-Cập nhật 27/11/2026 (mục 1 bảng việc, mục 3.1). Hạn bản playtest: **04/12/2026**. Kỳ đo: **05–15/12**.
+Game 3D trên web **"Vùng Ký Ức"** (dự án môn KNĐMST; tên cũ "Hành Trình Thanh Xuân" đã bỏ 25/11 — repo, Vercel, Firebase giữ tên cũ).
+Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự án chốt 29/11, thay 04/12). Kỳ đo: **05–15/12**.
 
 ## 1. Mở file nào trước
 | Thứ tự | File | Để làm gì |
@@ -47,7 +47,9 @@ npx playwright test --workers=1       # e2e: 37 đạt / 1 bỏ qua (22/11, ~32 
 npm run dev                           # rồi mở /?play=1
 ```
 
-## 6. Trạng thái một dòng (27/11)
+## 6. Trạng thái một dòng (27/11; bổ sung 29/11)
+29/11: R-D6, UX-1, ánh sáng mới, bảng việc nhỏ, gợi ý Sổ tay, khung Polaroid nằm ở `task/VKU-audit-0512` (chưa gộp) — xem `docs/handoff/AUDIT_VKU_2026-11-29.md`.
+
 Mốc 1 (Phòng 2026 → Trang 1–4 → Album → `AloNhau` → kết) **chơi xuyên suốt với thoại đã duyệt, minigame thật, Form phản hồi khi Thoát**; Preview `dev` chạy, ghi Firestore thật được. **Còn lại trước 05/12:** R-D6, chơi tay QA-1 + FPS laptop thật, lên Production khi chủ dự án duyệt. Chi tiết: `docs/handoff/SPRINT_TASKS_2026-11-26.md`.
 
 ## 7. Số hóa kịch bản (Antigravity/Gemini)

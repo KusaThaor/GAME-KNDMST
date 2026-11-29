@@ -106,7 +106,7 @@ function stepLines(s: Step): DialogueLine[] {
     case 'minigame': return [...(s.intro_lines ?? []), ...(s.lines ?? [])];
     case 'choice': return [...(s.prompt ? [s.prompt] : []), ...s.options.flatMap((o) => o.lines ?? [])];
     case 'collect': return Object.values(s.lines_by_target ?? {}).flat();
-    case 'photo': return [...(s.first_line ? [s.first_line] : []), ...(s.countdown_lines ?? []), ...(s.after_lines ?? [])];
+    case 'photo': return [...(s.intro_lines ?? []), ...(s.first_line ? [s.first_line] : []), ...(s.countdown_lines ?? []), ...(s.after_lines ?? [])];
     default: return [];
   }
 }

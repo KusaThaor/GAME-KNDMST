@@ -5,7 +5,7 @@
 | Phiên bản | **v1.0-draft** |
 | Ngày | 21/11/2026 (UTC+7) |
 | Trạng thái | **Nội dung đã được chủ dự án CHỐT HƯỚNG chiều 21/11 (CONFIRMED) để dev bắt đầu.** Chưa đóng dấu APPROVED cho cả GDD. Mục ghi PROPOSED là giá trị khởi điểm, chỉnh khi chơi thử không cần xin duyệt lại |
-| Người nhận | Claude (hoặc dev) làm phần code của dự án "Hành Trình Thanh Xuân" |
+| Người nhận | Claude (hoặc dev) làm phần code của dự án "Vùng Ký Ức" |
 | Nguồn | `docs/gdd/01_NARRATIVE_AND_SCENES.md` (Trang 6) · `02_GAMEPLAY_AND_MECHANICS.md` §2.5 · `03_ASSETS_AND_AUDIO.md` · `docs/gdd/scripts/KICH_BAN_DEMO_M1_M2_v1.md` (thoại nguyên văn, **thắng** khi lệch file 01) |
 
 ## 0. Một đoạn tóm tắt

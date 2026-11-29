@@ -1,4 +1,4 @@
-# 00_MASTER_GDD — Hành Trình Thanh Xuân: "Những Ngày Mình Còn Nhỏ"
+# 00_MASTER_GDD — Vùng Ký Ức
 
 | Trường | Giá trị |
 |---|---|

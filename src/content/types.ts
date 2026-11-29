@@ -150,7 +150,9 @@ export type Step =
       show_counter?: boolean })
   | (StepBase & { kind: 'place'; item: string; target: string })
   | (StepBase & { kind: 'photo'; mode: PhotoMode; camera_id: string; subjects: ActorRef[]; album_entry_id: string; stand_zone?: StandZone; /** handheld: số lần chụp rồi chọn 1 (mặc định 1) */ shots?: number;
-      /** R-D0: câu mở đầu trước lần bấm đầu tiên. */
+      /** R-D6: thoại phát TRƯỚC khi hiện khung ngắm (như `intro_lines` của minigame). */
+      intro_lines?: DialogueLine[];
+      /** R-D0: một câu phát ngay SAU lần bấm chụp đầu tiên (chỉ ở lượt chụp đầu; Trang 1 dùng). */
       first_line?: DialogueLine;
       /** R-D0: lời nhắc riêng cho từng lần bấm (phần tử i = lần i+1); độ dài ≤ `shots`. */
       shot_prompts?: string[];

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { toon } from '../../render/materials';
 import { flagTexture } from '../../render/canvasTex';
+import { MAP_MATERIAL_PALETTE } from '../../config/look';
 
 /** Đồ vật sân trường dựng bằng khối (GDD 4.1, 4.5). Mọi kích thước tính bằng mét. */
 
@@ -10,6 +11,8 @@ export const PAL = {
   glass: '#4a5c58', roof: '#b5533c', roofDark: '#953f2d', concrete: '#c9c2b4', concreteDark: '#a9a194',
   bench: '#b9bfb2', trunk: '#7b5b45', trunkDark: '#634837', leaf: '#5f9e48', leaf2: '#74b354', leaf3: '#4e8a3c',
   soil: '#8a6a4a', hedge: '#5d9645', pole: '#e9e9ea', step: '#cfc7b8',
+  /** Tường trường dựng bằng code: cùng màu vàng vôi nhạt với tường trong GLB (VKU-L1). `wallYellow` giữ cho phòng 2026. */
+  wallLime: MAP_MATERIAL_PALETTE.wall_main ?? '#ecdcae',
 } as const;
 
 const shadowy = <T extends THREE.Object3D>(o: T, cast = true, receive = true) => {

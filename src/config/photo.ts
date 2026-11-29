@@ -33,3 +33,20 @@ export function photoQuality(c: PhotoCriteria, cfg: PhotoConfig): { marks: [bool
     display: cfg.quality_display,
   };
 }
+
+/**
+ * Khung Polaroid cho ảnh tự chụp bằng phím C (VKU-Q4, 29/11): viền giấy trắng ngà, lọc màu hoài niệm nhẹ,
+ * dòng chữ viết tay ở mép dưới. Chữ giao diện PROPOSED. `enabled: false` = lưu ảnh trần như cũ.
+ */
+export const SELFIE_FRAME = {
+  enabled: true,
+  /** Viền trái/phải/trên theo tỉ lệ bề ngang ảnh; mép dưới dày hơn để ghi chữ. */
+  border: 0.045,
+  bottom: 0.17,
+  paper: '#fbf7ee',
+  ink: '#4a3b33',
+  /** Bộ lọc canvas (trình duyệt không hỗ trợ thì bỏ qua, ảnh vẫn lưu). */
+  filter: 'sepia(0.16) saturate(0.92) contrast(1.04) brightness(1.02)',
+  /** `{years}` = năm học của Trang (vd. 2015–2016); ở phòng 2026 là 2026. */
+  caption: 'Vùng Ký Ức · {years}',
+};

@@ -5,8 +5,9 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { MinigameFrame } from './MinigameFrame';
+import { ChecklistCard } from './overlays/ChecklistCard';
 import { ChoiceBox } from './overlays/ChoiceBox';
-import { DialogueBox } from './overlays/DialogueBox';
+import { DialogueBox, ThoughtBox } from './overlays/DialogueBox';
 import { HudBar } from './overlays/HudBar';
 import { KeyHintCard } from './overlays/KeyHintCard';
 import { MinimapOverlay } from './overlays/MinimapOverlay';
@@ -43,6 +44,10 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.keyHint && !s.titleCard && !blocking && <KeyHintCard keyHint={s.keyHint} />}
       {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
       {s.dialogue && <DialogueBox dialogue={s.dialogue} touch={touch} a={a} />}
+      {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && <ThoughtBox thought={s.thought} />}
+      {s.discoveryToast && !s.fade.on && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}
+      {s.mode === 'day' && s.checklist && !s.fade.on && !s.titleCard && !s.narrator && !s.photo && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
+      {s.checklistToast && !s.fade.on && !s.minigame && <div class="hud-checklist-toast" data-testid="checklist-toast">{s.checklistToast}</div>}
       {s.narrator && <NarratorBanner narrator={s.narrator} touch={touch} a={a} />}
       {s.titleCard && <TitleCardOverlay titleCard={s.titleCard} />}
       {s.choice && <ChoiceBox choice={s.choice} a={a} />}

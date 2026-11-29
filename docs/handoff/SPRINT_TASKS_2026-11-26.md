@@ -32,12 +32,13 @@
 | Đưa lên `dev` | `dev` @ `14fa8b6`, Vercel build thành công |
 | **DEP-1 phần máy kiểm (27/11)** | `/api/health` → `{"ok":true,"environment":"test","server_build":"14fa8b6","firebase":"configured"}` · gửi lô `pipeline_test` → **ghi Firestore thật OK** (`accepted:1`), gửi lại cùng lô → `duplicate:true`, khóa `player_name` bị bỏ, Origin lạ → 403 · trang chủ + `?play=1` tải 0 lỗi, 0 tài nguyên 4xx/5xx, 6 file GLB đều 200 · bấm "Đồng ý" → vào Phòng 2026, game tự gửi `/api/collect` 2 lần đều 200 · bundle có đủ 3 bản sửa. Lô kiểm có `build_version = 20261127-dep1smoke` để lọc bỏ. |
 | GIT-1 | Đã có nhánh lưu trữ `archive/nhanh-cu-2026-11-26`; **còn bước xóa** (thẻ GIT-1) |
+| **29/11 — `task/VKU-audit-0512` (chưa gộp)** | R-D6 ✓ · UX-1 ✓ · ánh sáng hết ám vàng (VKU-L1) · đổi tên + chặn vỡ font (VKU-R1) · bảng "Trước giờ tan trường" (VKU-R2) · gợi ý Sổ tay (VKU-Q3) · khung Polaroid phím C (VKU-Q4). Báo cáo: `AUDIT_VKU_2026-11-29.md`. Hạn bản thử đổi thành **05/12** |
 
 ---
 
 ## Mục 1 — Bảng tổng hợp
 
-### Giai đoạn 1 — Trước bản đo 05/12
+### Giai đoạn 1 — Trước bản đo (xong trước 05/12)
 | # | Mã | Việc | Agent | Nhánh | Ưu tiên | Hạn |
 |---|---|---|---|---|---|---|
 | 1 | GIT-1 | Xóa 15 nhánh cũ | Chủ dự án | — | P1 | 27/11 |

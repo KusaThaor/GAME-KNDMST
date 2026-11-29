@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
+import { TONE_MAPPING } from '../config/look';
+import { installColorGrade } from './grade';
+
+const TONE_MAPPING_MODES = { neutral: THREE.NeutralToneMapping, agx: THREE.AgXToneMapping, aces: THREE.ACESFilmicToneMapping, linear: THREE.LinearToneMapping } as const;
+
+// Chỉnh màu + sương thấp phải gắn vào shader trước khi vật liệu đầu tiên được dựng (VKU-L1).
+installColorGrade();
 
 /** Bộ khung render dùng chung: renderer, camera, viền nét vẽ, đổi kích thước, vòng lặp. */
 export interface Stage {
@@ -18,10 +25,10 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.pixelRatioMax ?? 2));
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = TONE_MAPPING_MODES[TONE_MAPPING.mode];
+  renderer.toneMappingExposure = TONE_MAPPING.exposure;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;           // three r18x đã bỏ PCFSoft (tự lùi về PCF); độ mềm bóng = sun.shadow.radius
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();

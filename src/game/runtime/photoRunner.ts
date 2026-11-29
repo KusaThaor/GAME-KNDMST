@@ -154,6 +154,8 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       c.rotateY((yaw * Math.PI) / 180); c.rotateX((pitch * Math.PI) / 180); c.updateMatrixWorld(true);
       return c;
     };
+    // R-D6: thoại mở đầu TRƯỚC khi hiện khung ngắm; bị hủy (chơi lại Ngày…) thì không mở khung.
+    if (s.intro_lines?.length && (!(await queue.playLines(s.intro_lines)) || !alive())) return;
     for (let retry = 0; ; retry++) {
       const takes: { blob: Blob; criteria: PhotoCriteria }[] = [];
       for (let n = 0; n < total; n++) {

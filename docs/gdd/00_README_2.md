@@ -1,4 +1,4 @@
-# Hành Trình Thanh Xuân — Claude Project Context v1.0
+# Vùng Ký Ức — Claude Project Context v1.0
 Cập nhật 21/11/2026. Bộ này thay thế v0.1–v0.9.
 
 **Changelog**
