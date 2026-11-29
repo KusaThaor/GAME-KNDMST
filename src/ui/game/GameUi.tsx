@@ -84,6 +84,21 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.panel === 'menu' && <MenuModal s={s} a={a} />}
       {s.feedback && <FeedbackModal a={a} placement={s.feedback} />}
       {s.consentAsk && <ConsentModal a={a} />}
+      {s.gfxLost && (
+        <div class="g-gfx-lost" role="alertdialog" aria-live="assertive" data-testid="gfx-lost" data-state={s.gfxLost}>
+          <div class="g-gfx-lost-card">
+            {s.gfxLost === 'recovering' ? (
+              <p>Đang khôi phục đồ họa…</p>
+            ) : (
+              <>
+                <p>Đồ họa 3D bị trình duyệt tắt và chưa tự bật lại được.</p>
+                <p class="g-gfx-lost-sub">Tiến trình đã được lưu. Tải lại để chơi tiếp.</p>
+                <button type="button" class="primary" data-act="gfx-reload" onClick={a.gfxReload}>Tải lại trò chơi</button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <div class={`g-fade ${s.fade.on ? 'on' : ''}`} data-testid="fade" data-on={String(s.fade.on)}><span>{s.fade.label}</span></div>
     </div>
   );

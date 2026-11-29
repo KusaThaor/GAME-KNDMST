@@ -96,6 +96,18 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const uiEl = document.createElement('div');
   container.appendChild(uiEl);
   const ui = createUiStore();
+  // Mất WebGL context (trình duyệt thu hồi khi quá nhiều context, driver GPU reset…): three tự dựng lại nếu nhận
+  // `webglcontextrestored`. Báo cho người chơi biết đang khôi phục; quá 3 giây vẫn chưa có thì mời tải lại.
+  let gfxTimer = 0;
+  view.stage.renderer.domElement.addEventListener('webglcontextlost', () => {
+    window.clearTimeout(gfxTimer);
+    ui.set({ gfxLost: 'recovering' });
+    gfxTimer = window.setTimeout(() => ui.set({ gfxLost: 'stuck' }), 3000);
+  });
+  view.stage.renderer.domElement.addEventListener('webglcontextrestored', () => {
+    window.clearTimeout(gfxTimer);
+    ui.set({ gfxLost: null });
+  });
   const input = createInput(container);
   const camTest = __DEV_TOOLS__ && new URLSearchParams(location.search).get('camtest') === '1';
   const camOpts = { modeSwitch: CAMERA_OPTIONS.allow_mode_switch || camTest, freeLook: CAMERA_OPTIONS.allow_free_look || camTest };
@@ -213,6 +225,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
+      // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
+      if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
       if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
       ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
     },
@@ -238,6 +252,10 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     phoneOpenThread: hubCtrl.phoneOpenThread, phonePick: hubCtrl.phonePick, phoneErase: hubCtrl.phoneErase, phoneSend: hubCtrl.phoneSend, phoneSendCustom: hubCtrl.phoneSendCustom,
     menuRestartDay: dayCtrl.menuRestartDay, menuLeaveDay: dayCtrl.menuLeaveDay, menuSafeSpot: dayCtrl.menuSafeSpot,
     menuWipe: () => { if (!ui.get().wipeArmed) ui.set({ wipeArmed: true }); else void store.wipe(photos).then(() => { location.href = `${location.pathname}?play=1`; }); },
+    gfxReload: () => {
+      bus.emit('save_requested', { reason: 'gfx_reload' });
+      location.href = `${location.pathname}?play=1`;
+    },
     menuExit: () => {
       // R-P1: bấm Thoát ở bất kỳ đâu → lưu, hiện Form phản hồi (một lần mỗi bản lưu), xong form thì rời game.
       const s = ui.get();

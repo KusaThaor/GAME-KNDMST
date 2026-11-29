@@ -186,6 +186,8 @@ export interface UiState {
   /** Thông báo của bảng việc nhỏ ("Xong: …"). */
   checklistToast?: string | null;
   memoryBlur?: { label: string; hint: string } | null;
+  /** Canvas 3D mất WebGL context: 'recovering' = đang chờ trình duyệt trả lại; 'stuck' = quá lâu, mời tải lại. */
+  gfxLost?: 'recovering' | 'stuck' | null;
 }
 
 export const initialUi: UiState = {
@@ -238,6 +240,8 @@ export interface UiActions {
   menuRestartDay(): void; menuLeaveDay(): void; menuSafeSpot(): void; menuWipe(): void;
   /** Nút Thoát (Menu tạm dừng, cả phòng 2026, Ngày ký ức lẫn lúc đang chơi minigame): hiện Form phản hồi rồi rời game. */
   menuExit(): void;
+  /** Lưu tiến trình rồi tải lại trang (dùng khi đồ họa 3D không tự khôi phục). */
+  gfxReload(): void;
   /** Đóng Form phản hồi mở từ nút Thoát, quay lại chơi tiếp (không gửi, không rời game). */
   feedbackCancel(): void;
   feedbackSkip(): void;

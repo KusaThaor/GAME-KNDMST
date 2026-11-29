@@ -11,6 +11,9 @@ export const SEAT_HEIGHT_M = 0.41;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
+const expressionOf = (m: Motion) =>
+  m === 'cheer' || m === 'pose_peace' || m === 'pose_tada' || m === 'pose_wave' ? 'happy' as const : m === 'talk' ? 'talk' as const : 'neutral' as const;
+
 export class CharacterAnimator {
   motion: Motion = 'idle';
   /** Tốc độ di chuyển thật (m/s) — dùng để bước chân khớp với quãng đường đi. */
@@ -40,9 +43,27 @@ export class CharacterAnimator {
       this.poseFade = 1;
     }
     this.motion = m;
-    this.rig.setExpression(m === 'cheer' || m === 'pose_peace' || m === 'pose_tada' || m === 'pose_wave' ? 'happy' : m === 'talk' ? 'talk' : 'neutral');
+    this.rig.setExpression(expressionOf(m));
     if (m === 'walk' && this.speed === 0) this.speed = 3.2;
     if (m === 'run' && this.speed === 0) this.speed = 5.5;
+  }
+
+  /**
+   * Nhận nguyên trạng thái animation của một animator khác (cùng loại rig) — dùng khi thay model giữa chừng
+   * (đổi trang phục): nhân vật mới tiếp tục đúng dáng/nhịp bước, không bật về `idle` rồi chuyển lại.
+   */
+  copyStateFrom(o: CharacterAnimator) {
+    this.motion = o.motion;
+    this.speed = o.speed;
+    this.t = o.t;
+    this.phase = o.phase;
+    this.nextBlink = o.nextBlink;
+    this.blinkT = o.blinkT;
+    this.blend = o.blend;
+    this.poseFade = o.poseFade;
+    this.prevPose = { ...o.prevPose };
+    this.rig.setExpression(expressionOf(o.motion));
+    this.apply();
   }
 
   /** Đặt trạng thái tại một thời điểm cố định (dùng cho ảnh chụp kiểm thử lặp lại được). */
