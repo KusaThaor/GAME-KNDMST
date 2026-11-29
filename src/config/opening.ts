@@ -1,5 +1,5 @@
 /**
- * Cảnh mở đầu một Ngày: hướng dẫn điều khiển → đợi → nhân vật tự chạy tới → vào thoại (không cần bấm E).
+ * Cảnh mở đầu một Ngày: thoại hướng dẫn điều khiển từng bước → đợi → nhân vật tự chạy tới → vào thoại (không cần bấm E).
  * Số và câu chữ hướng dẫn chỉnh ở đây, không sửa code. Logic chạy ở game/runtime/openingRunner.ts.
  */
 import type { ActorRef } from '../content/types';
@@ -14,20 +14,41 @@ export const findDayOpening = (dayId: string, stepId: string | null | undefined)
   DAY_OPENINGS.find((o) => o.dayId === dayId && o.stepId === stepId) ?? null;
 
 export const OPENING_TIMING = {
-  /** Xong (hoặc bỏ qua) hướng dẫn thì đợi bấy nhiêu giây rồi nhân vật chạy tới. */
+  /** Xong bước hướng dẫn cuối thì đợi bấy nhiêu giây (gồm cả lời khen cuối) rồi nhân vật chạy tới. */
   approach_delay_s: 5,
-  /** Đủ cả 3 bước: giữ thẻ có dấu ✓ thêm bấy nhiêu giây rồi ẩn (nằm trong thời gian đợi ở trên). */
-  tutorial_linger_s: 1.2,
-  /** Người chơi không làm xong và không bấm "Bỏ qua": sau bấy nhiêu giây tự đóng hướng dẫn để cốt truyện không kẹt. */
-  tutorial_idle_s: 45,
+  /** Làm đúng một bước: giữ lời khen bấy nhiêu giây rồi sang bước kế. */
+  step_praise_s: 1.4,
+  /**
+   * Chốt chặn kẹt: làm mãi một bước không được (phím hỏng, trình duyệt chặn…) thì sau bấy nhiêu giây mới hiện nút
+   * qua RIÊNG bước đó. Hướng dẫn không có nút bỏ qua ngay từ đầu và không tự đóng.
+   */
+  stuck_help_s: 30,
 };
 
-/** Ngưỡng tính là "đã làm": giữ chạy bao lâu (giây), kéo xoay camera bao nhiêu pixel. */
-export const TUTORIAL_GOALS = { run_hold_s: 0.4, look_px: 120 };
+/** Làm bao nhiêu thì tính là xong: giữ chạy bao lâu (giây), kéo xoay camera tổng bao nhiêu pixel. */
+export const TUTORIAL_GOALS = { run_hold_s: 1.2, look_px: 240 };
+
+export const TUTORIAL_SPEAKER = 'Hướng dẫn';
+export const TUTORIAL_STUCK_LABEL = 'Không làm được? Qua bước này';
 
 export type TutorialStepId = 'run' | 'photo' | 'look';
-export const TUTORIAL_STEPS: { id: TutorialStepId; keyboard: string; touch: string }[] = [
-  { id: 'run', keyboard: 'Giữ Shift khi đi (WASD) để chạy', touch: 'Kéo nút tròn ra sát mép để chạy' },
-  { id: 'photo', keyboard: 'Bấm C để chụp ảnh', touch: 'Chạm nút “Chụp” để chụp ảnh' },
-  { id: 'look', keyboard: 'Giữ chuột và kéo để xoay camera', touch: 'Vuốt màn hình để xoay camera' },
+export const TUTORIAL_STEPS: { id: TutorialStepId; keyboard: string; touch: string; praise: string }[] = [
+  {
+    id: 'run',
+    keyboard: 'Đi bằng W A S D, rồi giữ thêm Shift để chạy. Chạy thử một đoạn nào!',
+    touch: 'Giữ nút tròn và kéo ra tới vòng ngoài cùng để chạy. Chạy thử một đoạn nào!',
+    praise: 'Tuyệt! Bạn biết chạy rồi đó.',
+  },
+  {
+    id: 'photo',
+    keyboard: 'Bấm C để chụp một tấm ảnh. Ảnh sẽ được lưu về máy.',
+    touch: 'Chạm nút “Chụp” để chụp một tấm ảnh. Ảnh sẽ được lưu về máy.',
+    praise: 'Tách! Bạn vừa có tấm ảnh đầu tiên.',
+  },
+  {
+    id: 'look',
+    keyboard: 'Giữ chuột và kéo sang hai bên để xoay camera, ngắm quanh sân trường.',
+    touch: 'Vuốt trên màn hình sang hai bên để xoay camera, ngắm quanh sân trường.',
+    praise: 'Chuẩn luôn! Giờ cứ tự do dạo quanh sân nhé.',
+  },
 ];

@@ -56,8 +56,11 @@ Nút tròn và nút E chỉ hiện khi người chơi đang dùng cảm ứng (m
 - Không gửi thông tin thiết bị hay bước hướng dẫn vào analytics nếu chưa duyệt (không thêm event mới).
 
 ## 3b. Đã làm 29/11 (nhánh `feat/controls-story-ux`, chờ chủ dự án chơi thử)
-- Đầu Trang 1: thẻ bối cảnh → thẻ "Làm thử" (chạy, chụp ảnh, xoay camera; có nút "Bỏ qua") → 5 s sau Đức tự chạy tới → lời dẫn rơi vở → thoại.
-- Số giây và câu chữ ở `src/config/opening.ts`; logic ở `src/game/runtime/openingRunner.ts`. Không làm gì thì sau 45 s hướng dẫn tự đóng.
+- Đầu Trang 1: thẻ bối cảnh → thoại "Hướng dẫn" từng bước (chạy → chụp ảnh → xoay camera) → 5 s sau Đức tự chạy tới → lời dẫn rơi vở → thoại.
+- Bắt buộc làm đúng việc của bước đang hiện mới được khen rồi qua bước; làm trước lượt không tính. Không có nút bỏ qua và không tự đóng.
+- Chốt chặn kẹt: một bước làm quá 30 s không được mới hiện "Không làm được? Qua bước này" (chỉ qua bước đó).
+- Máy tính: khung ở giữa-dưới, có hình phím/chuột. Cảm ứng: khung ở trên, ngón tay chỉ cách làm + viền sáng quanh nút.
+- Số giây, ngưỡng và câu chữ ở `src/config/opening.ts`; logic ở `src/game/runtime/openingRunner.ts`.
 - Bong bóng "…" trên đầu NPC đang có chuyện để nói. Nút tròn ảo hiện chữ "Đi bộ" / "Đang chạy" và vòng ngưỡng chạy.
 - Chưa làm: hiện lại hướng dẫn từ Menu; dạy lại gần/ra xa, E, Sổ tay.
 

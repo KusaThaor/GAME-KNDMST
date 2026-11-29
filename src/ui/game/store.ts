@@ -131,8 +131,11 @@ export interface UiState {
   narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
   /** `instant` = thẻ mở màn Ngày: hiện đủ ngay từ khung hình đầu (không mờ dần vào, không lộ cảnh 3D phía sau). */
   titleCard: { title: string; subtitle: string | null; durationMs: number; backdrop?: string | null; instant?: boolean } | null;
-  /** Hướng dẫn điều khiển đầu cảnh (config/opening.ts): các bước và bước nào đã làm xong. */
-  keyHint: { steps: { id: TutorialStepId; done: boolean }[] } | null;
+  /**
+   * Thoại hướng dẫn điều khiển đầu cảnh (config/opening.ts): bước đang dạy (`index` đếm từ 0), thanh tiến độ 0–1,
+   * `done` = vừa làm đúng (đang khen), `canSkip` = kẹt quá lâu nên cho qua bước này.
+   */
+  keyHint: { step: TutorialStepId; index: number; total: number; progress: number; done: boolean; canSkip: boolean } | null;
   choice: { who: string; prompt: string | null; options: { id: string; text: string; tone: string | null }[] } | null;
   profile: boolean;
   endPrompt: { open: number } | null;
@@ -248,7 +251,7 @@ export interface UiActions {
   interact(): void;
   /** Nút tròn ảo: ý định di chuyển, null = thả tay. */
   stick(v: { forward: number; strafe: number; run: boolean } | null): void;
-  /** Bấm "Bỏ qua" trên thẻ hướng dẫn điều khiển. */
+  /** Qua bước hướng dẫn đang hiện (nút chỉ có khi kẹt quá lâu; bot kiểm thử cũng dùng). */
   skipTutorial(): void;
   /** Bật/tắt toàn map định vị (phím M hoặc bấm minimap). */
   toggleMap(): void;

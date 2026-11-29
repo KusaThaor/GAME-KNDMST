@@ -278,8 +278,8 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
     if (s.free) return click('free-continue') ? 'free' : 'wait';
-    // Cảnh mở đầu: bấm "Bỏ qua" hướng dẫn rồi đợi nhân vật tự chạy tới (không bấm E được, không dịch chuyển đi chỗ khác).
-    if (s.keyHint && click('tutorial-skip')) return 'tutorial-skip';
+    // Cảnh mở đầu: bot đi tắt qua từng bước hướng dẫn (như đi tắt khi di chuyển) rồi đợi nhân vật tự chạy tới.
+    if (s.keyHint) { h.actions.skipTutorial(); return 'tutorial-skip'; }
     if (h.openingPhase() !== 'off') return 'wait';
     if (s.mode === 'day') { if (s.panel) { click('close'); return 'close'; } return botDay(opts); }
     if (s.mode === 'hub') return botHub();

@@ -301,6 +301,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       } catch {
         if (s.mode === 'day' && day) day.setGizmosVisible(true);
         dayCtrl.toast('Không chụp được ảnh lúc này', 2200);
+        if (s.mode === 'day') dayCtrl.notePhoto();     // người chơi đã làm đúng thao tác; lỗi lưu ảnh không được giữ họ ở bước hướng dẫn
       } finally {
         capturingSelfie = false;
       }
