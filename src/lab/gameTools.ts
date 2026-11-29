@@ -169,6 +169,8 @@ export interface GameToolsApi {
   boxPick(id: string): void;
   /** Vật/món mà game "thấy" dưới điểm (px) trên trang. */
   hubPick(x: number, y: number): string | null;
+  /** Đổi preset ánh sáng của Ngày đang chơi (chụp ảnh so sánh ánh sáng). false nếu không ở Ngày hoặc preset không có. */
+  setWeather(preset: string, tweenSec?: number): boolean;
   flush(): Promise<unknown>;
   bot: { running: boolean; done: boolean; steps: number; log: string[] };
 }
@@ -333,6 +335,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     hubTeleport: (x, z, yaw) => h.hubTeleport(x, z, yaw),
     boxPick: (id) => h.actions.boxPick(id),
     hubPick: (x, y) => h.hubPick(x, y),
+    setWeather: (preset, tweenSec = 0) => h.day()?.scene.setWeather(preset, tweenSec) ?? false,
     flush: () => h.tracker.flush(),
     bot: { running: false, done: false, steps: 0, log: [] },
   };

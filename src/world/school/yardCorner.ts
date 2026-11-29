@@ -35,7 +35,7 @@ export function buildYardCorner(variant: YardVariantOpts = {}): YardCorner {
   block.position.set(0, 0, -11); statics.add(block);
 
   // tường rào bên trái + trụ
-  const wall = box(0.3, 2.1, 26, PAL.wallYellow); wall.position.set(-18, 1.05, 1); statics.add(wall);
+  const wall = box(0.3, 2.1, 26, PAL.wallLime); wall.position.set(-18, 1.05, 1); statics.add(wall);
   const cap = box(0.45, 0.14, 26.2, PAL.trim); cap.position.set(-18, 2.15, 1); statics.add(cap);
   for (let z = -11; z <= 13; z += 3) { const p = box(0.55, 2.4, 0.55, PAL.trim, 0.04); p.position.set(-18, 1.2, z); statics.add(p); }
 
