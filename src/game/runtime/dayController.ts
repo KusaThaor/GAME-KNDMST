@@ -3,13 +3,14 @@
  * vòng lặp cập nhật scene, đổi kiểu camera và menu trong Ngày.
  */
 import { CAMERA_MODES, nextCameraMode } from '../../config/camera';
+import { findDayOpening } from '../../config/opening';
 import type { ContentIndex } from '../../content/indexContent';
-import type { MemoryDay } from '../../content/types';
+import type { MemoryDay, Step } from '../../content/types';
 import type { EventBus } from '../../core/eventBus';
 import type { SaveState } from '../../core/save';
 import type { ArtStyle } from '../../render/style';
 import type { GameFlow } from '../../systems/gameFlow';
-import type { QuestEngine } from '../../systems/questEngine';
+import type { QuestEngine, TriggerResult } from '../../systems/questEngine';
 import type { UiState, UiStore } from '../../ui/game/store';
 import { formatProblems } from '../../world/validate';
 import type { GameInput } from '../input';
@@ -26,7 +27,8 @@ import {
 } from './navigationHud';
 import { createChecklistRunner } from './checklistRunner';
 import { createDiscoveryRunner } from './discoveryRunner';
-import type { PresentationQueue } from './presentationQueue';
+import { createOpeningRunner } from './openingRunner';
+import { isSelfPresenting, type PresentationQueue } from './presentationQueue';
 import { resolveZoneName } from './zoneNames';
 
 export interface DayControllerDeps {
@@ -44,17 +46,16 @@ export interface DayControllerDeps {
   fmt: (text: string) => string;
   setPrompt: (id: string | null, prompt: UiState['prompt']) => void;
   goHub: () => Promise<void>;
+  /** Thẻ bối cảnh lúc vào Ngày (narrativeRunner.openTitleCard). */
+  openTitleCard: (step: Step, alive: () => boolean) => Promise<boolean>;
 }
 
 export function createDayController(deps: DayControllerDeps) {
-  const { idx, save, bus, engine, flow, ui, input, view, getQueue, style, camOpts, fmt, setPrompt, goHub } = deps;
+  const { idx, save, bus, engine, flow, ui, input, view, getQueue, style, camOpts, fmt, setPrompt, goHub, openTitleCard } = deps;
 
   let dayScene: DayScene | null = null;
   let currentDay: MemoryDay | null = null;
   let toastTimer = 0;
-  let keyHintTimer = 0;
-  let keyHintMoved = false;
-  let keyHintInteracted = false;
   let lastZoneName: string | null = null;
   let unsubStepCompleted: (() => void) | null = null;
   let cachedRegions: MapZoneRegion[] = [];
@@ -68,27 +69,21 @@ export function createDayController(deps: DayControllerDeps) {
   /** Bảng "Việc nhỏ trước giờ tan trường" (VKU-R2): việc nhỏ để người chơi luôn có điều tiếp theo để làm. */
   const checklist = createChecklistRunner({ save, bus, ui, env: __APP_ENV__ === 'production' ? 'production' : 'test' });
 
+  /** Cảnh mở đầu (config/opening.ts): hướng dẫn điều khiển → nhân vật tự chạy tới → vào thoại. */
+  let openingStepId: string | null = null;
+  const opening = createOpeningRunner({
+    ui,
+    approach: (actor) => dayScene?.approachPlayer(actor) ?? Promise.resolve(false),
+    meet: (actor) => {
+      const r = engine.trigger('interact', actor);
+      if (r) present(r);
+    },
+  });
+
   function toast(text: string | null, ms = 2600) {
     window.clearTimeout(toastTimer);
     ui.set({ toast: text });
     if (text) toastTimer = window.setTimeout(() => ui.set({ toast: null }), ms);
-  }
-
-  function hideKeyHint() {
-    window.clearTimeout(keyHintTimer);
-    keyHintTimer = 0;
-    if (ui.get().keyHint) ui.set({ keyHint: null });
-  }
-
-  function showKeyHint() {
-    window.clearTimeout(keyHintTimer);
-    keyHintMoved = false;
-    keyHintInteracted = false;
-    const text = input.device === 'touch'
-      ? 'Kéo nút tròn để đi · Kéo màn hình để xoay · Chạm E nói chuyện'
-      : 'WASD đi · Shift chạy · Kéo chuột xoay góc nhìn · E nói chuyện';
-    ui.set({ keyHint: { text } });
-    keyHintTimer = window.setTimeout(hideKeyHint, 5000);
   }
 
   function syncNavHud(force = false) {
@@ -96,7 +91,8 @@ export function createDayController(deps: DayControllerDeps) {
     const now = performance.now();
     if (!force && now - lastNavEmit < 50) return;
     const nav = dayScene.navState();
-    const primaryId = recallTarget ? recallTarget.id : resolvePrimaryTargetId(engine, dayScene.targets, nav, new Set(activeHighlightIds));
+    const wanted = recallTarget ? recallTarget.id : resolvePrimaryTargetId(engine, dayScene.targets, nav, new Set(activeHighlightIds));
+    const primaryId = wanted === opening.heldActor() ? null : wanted;   // mở màn: chưa chỉ đường tới người sắp tự chạy tới
     dayScene.setPrimaryTarget(primaryId);
     const zone = dayScene.zone;
     if (
@@ -148,11 +144,12 @@ export function createDayController(deps: DayControllerDeps) {
     }
     const highlights = recallTarget
       ? [recallTarget.id]
-      : engine.targetsOfInterest().filter((id) => nonAiTargets.has(id) || !aiTargets.has(id) && engine.optionalQuests().some((q) => q.quest.ownership_label !== 'AI_PROPOSED'));
+      : engine.targetsOfInterest().filter((id) => id !== opening.heldActor() && (nonAiTargets.has(id) || !aiTargets.has(id) && engine.optionalQuests().some((q) => q.quest.ownership_label !== 'AI_PROPOSED')));
     activeHighlightIds = highlights;
     if (!recallTarget) {
       ui.set({
-        objective: main?.step.objective ? fmt(main.step.objective) : main ? fmt(main.quest.title) : null,
+        // mở màn: chưa nhắc "nói chuyện với bạn vừa nhặt vở" khi chuyện đó chưa xảy ra
+        objective: opening.active() && main?.step.id === openingStepId ? null : main?.step.objective ? fmt(main.step.objective) : main ? fmt(main.quest.title) : null,
         quests: engine.optionalQuests().map((q) => ({ title: fmt(q.quest.title), type: q.quest.type, state: q.state })),
         canEndDay: engine.phase === 'free_after_main',
       });
@@ -176,7 +173,8 @@ export function createDayController(deps: DayControllerDeps) {
       }
       return null;
     }
-    return dayScene.targets.filter((t) => t.position.distanceTo(p) <= t.radius && engine.peek('interact', t.id))
+    const held = opening.heldActor();
+    return dayScene.targets.filter((t) => t.id !== held && t.position.distanceTo(p) <= t.radius && engine.peek('interact', t.id))
       .sort((a, b) => a.position.distanceTo(p) - b.position.distanceTo(p))[0] ?? null;
   }
 
@@ -198,15 +196,16 @@ export function createDayController(deps: DayControllerDeps) {
 
   function interact() {
     const queue = getQueue();
-    if (queue.locked() || engine.context?.kind !== 'day') return;
-    if (ui.get().keyHint) {
-      keyHintInteracted = true;
-      if (keyHintMoved) hideKeyHint();
-    }
+    if (queue.locked() || opening.frozen() || engine.context?.kind !== 'day') return;
     const tgt = nearestUseful();
     if (!tgt) { if (!dayScene?.usePortal()) discovery.interact(); return; }
     const r = engine.trigger('interact', tgt.id);
-    if (!r) return;
+    if (r) present(r);
+  }
+
+  /** Trình diễn kết quả một lần tương tác (thoại của bước talk/interact) rồi chạy tiếp các bước tự hiện. */
+  function present(r: TriggerResult) {
+    const queue = getQueue();
     void queue.enqueue(async () => {
       if (r.action === 'present') {
         const s = r.ref.step;
@@ -290,20 +289,37 @@ export function createDayController(deps: DayControllerDeps) {
     cachedRegions = scene.mapRegions().map((r) => ({ ...r, name: zoneName(r.zone) ?? r.zone }));
     cachedBounds = computeMapBounds(cachedRegions, scene.targets.map((t) => ({ x: t.position.x, z: t.position.z })));
     lastNavSnap = null;
+    // Thẻ bối cảnh đặt TRƯỚC khi mở màn tối → màn tối tan ra là thấy thẻ ngay, không đợi người chơi tương tác.
+    const card = beginStory(day);
     ui.set({ mode: 'day', inReplay: replay, panel: null, mapOpen: false, cameraMode: save.settings.camera_mode, fade: { on: false, label: '' } });
     if (scene.zone) enterZone(scene.zone, !resume);
     if (scene.placeholder) toast('[Bản đồ chưa tải được — đang dùng mặt bằng tạm]', 6000);
     if (flow.state === 'to_day') flow.dispatch('scene_ready');
-    if (day.id === 'd.g06.01' && !replay && !resume && engine.mainStep()?.step.id === 'q_m1_main_01.s01') showKeyHint();
     syncNavHud(true);
-    void queue.enqueue(queue.drain);
+    runStory(card);
+  }
+
+  /** Mở thẻ bối cảnh của bước Main đang chờ (bước tự hiện thì tự có thẻ trong lúc chạy) và cảnh mở đầu nếu có. */
+  function beginStory(day: MemoryDay): Promise<boolean> {
+    const queue = getQueue();
+    const ep = queue.getEpoch();
+    const main = engine.mainStep();
+    const def = main ? findDayOpening(day.id, main.step.id) : null;
+    openingStepId = def?.stepId ?? null;
+    if (def) opening.start(def, { tutorial: !engine.isReplay }); else opening.reset();
+    return main && !isSelfPresenting(main.step) ? openTitleCard(main.step, () => ep === queue.getEpoch()) : Promise.resolve(true);
+  }
+
+  function runStory(card: Promise<boolean>) {
+    const queue = getQueue();
+    void queue.enqueue(async () => { if (await card) await queue.drain(); });
   }
 
   function dispose() {
     unsubStepCompleted?.();
     unsubStepCompleted = null;
     window.clearTimeout(toastTimer);
-    window.clearTimeout(keyHintTimer);
+    opening.reset();
     lastZoneName = null;
     cachedRegions = [];
     activeHighlightIds = [];
@@ -325,7 +341,13 @@ export function createDayController(deps: DayControllerDeps) {
     if (!engine.restartDay()) return;
     dayScene.toSpawn();
     ui.set({ panel: null });
-    void queue.enqueue(queue.drain);
+    // Chơi lại từ đầu: người chạy tới ở cảnh mở đầu về lại chỗ đứng ban đầu.
+    const actor = findDayOpening(currentDay.id, engine.mainStep()?.step.id)?.actor;
+    const placement = currentDay.npc_placements.find((n) => n.actor === actor);
+    if (placement?.marker) { dayScene.teleportActor(placement.actor, placement.marker); dayScene.setActorProp(placement.actor, null); }
+    const card = beginStory(currentDay);
+    refreshHud();
+    runStory(card);
   }
 
   function menuLeaveDay() {
@@ -346,24 +368,39 @@ export function createDayController(deps: DayControllerDeps) {
   function tick(dt: number, t: number, moveIntent: () => { forward: number; strafe: number; run: boolean }) {
     if (!dayScene) return;
     const free = !getQueue().locked();
-    const intent = free ? moveIntent() : null;
-    if (intent && (intent.forward || intent.strafe) && ui.get().keyHint) {
-      keyHintMoved = true;
-      if (keyHintInteracted) hideKeyHint();
-    }
+    const intent = free && !opening.frozen() ? moveIntent() : null;
     const look = input.takeLook();                    // luôn đọc để chuyển động chuột lúc đang khóa không dồn lại
     const ctl: DayControl = free
       ? { move: intent, look }
       : { move: null, look: null };
     if (!free && input.pointerLocked) input.releasePointer();
     dayScene.update(dt, t, ctl);
+    if (opening.active()) {
+      const s = ui.get();
+      opening.tick(dt, { paused: !free || !!s.titleCard || !!s.mapOpen, move: intent, look: ctl.look, stepId: engine.mainStep()?.step.id ?? null });
+    }
+    dayScene.setTalkBubbles(talkBubbleIds());
     discovery.tick(dt);
     proximity();
     syncNavHud(false);
   }
 
+  /** NPC đang có chuyện để nói → bong bóng trên đầu. Ẩn khi đang mở bảng, đang thoại/lời dẫn/thẻ, hoặc đang chụp ảnh. */
+  function talkBubbleIds(): string[] {
+    const s = ui.get();
+    if (!dayScene || engine.context?.kind !== 'day' || getQueue().locked() || s.narrator || s.titleCard || s.mapOpen || s.photo) return [];
+    const held = opening.heldActor();
+    return dayScene.targets
+      .filter((t) => t.kind === 'npc' && t.id !== held && (recallTarget ? t.id === recallTarget.id : engine.peek('interact', t.id)))
+      .map((t) => t.id);
+  }
+
   return {
     scene: () => dayScene,
+    skipTutorial: () => opening.skip(),
+    /** Người chơi vừa chụp ảnh (tính cho bước hướng dẫn "chụp ảnh"). */
+    notePhoto: () => opening.notePhoto(),
+    openingPhase: () => opening.phase(),
     currentDay: () => currentDay,
     dayHandle: () => (dayScene && currentDay ? { scene: dayScene, def: currentDay } : null),
     toast,

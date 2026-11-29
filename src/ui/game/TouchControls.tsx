@@ -64,6 +64,9 @@ export function TouchStick({ a }: { a: UiActions }) {
   };
   const Z = J.zone;
   const size = J.radius_px * 2;
+  const gait = !knob.on ? 'idle' : knob.run ? 'run' : 'walk';
+  /** Vòng ngưỡng chạy: núm đi ra tới vòng này (run_at × bán kính) là chuyển sang chạy. */
+  const ringInset = `${((1 - J.run_at) * 50).toFixed(1)}%`;
 
   return (
     <div
@@ -77,12 +80,34 @@ export function TouchStick({ a }: { a: UiActions }) {
         ref={base}
         class={`g-stick ${knob.on ? 'on' : ''} ${knob.run ? 'run' : ''}`}
         data-testid="stick"
+        data-gait={gait}
         style={{ width: `${size}px`, height: `${size}px`, ...(at ? { left: `${at.x - J.radius_px}px`, top: `${at.y - J.radius_px}px`, bottom: 'auto' } : {}) }}
         {...(J.floating ? {} : handlers)}
       >
-        <div class="g-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+        <div class="g-stick-ring" style={{ inset: ringInset }} aria-hidden="true" />
+        <div class="g-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}>{knob.run ? '»' : ''}</div>
+        {knob.on && <span class="g-stick-gait" data-testid="stick-gait">{knob.run ? 'Đang chạy' : 'Đi bộ · kéo ra mép để chạy'}</span>}
       </div>
     </div>
+  );
+}
+
+export function CameraIcon({ size = 17 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
+  );
+}
+
+/** Nút máy ảnh lớn cho cảm ứng: góc dưới phải, nằm TRÊN nút E (không đè nút E, nút tròn). Bấm là chụp luôn. */
+export function TouchCamera({ a }: { a: UiActions }) {
+  return (
+    <button class="g-touch-camera" data-act="selfie" data-testid="touch-camera" aria-label="Chụp ảnh" onClick={a.takeSelfie}>
+      <CameraIcon size={26} />
+      <span>Chụp</span>
+    </button>
   );
 }
 

@@ -5,7 +5,7 @@ export function TitleCardOverlay({ titleCard }: { titleCard: NonNullable<UiState
   return (
     <div
       key={`${titleCard.title}|${titleCard.subtitle ?? ''}`}
-      class={`g-title-card${titleCard.backdrop ? ' has-backdrop' : ''}`}
+      class={`g-title-card${titleCard.backdrop ? ' has-backdrop' : ''}${titleCard.instant ? ' instant' : ''}`}
       data-testid="title-card"
       style={{ '--tc-duration': `${ms}ms` } as Record<string, string>}
     >

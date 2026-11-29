@@ -9,7 +9,7 @@ import { ChecklistCard } from './overlays/ChecklistCard';
 import { ChoiceBox } from './overlays/ChoiceBox';
 import { DialogueBox, ThoughtBox } from './overlays/DialogueBox';
 import { HudBar } from './overlays/HudBar';
-import { KeyHintCard } from './overlays/KeyHintCard';
+import { KeyHintCard, TutorialPointer } from './overlays/KeyHintCard';
 import { MinimapOverlay } from './overlays/MinimapOverlay';
 import { NarratorBanner } from './overlays/NarratorBanner';
 import { ConsentModal, DayEndModal, EndPromptModal, FeedbackModal, NoticeModal } from './overlays/NoticeModal';
@@ -35,8 +35,10 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   const touch = s.device === 'touch';
   const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.consentAsk || s.panel || s.mapOpen);
   const canClickAdvance = !!(s.dialogue || s.narrator) && !s.panel && !s.mapOpen && !s.choice && !s.profile && !s.endPrompt && !s.dayEnd && !s.minigame && !s.notice && !s.feedback && !s.consentAsk && !s.fade.on;
+  const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking ? s.keyHint : null;
   return (
-    <div class="g-ui" data-ready={String(s.ready)} data-mode={s.mode ?? ''} data-device={s.device}>
+    // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
+    <div class="g-ui" data-ready={String(s.ready)} data-mode={s.mode ?? ''} data-device={s.device} data-tutorial={tutorial ? (tutorial.done ? 'praise' : tutorial.step) : undefined}>
       {canClickAdvance && <div class="g-next-backdrop" data-act="next-backdrop" onClick={a.next} />}
       {s.placeholderBanner && <div class="g-banner">Bản khung — nội dung [PLACEHOLDER], không phải cốt truyện</div>}
       <HudBar s={s} a={a} blocking={blocking} />
@@ -50,12 +52,13 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
           </div>
         </div>
       )}
-      {s.keyHint && !s.titleCard && !blocking && <KeyHintCard keyHint={s.keyHint} />}
+      {tutorial && <KeyHintCard keyHint={tutorial} touch={touch} a={a} />}
+      {tutorial && touch && !tutorial.done && <TutorialPointer step={tutorial.step} />}
       {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
       {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} touch={touch} a={a} />}
       {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && <ThoughtBox thought={s.thought} />}
       {s.discoveryToast && !s.fade.on && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}
-      {s.mode === 'day' && s.checklist && !s.fade.on && !s.titleCard && !s.narrator && !s.photo && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
+      {s.mode === 'day' && s.checklist && !s.keyHint && !s.fade.on && !s.titleCard && !s.narrator &&!s.photo && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
       {s.checklistToast && !s.fade.on && !s.minigame && <div class="hud-checklist-toast" data-testid="checklist-toast">{s.checklistToast}</div>}
       {s.narrator && <NarratorBanner narrator={s.narrator} touch={touch} a={a} />}
       {s.titleCard && <TitleCardOverlay titleCard={s.titleCard} />}
