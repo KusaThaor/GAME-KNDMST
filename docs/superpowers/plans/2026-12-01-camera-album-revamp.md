@@ -18,7 +18,7 @@ Duyệt toàn bộ đề xuất, đổi 2 điểm:
 
 Giữ nguyên từ plan đã duyệt:
 - Chế độ POV (ẩn nhân vật) và Chân máy (hẹn 3/5/10 giây, 6 tư thế). Phòng 2026 chỉ POV.
-- Chân máy: đặt tại góc đang ngắm, nhân vật ra trước ống kính ≈2,5 m, đi trong bán kính 8 m; hai góc nhìn "Qua ống kính" / "Nhìn quanh" (thấy chân máy nháy đèn).
+- Chân máy: đặt tại góc đang ngắm, nhân vật ra trước ống kính 2–3,5 m (ưu tiên 3,5 m; sửa sau khi xem ảnh: 2,5 m bị mất chân), đi trong bán kính 8 m; hai góc nhìn "Qua ống kính" / "Nhìn quanh" (thấy chân máy nháy đèn).
 - Khung 4:3, 1:1, 16:9, Polaroid. Màu Standard, Film Grain, Warm Golden, B&W, Cool Blue.
 - Sau khi chụp: Lưu Album / Tải xuống (.jpg) / Chia sẻ (Web Share → clipboard PNG → báo tải xuống) + Chụp tiếp / Thoát. Không gửi ảnh lên server.
 - 10 ô mặc định; `photo_album_capacity` = 10 + tổng lần thưởng (mỗi nguồn một lần), tối đa 20. Xong hết bảng "Việc nhỏ" lần đầu: +5. Shop "Thẻ nhớ mở rộng +5 ô", 150 Xu, mua một lần.
