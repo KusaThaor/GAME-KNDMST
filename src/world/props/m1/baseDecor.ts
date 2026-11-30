@@ -2,13 +2,28 @@ import * as THREE from 'three';
 import { toon } from '../../../render/materials';
 import { PAL } from '../../school/props';
 import { mergeStatic } from '../../../render/merge';
-import { groundAtZero } from '../common/helpers';
+import { enableShadows, groundAtZero } from '../common/helpers';
 
 export type BaseDecorStyle = 'paper' | 'flowers' | 'photos';
 
 /** Chi tiết mảnh (dây, cuống, kẹp): đủ dày để không lăn tăn khi camera nhích, và bỏ viền vì viền dày hơn cả lõi. */
 const THIN_R = 0.008;
 const thin = (color: string) => toon(color, { outline: false });
+
+/** Dây treo ngang của từng bộ: chiều dài và độ cao hai đầu so với mặt bàn. Bộ không có dây thì không có cọc. */
+const ROPES: Partial<Record<BaseDecorStyle, { span: number; y: number }>> = {
+  paper: { span: 2.2, y: 1.8 },
+  photos: { span: 1.8, y: 1.5 },
+};
+
+/** Một đoạn dây thẳng nối hai điểm. */
+function ropeSegment(a: THREE.Vector3, b: THREE.Vector3, mat: THREE.Material): THREE.Mesh {
+  const dir = b.clone().sub(a);
+  const seg = new THREE.Mesh(new THREE.CylinderGeometry(THIN_R, THIN_R, dir.length(), 6), mat);
+  seg.position.copy(a).add(b).multiplyScalar(0.5);
+  seg.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, dir.normalize());
+  return seg;
+}
 
 /**
  * Tạo bộ trang trí bằng giấy màu: dây cờ tam giác, chuỗi hạc giấy thả buông, hộp giấy màu.
@@ -19,20 +34,17 @@ function makePaperDecor(): THREE.Group {
 
   const flagColors = ['#e63946', '#f4a261', '#e9c46a', '#2a9d8f', '#264653', '#f28482', '#a8dadc', '#9b5de5'];
 
-  // Dây treo ngang
-  const span = 2.2;
-  const ropeGeo = new THREE.CylinderGeometry(THIN_R, THIN_R, span, 6);
-  const rope = new THREE.Mesh(ropeGeo, thin('#8d99ae'));
-  rope.rotation.z = Math.PI / 2;
-  rope.position.set(0, 1.8, 0);
-  root.add(rope);
+  const { span, y: ropeY } = ROPES.paper!;
+  const flagSpan = span * 0.84;
+  const knots = [new THREE.Vector3(-span / 2, ropeY, 0)];
 
   // 8 lá cờ tam giác đuôi nheo
   for (let i = 0; i < 8; i++) {
-    const cx = -span * 0.42 + (i / 7) * span * 0.84;
+    const cx = -flagSpan / 2 + (i / 7) * flagSpan;
     // Độ võng tự nhiên của dây
     const sag = Math.sin((i / 7) * Math.PI) * 0.12;
-    const cy = 1.8 - sag;
+    const cy = ropeY - sag;
+    knots.push(new THREE.Vector3(cx, cy, 0));
 
     const flagGeo = new THREE.BufferGeometry();
     const hw = 0.07;
@@ -48,8 +60,14 @@ function makePaperDecor(): THREE.Group {
     const flagMesh = new THREE.Mesh(flagGeo, toon(flagColors[i % flagColors.length], { side: THREE.DoubleSide }));
     flagMesh.position.set(cx, cy, 0);
     flagMesh.rotation.x = 0.08 * ((i % 2) * 2 - 1);
+    flagMesh.rotation.z = Math.atan((-Math.cos((i / 7) * Math.PI) * 0.12 * Math.PI) / flagSpan);   // nghiêng theo dốc của dây
     root.add(flagMesh);
   }
+
+  // Dây võng đi qua đúng chỗ buộc từng lá cờ, hai đầu buộc vào cọc
+  knots.push(new THREE.Vector3(span / 2, ropeY, 0));
+  const ropeMat = thin('#8d99ae');
+  for (let i = 1; i < knots.length; i++) root.add(ropeSegment(knots[i - 1], knots[i], ropeMat));
 
   // 2 chuỗi hạc giấy thả từ xà mái
   for (const sx of [-0.65, 0.65]) {
@@ -151,11 +169,11 @@ function makePhotosDecor(): THREE.Group {
   root.name = 'baseDecor:photos';
 
   // Dây thừng mảnh treo ảnh
-  const ropeLen = 1.8;
+  const { span: ropeLen, y: ropeY } = ROPES.photos!;
   const ropeGeo = new THREE.CylinderGeometry(THIN_R, THIN_R, ropeLen, 6);
   const rope = new THREE.Mesh(ropeGeo, thin('#8d99ae'));
   rope.rotation.z = Math.PI / 2;
-  rope.position.set(0, 1.5, 0);
+  rope.position.set(0, ropeY, 0);
   root.add(rope);
 
   // 4 tấm ảnh kẹp trên dây
@@ -166,7 +184,7 @@ function makePhotosDecor(): THREE.Group {
 
   for (let i = 0; i < 4; i++) {
     const px = -ropeLen * 0.36 + i * (ropeLen * 0.24);
-    const py = 1.5 - 0.06;
+    const py = ropeY - 0.06;
 
     // Tấm ảnh giấy trắng kem
     const pMesh = new THREE.Mesh(new THREE.BoxGeometry(photoW, photoH, 0.003), photoMat);
@@ -176,7 +194,7 @@ function makePhotosDecor(): THREE.Group {
 
     // Kẹp gỗ nhỏ góc trên
     const clipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.03, 0.012), clipMat);
-    clipMesh.position.set(px, 1.5, 0.012);
+    clipMesh.position.set(px, ropeY, 0.012);
     root.add(clipMesh);
   }
 
@@ -198,6 +216,25 @@ function makePhotosDecor(): THREE.Group {
   }
 
   return groundAtZero(root);
+}
+
+/**
+ * Hai cọc gỗ đỡ dây treo. Gốc min.y = 0 là MẶT ĐẤT, tâm giữa hai cọc trùng tâm bàn; `tableTopY` = độ cao mặt bàn.
+ * Bộ không có dây treo ('flowers') trả `null`.
+ */
+export function makeBaseDecorPosts(style: BaseDecorStyle, tableTopY: number): THREE.Group | null {
+  const rope = ROPES[style];
+  if (!rope) return null;
+  const root = new THREE.Group();
+  root.name = `baseDecorPosts:${style}`;
+  const h = tableTopY + rope.y + 0.06;   // nhô quá nút buộc một đoạn
+  const geo = new THREE.CylinderGeometry(0.025, 0.032, h, 8);
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(geo, toon(PAL.trunkDark));
+    post.position.set((side * rope.span) / 2, h / 2, 0);
+    root.add(post);
+  }
+  return enableShadows(mergeStatic(root));
 }
 
 /**

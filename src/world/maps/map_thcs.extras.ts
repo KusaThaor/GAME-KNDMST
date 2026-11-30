@@ -110,6 +110,12 @@ export const M1_MARKERS = [
   ...cameraPair('cam.thcs.base_photo_wall', Z.base, [47.6, 1.5, -30.4], [47.6, 1.35, -32.85]),
 ];
 
+/**
+ * Mặt bàn gỗ cũ ở Căn cứ (`PROP_old_table` trong zone_base.glb): tâm, độ cao mặt, góc xoay; rộng 1,5 × 0,9 m.
+ * `itr.thcs.old_table` là CHỖ ĐỨNG bấm E phía nam ghế băng — đồ đặt trên bàn phải neo theo hằng số này.
+ */
+export const BASE_TABLE = { x: 43, z: -29, topY: 0.68, rotY: -0.2 } as const;
+
 /** Một đoạn tường thẳng theo trục x hoặc z, từ (x0, z0) tới (x1, z1). */
 export interface WallSeg { id: string; zone: string; x0: number; z0: number; x1: number; z1: number }
 

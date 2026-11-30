@@ -4,7 +4,8 @@ import { disposeObject, type DressingCtx, type DressingSet } from '../index';
 import { placeAtMarker } from '../place';
 import { makeBaseSign } from '../../props/m1/baseSign';
 import { makeRuleBook } from '../../props/m1/ruleBook';
-import { makeBaseDecor, type BaseDecorStyle } from '../../props/m1/baseDecor';
+import { makeBaseDecor, makeBaseDecorPosts, type BaseDecorStyle } from '../../props/m1/baseDecor';
+import { BASE_TABLE } from '../../maps/map_thcs.extras';
 import { makeSurveyRoof, makeSurveyStump, makeSurveyBoxes } from '../../props/m1/surveySpots';
 
 export interface M1BaseController {
@@ -14,6 +15,14 @@ export interface M1BaseController {
   setSignVisible(visible: boolean, animate?: boolean): void;
   onEvent(name: string, payload: Record<string, unknown>, readFlag?: (name: string) => unknown): void;
   dispose(): void;
+}
+
+/** Đặt `obj` lên mặt bàn gỗ cũ; (dx, dz) tính theo trục của bàn từ tâm mặt bàn, `yaw` xoay thêm so với bàn. */
+function onBaseTable<T extends THREE.Object3D>(obj: T, dx = 0, dz = 0, yaw = 0): T {
+  obj.position.set(dx, 0, dz).applyAxisAngle(THREE.Object3D.DEFAULT_UP, BASE_TABLE.rotY);
+  obj.position.add(new THREE.Vector3(BASE_TABLE.x, BASE_TABLE.topY, BASE_TABLE.z));
+  obj.rotation.y = BASE_TABLE.rotY + yaw;
+  return obj;
 }
 
 function parseBaseDecorStyle(v: unknown): BaseDecorStyle | null {
@@ -36,12 +45,8 @@ const m1BaseSet: DressingSet = {
     });
     root.add(sign);
 
-    // 2. Cuốn sổ bìa xanh "LUẬT" đặt trên bàn gỗ cũ (mặt bàn cao 0.72m)
-    const book = placeAtMarker(makeRuleBook(), ctx.world, 'interact', 'itr.thcs.old_table', {
-      offset: [0, 0.72, 0],
-      rotationY: 0.25,
-      fallback: [43.4, 0, -27.2],
-    });
+    // 2. Cuốn sổ bìa xanh "LUẬT" đặt trên bàn gỗ cũ — mép phía người chơi, chừa chỗ cho đồ trang trí
+    const book = onBaseTable(makeRuleBook(), -0.12, 0.31, 0.25);
     root.add(book);
 
     // 3. 3 điểm khảo sát Căn cứ (chỉ dựng ở Trang 3 - d.g07.02)
@@ -60,12 +65,14 @@ const m1BaseSet: DressingSet = {
     }
 
     // 4. Bộ trang trí Căn cứ theo lựa chọn của người chơi (m1.base_decor: 'paper' | 'flowers' | 'photos')
-    const decorHolder = placeAtMarker(new THREE.Group(), ctx.world, 'interact', 'itr.thcs.old_table', {
-      offset: [0, 0.72, 0],
-      fallback: [43.4, 0, -27.2],
-    });
+    const decorHolder = onBaseTable(new THREE.Group());
     decorHolder.name = 'm1_base:decor';
-    root.add(decorHolder);
+    // Cọc đỡ dây treo cắm xuống đất hai đầu bàn; tách khỏi decorHolder để hiệu ứng bật ra không nhấc cọc khỏi đất.
+    const postHolder = new THREE.Group();
+    postHolder.name = 'm1_base:decorPosts';
+    postHolder.position.set(BASE_TABLE.x, 0, BASE_TABLE.z);
+    postHolder.rotation.y = BASE_TABLE.rotY;
+    root.add(decorHolder, postHolder);
 
     const anims = new Map<THREE.Object3D, number>();
     ctx.addUpdate((dt) => {
@@ -102,8 +109,8 @@ const m1BaseSet: DressingSet = {
 
     const clearDecor = () => {
       anims.delete(decorHolder);
-      for (const child of [...decorHolder.children]) {
-        decorHolder.remove(child);
+      for (const child of [...decorHolder.children, ...postHolder.children]) {
+        child.removeFromParent();
         disposeObject(child);
       }
       decorHolder.visible = false;
@@ -116,6 +123,8 @@ const m1BaseSet: DressingSet = {
       if (activeDecor === style && decorHolder.visible && decorHolder.children.length > 0) return;
       clearDecor();
       decorHolder.add(makeBaseDecor(style));
+      const posts = makeBaseDecorPosts(style, BASE_TABLE.topY);
+      if (posts) postHolder.add(posts);
       activeDecor = style;
       decorHolder.visible = true;
       if (animate) {
