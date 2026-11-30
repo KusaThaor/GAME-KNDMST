@@ -70,6 +70,14 @@ export interface RulebookRecord {
   promise?: string;
 }
 
+/** Một ảnh "Khoảnh khắc tự do" (chụp bằng máy ảnh). Ảnh thật nằm ở PhotoStore theo `key`. */
+export interface FreePhoto {
+  id: string; key: string; taken_at: string;
+  day_id: string | null; mode: string; ratio: string; filter: string;
+}
+/** `grants` = các lần mở rộng bộ nhớ ảnh: nguồn → số ô (mỗi nguồn một lần). */
+export interface PhotoAlbumRecord { items: FreePhoto[]; grants: Record<string, number> }
+
 export interface SaveState {
   v: typeof SAVE_VERSION;
   attempt_id: string;
@@ -109,6 +117,8 @@ export interface SaveState {
     accessory: 'none' | 'glasses' | 'headphones' | 'cap' | 'ribbon_bow';
     scarfOverride?: boolean;
   };
+  /** Ảnh tự chụp trong Album (src/systems/photoStorage.ts). Trường mới, không đổi SAVE_VERSION. */
+  photo_album?: PhotoAlbumRecord;
   /** Danh sách ID vật phẩm trang trí phòng & trang phục đã mở khóa. */
   unlocked_cosmetics?: string[];
   /** Ví tiền tệ (Xu Kỷ Niệm & Ngọc Thanh Xuân). */

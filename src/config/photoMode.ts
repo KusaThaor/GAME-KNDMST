@@ -1,0 +1,121 @@
+/**
+ * Chế độ chụp ảnh tự do + ảnh "Khoảnh khắc tự do" trong Album.
+ * Số liệu chủ dự án duyệt 01/12. Chữ giao diện mới là PROPOSED, gom hết ở đây để sửa một chỗ.
+ */
+import type { Motion } from '../actors/character/animate';
+
+export type PhotoShootMode = 'pov' | 'tripod';
+export type PhotoRatioId = '4:3' | '1:1' | '16:9' | 'polaroid';
+export type PhotoFilterId = 'standard' | 'film' | 'warm' | 'bw' | 'cool';
+
+export interface PhotoRatio { id: PhotoRatioId; label: string; aspect: number; width: number; height: number; polaroid: boolean }
+export const PHOTO_RATIOS: readonly PhotoRatio[] = [
+  { id: '4:3', label: '4:3', aspect: 4 / 3, width: 1280, height: 960, polaroid: false },
+  { id: '1:1', label: '1:1', aspect: 1, width: 1080, height: 1080, polaroid: false },
+  { id: '16:9', label: '16:9', aspect: 16 / 9, width: 1280, height: 720, polaroid: false },
+  { id: 'polaroid', label: 'Polaroid', aspect: 4 / 3, width: 1280, height: 960, polaroid: true },
+];
+
+/** Một phép lọc — đúng tên và công thức của CSS `filter`; `tint` = phủ một lớp màu trong suốt lên ảnh. */
+export type FilterOp =
+  | { op: 'grayscale' | 'sepia' | 'saturate' | 'brightness' | 'contrast'; amount: number }
+  | { op: 'tint'; color: [number, number, number]; amount: number };
+
+export interface PhotoFilter { id: PhotoFilterId; label: string; ops: readonly FilterOp[]; /** Độ mạnh hạt phim 0–1. */ grain: number }
+export const PHOTO_FILTERS: readonly PhotoFilter[] = [
+  { id: 'standard', label: 'Gốc', ops: [], grain: 0 },
+  { id: 'film', label: 'Phim cũ', ops: [{ op: 'sepia', amount: 0.24 }, { op: 'saturate', amount: 0.85 }, { op: 'contrast', amount: 1.08 }], grain: 0.55 },
+  { id: 'warm', label: 'Nắng vàng', ops: [{ op: 'sepia', amount: 0.18 }, { op: 'saturate', amount: 1.2 }, { op: 'brightness', amount: 1.04 }, { op: 'tint', color: [255, 179, 71], amount: 0.1 }], grain: 0 },
+  { id: 'bw', label: 'Đen trắng', ops: [{ op: 'grayscale', amount: 1 }, { op: 'contrast', amount: 1.25 }], grain: 0.12 },
+  { id: 'cool', label: 'Xanh mát', ops: [{ op: 'saturate', amount: 0.85 }, { op: 'contrast', amount: 1.04 }, { op: 'tint', color: [61, 125, 255], amount: 0.14 }], grain: 0 },
+];
+
+export type PhotoPoseId = 'stand' | 'peace' | 'wave' | 'sit' | 'think' | 'cool';
+export const PHOTO_POSES: readonly { id: PhotoPoseId; label: string; icon: string; motion: Motion | null }[] = [
+  { id: 'stand', label: 'Đứng', icon: '🧍', motion: null },
+  { id: 'peace', label: 'Chữ V', icon: '✌️', motion: 'pose_peace' },
+  { id: 'wave', label: 'Vẫy tay', icon: '👋', motion: 'pose_wave' },
+  { id: 'sit', label: 'Ngồi bệt', icon: '🪑', motion: 'sit_ground' },
+  { id: 'think', label: 'Trầm ngâm', icon: '💭', motion: 'think' },
+  { id: 'cool', label: 'Ngầu', icon: '😎', motion: 'cool' },
+];
+
+export const PHOTO_TIMERS = [3, 5, 10] as const;
+export type PhotoTimer = (typeof PHOTO_TIMERS)[number];
+
+export const PHOTO_MODE_CONFIG = {
+  /** Góc nhìn dọc của BỨC ẢNH ở zoom 1× (độ) — giống nhau trên mọi thiết bị. */
+  fov: 50,
+  min_fov: 22,
+  max_fov: 68,
+  /** Một lần bấm nút zoom đổi bấy nhiêu độ; lăn chuột/chụm tính theo nấc. */
+  zoom_step_deg: 6,
+  wheel_step_deg: 3,
+  pitch_min_deg: -55,
+  pitch_max_deg: 65,
+  default_timer: 5 as PhotoTimer,
+  jpeg_quality: 0.9,
+  tripod: {
+    /** Nhân vật được đưa ra trước ống kính; thử lần lượt các khoảng cách (m). */
+    step_out: [2.6, 2.1, 1.7, 1.3],
+    /** Đi lại quanh chân máy không quá bấy nhiêu mét. */
+    walk_radius: 8,
+    rotate_deg: 45,
+  },
+};
+
+export const PHOTO_SLOTS_CONFIG = {
+  base: 10,
+  max: 20,
+  /** Lần đầu làm xong hết bảng "Việc nhỏ trước giờ tan trường" của một Trang. */
+  checklist_reward: { source: 'quest.checklist_all_done', slots: 5 },
+  /** Món trong Tiệm Ký Ức (mua một lần, trừ Xu trong ví minh họa). */
+  shop_item: { id: 'utl_photo_card', source: 'shop.memory_card', slots: 5, price: 150 },
+} as const;
+
+/** Chữ giao diện (PROPOSED). */
+export const PHOTO_TEXT = {
+  open: 'Máy ảnh',
+  close: 'Đóng máy ảnh',
+  shutter: 'Chụp',
+  cancel_timer: 'Hủy hẹn giờ',
+  mode_pov: 'Cầm tay',
+  mode_tripod: 'Chân máy',
+  tripod_unavailable: 'Phòng 2026 chỉ chụp cầm tay',
+  tripod_no_room: 'Chỗ này hẹp quá, không đặt được chân máy. Lùi ra chỗ trống hoặc quay sang hướng khác nhé.',
+  view_lens: 'Qua ống kính',
+  view_follow: 'Nhìn quanh',
+  rotate: 'Xoay người',
+  replace_tripod: 'Đặt lại máy',
+  zoom_in: 'Phóng to',
+  zoom_out: 'Thu nhỏ',
+  panel_ratio: 'Khung',
+  panel_filter: 'Màu',
+  panel_pose: 'Tư thế',
+  panel_timer: 'Hẹn giờ',
+  hint_pov: 'Kéo màn hình để ngắm · dùng nút tròn để đi',
+  hint_tripod: 'Dùng nút tròn đi vào khung, chọn tư thế rồi bấm Chụp',
+  review_title: 'Ảnh vừa chụp',
+  save: 'Lưu vào Album',
+  saved: 'Đã lưu vào Album',
+  download: 'Tải xuống máy',
+  share: 'Chia sẻ',
+  retake: 'Chụp tiếp',
+  exit: 'Thoát',
+  shared: 'Đã mở chia sẻ.',
+  copied: 'Đã chép ảnh vào bộ nhớ tạm, bạn dán vào nơi muốn gửi nhé.',
+  share_unsupported: 'Trình duyệt này chưa chia sẻ hay chép ảnh được. Bạn bấm "Tải xuống máy" rồi gửi nhé.',
+  downloaded: 'Đã tải ảnh xuống máy.',
+  save_error: 'Máy không lưu được ảnh (có thể đang ở chế độ riêng tư hoặc hết dung lượng). Bạn vẫn tải xuống được.',
+  capture_error: 'Không chụp được ảnh lúc này.',
+  full_title: 'Bộ nhớ ảnh đã đầy',
+  full_hint: 'Xóa bớt ảnh cũ ở dưới, hoặc mở rộng bộ nhớ: làm xong hết bảng "Việc nhỏ trước giờ tan trường" (+5 ô), hoặc đổi "Thẻ nhớ mở rộng" trong Tiệm Ký Ức (+5 ô).',
+  slots_rewarded: 'Bộ nhớ ảnh tăng thêm {n} ô!',
+  album_tab_story: 'Kỷ niệm',
+  album_tab_free: 'Khoảnh khắc tự do',
+  album_empty: 'Chưa có ảnh nào. Bấm nút máy ảnh để chụp tấm đầu tiên.',
+  album_missing: 'Ảnh không còn trên máy này',
+  album_delete: 'Xóa',
+  album_delete_confirm: 'Xóa hẳn?',
+  album_back: 'Quay lại',
+};
