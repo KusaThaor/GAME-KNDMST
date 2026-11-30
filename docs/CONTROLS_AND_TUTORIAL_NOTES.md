@@ -24,7 +24,8 @@ Nguồn sự thật trong code:
 | Sổ tay | `J` (hoặc `Tab`), nút "Sổ tay" góc trên phải | |
 | Menu | `Esc`, nút "Menu" góc trên phải | |
 | Phòng 2026 | **đi lại góc nhìn thứ nhất** (như `feat/hub-2026`): `W A S D`/mũi tên đi theo hướng đang nhìn, giữ `Shift` chạy; **rê chuột** về phía nào thì nhìn về phía đó (không cần bấm, giới hạn ±65° ngang, không quay vòng); cảm ứng: kéo màn hình để nhìn. Lại gần đồ vật đang nhìn → `E` hoặc bấm chuột để tương tác; Hộp Kỷ Vật mở cận cảnh 3D, bấm món đang sáng; `Esc` đóng hộp / mở menu | Camera đi lại, có va chạm với tường và đồ đạc (số liệu ở `src/config/hubRoom.ts`). Thay "Camera cố định" từ K2 (24/11) |
-| Chụp ảnh nhanh | `C`, hoặc nút máy ảnh (cảm ứng: nút tròn "Chụp" phía trên nút E) | Lưu ảnh JPEG về máy |
+| Máy ảnh tự do | nút "Máy ảnh" góc trên phải (cảm ứng: nút tròn "Chụp" phía trên nút E) | Mở khung ngắm; mọi thao tác trong đó là nút trên màn hình. `C` / `Esc` chỉ là lối tắt ngầm. Xem mục 2b |
+| Album | nút "📔 Album" góc trên phải — mở được cả ở phòng 2026 lẫn trong Trang | Tab "Kỷ niệm" (sổ cốt truyện) và "Khoảnh khắc tự do" (ảnh tự chụp) |
 
 **Dòng hướng dẫn đang hiện dưới màn hình:**
 > `WASD` đi · `Shift` chạy · `E` tương tác · Kéo chuột để xoay camera · lăn chuột để phóng · touchpad: vuốt 2 ngón ngang để xoay, dọc để phóng
@@ -46,6 +47,23 @@ Nút tròn và nút E chỉ hiện khi người chơi đang dùng cảm ứng (m
 
 **Dòng hướng dẫn đang hiện:**
 > Kéo nút tròn để đi · Kéo màn hình để xoay · Chụm 2 ngón để phóng
+
+## 2b. Máy ảnh tự do (01/12, nhánh `feature/camera-album-revamp`, chờ chủ dự án chơi thử)
+
+| Nút | Việc |
+|---|---|
+| ✕ | Đóng máy |
+| Cầm tay / Chân máy | Cầm tay: góc nhìn thứ nhất, ẩn nhân vật. Chân máy: đặt máy tại góc đang ngắm, nhân vật bước ra trước ống kính (phòng 2026 chỉ có cầm tay) |
+| Nhìn quanh / Qua ống kính, Xoay người | Chỉ ở chân máy. "Nhìn quanh" thấy chân máy và đèn nháy; kéo lúc này không xê dịch ống kính |
+| Khung / Màu / Tư thế / Hẹn giờ | Mở dải lựa chọn. Tư thế và Hẹn giờ (3/5/10 giây) chỉ ở chân máy |
+| Nút tròn lớn | Chụp; đang đếm giờ thì bấm lần nữa để hủy |
+| ＋ / － | Zoom (lăn chuột, chụm 2 ngón cũng được) |
+| Nút tròn ảo góc dưới trái | Đi lại — hiện trên mọi thiết bị khi đang cầm máy |
+| 📔 số ô | Sang tab ảnh tự chụp trong Album |
+
+Sau khi chụp: Lưu vào Album, Tải xuống máy (`.jpg`), Chia sẻ (Web Share → chép vào clipboard → nhắc tải xuống), Chụp tiếp, Thoát.
+Bộ nhớ: 10 ô; +5 khi lần đầu làm xong hết bảng "Việc nhỏ trước giờ tan trường"; +5 đổi "Thẻ Nhớ Mở Rộng" (150 Xu, ví minh họa). Số liệu và chữ ở `src/config/photoMode.ts`.
+Ảnh chỉ nằm trên máy người chơi (IndexedDB); xóa tiến trình thì mất.
 
 ## 3. Gợi ý nội dung màn hướng dẫn sau này (CHƯA LÀM — chờ duyệt)
 Đây là ghi chú để thiết kế, không phải nội dung đã chốt. Câu chữ thật do nhóm thiết kế viết.

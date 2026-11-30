@@ -3,8 +3,8 @@ import { mkdirSync } from 'node:fs';
 
 mkdirSync('shots/debug', { recursive: true });
 
-test.describe('navigation HUD, minimap, and selfie capture', () => {
-  test('hub + day: selfie button, quest compass, minimap, full map, and selfie download', async ({ page }) => {
+test.describe('navigation HUD, minimap, and camera capture', () => {
+  test('hub + day: camera button, quest compass, minimap, full map, and photo download', async ({ page }) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -30,7 +30,7 @@ test.describe('navigation HUD, minimap, and selfie capture', () => {
     await page.waitForTimeout(300);
     await page.screenshot({ path: 'shots/debug/day-hud.png' });
 
-    await expect(page.locator('[data-act="selfie"]')).toBeVisible();
+    await expect(page.locator('[data-act="camera-open"]')).toBeVisible();
     await expect(page.locator('[data-testid="minimap"]')).toBeVisible();
 
     // Test clicking circular minimap expands to full map
@@ -41,11 +41,15 @@ test.describe('navigation HUD, minimap, and selfie capture', () => {
     await page.locator('[data-act="map-close"]').click();
     await expect(page.locator('[data-testid="full-map"]')).toHaveCount(0);
 
-    // Test selfie download + live screen after capture
+    // Chụp + tải xuống + màn hình sống lại sau khi đóng máy ảnh
+    await page.locator('[data-act="camera-open"]').click();
+    await page.locator('[data-act="cam-shutter"]').click();
+    await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.locator('[data-act="selfie"]').click(),
+      page.locator('[data-act="cam-download"]').click(),
     ]);
+    await page.locator('[data-act="cam-exit"]').click();
     await download.saveAs('shots/debug/selfie.jpg');
     await page.waitForTimeout(300);
     await page.screenshot({ path: 'shots/debug/after-selfie.png' });
@@ -55,10 +59,18 @@ test.describe('navigation HUD, minimap, and selfie capture', () => {
     await page.goto('/?play=1');
     await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
     await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });
-    await expect(page.locator('[data-act="selfie"]')).toBeVisible();
+    // Phòng 2026 mở màn có thoại → qua hết thoại thì nút máy ảnh mới hiện.
+    await expect.poll(async () => {
+      if (await page.locator('[data-act="camera-open"]').count()) return true;
+      await page.evaluate(() => window.__game!.botStep({ name: 'Tí' }));
+      return false;
+    }, { timeout: 90_000, intervals: [200] }).toBe(true);
+    await page.locator('[data-act="camera-open"]').click();
+    await page.locator('[data-act="cam-shutter"]').click();
+    await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
     const [hubDl] = await Promise.all([
       page.waitForEvent('download'),
-      page.locator('[data-act="selfie"]').click(),
+      page.locator('[data-act="cam-download"]').click(),
     ]);
     await hubDl.saveAs('shots/debug/hub-selfie.jpg');
     await page.waitForTimeout(250);

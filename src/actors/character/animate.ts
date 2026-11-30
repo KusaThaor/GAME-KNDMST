@@ -95,6 +95,8 @@ export class CharacterAnimator {
     // --- chân & hông
     r.legL.rotation.x = s * amp;
     r.legR.rotation.x = -s * amp;
+    r.legL.rotation.z = 0;
+    r.legR.rotation.z = 0;
     const breathe = Math.sin(t * 2.2 * idle.bounce) * 0.012;
     r.hips.position.y = d.legLen + Math.abs(Math.cos(this.phase)) * (run ? 0.06 : 0.03) * this.blend;
     r.torso.scale.y = 1 + breathe * (1 - this.blend);
@@ -139,7 +141,8 @@ export class CharacterAnimator {
       }
       case 'sit_ground': {   // ngồi bệt (tạo dáng chụp ảnh): hông sát đất, chân duỗi ra trước, tay chống ra sau
         rootY = d.legR * 1.1 - d.legLen;
-        r.legL.rotation.x = -1.52; r.legR.rotation.x = -1.4;
+        r.legL.rotation.x = -1.48; r.legR.rotation.x = -1.36;
+        r.legL.rotation.z = 0.5; r.legR.rotation.z = -0.5;     // dạng hai chân: nhìn từ trước vẫn nhận ra là đang ngồi
         r.hips.position.y = d.legLen;
         r.torso.rotation.x = -0.14; r.torso.rotation.y = 0;
         aLx = aRx = 0.62; aLz = 0.42; aRz = -0.42;
@@ -150,9 +153,11 @@ export class CharacterAnimator {
         aRx = -2.15; aRz = 0.42; aLx = -0.25; aLz = 0.04;
         headX = 0.2; headZ = 0.17; headY = -0.12;
         break;
-      case 'cool':           // ngầu: hai tay bắt chéo trước người, hơi hất cằm, nghiêng mặt
-        aLx = aRx = -0.78; aLz = -0.6; aRz = 0.6;
-        headX = -0.14; headY = 0.26; headZ = -0.08;
+      case 'cool':           // ngầu: đứng dạng chân, một tay chống hông, tay kia đưa chéo lên cao, người xoay nghiêng, hất cằm
+        r.legL.rotation.z = 0.2; r.legR.rotation.z = -0.2;
+        r.torso.rotation.y = 0.3;
+        aLz = 0.72; aLx = 0.28; aRz = -2.15; aRx = -0.25;
+        headX = -0.17; headY = 0.2; headZ = -0.13;
         break;
       case 'cheer': {        // nhảy reo, hai tay giơ cao
         const j = Math.abs(Math.sin(t * 5.5));

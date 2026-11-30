@@ -10,7 +10,7 @@ export type ChecklistKind =
   | 'main_done'
   /** Bước vào N khu khác nhau trong Trang (khu đang mở). */
   | 'zones'
-  /** Tự chụp N ảnh bằng phím C. */
+  /** Tự chụp N ảnh bằng máy ảnh tự do. */
   | 'free_photo'
   /** Tìm N món ở Góc khám phá trong Trang (chỉ hiện khi Góc khám phá đang bật và còn món chưa tìm). */
   | 'discovery';
@@ -41,6 +41,6 @@ export const CHECKLIST_CONFIG = {
     { id: 'ck_main', kind: 'main_done', need: 1, label: 'Xong việc chính của Trang' },
     { id: 'ck_zones', kind: 'zones', need: 3, label: 'Ghé {need} khu khác nhau trong trường' },
     { id: 'ck_find', kind: 'discovery', need: 2, label: 'Tìm {need} món đồ quen quanh sân' },
-    { id: 'ck_photo', kind: 'free_photo', need: 1, label: 'Tự chụp một tấm ảnh (phím C hoặc nút máy ảnh)' },
+    { id: 'ck_photo', kind: 'free_photo', need: 1, label: 'Tự chụp một tấm ảnh bằng nút máy ảnh' },
   ] as readonly ChecklistItemDef[],
 };

@@ -1,0 +1,268 @@
+/**
+ * Máy ảnh tự do + Album trên trình duyệt thật, ở nhiều cỡ màn hình (máy tính + giả lập cảm ứng điện thoại).
+ * Chỉ bấm nút trên màn hình (không dùng phím). `window.__game` chỉ dùng để chờ vào Ngày.
+ * Lưu ý: đây là giả lập trên Chrome — không thay cho thử trên điện thoại/Safari thật.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync, readFileSync } from 'node:fs';
+
+const OUT = 'shots/debug/photo';
+mkdirSync(OUT, { recursive: true });
+
+const DEVICES = [
+  { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'phone-portrait', viewport: { width: 390, height: 844 }, touch: true },
+  { name: 'phone-landscape', viewport: { width: 844, height: 390 }, touch: true },
+  { name: 'phone-small', viewport: { width: 360, height: 640 }, touch: true },
+];
+
+async function freeInDay(page: Page) {
+  await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+  await expect.poll(async () => page.evaluate(() => {
+    const g = window.__game!;
+    const s = g.state() as unknown as { mode: string | null; camera: { locked: boolean } | null; ui: { dialogue: string | null; narrator: string | null; titleCard: string | null; panel: string | null } };
+    if (g.ready() && s.mode === 'day' && !s.ui.dialogue && !s.ui.narrator && !s.ui.titleCard && !s.ui.panel && s.camera && !s.camera.locked) return true;
+    if (s.mode !== 'day' || s.ui.dialogue || s.ui.narrator) g.botStep({ name: 'Bot' });
+    return false;
+  }), { timeout: 90_000, intervals: [150] }).toBe(true);
+}
+
+/** Nút nào trong khung chọn bị tràn ra ngoài màn hình hoặc bị thứ khác đè lên giữa nút. */
+function badButtons(page: Page, scope: string) {
+  return page.evaluate((sel) => {
+    const bad: string[] = [];
+    for (const b of document.querySelectorAll<HTMLElement>(`${sel} button`)) {
+      if (b.closest('.g-cam-tray')) continue;               // dải chip cuộn ngang: được phép tràn trong dải
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const name = b.dataset.act ?? b.textContent ?? '?';
+      if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) { bad.push(`${name}: ngoài màn hình ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`); continue; }
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hit || !b.contains(hit)) bad.push(`${name}: bị che bởi ${(hit as HTMLElement | null)?.className ?? 'null'}`);
+      if (r.width < 43.5 || r.height < 43.5) bad.push(`${name}: nhỏ ${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
+    return bad;
+  }, scope);
+}
+
+function jpegSize(path: string) {
+  const b = readFileSync(path);
+  for (let i = 2; i < b.length - 9;) {
+    const marker = b[i + 1], len = b.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xc3) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+    i += 2 + len;
+  }
+  throw new Error('không đọc được cỡ JPEG');
+}
+
+for (const device of DEVICES) {
+  test(`máy ảnh + album bằng nút trên màn hình — ${device.name}`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, acceptDownloads: true, baseURL: 'http://localhost:5174' });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
+    const shot = (name: string) => page.screenshot({ path: `${OUT}/${device.name}-${name}.png` });
+    const press = async (act: string) => {
+      const b = page.locator(`[data-act="${act}"]`).first();
+      if (device.touch) await b.tap(); else await b.click();
+    };
+    const canvasFilter = () => page.evaluate(() => document.querySelector('canvas')!.style.filter);
+
+    await page.goto('/?play=1&day=d.g06.01');
+    await freeInDay(page);
+    await shot('01-hud');
+    await expect(page.locator('[data-act="camera-open"]').first()).toBeVisible();
+    await expect(page.locator('[data-act="album-open"]')).toBeVisible();
+
+    // ---- mở máy, chỉnh khung + màu ----
+    await press('camera-open');
+    await expect(page.getByTestId('viewfinder')).toBeVisible();
+    await shot('02-viewfinder-pov');
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    await press('cam-tray-filter');
+    await press('cam-filter-bw');
+    expect(await canvasFilter()).toContain('grayscale');
+    await shot('03-filter-tray');
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    await press('cam-tray-ratio');
+    await press('cam-ratio-1:1');
+    const frame = (await page.getByTestId('cam-frame').boundingBox())!;
+    expect(Math.abs(frame.width - frame.height)).toBeLessThan(2);
+    await press('cam-tray-ratio');
+    await press('cam-zoom-in');
+    await expect(page.getByTestId('cam-zoom')).not.toHaveText('1.0×');
+
+    // ---- chụp, lưu, tải ----
+    await press('cam-shutter');
+    await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
+    await shot('04-review');
+    expect(await badButtons(page, '[data-testid="photo-review"]')).toEqual([]);
+    const [download] = await Promise.all([page.waitForEvent('download'), press('cam-download')]);
+    expect(download.suggestedFilename()).toMatch(/^vung-ky-uc-.*\.jpg$/);
+    await download.saveAs(`${OUT}/${device.name}-photo.jpg`);
+    expect(jpegSize(`${OUT}/${device.name}-photo.jpg`)).toEqual({ width: 1080, height: 1080 });
+    await press('cam-save');
+    await expect(page.locator('[data-act="cam-save"]')).toBeDisabled();
+    await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
+    await press('cam-retake');
+    await expect(page.getByTestId('cam-slots')).toHaveText('1/10');
+
+    // ---- chân máy + hẹn giờ + tư thế ----
+    await press('cam-mode-tripod');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-mode', 'tripod');
+    await press('cam-tray-pose');
+    await press('cam-pose-sit');
+    await press('cam-tray-timer');
+    await press('cam-timer-3');
+    await press('cam-tray-timer');
+    await page.waitForTimeout(600);
+    await shot('05-tripod-lens');
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    await press('cam-view');
+    await expect(page.getByTestId('cam-frame')).toHaveCount(0);
+    await page.waitForTimeout(900);
+    await shot('06-tripod-follow');
+    await press('cam-view');
+    await press('cam-shutter');
+    await expect(page.getByTestId('cam-countdown')).toBeVisible();
+    await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 60_000 });
+    await shot('07-timer-photo');
+    await press('cam-save');
+    await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
+    await press('cam-exit');
+    await expect(page.getByTestId('viewfinder')).toHaveCount(0);
+    expect(await canvasFilter()).toBe('');
+
+    // ---- Album mở ngay trong Ngày, tab ảnh tự do ----
+    await press('album-open');
+    await expect(page.getByTestId('panel-album')).toBeVisible();
+    await shot('08-album-story');
+    await press('album-tab-free');
+    await expect(page.getByTestId('free-photo')).toHaveCount(2);
+    await expect(page.locator('[data-testid="free-photo"] img')).toHaveCount(2);
+    await shot('09-album-free');
+    await press('free-view');
+    await expect(page.getByTestId('free-big')).toBeVisible();
+    await shot('10-album-big');
+    await press('free-delete');
+    await press('free-delete');
+    await expect(page.getByTestId('free-photo')).toHaveCount(1);
+    await press('close');
+
+    // ---- còn nguyên sau khi tải lại trang ----
+    await page.reload();
+    await freeInDay(page);
+    await press('album-open');
+    await press('album-tab-free');
+    await expect(page.locator('[data-testid="free-photo"] img')).toHaveCount(1);
+    await press('close');
+
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+}
+
+test('hướng dẫn đầu cảnh: bước chụp ảnh qua được chỉ bằng nút trên màn hình', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?play=1&day=d.g06.01');
+  await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+  const hint = page.locator('.g-key-hint');
+  await expect.poll(async () => {
+    if (await hint.count()) return true;
+    await page.evaluate(() => { const g = window.__game!; const s = g.state() as unknown as { ui: { dialogue: string | null; narrator: string | null } }; if (s.ui.dialogue || s.ui.narrator || !g.ready()) g.botStep({ name: 'Bot' }); });
+    return false;
+  }, { timeout: 90_000, intervals: [200] }).toBe(true);
+  await expect(hint).toContainText('1/3');
+  // bước 1: chạy thật (đi lại không đổi so với trước)
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('KeyW');
+  await expect(hint).toContainText('2/3', { timeout: 60_000 });
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('ShiftLeft');
+  await expect(hint).toContainText('Máy ảnh');
+  await page.screenshot({ path: `${OUT}/tutorial-photo-step.png` });
+  // bước 2: mở máy → chụp → đóng, toàn bằng nút
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(hint).toHaveCount(0);
+  await page.locator('[data-act="cam-shutter"]').click();
+  await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
+  await page.locator('[data-act="cam-exit"]').click();
+  await expect(hint).toContainText('3/3', { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
+test('đầy bộ nhớ: xóa bớt ngay tại màn xem lại, đổi thẻ nhớ trong Tiệm Ký Ức tăng ô', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?play=1&day=d.g06.01');
+  await freeInDay(page);
+  await page.locator('[data-act="camera-open"]').first().click();
+  for (let i = 0; i < 11; i++) {
+    await page.locator('[data-act="cam-shutter"]').click();
+    await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
+    await page.locator('[data-act="cam-save"]').click();
+    if (i < 10) {
+      await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
+      await page.locator('[data-act="cam-retake"]').click();
+    }
+  }
+  await expect(page.getByTestId('review-full')).toBeVisible();
+  await expect(page.getByTestId('review-full').getByTestId('free-photo')).toHaveCount(10);
+  await page.screenshot({ path: `${OUT}/full-memory.png` });
+  const del = page.getByTestId('review-full').locator('[data-act="free-delete"]').first();
+  await del.click();
+  await page.getByTestId('review-full').getByRole('button', { name: 'Xóa hẳn?' }).click();
+  await expect(page.getByTestId('review-full')).toHaveCount(0);
+  await page.locator('[data-act="cam-save"]').click();
+  await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
+  await page.locator('[data-act="cam-exit"]').click();
+
+  await page.locator('[data-act="shop-demo"]').click();
+  await page.locator('[data-act="shop-item-utl_photo_card"]').first().click();
+  await expect(page.getByTestId('shop-photo-card-bought')).toBeVisible();
+  await page.locator('[data-act="close-bought"]').click();
+  await expect(page.locator('[data-act="shop-item-utl_photo_card"]').first()).toHaveText('Đã sở hữu');
+  await page.locator('[data-testid="panel-shop-demo"] [data-act="close"]').click();
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(page.getByTestId('cam-slots')).toHaveText('10/15');
+  expect(errors).toEqual([]);
+});
+
+test('phòng 2026: chỉ chụp cầm tay, chân máy bị khóa, chụp và lưu được', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?play=1');
+  await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+  await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });
+  await expect.poll(async () => {
+    const open = page.locator('[data-act="camera-open"]');
+    if (await open.count()) return true;
+    await page.evaluate(() => window.__game!.botStep({ name: 'Bot' }));
+    return false;
+  }, { timeout: 90_000, intervals: [200] }).toBe(true);
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(page.locator('[data-act="cam-mode-tripod"]')).toBeDisabled();
+  await expect(page.getByTestId('cam-hint')).toContainText('Phòng 2026');
+  await page.screenshot({ path: `${OUT}/hub-viewfinder.png` });
+  await page.locator('[data-act="cam-tray-filter"]').click();
+  await page.locator('[data-act="cam-filter-warm"]').click();
+  await page.locator('[data-act="cam-tray-ratio"]').click();
+  await page.locator('[data-act="cam-ratio-polaroid"]').click();
+  await page.screenshot({ path: `${OUT}/hub-polaroid-preview.png` });
+  await page.locator('[data-act="cam-shutter"]').click();
+  await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: `${OUT}/hub-polaroid-review.png` });
+  await page.locator('[data-act="cam-save"]').click();
+  await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
+  await page.locator('[data-act="cam-exit"]').click();
+  expect(errors).toEqual([]);
+});

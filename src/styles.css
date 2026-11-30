@@ -1064,7 +1064,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 
 /* ===== MỞ RỘNG KHO STICKER, GIẤY & DEMO IAP ALBUM ===== */
 .g-album-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.g-album-title-group { display: flex; align-items: center; gap: 10px; }
+.g-album-title-group { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .g-album-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .g-tool-tabs { display: inline-flex; align-items: center; background: #e6d7ba; border-radius: 999px; padding: 3px; border: 1.5px solid rgba(58,44,38,.22); gap: 2px; }
 .g-ui .g-tool-tab { padding: 5px 13px; font-size: 13px; line-height: 1.2; border-radius: 999px; border: none; background: transparent; color: #5b493c; font-weight: 800; cursor: pointer; transition: background .15s ease, color .15s ease; }
@@ -2387,5 +2387,17 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-free-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .g-ui .g-free-actions button, .g-ui .g-free-grid li > button:not(.g-free-thumb) { min-height: 40px; }
 
-/* Thanh nút trên cùng có thêm Máy ảnh + Album: máy hẹp thì xuống dòng, không tràn ra ngoài. */
-.g-buttons { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 24px); }
+/* Màn dọc thấp (vd. 360×640): thu ảnh xem lại để đủ chỗ cho cả 5 nút. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .g-review-card { gap: 7px; padding: 10px 12px; }
+  .g-review-card > img { max-height: 34vh; }
+}
+/* Điện thoại ngang: bỏ chữ tiêu đề để hai tab nằm cùng hàng đầu, chừa chiều cao cho cuốn sổ. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .g-album-book .g-album-head h2 { display: none; }
+  .g-ui .g-album-tabs button { min-height: 32px; padding: 3px 11px; font-size: 12.5px; }
+}
+/* Máy rất hẹp: có nút Album nên hàng nút thành 2 dòng và mục tiêu dài 2 dòng → bảng việc nhỏ hạ thêm một chút. */
+@media (max-width: 380px) {
+  .hud-checklist { top: calc(140px + env(safe-area-inset-top)); }
+}

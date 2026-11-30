@@ -372,10 +372,11 @@ export function createDayController(deps: DayControllerDeps) {
     if (!dayScene) return;
     const camera = deps.photoMode();
     if (camera.active()) {
-      camera.frame(dt, input.takeLook());
+      const look = input.takeLook();
+      camera.frame(dt, look);
       if (camera.active()) {
         // Đang chụp ảnh: vẫn đi lại được, nhưng không kích hoạt quest / cổng / góc khám phá.
-        dayScene.update(dt, t, { move: camera.reviewing() ? null : moveIntent(), look: null });
+        dayScene.update(dt, t, { move: camera.reviewing() ? null : moveIntent(), look: camera.lookGoesToScene() && !camera.reviewing() ? look : null });
         setPrompt(null, null);
         return;
       }

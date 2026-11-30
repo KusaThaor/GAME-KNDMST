@@ -421,10 +421,9 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
     return (
       <Pop class="g-panel g-album g-album-book g-album-free" testid="panel-album">
         <header class="g-album-head">
-          <div class="g-album-title-group"><h2>Album Kỷ Niệm</h2></div>
+          <div class="g-album-title-group"><h2>Album Kỷ Niệm</h2>{tabs}</div>
           <button type="button" class="g-album-close-btn" data-act="close" onClick={a.closePanel}>Đóng</button>
         </header>
-        {tabs}
         {s.freePhotos && <FreePhotoAlbumUI view={s.freePhotos} a={a} message={s.albumMessage} />}
       </Pop>
     );
@@ -625,6 +624,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
           <div class="g-album-title-group">
             <h2>Album Kỷ Niệm</h2>
             <span class="g-progress" data-testid="album-progress">{al.progress}</span>
+            {tabs}
           </div>
           <div class="g-album-header-actions">
             <div class="g-tool-tabs" role="tablist">
@@ -654,7 +654,6 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
             <button type="button" class="g-album-close-btn" data-act="close" onClick={a.closePanel}>Đóng</button>
           </div>
         </header>
-        {tabs}
         {(previewMeta || previewStickerCount > 0) && (
           <div class="g-preview-banner" role="status">
             <span class="g-preview-text">

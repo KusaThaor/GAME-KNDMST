@@ -40,8 +40,8 @@ export interface PhotoStage {
   update(frame: StageFrame): void;
   /** Camera dùng để CHỤP, với góc nhìn của bức ảnh. */
   lens(fov: number): THREE.PerspectiveCamera;
-  /** Đặt chân máy ngay chỗ đang ngắm và đưa nhân vật ra trước ống kính. null = không đủ chỗ. */
-  placeTripod(yaw: number, pitch: number): Vec3 | null;
+  /** Đặt chân máy ngay chỗ đang ngắm và đưa nhân vật ra trước ống kính; trả cả góc chúc để thấy trọn người. null = không đủ chỗ. */
+  placeTripod(yaw: number): { lens: Vec3; pitch: number } | null;
   removeTripod(): void;
   rotatePlayer(radians: number): void;
   setTripodLed(on: boolean): void;
@@ -220,6 +220,8 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     active: () => session !== null,
     /** Đang xem lại ảnh vừa chụp → cảnh phía sau đứng yên. */
     reviewing: () => !!session?.review,
+    /** Đang "Nhìn quanh": kéo/zoom thuộc về camera bám theo của cảnh, không phải ống kính trên chân máy. */
+    lookGoesToScene: () => !!session && session.view === 'follow',
     open,
     close,
     toggle() { if (session) close(); else open(); },
@@ -233,7 +235,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       const stage = deps.stage();
       if (deps.queueLocked() || photoBlocked(ui.get()) || !stage || stage.scene !== s.stage.scene) { close(); return; }
       s.frame = frameSize();
-      if (!s.review && look) {
+      if (!s.review && look && s.view === 'lens') {
         s.yaw -= look.dx * LOOK_SENSITIVITY.yaw;
         s.pitch = clamp(s.pitch + look.dy * LOOK_SENSITIVITY.pitch, rad(CFG.pitch_min_deg), rad(CFG.pitch_max_deg));
         if (look.zoom) s.fov = clamp(s.fov + look.zoom * CFG.wheel_step_deg, CFG.min_fov, CFG.max_fov);
@@ -264,10 +266,9 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       s.message = null;
       if (mode === 'tripod') {
         if (!s.stage.tripodAvailable) { s.message = PHOTO_TEXT.tripod_unavailable; publish(); return; }
-        const pitch = clamp(s.pitch, rad(-20), rad(18));
-        const at = s.stage.placeTripod(s.yaw, pitch);
-        if (!at) { s.message = PHOTO_TEXT.tripod_no_room; publish(); return; }
-        s.tripod = at; s.pitch = pitch;
+        const placed = s.stage.placeTripod(s.yaw);
+        if (!placed) { s.message = PHOTO_TEXT.tripod_no_room; publish(); return; }
+        s.tripod = placed.lens; s.pitch = placed.pitch; s.fov = CFG.fov;
       } else {
         s.stage.removeTripod();
         s.tripod = null;

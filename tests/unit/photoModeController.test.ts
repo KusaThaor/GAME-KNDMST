@@ -35,7 +35,7 @@ function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: num
     exit: () => log.push('exit'),
     update: (f) => frames.push(f),
     lens: (fov) => new THREE.PerspectiveCamera(fov),
-    placeTripod: () => (opts.room === false ? null : [1, 1.2, 2]),
+    placeTripod: () => (opts.room === false ? null : { lens: [1, 1.2, 2], pitch: 0.17 }),
     removeTripod: () => log.push('removeTripod'),
     rotatePlayer: (r) => log.push(`rotate:${r.toFixed(2)}`),
     setTripodLed: () => undefined,
@@ -162,6 +162,14 @@ describe('chân máy và hẹn giờ', () => {
     expect(no.cam()).toMatchObject({ mode: 'pov', message: PHOTO_TEXT.tripod_no_room });
   });
 
+  it('đặt chân máy: tự chĩa vào người và trả zoom về 1× để thấy cả người', () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.zoom(1); s.ctl.zoom(1);
+    s.ctl.setMode('tripod');
+    expect(s.cam().zoom).toBeCloseTo(1);
+    expect(s.frames.at(-1)!.pitch).toBeCloseTo(0.17);
+  });
+
   it('phòng 2026 (không hỗ trợ chân máy) giữ chế độ cầm tay', () => {
     const s = setup({ tripod: false });
     s.ctl.open(); s.ctl.setMode('tripod');
@@ -190,6 +198,22 @@ describe('chân máy và hẹn giờ', () => {
     expect(s.cam().countdown).toBeNull();
     s.run(12); await flush();
     expect(s.capture).not.toHaveBeenCalled();
+  });
+});
+
+describe('góc "Nhìn quanh" của chân máy', () => {
+  it('kéo/lăn lúc nhìn quanh là xoay camera nhìn, KHÔNG được xê dịch ống kính trên chân máy', () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod');
+    expect(s.ctl.lookGoesToScene()).toBe(false);
+    s.ctl.setView('follow');
+    expect(s.ctl.lookGoesToScene()).toBe(true);
+    const before = { ...s.frames.at(-1)! }, zoom = s.cam().zoom;
+    s.ctl.frame(0.016, { dx: 300, dy: 200, zoom: 3 });
+    expect(s.frames.at(-1)).toMatchObject({ yaw: before.yaw, pitch: before.pitch });
+    expect(s.cam().zoom).toBe(zoom);
+    s.ctl.setView('lens');
+    expect(s.ctl.lookGoesToScene()).toBe(false);
   });
 });
 

@@ -52,7 +52,8 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
       const at = playerEye();                               // chép lại trước khi nhân vật bước ra
       if (!day.photoStepOut(yaw, CFG.tripod.step_out)) return null;
       day.setTripod({ x: at[0], y: at[1], z: at[2], yaw });
-      return at;
+      const away = Math.hypot(day.playerPosition.x - at[0], day.playerPosition.z - at[2]);
+      return { lens: at, pitch: Math.atan2(eyeHeight * CFG.tripod.aim_drop, away) };
     },
     removeTripod: () => day.setTripod(null),
     rotatePlayer: (r) => day.rotatePlayer(r),

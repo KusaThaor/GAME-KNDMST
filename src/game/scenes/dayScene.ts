@@ -735,6 +735,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (!spot) return false;
       const facing = Math.atan2(ctl.x - spot.x, ctl.z - spot.z);   // quay mặt về ống kính
       ctl.teleport(spot.x, spot.z, facing, world.ground(spot.x, spot.z, ctl.y) ?? ctl.y);
+      forcedMotion = null;                                   // đang ngồi ghế mà bị đưa ra chỗ khác thì đứng dậy
       sync();
       handle(tracker.arrive(ctl.x, ctl.z));
       return true;

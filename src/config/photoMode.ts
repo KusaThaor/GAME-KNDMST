@@ -57,7 +57,9 @@ export const PHOTO_MODE_CONFIG = {
   jpeg_quality: 0.9,
   tripod: {
     /** Nhân vật được đưa ra trước ống kính; thử lần lượt các khoảng cách (m). */
-    step_out: [2.6, 2.1, 1.7, 1.3],
+    step_out: [3.5, 3, 2.5, 2],
+    /** Máy chúc xuống để tâm khung rơi vào giữa người: thấp hơn ống kính bấy nhiêu phần chiều cao mắt. */
+    aim_drop: 0.42,
     /** Đi lại quanh chân máy không quá bấy nhiêu mét. */
     walk_radius: 8,
     rotate_deg: 45,
