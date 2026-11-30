@@ -4,7 +4,7 @@ import type { CharacterRig } from './build';
  * Animation thủ tục (không cần file animation): đứng thở, chớp mắt, đi/chạy theo tốc độ,
  * nói, 3 kiểu tạo dáng, reo mừng. GDD 10.1.
  */
-export type Motion = 'idle' | 'walk' | 'run' | 'talk' | 'pose_peace' | 'pose_wave' | 'pose_tada' | 'cheer' | 'sit';
+export type Motion = 'idle' | 'walk' | 'run' | 'talk' | 'pose_peace' | 'pose_wave' | 'pose_tada' | 'cheer' | 'sit' | 'sit_ground' | 'think' | 'cool';
 
 /** Cao mặt ghế băng lớp học (m, tính từ sàn) — đo trên map_thcs: mặt ghế y 0,56, sàn y 0,15. */
 export const SEAT_HEIGHT_M = 0.41;
@@ -12,7 +12,7 @@ export const SEAT_HEIGHT_M = 0.41;
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 const expressionOf = (m: Motion) =>
-  m === 'cheer' || m === 'pose_peace' || m === 'pose_tada' || m === 'pose_wave' ? 'happy' as const : m === 'talk' ? 'talk' as const : 'neutral' as const;
+  m === 'cheer' || m === 'pose_peace' || m === 'pose_tada' || m === 'pose_wave' || m === 'sit_ground' ? 'happy' as const : m === 'talk' ? 'talk' as const : 'neutral' as const;
 
 export class CharacterAnimator {
   motion: Motion = 'idle';
@@ -137,6 +137,23 @@ export class CharacterAnimator {
         headX += 0.06;
         break;
       }
+      case 'sit_ground': {   // ngồi bệt (tạo dáng chụp ảnh): hông sát đất, chân duỗi ra trước, tay chống ra sau
+        rootY = d.legR * 1.1 - d.legLen;
+        r.legL.rotation.x = -1.52; r.legR.rotation.x = -1.4;
+        r.hips.position.y = d.legLen;
+        r.torso.rotation.x = -0.14; r.torso.rotation.y = 0;
+        aLx = aRx = 0.62; aLz = 0.42; aRz = -0.42;
+        headX += 0.1; headZ = 0.08;
+        break;
+      }
+      case 'think':          // trầm ngâm: cúi nghiêng đầu, một tay đưa lên phía cằm (rig không có khuỷu tay)
+        aRx = -2.15; aRz = 0.42; aLx = -0.25; aLz = 0.04;
+        headX = 0.2; headZ = 0.17; headY = -0.12;
+        break;
+      case 'cool':           // ngầu: hai tay bắt chéo trước người, hơi hất cằm, nghiêng mặt
+        aLx = aRx = -0.78; aLz = -0.6; aRz = 0.6;
+        headX = -0.14; headY = 0.26; headZ = -0.08;
+        break;
       case 'cheer': {        // nhảy reo, hai tay giơ cao
         const j = Math.abs(Math.sin(t * 5.5));
         rootY = j * 0.16;
