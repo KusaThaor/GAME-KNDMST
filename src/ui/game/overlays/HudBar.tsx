@@ -1,4 +1,6 @@
 import { CAMERA_MODES } from '../../../config/camera';
+import { PHOTO_TEXT } from '../../../config/photoMode';
+import { photoBlocked } from '../../../game/runtime/photoModeController';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { isVaultEnabled } from '../../../config/minigameVault';
 import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
@@ -13,7 +15,7 @@ function lookHint(s: UiState): string {
 
 export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking: boolean }) {
   const touch = s.device === 'touch';
-  const canSelfie = !!(s.mode && !s.fade.on && !s.minigame && !s.consentAsk && !s.profile && s.panel !== 'box3d');
+  const canCamera = !photoBlocked(s);
   const wallet = s.cosmetics?.wallet ?? SHOP_DEMO_CONFIG.demo_wallet;
   return (
     <>
@@ -33,16 +35,15 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             )}
           </div>
           <div class="g-buttons">
-            {canSelfie && !touch && (
-              <button
-                class="g-btn-icon"
-                data-act="selfie"
-                title="Chụp ảnh tự sướng lưu về máy (C)"
-                aria-label="Chụp ảnh tự sướng"
-                onClick={a.takeSelfie}
-              >
+            {canCamera && !touch && (
+              <button class="g-btn-icon" data-act="camera-open" title={PHOTO_TEXT.open} onClick={a.cameraOpen}>
                 <CameraIcon />
-                <kbd>C</kbd>
+                <span>{PHOTO_TEXT.open}</span>
+              </button>
+            )}
+            {s.mode && (
+              <button data-act="album-open" title="Album kỷ niệm" onClick={() => a.openPanel('album')}>
+                📔 Album
               </button>
             )}
             {s.mode === 'day' && s.device !== 'touch' && s.camOptions.modeSwitch && (
@@ -99,7 +100,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
       )}
       {touch && (s.mode === 'day' || s.mode === 'hub') && !s.fade.on && !blocking && (!s.photo || (s.photo.phase === 'countdown' && !s.photo.posed)) && <TouchStick a={a} />}
       {touch && (s.mode === 'day' || s.mode === 'hub') && s.prompt && !blocking && !s.photo && <TouchInteract a={a} text={s.prompt.text} />}
-      {touch && canSelfie && !blocking && !s.photo && !s.narrator && !s.titleCard && <TouchCamera a={a} />}
+      {touch && canCamera && !blocking && <TouchCamera a={a} />}
     </>
   );
 }

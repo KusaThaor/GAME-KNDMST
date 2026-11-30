@@ -101,10 +101,10 @@ export function CameraIcon({ size = 17 }: { size?: number }) {
   );
 }
 
-/** Nút máy ảnh lớn cho cảm ứng: góc dưới phải, nằm TRÊN nút E (không đè nút E, nút tròn). Bấm là chụp luôn. */
+/** Nút máy ảnh lớn cho cảm ứng: góc dưới phải, nằm TRÊN nút E (không đè nút E, nút tròn). Bấm để mở khung ngắm. */
 export function TouchCamera({ a }: { a: UiActions }) {
   return (
-    <button class="g-touch-camera" data-act="selfie" data-testid="touch-camera" aria-label="Chụp ảnh" onClick={a.takeSelfie}>
+    <button class="g-touch-camera" data-act="camera-open" data-testid="touch-camera" aria-label="Mở máy ảnh" onClick={a.cameraOpen}>
       <CameraIcon size={26} />
       <span>Chụp</span>
     </button>

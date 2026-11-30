@@ -8,6 +8,7 @@ import type { OutfitStyle, RoomDecorStyle } from '../../config/cosmetics';
 import type { TutorialStepId } from '../../config/opening';
 
 import type { DailyQuestRecord, MinigameDifficulty } from '../../core/save';
+import type { PhotoFilterId, PhotoPoseId, PhotoRatioId, PhotoShootMode, PhotoTimer } from '../../config/photoMode';
 
 export interface VaultGameView {
   id: string;
@@ -108,6 +109,31 @@ export interface PhotoView {
   picked?: number;
 }
 
+/** Chế độ chụp ảnh tự do đang mở (ViewfinderHUD vẽ theo đây). */
+export interface CameraView {
+  mode: PhotoShootMode;
+  /** Chỉ có ở chân máy: nhìn qua ống kính, hay nhìn quanh như thường. */
+  view: 'lens' | 'follow';
+  tripodAvailable: boolean;
+  ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer;
+  /** Giây còn lại (làm tròn lên); null = không đếm ngược. */
+  countdown: number | null;
+  zoom: number; canZoomIn: boolean; canZoomOut: boolean;
+  /** Cỡ khung ngắm (px CSS), luôn nằm giữa màn hình. */
+  frame: { width: number; height: number };
+  used: number; capacity: number;
+  busy: boolean;
+  message: string | null;
+  /** Màn xem lại ảnh vừa chụp. `full` = bộ nhớ đầy khi bấm lưu. */
+  review: { url: string; saved: boolean; saving: boolean; full: boolean; message: string | null } | null;
+}
+
+/** Ảnh "Khoảnh khắc tự do" (tab trong Album và màn bộ nhớ đầy). */
+export interface FreePhotosView {
+  items: { id: string; url: string | null; missing: boolean; taken_at: string }[];
+  used: number; capacity: number;
+}
+
 export interface UiState {
   ready: boolean;
   consentAsk: boolean;
@@ -171,6 +197,14 @@ export interface UiState {
   minimap?: MinimapView | null;
   mapOpen?: boolean;
   shutterFlash?: boolean;
+  camera?: CameraView | null;
+  freePhotos?: FreePhotosView | null;
+  /** Tab đang mở trong Album: ảnh/sổ cốt truyện, hay ảnh tự chụp. */
+  albumTab?: 'story' | 'free';
+  /** Câu báo kết quả khi tải/chia sẻ một ảnh trong tab ảnh tự chụp. */
+  albumMessage?: string | null;
+  /** Đã nhận ô ảnh mở rộng từ Tiệm Ký Ức chưa. */
+  photoCardOwned?: boolean;
   /** Góc khám phá: câu suy nghĩ của Player hiện bằng ô thoại nhưng KHÔNG khóa điều khiển, tự tắt sau vài giây. */
   thought?: { who: string; color: string; text: string } | null;
   /** Góc khám phá: thông báo góc màn hình ("Đã tìm 3/8"). */
@@ -259,8 +293,27 @@ export interface UiActions {
   skipTutorial(): void;
   /** Bật/tắt toàn map định vị (phím M hoặc bấm minimap). */
   toggleMap(): void;
-  /** Chụp ảnh tự sướng mọi lúc và tải về máy (phím C hoặc nút máy ảnh). */
-  takeSelfie(): void;
+  /** Máy ảnh tự do — mọi thao tác đều có nút trên màn hình. */
+  cameraOpen(): void;
+  cameraClose(): void;
+  cameraMode(mode: PhotoShootMode): void;
+  cameraView(view: 'lens' | 'follow'): void;
+  cameraOption(patch: Partial<{ ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer }>): void;
+  cameraZoom(direction: 1 | -1): void;
+  cameraRotate(): void;
+  cameraShutter(): void;
+  cameraSave(): void;
+  cameraDownload(): void;
+  cameraShare(): void;
+  cameraRetake(): void;
+  /** Mở Album thẳng vào tab ảnh tự chụp (đóng máy ảnh trước). */
+  openPhotoAlbum(): void;
+  albumTab(tab: 'story' | 'free'): void;
+  freePhotoDelete(id: string): void;
+  freePhotoDownload(id: string): void;
+  freePhotoShare(id: string): void;
+  /** Tiệm Ký Ức: đổi "Thẻ nhớ mở rộng". false = không đủ Xu. */
+  buyPhotoSlots(): boolean;
 }
 
 export interface UiStore {

@@ -14,6 +14,8 @@ import { MinimapOverlay } from './overlays/MinimapOverlay';
 import { NarratorBanner } from './overlays/NarratorBanner';
 import { ConsentModal, DayEndModal, EndPromptModal, FeedbackModal, NoticeModal } from './overlays/NoticeModal';
 import { PhotoOverlay } from './overlays/PhotoOverlay';
+import { PhotoReviewModal } from './overlays/PhotoReviewModal';
+import { ViewfinderHUD } from './overlays/ViewfinderHUD';
 import { TitleCardOverlay } from './overlays/TitleCardOverlay';
 import { AlbumPanel } from './panels/AlbumPanel';
 import { BookModal } from './panels/BookModal';
@@ -35,14 +37,17 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   const touch = s.device === 'touch';
   const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.consentAsk || s.panel || s.mapOpen);
   const canClickAdvance = !!(s.dialogue || s.narrator) && !s.panel && !s.mapOpen && !s.choice && !s.profile && !s.endPrompt && !s.dayEnd && !s.minigame && !s.notice && !s.feedback && !s.consentAsk && !s.fade.on;
-  const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking ? s.keyHint : null;
+  const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && !s.camera ? s.keyHint : null;
   return (
     // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
     <div class="g-ui" data-ready={String(s.ready)} data-mode={s.mode ?? ''} data-device={s.device} data-tutorial={tutorial ? (tutorial.done ? 'praise' : tutorial.step) : undefined}>
       {canClickAdvance && <div class="g-next-backdrop" data-act="next-backdrop" onClick={a.next} />}
       {s.placeholderBanner && <div class="g-banner">Bản khung — nội dung [PLACEHOLDER], không phải cốt truyện</div>}
-      <HudBar s={s} a={a} blocking={blocking} />
-      <MinimapOverlay s={s} a={a} blocking={blocking} />
+      {/* Cầm máy ảnh thì HUD thường ẩn hết, chỉ còn khung ngắm. */}
+      {!s.camera && <HudBar s={s} a={a} blocking={blocking} />}
+      {!s.camera && <MinimapOverlay s={s} a={a} blocking={blocking} />}
+      {s.camera && <ViewfinderHUD s={s} a={a} />}
+      {s.camera?.review && <PhotoReviewModal s={s} a={a} />}
       {s.shutterFlash && <div class="g-shutter-flash" data-testid="shutter-flash" />}
       {s.memoryBlur && (
         <div class="g-memory-blur-overlay" data-testid="memory-blur-overlay">
@@ -56,9 +61,9 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {tutorial && touch && !tutorial.done && <TutorialPointer step={tutorial.step} />}
       {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
       {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} showCharacter={s.mode === 'day'} touch={touch} a={a} />}
-      {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && <ThoughtBox thought={s.thought} />}
+      {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && !s.camera && <ThoughtBox thought={s.thought} />}
       {s.discoveryToast && !s.fade.on && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}
-      {s.mode === 'day' && s.checklist && !s.keyHint && !s.fade.on && !s.titleCard && !s.narrator &&!s.photo && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
+      {s.mode === 'day' && s.checklist && !s.keyHint && !s.fade.on && !s.titleCard && !s.narrator &&!s.photo && !s.camera && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
       {s.checklistToast && !s.fade.on && !s.minigame && <div class="hud-checklist-toast" data-testid="checklist-toast">{s.checklistToast}</div>}
       {s.narrator && <NarratorBanner narrator={s.narrator} touch={touch} a={a} />}
       {s.titleCard && <TitleCardOverlay titleCard={s.titleCard} />}

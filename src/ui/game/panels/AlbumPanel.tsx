@@ -14,6 +14,8 @@ import {
 } from './albumCatalog';
 import { AlbumStudioModal } from './AlbumStudioModal';
 import { ShopBagSvg, StampSvg } from './shopIcons';
+import { FreePhotoAlbumUI } from './FreePhotoAlbumUI';
+import { PHOTO_TEXT } from '../../../config/photoMode';
 
 const SLOT_LABEL: Record<string, string> = {
   main_photo: 'Ảnh kỷ niệm', free_photo: 'Ảnh tự chọn', sticker: 'Sticker', note: 'Ghi chú', artifact: 'Kỷ vật',
@@ -299,6 +301,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (s.albumTab === 'free') return;
       if (e.key === 'ArrowRight') go(spread + 1);
       else if (e.key === 'ArrowLeft') go(spread - 1);
     };
@@ -402,6 +405,30 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   }, [!!drag]);
 
   if (!al) return null;
+
+  const tab = s.albumTab ?? 'story';
+  const tabs = (
+    <div class="g-album-tabs" role="tablist">
+      <button type="button" role="tab" class={tab === 'story' ? 'is-active' : ''} aria-selected={tab === 'story'} data-act="album-tab-story" onClick={() => a.albumTab('story')}>
+        {PHOTO_TEXT.album_tab_story}
+      </button>
+      <button type="button" role="tab" class={tab === 'free' ? 'is-active' : ''} aria-selected={tab === 'free'} data-act="album-tab-free" onClick={() => a.albumTab('free')}>
+        📷 {PHOTO_TEXT.album_tab_free}
+      </button>
+    </div>
+  );
+  if (tab === 'free') {
+    return (
+      <Pop class="g-panel g-album g-album-book g-album-free" testid="panel-album">
+        <header class="g-album-head">
+          <div class="g-album-title-group"><h2>Album Kỷ Niệm</h2></div>
+          <button type="button" class="g-album-close-btn" data-act="close" onClick={a.closePanel}>Đóng</button>
+        </header>
+        {tabs}
+        {s.freePhotos && <FreePhotoAlbumUI view={s.freePhotos} a={a} message={s.albumMessage} />}
+      </Pop>
+    );
+  }
 
   type Leaf = { kind: 'cover' } | { kind: 'page'; page: PageData } | { kind: 'end' };
   const leaves: Leaf[] = [{ kind: 'cover' }, ...al.pages.map((page): Leaf => ({ kind: 'page', page }))];
@@ -627,6 +654,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
             <button type="button" class="g-album-close-btn" data-act="close" onClick={a.closePanel}>Đóng</button>
           </div>
         </header>
+        {tabs}
         {(previewMeta || previewStickerCount > 0) && (
           <div class="g-preview-banner" role="status">
             <span class="g-preview-text">
