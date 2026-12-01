@@ -2337,3 +2337,35 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-decor-drawer .g-decor-preview-info { gap: 0; font-size: 11.5px; line-height: 1.25; }
   .g-ui .g-decor-drawer .g-decor-preview-btns button { min-height: 44px; }
 }
+
+/* ===== ĐIỆN THOẠI NGANG — TIỆM KÝ ỨC =====
+   Nối tiếp khối "Tiệm Ký Ức trên màn thấp" (tab xếp ngang, chỉ phần hàng cuộn). Thẻ gọn: icon nhỏ cạnh tên,
+   giá + nút mua chung một hàng, lưới 3 cột (thắng luật 2 cột của màn ≤ 820 px) để thẻ đầu thấy trọn. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-panel.g-shop-shell { width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)); height: calc(100vh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 5px 10px; gap: 4px; }
+  .g-shop-head { flex-wrap: nowrap; padding-bottom: 4px; }
+  .g-shop-logo { width: 30px; height: 30px; border-radius: 9px; }
+  .g-shop-title-row h2 { font-size: 17px; }
+  .g-shop-head-right { flex-wrap: nowrap; }
+  .g-ui .g-shop-shell .g-wallet-pill { min-height: 44px; }
+  .g-ui .g-shop-shell .g-shop-close { min-width: 56px; min-height: 44px; padding: 4px 12px; }
+  .g-shop-body { gap: 4px; }
+  .g-shop-nav { padding-bottom: 3px; }
+
+  .g-shop-content { gap: 12px; overscroll-behavior: contain; }
+  .g-shop-section { gap: 5px; }
+  .g-shop-section-head { align-items: center; padding-bottom: 2px; }
+  .g-shop-section-head > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .g-shop-section-head h3 { flex: none; font-size: 14px; }
+  .g-shop-section-head p { margin: 0; overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+
+  .g-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .g-shop-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; grid-template-areas: "art title" "art target" "desc desc" "price action"; column-gap: 6px; row-gap: 2px; padding: 5px 6px; }
+  .g-shop-art, .g-shop-card-body { display: contents; }
+  .g-shop-art > svg { grid-area: art; align-self: start; justify-self: center; width: 28px; height: 28px; padding: 3px; box-sizing: content-box; border-radius: 9px; background: inherit; }
+  .g-shop-card-body h4 { grid-area: title; min-height: 0; font-size: 13px; line-height: 1.22; }
+  .g-shop-target { grid-area: target; min-width: 0; font-size: 11px; line-height: 1.25; }
+  .g-shop-card .g-shop-desc { grid-area: desc; min-height: 0; margin: 0; font-size: 13px; line-height: 1.25; -webkit-line-clamp: 2; }
+  .g-shop-price-pill { grid-area: price; position: static; align-self: center; justify-self: center; padding: 2px 6px; white-space: nowrap; }
+  .g-ui .g-shop-shell .g-shop-action { grid-area: action; min-height: 44px; margin: 0; padding: 3px 6px; font-size: 12px; line-height: 1.2; }
+}

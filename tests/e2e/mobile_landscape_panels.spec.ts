@@ -172,5 +172,39 @@ for (const size of SIZES) {
       await done.tap();
       await expect(panel).toHaveCount(0);
     });
+
+    test(`Tiệm Ký Ức ${tag}: lưới 3 cột, thẻ đầu thấy trọn cả nút mua`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await openHub(page);
+      const panel = await openPanel(page, 'shop-demo', 'panel-shop-demo');
+      const close = panel.locator('[data-act="close"]');
+      const card = panel.locator('.g-shop-card').first();
+      const buy = card.locator('.g-shop-action');
+
+      await expectInView(close, 'Đóng');
+      await expectTouchSize(close, 'Đóng');
+      expect(await panel.locator('.g-shop-content').evaluate((n) => n.scrollTop)).toBe(0);
+      await expectInView(buy, 'nút mua của thẻ đầu');
+      await expectTouchSize(buy, 'nút mua của thẻ đầu');
+      await expectInView(card.locator('.g-shop-price-pill'), 'giá của thẻ đầu');
+      await expectInView(card, 'thẻ đầu');
+      // giá và nút mua cùng một hàng
+      const price = (await card.locator('.g-shop-price-pill').boundingBox())!;
+      const b = (await buy.boundingBox())!;
+      expect(Math.abs((price.y + price.height / 2) - (b.y + b.height / 2))).toBeLessThanOrEqual(8);
+      expect(price.x + price.width).toBeLessThanOrEqual(b.x);
+      // 3 cột: ba thẻ đầu cùng một hàng
+      // offsetTop = vị trí trong bố cục, không tính hiệu ứng nhấc 2 px của :hover (trình duyệt giả lập giữ hover sau cú chạm)
+      const tops = await panel.locator('.g-shop-grid').first().locator('.g-shop-card').evaluateAll((els) => (els as HTMLElement[]).slice(0, 3).map((e) => e.offsetTop));
+      expect(tops).toHaveLength(3);
+      expect(new Set(tops).size).toBe(1);
+      expect(await verticalScrollers(panel)).toEqual(['g-shop-content']);
+      // chữ trên nút mua không bị cắt ngang ở bất kỳ thẻ nào
+      expect(await panel.locator('.g-shop-action').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+      await close.tap();
+      await expect(panel).toHaveCount(0);
+    });
   });
 }
