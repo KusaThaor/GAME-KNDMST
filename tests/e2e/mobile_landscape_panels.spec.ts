@@ -1,0 +1,132 @@
+/**
+ * VIỆC D: Tủ đồ, Trang trí phòng, Tiệm Ký Ức trên điện thoại NGANG (cảm ứng, cao 300–340 px).
+ * Nút chính + Đóng luôn thấy mà không cuộn; mỗi bảng chỉ có một vùng cuộn.
+ */
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const SIZES = [
+  { width: 667, height: 320 },
+  { width: 800, height: 300 },
+  { width: 844, height: 340 },
+] as const;
+
+const quiet = '[data-testid="dialogue"], [data-testid="narrator-banner"]';
+
+/** Qua màn mở đầu, đứng tự do trong Phòng 2026, giao diện ở chế độ cảm ứng. */
+async function openHub(page: Page) {
+  await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
+  await page.goto('/?play=1');
+  await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+  await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
+  const advanceUntil = async (done: () => Promise<boolean>) => {
+    const t0 = Date.now();
+    while (!(await done())) {
+      if (Date.now() - t0 > 90_000) throw new Error('không tới được Phòng 2026');
+      if (await page.locator(`${quiet}, [data-testid="notice"]`).count()) await page.keyboard.press('Space');
+      await page.waitForTimeout(250);
+    }
+  };
+  await advanceUntil(async () => (await page.locator('[data-act="name"]').count()) > 0);
+  await page.locator('[data-act="name"]').fill('Tí');
+  await page.locator('[data-act="profile-ok"]').click();
+  await advanceUntil(async () => (await page.locator('[data-act="wardrobe"]').count()) > 0 && (await page.locator(quiet).count()) === 0);
+  await page.waitForTimeout(1500);
+  await advanceUntil(async () => (await page.locator(quiet).count()) === 0);
+  // Phím Space ở trên đã chuyển game sang "bàn phím" → chạm một cái vào cảnh để về cảm ứng như máy thật.
+  const vp = page.viewportSize()!;
+  await page.touchscreen.tap(vp.width / 2, vp.height / 2);
+  await expect(page.locator('.g-ui')).toHaveAttribute('data-device', 'touch');
+  await page.waitForTimeout(500);
+}
+
+async function openPanel(page: Page, act: string, testid: string) {
+  await page.locator(`[data-act="${act}"]`).tap();
+  const panel = page.locator(`[data-testid="${testid}"]`);
+  await expect(panel).toBeVisible();
+  await page.waitForTimeout(600);                                   // hết hiệu ứng hiện bảng
+  return panel;
+}
+
+/** Nằm trọn trong màn hình VÀ không bị khung cuộn nào cắt / không bị thứ khác che (không cần cuộn để bấm). */
+async function expectInView(el: Locator, name: string) {
+  await expect(el, name).toHaveCount(1);
+  const vp = el.page().viewportSize()!;
+  const b = (await el.boundingBox())!;
+  expect(b, `${name}: không có khung`).not.toBeNull();
+  expect(b.x, `${name}: tràn trái`).toBeGreaterThanOrEqual(0);
+  expect(b.y, `${name}: tràn trên`).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width, `${name}: tràn phải`).toBeLessThanOrEqual(vp.width);
+  expect(b.y + b.height, `${name}: khuất dưới`).toBeLessThanOrEqual(vp.height);
+  const covered = await el.evaluate((node) => {
+    const r = node.getBoundingClientRect();
+    return [[0.5, 0.5], [0.5, 0.12], [0.5, 0.88], [0.15, 0.5], [0.85, 0.5]]
+      .filter(([fx, fy]) => !node.contains(document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy))).length;
+  });
+  expect(covered, `${name}: bị cắt hoặc bị che`).toBe(0);
+}
+
+/** Nút hành động trên cảm ứng: vùng bấm ≥ 44×44 (docs/MOBILE_GUIDELINES.md). */
+async function expectTouchSize(el: Locator, name: string) {
+  const b = (await el.boundingBox())!;
+  expect(Math.round(b.height), `${name}: thấp hơn 44 px`).toBeGreaterThanOrEqual(44);
+  expect(Math.round(b.width), `${name}: hẹp hơn 44 px`).toBeGreaterThanOrEqual(44);
+}
+
+/** Các phần tử trong bảng (kể cả chính nó) đang cuộn DỌC được. */
+const verticalScrollers = (panel: Locator) => panel.evaluate((root) => [root, ...root.querySelectorAll('*')]
+  .filter((n) => /auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1)
+  .map((n) => String(n.getAttribute('class'))));
+
+/** Số phần tử con thấy TRỌN trong vùng cuộn (chưa cuộn). */
+const fullyShown = (list: Locator, itemSelector: string) => list.evaluate((box, sel) => {
+  const o = box.getBoundingClientRect();
+  return [...box.querySelectorAll(sel)].filter((n) => {
+    const r = n.getBoundingClientRect();
+    return r.top >= o.top - 0.5 && r.bottom <= Math.min(o.bottom, window.innerHeight) + 0.5 && r.left >= o.left - 0.5 && r.right <= o.right + 0.5;
+  }).length;
+}, itemSelector);
+
+for (const size of SIZES) {
+  const tag = `${size.width}×${size.height}`;
+  test.describe(`điện thoại ngang ${tag}`, () => {
+    test.use({ viewport: size, hasTouch: true, isMobile: true });
+
+    test(`Tủ đồ ${tag}: Lưu & Xong + Đóng ở hàng đầu, chỉ danh sách cuộn`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await openHub(page);
+      const panel = await openPanel(page, 'wardrobe', 'panel-wardrobe');
+      const done = panel.locator('.g-decor-btn-done');
+      const close = panel.locator('[data-act="close"]');
+      const reset = panel.locator('.g-decor-reset-link');
+      const list = panel.locator('.g-wardrobe-list');
+
+      for (const [el, name] of [[done, 'Lưu & Xong'], [close, 'Đóng'], [reset, 'Đặt lại mặc định']] as const) {
+        await expectInView(el, name);
+        await expectTouchSize(el, name);
+        const b = (await el.boundingBox())!;
+        expect(b.y + b.height, `${name} phải nằm trên danh sách`).toBeLessThanOrEqual((await list.boundingBox())!.y);
+      }
+      const c = (await close.boundingBox())!;
+      const d = (await done.boundingBox())!;
+      expect(Math.abs((c.y + c.height / 2) - (d.y + d.height / 2)), 'Lưu & Xong cùng hàng với Đóng').toBeLessThanOrEqual(8);
+
+      expect(await verticalScrollers(panel)).toEqual(['g-wardrobe-list']);
+      expect(await fullyShown(list, '.g-decor-theme-card')).toBeGreaterThanOrEqual(2);
+      // danh sách nằm bên phải khung xem nhân vật; cả 5 tab đều thấy
+      const stage = (await panel.locator('.g-wardrobe-stage-wrap').boundingBox())!;
+      expect((await list.boundingBox())!.x).toBeGreaterThanOrEqual(stage.x + stage.width);
+      expect(stage.y + stage.height).toBeLessThanOrEqual(size.height);
+      for (let i = 0; i < 5; i++) await expectInView(panel.locator('.g-wardrobe-tabs button').nth(i), `tab ${i}`);
+
+      // xem thử đồ chưa sở hữu: thanh "Hoàn tác" vẫn thấy ngay, vẫn chỉ một vùng cuộn
+      await list.locator('.g-decor-theme-card.locked').first().tap();
+      await expectInView(panel.locator('.g-decor-preview-bar .g-decor-btn-ghost'), 'Hoàn tác');
+      await expectInView(close, 'Đóng (đang xem thử)');
+      expect(await verticalScrollers(panel)).toEqual(['g-wardrobe-list']);
+      await panel.locator('.g-decor-btn-ghost').tap();
+
+      await done.tap();
+      await expect(panel).toHaveCount(0);
+    });
+  });
+}

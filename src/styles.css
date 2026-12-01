@@ -2233,11 +2233,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-wardrobe-stage-wrap { height: 220px; flex: none; }
   .g-wardrobe-sub { display: none; }
 }
-/* Điện thoại ngang: xem trước nhân vật bên trái, danh sách bên phải */
-@media (max-height: 500px) and (orientation: landscape) and (min-width: 560px) {
-  .g-wardrobe-grid { grid-template-columns: 200px minmax(0, 1fr); }
-  .g-wardrobe-stage-wrap { height: 180px; }
-}
+/* Điện thoại ngang: bố cục Tủ đồ riêng ở khối "ĐIỆN THOẠI NGANG — TỦ ĐỒ" cuối file (đè lên khối trên). */
 
 /* Tiệm Ký Ức trên màn thấp: 5 tab xếp dọc cao hơn màn → xếp ngang như bản dọc, phần hàng hóa tự cuộn. */
 @media (max-height: 500px) {
@@ -2274,4 +2270,38 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-tut-box { padding: 22px 12px 8px; gap: 6px; border-width: 2.5px; }
   .g-tut-bar { height: 8px; }
   .g-tut-finger.is-look { top: 66%; }
+}
+
+/* ===== ĐIỆN THOẠI NGANG — TỦ ĐỒ =====
+   Lưới đặt ngay trên khung bảng (2 lớp bọc thành display: contents) để "Đặt lại mặc định" + "Lưu & Xong" lên hàng đầu
+   cạnh nút Đóng mà không đổi DOM. Vùng cuộn duy nhất: danh sách. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-wardrobe-backdrop { padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
+  .g-ui .g-panel.g-wardrobe-modal { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "head head foot" "stage tabs tabs" "stage notice notice" "stage list list" "stage bar bar"; gap: 0 8px; height: 100%; max-height: 100%; padding: 8px 10px; }
+  .g-wardrobe-grid, .g-wardrobe-right { display: contents; }
+
+  .g-wardrobe-head { grid-area: head; flex-wrap: nowrap; gap: 6px; padding: 0; border-bottom: none; }
+  .g-wardrobe-title-wrap { flex: 1 1 auto; min-width: 0; }
+  .g-wardrobe-head h2 { font-size: 15px; line-height: 1.2; }
+  .g-wardrobe-head-right { flex: none; flex-wrap: nowrap; gap: 5px; }
+  .g-wardrobe-head .g-decor-wallet-pills { gap: 4px; }
+  .g-wardrobe-head .g-wallet-mini { padding: 2px 6px; font-size: 12px; }
+  .g-ui .g-wardrobe-head .g-decor-shop-link { padding: 5px 8px; font-size: 11.5px; white-space: nowrap; }
+  .g-ui .g-wardrobe-head .g-album-close-btn { min-width: 52px; min-height: 44px; padding: 4px 10px; }
+  .g-wardrobe-modal .g-decor-foot { grid-area: foot; align-self: center; gap: 8px; padding: 0; border-top: none; }
+  .g-ui .g-wardrobe-modal .g-decor-reset-link { max-width: 84px; min-height: 44px; padding: 3px 6px; font-size: 11.5px; line-height: 1.2; }
+  .g-ui .g-wardrobe-modal .g-decor-btn-done { min-height: 44px; padding: 4px 12px; white-space: nowrap; }
+
+  .g-wardrobe-left { grid-area: stage; min-height: 0; margin-top: 6px; gap: 5px; }
+  .g-wardrobe-stage-wrap { height: auto; flex: 1; min-height: 0; }
+  /* canvas xem trước được tạo cỡ tối thiểu 220×260 → thu vừa khung, giữ tỉ lệ, để không cắt mất nhân vật */
+  .g-wardrobe-stage canvas { width: 100% !important; height: 100% !important; object-fit: contain; }
+  .g-wardrobe-preview-pill { flex: none; padding: 2px 8px; font-size: 11px; }
+  .g-wardrobe-tabs { grid-area: tabs; margin-top: 6px; }
+  .g-wardrobe-modal .g-decor-notice { grid-area: notice; margin-top: 5px; }
+  .g-wardrobe-list { grid-area: list; min-height: 0; margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
+  .g-wardrobe-list .g-decor-theme-card { flex: none; padding: 6px 10px; }
+  .g-wardrobe-modal .g-decor-preview-bar { grid-area: bar; flex-direction: row; align-items: center; justify-content: space-between; margin-top: 6px; padding: 4px 8px; gap: 8px; }
+  .g-wardrobe-modal .g-decor-preview-btns { flex: none; flex-wrap: nowrap; }
+  .g-ui .g-wardrobe-modal .g-decor-preview-btns button { min-height: 44px; }
 }
