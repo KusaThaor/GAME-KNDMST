@@ -33,7 +33,8 @@ import type { ColliderShape, WorldManifest, WorldProblem } from '../../world/typ
 import { DECOR_SETS, DEFAULT_DECOR, DEFAULT_LIGHTING, LIGHTING_PRESETS, assetDecorSet, applySchoolDecor } from '../../world/variants';
 import { loadWorld, World, WORLD_EXTRAS, WorldLoadError } from '../../world/world';
 import { disposeScene } from '../view';
-import { findStepOut, keepWithin, type Anchor, type Vec3 } from '../../systems/photoRig';
+import { PHOTO_MODE_CONFIG } from '../../config/photoMode';
+import { findStepOut, headTooClose, keepWithin, type Anchor, type Vec3 } from '../../systems/photoRig';
 import { createTripod, type Tripod } from '../../world/props/tripod';
 
 export interface DayTarget { id: string; label: string; position: THREE.Vector3; kind: 'npc' | 'object' | 'marker'; radius: number; zone: string | null }
@@ -349,6 +350,13 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     if (photoRig?.view === 'lens') { cam.lock(photoRig.pose); rigHoldsCamera = true; }
     else if (rigHoldsCamera) { cam.release(); rigHoldsCamera = false; }
   };
+  /** Đang chụp ảnh: cầm tay thì ẩn người chơi; camera lọt sát đầu (cả hai góc nhìn) cũng tạm ẩn để không cắt xuyên mặt/tóc. */
+  const applyRigVisibility = () => {
+    if (!photoRig) return;
+    const c = cam.camera.position, p = player.root.position;
+    const clipped = headTooClose([c.x, c.y, c.z], [p.x, p.y, p.z], player.height, PHOTO_MODE_CONFIG.clip.head_distance);
+    player.root.visible = photoRig.hidePlayer || clipped ? false : rigVisibleBefore;
+  };
   let onZoneChange: DayScene['onZoneChange'] = null;
 
   const sync = () => { player.root.position.set(ctl.x, ctl.y, ctl.z); player.root.rotation.y = ctl.facing; };
@@ -646,7 +654,13 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         ctl.update(dt, c.move, photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw);
         if (photoRig?.anchor) {
           const kept = keepWithin(from, { x: ctl.x, z: ctl.z }, photoRig.anchor);
-          if (kept.x !== ctl.x || kept.z !== ctl.z) { ctl.x = from.x; ctl.y = from.y; ctl.z = from.z; }
+          if (kept.x !== ctl.x || kept.z !== ctl.z) {
+            // điểm trượt quanh vùng đệm có thể rơi vào tường/bậc → không đứng được thì ở lại chỗ cũ
+            const g = world.ground(kept.x, kept.z, from.y);
+            const r = g === null ? null : resolveForActor('player', kept.x, kept.z, g);
+            const ok = g !== null && r !== null && g - from.y <= move.max_step_up && Math.hypot(r.x - kept.x, r.z - kept.z) <= 0.05;
+            if (ok) { ctl.x = kept.x; ctl.y = g; ctl.z = kept.z; } else { ctl.x = from.x; ctl.y = from.y; ctl.z = from.z; }
+          }
         }
         if (c.move) handle(tracker.update(ctl.x, ctl.z));
         sync();
@@ -658,6 +672,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       for (const a of actors.values()) a.update(dt);
       if (photoRig) applyRigCamera();
       cam.update(dt, ctl, c.look);
+      applyRigVisibility();
       sky.position.set(cam.camera.position.x, 0, cam.camera.position.z);
       atmosphere.update(dt);
       followSun();
@@ -721,7 +736,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const leaving = !rig && !!photoRig;
       photoRig = rig;
       applyRigCamera();
-      if (rig) player.root.visible = rig.hidePlayer ? false : rigVisibleBefore;
+      if (rig) applyRigVisibility();                        // trước lúc chụp: máy chụp đúng thứ đang thấy
       else if (leaving) player.root.visible = rigVisibleBefore;
     },
     photoStepOut(yaw, distances) {
@@ -731,7 +746,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         const r = resolveForActor('player', x, z, g);
         return Math.hypot(r.x - x, r.z - z) <= 0.15 && clearFromPlayer(x, g, z);
       };
-      const spot = findStepOut({ x: ctl.x, z: ctl.z }, yaw, distances, free);
+      const spot = findStepOut({ x: ctl.x, z: ctl.z }, yaw, distances, free, PHOTO_MODE_CONFIG.tripod.min_radius);
       if (!spot) return false;
       const facing = Math.atan2(ctl.x - spot.x, ctl.z - spot.z);   // quay mặt về ống kính
       ctl.teleport(spot.x, spot.z, facing, world.ground(spot.x, spot.z, ctl.y) ?? ctl.y);

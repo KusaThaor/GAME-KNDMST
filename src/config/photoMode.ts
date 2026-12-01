@@ -62,7 +62,13 @@ export const PHOTO_MODE_CONFIG = {
     aim_drop: 0.42,
     /** Đi lại quanh chân máy không quá bấy nhiêu mét. */
     walk_radius: 8,
+    /** Vùng đệm: nhân vật không bước vào gần chân máy hơn mức này (đầu chibi to, gần hơn là choán hết khung). */
+    min_radius: 1.1,
     rotate_deg: 45,
+  },
+  clip: {
+    /** Camera cách TÂM ĐẦU dưới mức này (m) thì tạm ẩn nhân vật — tóc dài nhất ~0,55 m + góc mặt cắt gần ~0,2 m. */
+    head_distance: 0.95,
   },
 };
 

@@ -311,3 +311,14 @@ describe('thư viện ảnh tự do', () => {
     expect(s.revoked.length).toBeGreaterThan(0);
   });
 });
+
+describe('đặt lại zoom từ thanh trạng thái', () => {
+  it('zoom rồi bấm đặt lại → về 1.0×', () => {
+    const { ctl, cam } = setup();
+    ctl.open();
+    ctl.zoom(1); ctl.zoom(1);
+    expect(cam().zoom).toBeGreaterThan(1.1);
+    ctl.zoomReset();
+    expect(cam().zoom).toBeCloseTo(1, 5);
+  });
+});

@@ -38,7 +38,7 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
         moveYaw: f.yaw,
         hidePlayer: f.mode === 'pov',
         motion: f.motion,
-        anchor: f.tripod ? { x: f.tripod[0], z: f.tripod[2], radius: CFG.tripod.walk_radius } : null,
+        anchor: f.tripod ? { x: f.tripod[0], z: f.tripod[2], radius: CFG.tripod.walk_radius, min_radius: CFG.tripod.min_radius } : null,
       });
     },
     lens(fov) {

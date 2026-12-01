@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CameraManager, type Occluder } from '../../../src/actors/camera/cameraManager';
-import { CAMERA_MODES, CAMERA_PITCH_GDD_V03, CAMERA_PRESETS, CONTROLS, DEFAULT_CAMERA_MODE, DEFAULT_CAMERA_PRESET, isControl } from '../../../src/config/camera';
+import { CAMERA_MODES, CAMERA_PITCH_GDD_V03, CAMERA_PRESETS, CAMERA_SAFE, CONTROLS, DEFAULT_CAMERA_MODE, DEFAULT_CAMERA_PRESET, isControl } from '../../../src/config/camera';
 
 const P = CAMERA_PRESETS[DEFAULT_CAMERA_PRESET];
 const deg = THREE.MathUtils.degToRad;
@@ -59,7 +59,29 @@ describe('CameraManager (S2)', () => {
     expect(c.current).toBeCloseTo(P.distance, 2);
     blockedAt = 0.01;                         // sát tường: không chui vào đầu nhân vật
     c.update(1 / 60, target, null);
-    expect(c.current).toBeGreaterThanOrEqual(0.6);
+    expect(c.current).toBeGreaterThanOrEqual(CAMERA_SAFE.min_distance);
+  });
+
+  it('tựa lưng vào tường: camera không ép vào đầu mà nâng lên cao, vẫn ở TRƯỚC mặt tường', () => {
+    // tường phẳng cách nhân vật 0,35 m về phía camera (+z), đã tính cả lớp đệm
+    const wallZ = target.z + 0.35;
+    const wall: Occluder = { segmentHit: (a, b) => (b[2] > wallZ ? (wallZ - a[2]) / (b[2] - a[2]) : null) };
+    const c = new CameraManager(P, wall);
+    c.snapBehind(Math.PI, target);            // camera ở phía +z, đúng phía có tường
+    settle(c);
+    const focus = new THREE.Vector3(target.x, target.y + P.look_height, target.z);
+    expect(c.camera.position.distanceTo(focus)).toBeGreaterThanOrEqual(CAMERA_SAFE.min_distance - 1e-6);
+    expect(c.camera.position.z).toBeLessThanOrEqual(wallZ + 1e-6);
+    expect(c.camera.position.y).toBeGreaterThan(focus.y + 0.9);
+    expect(c.pitch).toBeCloseTo(deg(P.pitch_deg), 6);        // góc người chơi đặt giữ nguyên (nâng chỉ là tạm)
+  });
+
+  it('còn đủ chỗ (≥ khoảng an toàn) thì chỉ kéo gần, không đổi góc', () => {
+    const c = new CameraManager(P, { segmentHit: () => 0.4 });
+    c.snapBehind(0, target);
+    const focus = new THREE.Vector3(target.x, target.y + P.look_height, target.z);
+    expect(c.current).toBeCloseTo(P.distance * 0.4, 5);
+    expect(c.camera.position.y - focus.y).toBeCloseTo(Math.sin(deg(P.pitch_deg)) * c.current, 4);
   });
 
   it('khóa cho cutscene/khung ngắm rồi trả lại đúng góc, khoảng cách, FOV trước đó', () => {

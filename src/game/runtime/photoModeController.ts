@@ -309,6 +309,15 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       publish();
     },
 
+    /** Bấm thanh trạng thái: về 1.0×. */
+    zoomReset() {
+      const s = session;
+      if (!s || s.review) return;
+      s.fov = CFG.fov;
+      update(s);
+      publish();
+    },
+
     rotatePlayer() {
       if (session?.mode === 'tripod' && !session.review) session.stage.rotatePlayer(rad(CFG.tripod.rotate_deg));
     },
