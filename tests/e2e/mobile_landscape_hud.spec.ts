@@ -25,7 +25,7 @@ const collectErrors = (page: Page) => {
 
 async function open(page: Page, query: string) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
-  await page.goto(`/?play=1${query}`);
+  await page.goto(`/?play=1&fullscreen=1${query}`);   // ép bật nút ⛶ dưới Playwright (xem src/game/fullscreen.ts)
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
   await page.locator('[data-act="consent-yes"]').tap({ timeout: 30_000 });       // chạm (click chuột sẽ đổi sang chế độ bàn phím)
 }
@@ -55,6 +55,15 @@ async function backToTouch(page: Page) {
   const vp = page.viewportSize()!;
   await page.touchscreen.tap(vp.width * 0.55, vp.height * 0.55);
   await expect.poll(async () => (await state(page)).device).toBe('touch');
+}
+
+/**
+ * Nút ⛶ chỉ hiện khi đang KHÔNG toàn màn. Chrome headless có thể đã vào toàn màn ở lần chạm đầu → thoát ra như người chơi vuốt thoát,
+ * rồi chờ nút hiện. Gọi sau untilFree (lúc đó đã về chế độ cảm ứng).
+ */
+async function showFullscreenButton(page: Page) {
+  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+  await expect(page.locator('.g-top .g-buttons [data-act="fullscreen"]'), 'nút ⛶ trong hàng nút').toBeVisible({ timeout: 20_000 });
 }
 
 /** Chờ hiệu ứng vào màn (GSAP/CSS) xong rồi mới đo/chụp. */
@@ -100,6 +109,12 @@ function expectInside(boxes: Box[], vp: { width: number; height: number }, where
 
 /** Hàng trên: icon vuông ≥ 44 px, cách nhau ≥ 8 px, có tên đọc được, chữ vẫn còn trong DOM nhưng không chiếm chỗ. */
 async function expectIconRow(page: Page, buttons: Box[], where: string) {
+  const fs = buttons.find((b) => b.name === 'nút fullscreen');
+  expect.soft(fs, `${where}: có nút ⛶ trong hàng nút`).toBeDefined();
+  if (fs) {
+    expect.soft(Math.round(fs.width), `${where}: nút ⛶ rộng 44`).toBe(44);
+    expect.soft(Math.round(fs.height), `${where}: nút ⛶ cao 44`).toBe(44);
+  }
   for (const b of buttons) {
     expect.soft(b.width, `${where}: ${b.name} rộng`).toBeGreaterThanOrEqual(44);
     expect.soft(b.height, `${where}: ${b.name} cao`).toBeGreaterThanOrEqual(44);
@@ -146,6 +161,7 @@ test('Ngày ký ức (ngang): bản đồ, nút trên, Chụp, E, nút tròn kh�
   const errors = collectErrors(page);
   await open(page, '&day=d.g07.03&step=q_m1_main_05.s01');                 // bước "tới gặp bạn" (như ca 11b) → có nút E
   await untilFree(page, 'day');
+  await showFullscreenButton(page);
   expect((await state(page)).device).toBe('touch');
   await page.evaluate(() => window.__game!.teleportTo('NPC_A'));            // đặt tình huống: có nút E
   await expect(page.locator('[data-act="interact"]')).toBeVisible({ timeout: 20_000 });
@@ -188,6 +204,7 @@ test('Ngày ký ức (ngang): thanh "Đi tiếp" một dòng, không lấn hai g
   const errors = collectErrors(page);
   await open(page, '&day=d.g06.01');
   await untilFree(page, 'day');                                            // Trang 1: sau cảnh mở đầu hiện thanh "Đi tiếp"
+  await showFullscreenButton(page);
   await expect(page.locator('[data-testid="free"]')).toBeVisible({ timeout: 30_000 });
 
   for (const vp of SIZES) {
@@ -225,6 +242,7 @@ test('Ngày ký ức (ngang): hàng nút rộng nhất (có "Kết thúc Ngày")
     return false;
   }, { timeout: 180_000, intervals: [300] }).toBe(true);
   await untilFree(page, 'day');
+  await showFullscreenButton(page);
 
   for (const vp of SIZES) {
     await page.setViewportSize(vp);
@@ -248,6 +266,7 @@ test('Phòng 2026 (ngang): nút trên là icon, không đè mục tiêu / nút t
   const errors = collectErrors(page);
   await open(page, '&hub=1');
   await untilFree(page, 'hub');
+  await showFullscreenButton(page);
 
   for (const vp of SIZES) {
     await page.setViewportSize(vp);
