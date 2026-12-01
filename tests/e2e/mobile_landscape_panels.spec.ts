@@ -128,5 +128,49 @@ for (const size of SIZES) {
       await done.tap();
       await expect(panel).toHaveCount(0);
     });
+
+    test(`Trang trí phòng ${tag}: ngăn kéo phải, Xong + Đóng ở header, thấy ≥ 2 mục`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await openHub(page);
+      const panel = await openPanel(page, 'room-decor', 'panel-room-decor');
+      const done = panel.locator('.g-decor-btn-done');
+      const close = panel.locator('[data-act="close"]');
+      const list = panel.locator('.g-decor-body');
+
+      const p = (await panel.boundingBox())!;
+      expect(p.width, 'rộng tối đa min(42%, 380px)').toBeLessThanOrEqual(Math.min(size.width * 0.42, 380) + 1);
+      expect(p.x, 'phía trái còn thấy phòng 3D').toBeGreaterThanOrEqual(size.width * 0.5);
+      expect(p.height, 'cao gần toàn màn').toBeGreaterThanOrEqual(size.height - 20);
+
+      for (const [el, name] of [[done, 'Xong'], [close, 'Đóng']] as const) {
+        await expectInView(el, name);
+        await expectTouchSize(el, name);
+        const b = (await el.boundingBox())!;
+        expect(b.y + b.height, `${name} phải nằm trên danh sách`).toBeLessThanOrEqual((await list.boundingBox())!.y);
+      }
+      // ví + hai tab chung một hàng
+      const wallet = (await panel.locator('.g-decor-wallet-bar').boundingBox())!;
+      const tabs = (await panel.locator('.g-decor-tabs').boundingBox())!;
+      expect(Math.abs((wallet.y + wallet.height / 2) - (tabs.y + tabs.height / 2))).toBeLessThanOrEqual(8);
+      await expectInView(panel.locator('.g-decor-shop-link'), '+ Nạp ở Tiệm');
+      await expectInView(panel.locator('.g-decor-reset-link'), 'Đặt lại mặc định');
+      for (let i = 0; i < 2; i++) await expectInView(panel.locator('.g-decor-tabs button').nth(i), `tab ${i}`);
+
+      expect(await verticalScrollers(panel)).toEqual(['g-decor-body']);
+      expect(await fullyShown(list, '.g-decor-theme-card'), 'số mục thấy trọn').toBeGreaterThanOrEqual(2);
+
+      // xem thử đồ chưa sở hữu: nút trong thanh xem thử vẫn thấy ngay
+      await list.locator('.g-decor-theme-card.locked').first().tap();
+      await expectInView(panel.locator('.g-decor-preview-bar .g-decor-btn-ghost'), 'Hoàn tác');
+      await expectInView(close, 'Đóng (đang xem thử)');
+      expect(await fullyShown(list, '.g-decor-theme-card'), 'đang xem thử vẫn thấy ít nhất 1 mục').toBeGreaterThanOrEqual(1);
+      await panel.locator('.g-decor-btn-ghost').tap();
+
+      await panel.locator('.g-decor-tabs button').nth(1).tap();
+      expect(await fullyShown(list, '.g-style-chip')).toBeGreaterThanOrEqual(2);
+
+      await done.tap();
+      await expect(panel).toHaveCount(0);
+    });
   });
 }

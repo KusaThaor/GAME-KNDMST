@@ -2305,3 +2305,35 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-wardrobe-modal .g-decor-preview-btns { flex: none; flex-wrap: nowrap; }
   .g-ui .g-wardrobe-modal .g-decor-preview-btns button { min-height: 44px; }
 }
+
+/* ===== ĐIỆN THOẠI NGANG — TRANG TRÍ PHÒNG =====
+   Ngăn kéo phải cao toàn màn (đè luôn kiểu "tấm đáy" của màn ≤ 720 px) để phía trái còn thấy phòng 3D.
+   "Xong" lên hàng đầu cạnh nút đóng; ví + 2 tab chung một hàng. Vùng cuộn duy nhất: danh sách. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-decor-drawer { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); width: min(42%, 380px); max-height: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "title title done close" "wallet tabs tabs tabs" "notice notice notice notice" "list list list list" "foot foot foot foot"; gap: 0 6px; padding: 6px 8px; }
+  .g-decor-head, .g-decor-drawer .g-decor-foot { display: contents; }
+  .g-decor-head > div { grid-area: title; align-self: center; min-width: 0; }
+  .g-decor-head h3 { font-size: 13.5px; line-height: 1.2; }
+  .g-decor-head p { display: none; }
+  .g-ui .g-decor-close { grid-area: close; width: 44px; height: 44px; }
+  .g-ui .g-decor-drawer .g-decor-btn-done { grid-area: done; min-width: 52px; min-height: 44px; padding: 4px 10px; }
+  .g-ui .g-decor-drawer .g-decor-reset-link { grid-area: foot; justify-self: start; min-height: 44px; margin-top: 4px; padding: 3px 10px; font-size: 11.5px; }
+
+  .g-decor-wallet-bar { grid-area: wallet; gap: 4px; margin-top: 6px; padding: 0; background: none; }
+  .g-decor-wallet-bar .g-decor-wallet-pills { flex-direction: column; align-items: stretch; gap: 3px; }
+  .g-decor-wallet-bar .g-wallet-mini { padding: 0 6px; font-size: 11.5px; }
+  .g-ui .g-decor-wallet-bar .g-decor-shop-link { align-self: stretch; max-width: 54px; min-height: 44px; padding: 2px 4px; border-radius: 10px; font-size: 11px; line-height: 1.2; }
+  .g-decor-tabs { grid-area: tabs; margin-top: 6px; border-radius: 12px; }
+  .g-ui .g-decor-tabs .g-decor-tab { min-height: 40px; padding: 2px 4px; border-radius: 10px; font-size: 11.5px; line-height: 1.2; }
+
+  .g-decor-drawer .g-decor-notice { grid-area: notice; margin-top: 5px; padding: 4px 8px; font-size: 11.5px; line-height: 1.25; }
+  .g-decor-body { grid-area: list; margin-top: 6px; overscroll-behavior: contain; }
+  .g-decor-theme-list { gap: 6px; }
+  .g-ui .g-decor-body .g-decor-theme-card { flex: none; gap: 8px; padding: 5px 8px; }
+  .g-decor-body .g-decor-swatch-lg { width: 24px; height: 24px; }
+  .g-decor-body .g-decor-card-info small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .g-decor-body .g-decor-badge { padding: 2px 6px; }
+  .g-decor-drawer .g-decor-preview-bar { grid-area: foot; margin-top: 5px; padding: 3px 8px 4px; gap: 3px; }
+  .g-decor-drawer .g-decor-preview-info { gap: 0; font-size: 11.5px; line-height: 1.25; }
+  .g-ui .g-decor-drawer .g-decor-preview-btns button { min-height: 44px; }
+}
