@@ -2,7 +2,8 @@
  * Danh sách ảnh "Khoảnh khắc tự do" cho giao diện (tab trong Album và màn "bộ nhớ đầy").
  * Giữ sẵn Blob + URL của từng ảnh: nút Chia sẻ phải dùng ảnh ngay trong cú bấm của người chơi.
  */
-import type { PhotoStorageManager } from '../../systems/photoStorage';
+import { FREE_ALBUM_CONFIG as DECOR, FREE_FRAME_STYLES, FREE_NOTE_STYLES, type FreeFrameId, type FreeNoteStyleId } from '../../config/photoMode';
+import type { NotePatch, PhotoDecorPatch, PhotoStorageManager } from '../../systems/photoStorage';
 import type { FreePhotosView, UiStore } from '../../ui/game/store';
 
 export interface UrlFactory { create(blob: Blob): string; revoke(url: string): void }
@@ -14,11 +15,20 @@ export function createFreePhotoGallery(deps: { ui: UiStore; storage: PhotoStorag
   let opened = false;
 
   function view(): FreePhotosView {
+    const slotOf = new Map(storage.layout().map((e) => [e.photo.id, e.slot]));
     const items = storage.items().map((p) => {
       const hit = cache.get(p.id);
-      return { id: p.id, url: hit?.url ?? null, missing: hit === null, taken_at: p.taken_at };
+      const slot = slotOf.get(p.id)!;
+      return {
+        id: p.id, url: hit?.url ?? null, missing: hit === null, taken_at: p.taken_at, slot,
+        caption: typeof p.caption === 'string' ? p.caption : '',
+        noteStyle: (FREE_NOTE_STYLES.find((s) => s.id === p.note_style)?.id ?? 'sticky') as FreeNoteStyleId,
+        frame: (FREE_FRAME_STYLES.find((s) => s.id === p.frame_style)?.id ?? 'polaroid') as FreeFrameId,
+        washi: typeof p.washi_style === 'string' ? p.washi_style : 'auto',
+        tilt: typeof p.tilt === 'number' ? p.tilt : DECOR.default_tilts[slot % DECOR.default_tilts.length],
+      };
     }).reverse();                                           // mới nhất lên đầu
-    return { items, used: items.length, capacity: storage.capacity() };
+    return { items, used: items.length, capacity: storage.capacity(), stickers: storage.pageStickers(), notes: storage.pageNotes() };
   }
 
   const publish = () => { if (opened) ui.set({ freePhotos: view() }); };
@@ -51,6 +61,21 @@ export function createFreePhotoGallery(deps: { ui: UiStore; storage: PhotoStorag
       ui.set({ freePhotos: null });
     },
     blob: (id: string): Blob | null => cache.get(id)?.blob ?? null,
+    decorate(id: string, patch: PhotoDecorPatch): void { if (storage.decorate(id, patch)) publish(); },
+    placeSticker(pageId: string, kind: string, x: number, y: number): string | null {
+      const id = storage.placeSticker(pageId, kind, x, y);
+      if (id) publish();
+      return id;
+    },
+    moveSticker(pageId: string, id: string, x: number, y: number): void { if (storage.moveSticker(pageId, id, x, y)) publish(); },
+    removeSticker(pageId: string, id: string): void { if (storage.removeSticker(pageId, id)) publish(); },
+    addNote(pageId: string): string | null {
+      const id = storage.addNote(pageId);
+      if (id) publish();
+      return id;
+    },
+    updateNote(pageId: string, id: string, patch: NotePatch): void { if (storage.updateNote(pageId, id, patch)) publish(); },
+    removeNote(pageId: string, id: string): void { if (storage.removeNote(pageId, id)) publish(); },
     async remove(id: string): Promise<void> {
       await storage.remove(id);
       drop(id);

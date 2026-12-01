@@ -7,8 +7,9 @@ import { DEFAULT_CAMERA_MODE, type CameraModeId } from '../../config/camera';
 import type { OutfitStyle, RoomDecorStyle } from '../../config/cosmetics';
 import type { TutorialStepId } from '../../config/opening';
 
-import type { DailyQuestRecord, MinigameDifficulty } from '../../core/save';
-import type { PhotoFilterId, PhotoPoseId, PhotoRatioId, PhotoShootMode, PhotoTimer } from '../../config/photoMode';
+import type { DailyQuestRecord, FreePageNote, MinigameDifficulty } from '../../core/save';
+import type { FreeFrameId, FreeNoteStyleId, PhotoFilterId, PhotoPoseId, PhotoRatioId, PhotoShootMode, PhotoTimer } from '../../config/photoMode';
+import type { NotePatch, PhotoDecorPatch } from '../../systems/photoStorage';
 
 export interface VaultGameView {
   id: string;
@@ -129,9 +130,18 @@ export interface CameraView {
 }
 
 /** Ảnh "Khoảnh khắc tự do" (tab trong Album và màn bộ nhớ đầy). */
+export interface FreePhotoView {
+  id: string; url: string | null; missing: boolean; taken_at: string;
+  /** Ô cố định trong sổ. */
+  slot: number;
+  caption: string; noteStyle: FreeNoteStyleId; frame: FreeFrameId; washi: string; tilt: number;
+}
 export interface FreePhotosView {
-  items: { id: string; url: string | null; missing: boolean; taken_at: string }[];
+  /** Mới nhất trước. */
+  items: FreePhotoView[];
   used: number; capacity: number;
+  stickers: Record<string, PlacedStickerView[]>;
+  notes: Record<string, FreePageNote[]>;
 }
 
 export interface UiState {
@@ -298,6 +308,16 @@ export interface UiActions {
   cameraClose(): void;
   cameraMode(mode: PhotoShootMode): void;
   cameraView(view: 'lens' | 'follow'): void;
+  cameraZoomReset(): void;
+  /** Trang trí sổ "Khoảnh khắc tự do": từng ảnh, sticker và ghi chú theo trang (`free.cover`, `free.p<n>`). */
+  freePhotoDecorate(id: string, patch: PhotoDecorPatch): void;
+  freeStickerPlace(pageId: string, kind: string, x: number, y: number): void;
+  freeStickerMove(pageId: string, stickerId: string, x: number, y: number): void;
+  freeStickerRemove(pageId: string, stickerId: string): void;
+  /** Trả mã ghi chú mới; null = trang đã đầy ghi chú. */
+  freeNoteAdd(pageId: string): string | null;
+  freeNoteUpdate(pageId: string, noteId: string, patch: NotePatch): void;
+  freeNoteRemove(pageId: string, noteId: string): void;
   cameraOption(patch: Partial<{ ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer }>): void;
   cameraZoom(direction: 1 | -1): void;
   cameraRotate(): void;

@@ -81,6 +81,32 @@ export const PHOTO_SLOTS_CONFIG = {
   shop_item: { id: 'utl_photo_card', source: 'shop.memory_card', slots: 5, price: 150 },
 } as const;
 
+/** Trang trí sổ "Khoảnh khắc tự do": các kiểu khung ảnh, kiểu ghi chú và giới hạn. */
+export type FreeFrameId = 'polaroid' | 'classic' | 'rounded' | 'stamp';
+export const FREE_FRAME_STYLES: readonly { id: FreeFrameId; label: string }[] = [
+  { id: 'polaroid', label: 'Polaroid' },
+  { id: 'classic', label: 'Khung cổ điển' },
+  { id: 'rounded', label: 'Bo góc' },
+  { id: 'stamp', label: 'Thẻ tem' },
+];
+export type FreeNoteStyleId = 'sticky' | 'caption' | 'ink';
+export const FREE_NOTE_STYLES: readonly { id: FreeNoteStyleId; label: string }[] = [
+  { id: 'sticky', label: 'Giấy note vàng' },
+  { id: 'caption', label: 'Chú thích Polaroid' },
+  { id: 'ink', label: 'Mực viết tay' },
+];
+export const FREE_ALBUM_CONFIG = {
+  photos_per_page: 2,
+  caption_max: 80,
+  note_max: 120,
+  tilt_max: 8,
+  tilt_step: 2,
+  stickers_per_page: 20,
+  notes_per_page: 6,
+  /** Góc nghiêng mặc định theo ô, để ảnh trông như dán tay. */
+  default_tilts: [-2, 2, 1.5, -1.5],
+};
+
 /** Chữ giao diện (PROPOSED). */
 export const PHOTO_TEXT = {
   open: 'Máy ảnh',
