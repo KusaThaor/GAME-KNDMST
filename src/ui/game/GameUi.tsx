@@ -14,6 +14,7 @@ import { MinimapOverlay } from './overlays/MinimapOverlay';
 import { NarratorBanner } from './overlays/NarratorBanner';
 import { ConsentModal, DayEndModal, EndPromptModal, FeedbackModal, NoticeModal } from './overlays/NoticeModal';
 import { PhotoOverlay } from './overlays/PhotoOverlay';
+import { RotateGate } from './overlays/RotateGate';
 import { TitleCardOverlay } from './overlays/TitleCardOverlay';
 import { AlbumPanel } from './panels/AlbumPanel';
 import { BookModal } from './panels/BookModal';
@@ -100,6 +101,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
         </div>
       )}
       <div class={`g-fade ${s.fade.on ? 'on' : ''}`} data-testid="fade" data-on={String(s.fade.on)}><span>{s.fade.label}</span></div>
+      <RotateGate />
     </div>
   );
 }
