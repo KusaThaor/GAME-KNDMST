@@ -3,7 +3,7 @@
  * Chỉ bấm nút trên màn hình (không dùng phím). `window.__game` chỉ dùng để chờ vào Ngày.
  * Lưu ý: đây là giả lập trên Chrome — không thay cho thử trên điện thoại/Safari thật.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 
 const OUT = 'shots/debug/photo';
@@ -11,6 +11,8 @@ mkdirSync(OUT, { recursive: true });
 
 const DEVICES = [
   { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
+  { name: 'desktop-fhd', viewport: { width: 1920, height: 1080 }, touch: false },
+  { name: 'tablet', viewport: { width: 820, height: 1180 }, touch: true },
   { name: 'phone-portrait', viewport: { width: 390, height: 844 }, touch: true },
   { name: 'phone-landscape', viewport: { width: 844, height: 390 }, touch: true },
   { name: 'phone-small', viewport: { width: 360, height: 640 }, touch: true },
@@ -45,6 +47,34 @@ function badButtons(page: Page, scope: string) {
   }, scope);
 }
 
+/** Cụm điều khiển nào đè lên khung ngắm (dải chọn bật lên và lời nhắc mờ dần thì được phép). */
+function coversFrame(page: Page) {
+  return page.evaluate(() => {
+    const frame = document.querySelector('[data-testid="cam-frame"]')!.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>('.g-cam-top button, .g-cam-seg, .g-cam-pill, .g-cam-dock, .g-cam-shutter, .g-cam-zoom button')]
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => Math.min(r.right, frame.right) - Math.max(r.left, frame.left) > 1.5 && Math.min(r.bottom, frame.bottom) - Math.max(r.top, frame.top) > 1.5)
+      .map(({ el, r }) => `${el.dataset.act ?? el.className}: ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)} / khung ${Math.round(frame.left)},${Math.round(frame.top)},${Math.round(frame.right)},${Math.round(frame.bottom)}`);
+  });
+}
+
+/** Nút trong sổ ảnh bị cắt khỏi màn hình hoặc bị che (bỏ qua các dải cuộn ngang/dọc). */
+function hiddenAlbumButtons(page: Page, scope: string) {
+  return page.evaluate((sel) => {
+    const bad: string[] = [];
+    for (const b of document.querySelectorAll<HTMLElement>(`${sel} button`)) {
+      if (b.closest('.g-sticker-bar, .g-paper-bar, .g-free-decor')) continue;
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const name = b.dataset.act ?? b.textContent ?? '?';
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) bad.push(`${name}: ngoài màn hình`);
+      else if ((!hit || !b.contains(hit)) && !hit?.closest('.g-placed-sticker, .g-page-note')) bad.push(`${name}: bị che bởi ${hit?.outerHTML.slice(0, 80) ?? 'null'}`);   // sticker/ghi chú người chơi tự dán đè lên thì được
+    }
+    return bad;
+  }, scope);
+}
+
 function jpegSize(path: string) {
   const b = readFileSync(path);
   for (let i = 2; i < b.length - 9;) {
@@ -64,9 +94,23 @@ for (const device of DEVICES) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
     const shot = (name: string) => page.screenshot({ path: `${OUT}/${device.name}-${name}.png` });
-    const press = async (act: string) => {
-      const b = page.locator(`[data-act="${act}"]`).first();
-      if (device.touch) await b.tap(); else await b.click();
+    const hit = async (b: Locator) => { if (device.touch) await b.tap(); else await b.click(); };
+    const press = (act: string) => hit(page.locator(`[data-act="${act}"]`).first());
+    const touchPoints = device.touch ? await context.newCDPSession(page) : null;
+    /** Kéo như người dùng thật: ngón tay (sự kiện chạm) trên cảm ứng, chuột trên máy tính. */
+    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      if (!touchPoints) {
+        await page.mouse.move(from.x, from.y); await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 12 }); await page.mouse.up();
+        return;
+      }
+      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
+        touchPoints.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
+      await send('touchStart', from.x, from.y);
+      // đi dọc trước (thanh sticker chỉ nhường cử chỉ NGANG cho việc cuộn)
+      for (let i = 1; i <= 6; i++) await send('touchMove', from.x, from.y + (to.y - from.y) * (i / 6));
+      for (let i = 1; i <= 8; i++) await send('touchMove', from.x + (to.x - from.x) * (i / 8), to.y);
+      await send('touchEnd');
     };
     const canvasFilter = () => page.evaluate(() => document.querySelector('canvas')!.style.filter);
 
@@ -76,11 +120,32 @@ for (const device of DEVICES) {
     await expect(page.locator('[data-act="camera-open"]').first()).toBeVisible();
     await expect(page.locator('[data-act="album-open"]')).toBeVisible();
 
-    // ---- mở máy, chỉnh khung + màu ----
-    await press('camera-open');
+    // ---- sổ ảnh tự chụp khi chưa có ảnh: vẫn là quyển sổ, có lối mở máy ----
+    await press('album-open');
+    await press('album-tab-free');
+    await expect(page.getByTestId('free-empty')).toBeVisible();
+    await expect(page.locator('.g-album-spread')).toBeVisible();
+    await page.waitForTimeout(500);
+    await shot('00-album-empty');
+    expect(await hiddenAlbumButtons(page, '[data-testid="panel-album"]')).toEqual([]);
+    await press('free-open-camera');
+
+    // ---- máy ảnh, chỉnh khung + màu ----
     await expect(page.getByTestId('viewfinder')).toBeVisible();
+    await page.waitForTimeout(500);
     await shot('02-viewfinder-pov');
+    await expect(page.getByTestId('stick-zone')).toHaveCount(device.touch ? 1 : 0);   // nút tròn chỉ trên cảm ứng
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    expect(await coversFrame(page)).toEqual([]);
+    await press('cam-zoom-in');
+    await expect(page.getByTestId('cam-zoom')).not.toHaveText('1.0×');
+    await press('cam-zoom-reset');
+    await expect(page.getByTestId('cam-zoom')).toHaveText('1.0×');
+    await press('cam-tray-filter');
+    await expect(page.getByTestId('cam-tray')).toBeVisible();
+    await press('cam-zoom-in');                                 // bấm ra ngoài dải chọn → tự đóng
+    await expect(page.getByTestId('cam-tray')).toHaveCount(0);
+    await press('cam-zoom-reset');
     await press('cam-tray-filter');
     await press('cam-filter-bw');
     expect(await canvasFilter()).toContain('grayscale');
@@ -95,8 +160,10 @@ for (const device of DEVICES) {
     await expect(page.getByTestId('cam-zoom')).not.toHaveText('1.0×');
 
     // ---- chụp, lưu, tải ----
+    expect(await coversFrame(page)).toEqual([]);
     await press('cam-shutter');
     await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(500);
     await shot('04-review');
     expect(await badButtons(page, '[data-testid="photo-review"]')).toEqual([]);
     const [download] = await Promise.all([page.waitForEvent('download'), press('cam-download')]);
@@ -120,6 +187,7 @@ for (const device of DEVICES) {
     await page.waitForTimeout(600);
     await shot('05-tripod-lens');
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    expect(await coversFrame(page)).toEqual([]);
     await press('cam-view');
     await expect(page.getByTestId('cam-frame')).toHaveCount(0);
     await page.waitForTimeout(900);
@@ -143,12 +211,72 @@ for (const device of DEVICES) {
     await expect(page.getByTestId('free-photo')).toHaveCount(2);
     await expect(page.locator('[data-testid="free-photo"] img')).toHaveCount(2);
     await shot('09-album-free');
-    await press('free-view');
+    expect(await hiddenAlbumButtons(page, '[data-testid="panel-album"]')).toEqual([]);
+
+    // ---- trang trí: quote, khung, băng dính, nghiêng cho tấm thứ hai ----
+    const second = page.locator('[data-testid="free-photo"][data-slot="1"]');
+    await hit(second.locator('[data-act="free-caption"]'));
+    await expect(page.getByTestId('free-decor')).toBeVisible();
+    await page.locator('[data-act="free-caption-input"]').fill('Giờ ra chơi vui nhất');
+    await press('free-note-style-ink');
+    await press('free-frame-stamp');
+    await press('free-washi-none');
+    await press('free-tilt-zero');
+    await press('free-tilt-right');
+    await page.waitForTimeout(300);
+    await shot('10-album-decorate');
+    expect(await hiddenAlbumButtons(page, '.g-free-viewer')).toEqual([]);
+    await press('free-back');
+    await expect(second.locator('[data-act="free-caption"]')).toHaveText('Giờ ra chơi vui nhất');
+    await expect(second).toHaveClass(/frame-stamp/);
+    await expect(second.locator('.g-washi')).toHaveCount(0);
+
+    // ---- ghi chú tự do + sticker kéo thả ----
+    await press('free-add-note');
+    await page.locator('[data-act="free-note-input"]').fill('Hè năm ấy 🌸');
+    await press('free-note-done');
+    const note = page.getByTestId('free-note');
+    await expect(note).toHaveText('Hè năm ấy 🌸');
+    const chip = (await page.locator('.g-sticker-bar .g-sticker-chip:not(.locked)').first().boundingBox())!;
+    const leaf = (await page.locator('[data-drop-page="free.p0"]').boundingBox())!;
+    await drag({ x: chip.x + chip.width / 2, y: chip.y + chip.height / 2 }, { x: leaf.x + leaf.width * 0.82, y: leaf.y + leaf.height * 0.46 });
+    await expect(page.locator('[data-drop-page="free.p0"] .g-placed-sticker')).toHaveCount(1);
+    // kéo mảnh ghi chú sang chỗ khác
+    const before = (await note.boundingBox())!;
+    await drag({ x: before.x + before.width / 2, y: before.y + before.height / 2 }, { x: before.x + before.width / 2 - 40, y: before.y + before.height / 2 - 50 });
+    await expect.poll(async () => Math.round((await note.boundingBox())!.y)).toBeLessThan(Math.round(before.y) - 25);
+    await expect(page.getByTestId('free-note-editor')).toHaveCount(0);   // kéo thì không mở hộp sửa
+    // giấy & bìa dùng chung với tab Kỷ niệm
+    await hit(page.getByRole('button', { name: 'Giấy & Bìa' }));
+    await hit(page.locator('.g-style-chip', { hasText: 'Giấy trơn' }));
+    await expect(page.getByTestId('panel-album')).toHaveClass(/pattern-blank/);
+    await hit(page.getByRole('button', { name: 'Sticker', exact: true }));
+    // ghi chú để trống rồi đóng Album giữa chừng → không để lại mảnh trống
+    await press('free-add-note');
+    await expect(page.getByTestId('free-note')).toHaveCount(2);
+    await press('close');
+    await press('album-open');
+    await press('album-tab-free');
+    await expect(page.getByTestId('free-note')).toHaveCount(1);
+    await page.waitForTimeout(500);
+    await shot('11-album-decorated');
+    expect(await hiddenAlbumButtons(page, '[data-testid="panel-album"]')).toEqual([]);
+    // lật trang
+    await press('free-next');
+    await expect(page.locator('[data-testid="free-slot-empty"]').first()).toBeVisible();
+    await page.waitForTimeout(600);
+    await shot('12-album-next-page');
+    await press('free-prev');
+    await page.waitForTimeout(600);
+
+    // ---- xóa tấm đầu: tấm còn lại không đổi chỗ ----
+    await hit(page.locator('[data-testid="free-photo"][data-slot="0"] [data-act="free-view"]'));
     await expect(page.getByTestId('free-big')).toBeVisible();
-    await shot('10-album-big');
+    await shot('13-album-big');
     await press('free-delete');
     await press('free-delete');
     await expect(page.getByTestId('free-photo')).toHaveCount(1);
+    await expect(page.getByTestId('free-photo')).toHaveAttribute('data-slot', '1');
     await press('close');
 
     // ---- còn nguyên sau khi tải lại trang ----
@@ -157,6 +285,14 @@ for (const device of DEVICES) {
     await press('album-open');
     await press('album-tab-free');
     await expect(page.locator('[data-testid="free-photo"] img')).toHaveCount(1);
+    // mọi trang trí còn nguyên sau khi tải lại
+    await expect(page.locator('[data-testid="free-photo"] [data-act="free-caption"]')).toHaveText('Giờ ra chơi vui nhất');
+    await expect(page.getByTestId('free-photo')).toHaveClass(/frame-stamp/);
+    await expect(page.getByTestId('free-note')).toHaveText('Hè năm ấy 🌸');
+    await expect(page.locator('[data-drop-page="free.p0"] .g-placed-sticker')).toHaveCount(1);
+    await expect(page.getByTestId('panel-album')).toHaveClass(/pattern-blank/);
+    await page.waitForTimeout(500);
+    await shot('14-album-after-reload');
     await press('close');
 
     expect(errors).toEqual([]);
@@ -253,6 +389,7 @@ test('đầy bộ nhớ: xóa bớt ngay tại màn xem lại, đổi thẻ nh�
   }
   await expect(page.getByTestId('review-full')).toBeVisible();
   await expect(page.getByTestId('review-full').getByTestId('free-photo')).toHaveCount(10);
+  await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/full-memory.png` });
   const del = page.getByTestId('review-full').locator('[data-act="free-delete"]').first();
   await del.click();

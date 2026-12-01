@@ -53,17 +53,29 @@ Nút tròn và nút E chỉ hiện khi người chơi đang dùng cảm ứng (m
 | Nút | Việc |
 |---|---|
 | ✕ | Đóng máy |
+| Thanh giữa (pin · tỉ lệ · zoom) | Bấm để về zoom 1.0× |
 | Cầm tay / Chân máy | Cầm tay: góc nhìn thứ nhất, ẩn nhân vật. Chân máy: đặt máy tại góc đang ngắm, nhân vật bước ra trước ống kính (phòng 2026 chỉ có cầm tay) |
-| Nhìn quanh / Qua ống kính, Xoay người | Chỉ ở chân máy. "Nhìn quanh" thấy chân máy và đèn nháy; kéo lúc này không xê dịch ống kính |
-| Khung / Màu / Tư thế / Hẹn giờ | Mở dải lựa chọn. Tư thế và Hẹn giờ (3/5/10 giây) chỉ ở chân máy |
-| Nút tròn lớn | Chụp; đang đếm giờ thì bấm lần nữa để hủy |
+| Qua ống kính / Nhìn quanh, Xoay người | Chỉ ở chân máy. "Nhìn quanh" thấy chân máy và đèn nháy; kéo lúc này không xê dịch ống kính |
+| Khung / Màu / Tư thế / Hẹn giờ | Dock dưới đáy; mỗi lúc mở một dải chọn, bấm ra ngoài hoặc bấm chụp thì đóng. Tư thế và Hẹn giờ (3/5/10 giây) chỉ ở chân máy |
+| Nút tròn hai vòng | Chụp; đang đếm giờ thì bấm lần nữa để hủy |
 | ＋ / － | Zoom (lăn chuột, chụm 2 ngón cũng được) |
-| Nút tròn ảo góc dưới trái | Đi lại — hiện trên mọi thiết bị khi đang cầm máy |
+| Đi lại | Cảm ứng: nút tròn ảo góc dưới trái. Máy tính: WASD (không hiện nút tròn); kéo chuột để ngắm |
 | 📔 số ô | Sang tab ảnh tự chụp trong Album |
 
-Sau khi chụp: Lưu vào Album, Tải xuống máy (`.jpg`), Chia sẻ (Web Share → chép vào clipboard → nhắc tải xuống), Chụp tiếp, Thoát.
+- Đang cầm máy thì thanh "Tự do di chuyển · Đi tiếp" bị ẩn và lệnh đi tiếp bị chặn; đóng máy thì hiện lại.
+- Chân máy: nhân vật không bước vào gần chân máy quá 1,1 m (`tripod.min_radius`); camera cách tâm đầu dưới 0,95 m thì tạm ẩn nhân vật.
+- Camera bám theo bị tường che: giữ tối thiểu 1,05 m, thiếu chỗ thì nâng camera lên cao (`CAMERA_SAFE` trong `src/config/camera.ts`).
+
+Sau khi chụp: Lưu vào Album, Tải xuống (`.jpg`), Chia sẻ (Web Share → chép vào clipboard → nhắc tải xuống), Chụp tiếp, Thoát.
 Bộ nhớ: 10 ô; +5 khi lần đầu làm xong hết bảng "Việc nhỏ trước giờ tan trường"; +5 đổi "Thẻ Nhớ Mở Rộng" (150 Xu, ví minh họa). Số liệu và chữ ở `src/config/photoMode.ts`.
 Ảnh chỉ nằm trên máy người chơi (IndexedDB); xóa tiến trình thì mất.
+
+### Sổ "Khoảnh khắc tự do" (tab trong Album)
+- Cùng khung sách, thanh Sticker và Giấy & Bìa với tab Kỷ niệm. Mỗi trang 2 ô **cố định**: xóa ảnh thì ảnh khác không dồn chỗ, ảnh mới vào ô trống đầu tiên. Điện thoại dọc xem từng trang một.
+- Bấm ảnh để xem lớn: Tải xuống, Chia sẻ, Xóa (bấm 2 lần), Trang trí (quote ≤ 80 ký tự, 3 kiểu chữ, 4 kiểu khung, băng dính, nghiêng ±8°).
+- "＋ Thêm ghi chú / quote": mảnh ghi chú ≤ 120 ký tự, kéo để dời, bấm để sửa; để trống thì tự bỏ.
+- Sticker khóa chỉ dán thử (không lưu), như tab Kỷ niệm.
+- Tải xuống / Chia sẻ trong sổ gửi **ảnh gốc**, không kèm khung, quote, sticker trang trí.
 
 ## 3. Gợi ý nội dung màn hướng dẫn sau này (CHƯA LÀM — chờ duyệt)
 Đây là ghi chú để thiết kế, không phải nội dung đã chốt. Câu chữ thật do nhóm thiết kế viết.

@@ -14,8 +14,12 @@ import {
 } from './albumCatalog';
 import { AlbumStudioModal } from './AlbumStudioModal';
 import { ShopBagSvg, StampSvg } from './shopIcons';
-import { FreePhotoAlbumUI } from './FreePhotoAlbumUI';
+import { FreeCoverLeaf, FreeEndLeaf, FreeNoteEditor, FreePageLeaf } from './FreePhotoAlbumUI';
+import { FreePhotoViewer } from './FreePhotoViewer';
+import { PlacedStickers, type PreviewPlacedSticker, type StickerHandlers } from './PlacedStickers';
+import { useMediaQuery } from './useMediaQuery';
 import { PHOTO_TEXT } from '../../../config/photoMode';
+import { COVER_PAGE_ID, freeLeaves, freePageId, openingLeaf } from '../../../systems/freeAlbumLayout';
 
 const SLOT_LABEL: Record<string, string> = {
   main_photo: 'Ảnh kỷ niệm', free_photo: 'Ảnh tự chọn', sticker: 'Sticker', note: 'Ghi chú', artifact: 'Kỷ vật',
@@ -28,25 +32,21 @@ const STICKER_TILTS = [-9, 8, -6, 11, -12];
 
 type PageData = AlbumView['pages'][number];
 
-type PreviewPlacedSticker = PlacedStickerView & { isPreview?: boolean };
-
 function ScrapPage({
   p,
   placed,
   dragging,
   onStartMoveSticker,
-  onRemovePreviewSticker,
+  onRemoveSticker,
   a,
   pageIdx,
 }: {
   p: PageData;
   placed: PreviewPlacedSticker[];
   dragging: boolean;
-  onStartMoveSticker: (pageId: string, sticker: PreviewPlacedSticker, e: PointerEvent) => void;
-  onRemovePreviewSticker: (pageId: string, stickerId: string) => void;
   a: UiActions;
   pageIdx: number;
-}) {
+} & StickerHandlers) {
   const items = p.entries.filter((e) => e.slot_type !== 'back_note');
   const photos = items.filter((e) => e.isPhoto);
   const directNotes = items.filter((e) => !e.isPhoto && (e.slot_type === 'note' || e.slot_type === 'personal_memory'));
@@ -79,31 +79,7 @@ function ScrapPage({
           {decos.map((d, i) => <AlbumSticker key={i} kind={d.kind} rotate={d.rotate} />)}
         </div>
       )}
-      {placed.map((stk) => (
-        <div
-          key={stk.id}
-          class={`g-placed-sticker ${stk.isPreview ? 'is-preview' : ''}`}
-          style={{ left: `${stk.x}%`, top: `${stk.y}%` }}
-          onPointerDown={(e) => {
-            if ((e.target as HTMLElement).closest('button')) return;
-            onStartMoveSticker(p.page_id, stk, e);
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {stk.isPreview && <span class="g-placed-preview-tag">Thử</span>}
-          <AlbumSticker kind={stk.kind as StickerKind} rotate={stk.rotate} />
-          <button
-            type="button"
-            class="g-placed-sticker-del"
-            aria-label="Gỡ sticker"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (stk.isPreview) onRemovePreviewSticker(p.page_id, stk.id);
-              else a.albumRemoveSticker(p.page_id, stk.id);
-            }}
-          >×</button>
-        </div>
-      ))}
+      <PlacedStickers pageId={p.page_id} placed={placed} onStartMoveSticker={onStartMoveSticker} onRemoveSticker={onRemoveSticker} />
       <div class={`g-scrapbook layout-${pageIdx % 4}`}>
         {photos.map((e, i) => {
           const tilt = PHOTO_TILTS[(pageIdx * 2 + i) % PHOTO_TILTS.length];
@@ -204,16 +180,12 @@ function CoverPage({
   placed,
   dragging,
   onStartMoveSticker,
-  onRemovePreviewSticker,
-  a,
+  onRemoveSticker,
 }: {
   al: AlbumView;
   placed: PreviewPlacedSticker[];
   dragging: boolean;
-  onStartMoveSticker: (pageId: string, sticker: PreviewPlacedSticker, e: PointerEvent) => void;
-  onRemovePreviewSticker: (pageId: string, stickerId: string) => void;
-  a: UiActions;
-}) {
+} & StickerHandlers) {
   return (
     <section class={`g-album-page g-album-cover-page ${dragging ? 'drop-ready' : ''}`} data-drop-page="cover">
       <div class="g-cover-badge">ALBUM KỶ NIỆM</div>
@@ -226,31 +198,7 @@ function CoverPage({
         <AlbumSticker kind="camera" rotate={8} />
         <AlbumSticker kind="flower" rotate={-6} />
       </div>
-      {placed.map((stk) => (
-        <div
-          key={stk.id}
-          class={`g-placed-sticker ${stk.isPreview ? 'is-preview' : ''}`}
-          style={{ left: `${stk.x}%`, top: `${stk.y}%` }}
-          onPointerDown={(e) => {
-            if ((e.target as HTMLElement).closest('button')) return;
-            onStartMoveSticker('cover', stk, e);
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {stk.isPreview && <span class="g-placed-preview-tag">Thử</span>}
-          <AlbumSticker kind={stk.kind as StickerKind} rotate={stk.rotate} />
-          <button
-            type="button"
-            class="g-placed-sticker-del"
-            aria-label="Gỡ sticker"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (stk.isPreview) onRemovePreviewSticker('cover', stk.id);
-              else a.albumRemoveSticker('cover', stk.id);
-            }}
-          >×</button>
-        </div>
-      ))}
+      <PlacedStickers pageId="cover" placed={placed} onStartMoveSticker={onStartMoveSticker} onRemoveSticker={onRemoveSticker} />
     </section>
   );
 }
@@ -291,6 +239,14 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   const [previewStyle, setPreviewStyle] = useState<Partial<AlbumStyle> | null>(null);
   const [previewMeta, setPreviewMeta] = useState<{ label: string; rule: UnlockRule } | null>(null);
   const [previewStickers, setPreviewStickers] = useState<Record<string, PlacedStickerView[]>>({});
+  /** Sổ "Khoảnh khắc tự do": lá đang mở (null = chưa lật, mở ở ảnh mới nhất), ảnh đang xem lớn, ghi chú đang sửa. */
+  const [freeAt, setFreeAt] = useState<number | null>(null);
+  const [viewer, setViewer] = useState<{ id: string; decorate: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ pageId: string; noteId: string } | null>(null);
+  const [freeNotice, setFreeNotice] = useState<string | null>(null);
+  /** Điện thoại dọc: sổ ảnh tự chụp xem từng trang một. */
+  const narrow = useMediaQuery('(max-width: 680px) and (orientation: portrait)');
+  const turnRef = useRef<(dir: 1 | -1) => void>(() => undefined);
   const dragRef = useRef<DragState | null>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const timerRef = useRef<number>(0);
@@ -301,13 +257,19 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (s.albumTab === 'free') return;
-      if (e.key === 'ArrowRight') go(spread + 1);
-      else if (e.key === 'ArrowLeft') go(spread - 1);
+      const el = e.target as HTMLElement | null;
+      if (el?.tagName === 'TEXTAREA' || el?.tagName === 'INPUT') return;   // đang gõ quote: mũi tên để dời con trỏ
+      if (e.key === 'ArrowRight') turnRef.current(1);
+      else if (e.key === 'ArrowLeft') turnRef.current(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
+
+  /** Nơi ghi sticker của quyển đang mở. */
+  const book = s.albumTab === 'free'
+    ? { place: a.freeStickerPlace, move: a.freeStickerMove, remove: a.freeStickerRemove }
+    : { place: a.albumPlaceSticker, move: a.albumMoveSticker, remove: a.albumRemoveSticker };
 
   useEffect(() => {
     if (!drag) return;
@@ -320,7 +282,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
       const curDrag = dragRef.current;
       dragRef.current = null;
       setDrag(null);
-      if (!curDrag) return;
+      if (!curDrag || e.type === 'pointercancel') return;   // trình duyệt giành lại để cuộn thanh sticker: không dán gì
       const moved = Math.hypot(e.clientX - curDrag.startX, e.clientY - curDrag.startY);
       const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-drop-page]');
       const pageId = el?.dataset.dropPage;
@@ -388,10 +350,10 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
       const px = ((e.clientX - r.left) / Math.max(1, r.width)) * 100;
       const py = ((e.clientY - r.top) / Math.max(1, r.height)) * 100;
       if (curDrag.stickerId && curDrag.fromPageId === pageId) {
-        a.albumMoveSticker(pageId, curDrag.stickerId, px, py);
+        book.move(pageId, curDrag.stickerId, px, py);
       } else {
-        if (curDrag.stickerId && curDrag.fromPageId) a.albumRemoveSticker(curDrag.fromPageId, curDrag.stickerId);
-        a.albumPlaceSticker(pageId, curDrag.kind, px, py);
+        if (curDrag.stickerId && curDrag.fromPageId) book.remove(curDrag.fromPageId, curDrag.stickerId);
+        book.place(pageId, curDrag.kind, px, py);
       }
     };
     window.addEventListener('pointermove', onMove);
@@ -407,47 +369,53 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   if (!al) return null;
 
   const tab = s.albumTab ?? 'story';
+  const isFree = tab === 'free';
+  const free = s.freePhotos ?? null;
+  const switchTab = (next: 'story' | 'free') => { setViewer(null); setEditing(null); setFreeNotice(null); setFlip(null); a.albumTab(next); };
   const tabs = (
     <div class="g-album-tabs" role="tablist">
-      <button type="button" role="tab" class={tab === 'story' ? 'is-active' : ''} aria-selected={tab === 'story'} data-act="album-tab-story" onClick={() => a.albumTab('story')}>
+      <button type="button" role="tab" class={tab === 'story' ? 'is-active' : ''} aria-selected={tab === 'story'} data-act="album-tab-story" onClick={() => switchTab('story')}>
         {PHOTO_TEXT.album_tab_story}
       </button>
-      <button type="button" role="tab" class={tab === 'free' ? 'is-active' : ''} aria-selected={tab === 'free'} data-act="album-tab-free" onClick={() => a.albumTab('free')}>
+      <button type="button" role="tab" class={tab === 'free' ? 'is-active' : ''} aria-selected={tab === 'free'} data-act="album-tab-free" onClick={() => switchTab('free')}>
         📷 {PHOTO_TEXT.album_tab_free}
       </button>
     </div>
   );
-  if (tab === 'free') {
-    return (
-      <Pop class="g-panel g-album g-album-book g-album-free" testid="panel-album">
-        <header class="g-album-head">
-          <div class="g-album-title-group"><h2>Album Kỷ Niệm</h2>{tabs}</div>
-          <button type="button" class="g-album-close-btn" data-act="close" onClick={a.closePanel}>Đóng</button>
-        </header>
-        {s.freePhotos && <FreePhotoAlbumUI view={s.freePhotos} a={a} message={s.albumMessage} />}
-      </Pop>
-    );
-  }
 
-  type Leaf = { kind: 'cover' } | { kind: 'page'; page: PageData } | { kind: 'end' };
-  const leaves: Leaf[] = [{ kind: 'cover' }, ...al.pages.map((page): Leaf => ({ kind: 'page', page }))];
-  if (leaves.length % 2 === 1) leaves.push({ kind: 'end' });
-  const totalSpreads = Math.max(1, Math.ceil(leaves.length / 2));
-  const cur = Math.min(spread, totalSpreads - 1);
-  const left = leaves[cur * 2];
-  const right = leaves[cur * 2 + 1];
-  const canPrev = cur > 0;
-  const canNext = cur < totalSpreads - 1;
+  type Leaf =
+    | { kind: 'cover' } | { kind: 'page'; page: PageData } | { kind: 'end' }
+    | { kind: 'free-cover' } | { kind: 'free-page'; page: number } | { kind: 'free-end' };
+  const storyLeaves: Leaf[] = [{ kind: 'cover' }, ...al.pages.map((page): Leaf => ({ kind: 'page', page }))];
+  if (storyLeaves.length % 2 === 1) storyLeaves.push({ kind: 'end' });
+  const newestSlot = free?.items.length ? free.items[0].slot : null;        // `items` mới nhất đứng đầu
+  const maxSlot = free?.items.length ? Math.max(...free.items.map((p) => p.slot)) : -1;
+  const leaves: Leaf[] = !isFree ? storyLeaves : freeLeaves(free?.capacity ?? 0, maxSlot).map((l): Leaf => (
+    l.kind === 'cover' ? { kind: 'free-cover' } : l.kind === 'end' ? { kind: 'free-end' } : { kind: 'free-page', page: l.page }
+  ));
+  const single = isFree && narrow;
+  const perView = single ? 1 : 2;
+  const wanted = isFree ? freeAt ?? openingLeaf(newestSlot) : spread * 2;
+  const at = Math.max(0, Math.min(leaves.length - perView, wanted - (wanted % perView)));
+  const left = leaves[at];
+  const right = single ? undefined : leaves[at + 1];
+  const canPrev = at > 0;
+  const canNext = at + perView < leaves.length;
 
-  function go(nextIdx: number) {
-    const clamped = Math.max(0, Math.min(totalSpreads - 1, nextIdx));
-    if (clamped === cur) return;
-    const dir = clamped > cur ? 'next' : 'prev';
+  function turn(dir: 1 | -1) {
+    if (viewer || editing || (dir > 0 ? !canNext : !canPrev)) return;
     window.clearTimeout(timerRef.current);
-    setFlip({ dir, key: Date.now() });
-    setSpread(clamped);
+    setFlip({ dir: dir > 0 ? 'next' : 'prev', key: Date.now() });
+    setFreeNotice(null);
+    if (isFree) setFreeAt(at + dir * perView);
+    else setSpread(at / 2 + dir);
     timerRef.current = window.setTimeout(() => setFlip(null), 460);
   }
+  turnRef.current = turn;
+
+  const pageIdOf = (leaf: Leaf | undefined): string | null =>
+    leaf?.kind === 'page' ? leaf.page.page_id : leaf?.kind === 'cover' ? 'cover'
+      : leaf?.kind === 'free-page' ? freePageId(leaf.page) : leaf?.kind === 'free-cover' ? COVER_PAGE_ID : null;
 
   const startNewStickerDrag = (kind: StickerKind, e: PointerEvent, isPreview = false) => {
     e.preventDefault();
@@ -474,21 +442,23 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
     setDrag(next);
   };
 
-  const removePreviewSticker = (pageId: string, stickerId: string) => {
+  const removeSticker = (pageId: string, sticker: PreviewPlacedSticker) => {
+    if (!sticker.isPreview) { book.remove(pageId, sticker.id); return; }
     setPreviewStickers((prev) => ({
       ...prev,
-      [pageId]: (prev[pageId] ?? []).filter((item) => item.id !== stickerId),
+      [pageId]: (prev[pageId] ?? []).filter((item) => item.id !== sticker.id),
     }));
   };
 
+  const FLIP_IGNORE = 'button, textarea, .g-placed-sticker, .g-snap';
   const onLeafClick = (side: 'left' | 'right', e: MouseEvent) => {
-    if (dragRef.current || (e.target as HTMLElement).closest('button, .g-placed-sticker')) return;
-    if (side === 'right' && canNext) go(cur + 1);
-    else if (side === 'left' && canPrev) go(cur - 1);
+    if (dragRef.current || (e.target as HTMLElement).closest(FLIP_IGNORE)) return;
+    if (single) return;                                       // xem từng trang: lật bằng vuốt hoặc nút mũi tên
+    turn(side === 'right' ? 1 : -1);
   };
 
   const onSpreadPointerDown = (e: PointerEvent) => {
-    if (dragRef.current || (e.target as HTMLElement).closest('button, .g-placed-sticker')) return;
+    if (dragRef.current || (e.target as HTMLElement).closest('button, textarea, .g-placed-sticker')) return;
     dragStart.current = { x: e.clientX, y: e.clientY };
   };
 
@@ -498,44 +468,40 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
     if (!start || dragRef.current) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
-      if (dx < 0 && canNext) go(cur + 1);
-      else if (dx > 0 && canPrev) go(cur - 1);
-    }
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1);
   };
 
-  const placedMap = al.placedStickers ?? {};
+  const placedMap: Record<string, PlacedStickerView[]> = (isFree ? free?.stickers : al.placedStickers) ?? {};
   const mergedForPage = (pageId: string): PreviewPlacedSticker[] => [
     ...(placedMap[pageId] ?? []),
     ...(previewStickers[pageId] ?? []).map((x) => ({ ...x, isPreview: true })),
   ];
   const renderLeaf = (leaf: Leaf | undefined, side: 'left' | 'right') => {
     if (!leaf) return null;
-    if (leaf.kind === 'cover') {
-      return (
-        <CoverPage
-          al={al}
-          placed={mergedForPage('cover')}
-          dragging={!!drag}
-          onStartMoveSticker={startMoveStickerDrag}
-          onRemovePreviewSticker={removePreviewSticker}
-          a={a}
-        />
-      );
-    }
+    const stickerProps = { dragging: !!drag, onStartMoveSticker: startMoveStickerDrag, onRemoveSticker: removeSticker };
+    if (leaf.kind === 'cover') return <CoverPage al={al} placed={mergedForPage('cover')} {...stickerProps} />;
     if (leaf.kind === 'end') return <BackEndPage al={al} />;
-    return (
-      <ScrapPage
-        p={leaf.page}
-        pageIdx={cur * 2 + (side === 'right' ? 1 : 0)}
-        placed={mergedForPage(leaf.page.page_id)}
-        dragging={!!drag}
-        onStartMoveSticker={startMoveStickerDrag}
-        onRemovePreviewSticker={removePreviewSticker}
-        a={a}
-      />
-    );
+    if (leaf.kind === 'page') {
+      return <ScrapPage p={leaf.page} pageIdx={at + (side === 'right' ? 1 : 0)} placed={mergedForPage(leaf.page.page_id)} a={a} {...stickerProps} />;
+    }
+    if (!free) return null;
+    if (leaf.kind === 'free-end') return <FreeEndLeaf />;
+    const freeProps = {
+      view: free, a, placed: mergedForPage(pageIdOf(leaf)!), onEditNote: (pageId: string, noteId: string) => setEditing({ pageId, noteId }), ...stickerProps,
+    };
+    if (leaf.kind === 'free-cover') return <FreeCoverLeaf {...freeProps} message={viewer ? null : s.albumMessage} />;
+    return <FreePageLeaf key={leaf.page} {...freeProps} page={leaf.page} onOpen={(id, decorate) => { setEditing(null); setViewer({ id, decorate }); }} />;
   };
+
+  const addNote = () => {
+    // đang mở hai trang thì dán lên trang bên phải (nếu có), không thì trang bên trái
+    const pageId = pageIdOf(right) ?? pageIdOf(left);
+    if (!pageId) return;
+    const noteId = a.freeNoteAdd(pageId);
+    if (noteId) { setFreeNotice(null); setEditing({ pageId, noteId }); } else setFreeNotice(PHOTO_TEXT.notes_full);
+  };
+  const viewed = viewer ? free?.items.find((p) => p.id === viewer.id) : undefined;
+  const editedNote = editing ? free?.notes[editing.pageId]?.find((n) => n.id === editing.noteId) : undefined;
 
   const pagesRestored = al.pagesRestored ?? 0;
   const iapPacks = al.iapPacks ?? [];
@@ -611,6 +577,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
 
   const bookClasses = [
     'g-panel g-album g-album-book',
+    isFree ? `g-album-free ${single ? 'is-single' : ''}` : '',
     `theme-${effectiveStyle.coverTheme}`,
     `paper-${effectiveStyle.paperColor}`,
     `pattern-${effectiveStyle.paperPattern}`,
@@ -623,7 +590,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
         <header class="g-album-head">
           <div class="g-album-title-group">
             <h2>Album Kỷ Niệm</h2>
-            <span class="g-progress" data-testid="album-progress">{al.progress}</span>
+            {!isFree && <span class="g-progress" data-testid="album-progress">{al.progress}</span>}
             {tabs}
           </div>
           <div class="g-album-header-actions">
@@ -728,32 +695,50 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
         onPointerUp={onSpreadPointerUp}
       >
         <div
-          class={`g-album-leaf left ${canPrev ? 'can-flip' : ''}`}
+          class={`g-album-leaf left ${canPrev && !single ? 'can-flip' : ''}`}
           onClick={(e) => onLeafClick('left', e)}
           title={canPrev ? 'Bấm hoặc kéo sang phải để lật lại' : undefined}
         >
           {renderLeaf(left, 'left')}
-          {canPrev && <span class="g-page-corner prev" data-act="album-prev" aria-label="Lật lại trang trước" />}
+          {canPrev && !single && <span class="g-page-corner prev" data-act="album-prev" aria-label="Lật lại trang trước" />}
         </div>
-        <div class="g-album-spine" aria-hidden="true" />
-        <div
-          class={`g-album-leaf right ${canNext ? 'can-flip' : ''}`}
-          onClick={(e) => onLeafClick('right', e)}
-          title={canNext ? 'Bấm hoặc kéo sang trái để lật tiếp' : undefined}
-        >
-          {renderLeaf(right, 'right')}
-          {canNext && <span class="g-page-corner next" data-act="album-next" aria-label="Lật sang trang sau" />}
-        </div>
+        {!single && (
+          <>
+            <div class="g-album-spine" aria-hidden="true" />
+            <div
+              class={`g-album-leaf right ${canNext ? 'can-flip' : ''}`}
+              onClick={(e) => onLeafClick('right', e)}
+              title={canNext ? 'Bấm hoặc kéo sang trái để lật tiếp' : undefined}
+            >
+              {renderLeaf(right, 'right')}
+              {canNext && <span class="g-page-corner next" data-act="album-next" aria-label="Lật sang trang sau" />}
+            </div>
+          </>
+        )}
         {flip && (
           <div key={flip.key} class={`g-album-flipper ${flip.dir}`} aria-hidden="true">
             <div class="g-album-flipper-face" />
           </div>
         )}
       </div>
-      <div class="g-album-hint">
-        <span>Trang {cur * 2 + 1}–{cur * 2 + 2} / {leaves.length}</span>
-        <span>· Chạm/kéo trang để lật · Kéo sticker để trang trí</span>
-      </div>
+      {isFree ? (
+        <div class="g-free-bar">
+          <button type="button" data-act="free-prev" aria-label={PHOTO_TEXT.prev_page} disabled={!canPrev} onClick={() => turn(-1)}>‹</button>
+          <span data-testid="free-folio">Trang {at + 1}{single ? '' : `–${at + 2}`} / {leaves.length}</span>
+          <button type="button" data-act="free-next" aria-label={PHOTO_TEXT.next_page} disabled={!canNext} onClick={() => turn(1)}>›</button>
+          <button type="button" class="g-free-add-note" data-act="free-add-note" disabled={!pageIdOf(left) && !pageIdOf(right)} onClick={addNote}>＋ {PHOTO_TEXT.add_note}</button>
+          {freeNotice && <em role="status">{freeNotice}</em>}
+        </div>
+      ) : (
+        <div class="g-album-hint">
+          <span>Trang {at + 1}–{at + 2} / {leaves.length}</span>
+          <span>· Chạm/kéo trang để lật · Kéo sticker để trang trí</span>
+        </div>
+      )}
+      {editing && editedNote && <FreeNoteEditor key={editing.noteId} pageId={editing.pageId} note={editedNote} a={a} onClose={() => setEditing(null)} />}
+      {viewer && viewed && (
+        <FreePhotoViewer key={viewed.id} photo={viewed} a={a} message={s.albumMessage} startDecorating={viewer.decorate} pagesRestored={pagesRestored} iapPacks={iapPacks} onClose={() => setViewer(null)} />
+      )}
       {drag && (
         <div class="g-sticker-ghost" style={{ left: `${drag.x}px`, top: `${drag.y}px` }}>
           <AlbumSticker kind={drag.kind} rotate={-6} />
@@ -768,7 +753,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
         onClose={() => setShopOpen(false)}
         onApplyToAlbum={(style, stickers) => {
           setPreviewStyle(style);
-          const targetPageId = (right?.kind === 'page' ? right.page.page_id : left?.kind === 'page' ? left.page.page_id : 'cover');
+          const targetPageId = pageIdOf(right) ?? pageIdOf(left) ?? (isFree ? COVER_PAGE_ID : 'cover');
           if (stickers.length > 0) {
             setPreviewStickers((prev) => ({
               ...prev,

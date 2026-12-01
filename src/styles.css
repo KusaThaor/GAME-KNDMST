@@ -179,12 +179,14 @@ body.game canvas { display: block; }
 .g-album-leaf:hover .g-page-corner { opacity: 1; }
 .g-album-leaf.can-flip:hover .g-page-corner { opacity: 1; transform: scale(1.22); }
 .g-album-hint { display: flex; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; opacity: .72; }
-.g-sticker-bar { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fbf6ec; border: none; box-shadow: inset 0 1px 3px rgba(58,44,38,.07); border-radius: 12px; padding: 6px 12px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(180, 145, 105, .35) transparent; }
+.g-sticker-bar { display: flex; align-items: center; justify-content: flex-start; gap: 8px; background: #fbf6ec; border: none; box-shadow: inset 0 1px 3px rgba(58,44,38,.07); border-radius: 12px; padding: 6px 12px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(180, 145, 105, .35) transparent; }
 .g-sticker-bar::-webkit-scrollbar { height: 4px; }
 .g-sticker-bar::-webkit-scrollbar-track { background: transparent; }
 .g-sticker-bar::-webkit-scrollbar-thumb { background: rgba(180, 145, 105, .35); border-radius: 999px; }
 .g-sticker-bar::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-.g-sticker-bar-list { display: flex; gap: 6px; align-items: center; }
+.g-sticker-bar-list { display: flex; gap: 6px; align-items: center; margin-inline: auto; }
+/* cảm ứng: vuốt ngang để cuộn thanh, kéo dọc xuống trang để dán */
+.g-sticker-bar .g-sticker-chip { touch-action: pan-x; }
 .g-sticker-chip { padding: 3px; border-radius: 10px; background: #fff; border: 2px solid #d8cbb0; cursor: grab; display: grid; place-items: center; touch-action: none; }
 .g-sticker-chip svg { width: 28px; height: 28px; pointer-events: none; }
 .g-sticker-chip:hover { border-color: var(--ink); transform: scale(1.1); }
@@ -2277,121 +2279,296 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 }
 
 /* ===== MÁY ẢNH TỰ DO: khung ngắm (ViewfinderHUD) — mọi thao tác là nút ≥ 44px ===== */
-.g-cam { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.g-cam { --cam-glass: rgba(26, 19, 14, .62); --cam-line: rgba(255, 246, 226, .22); --cam-ink: #fff7e6; --cam-gold: #f2b53a;
+  position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .g-ui .g-cam button { min-width: 44px; min-height: 44px; touch-action: manipulation; }
-.g-cam-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 200vmax rgba(12, 9, 7, .58); }
+.g-cam-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 200vmax rgba(14, 10, 7, .55); }
 .g-cam-frame > i { position: absolute; inset: 0; pointer-events: none; }
 .g-cam-grain { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 3 -1'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>"); }
 .g-cam-frame > i.g-cam-paper { border-style: solid; }
-.g-cam-grid::before, .g-cam-grid::after { content: ''; position: absolute; border: 0 solid rgba(255, 255, 255, .42); }
+.g-cam-grid::before, .g-cam-grid::after { content: ''; position: absolute; border: 0 solid rgba(255, 255, 255, .26); }
 .g-cam-grid::before { top: 0; bottom: 0; left: 33.333%; right: 33.333%; border-width: 0 1px; }
 .g-cam-grid::after { left: 0; right: 0; top: 33.333%; bottom: 33.333%; border-width: 1px 0; }
 .g-cam-corners {
   --c: #fffdf6;
   background:
-    linear-gradient(var(--c), var(--c)) 0 0 / 28px 3px, linear-gradient(var(--c), var(--c)) 0 0 / 3px 28px,
-    linear-gradient(var(--c), var(--c)) 100% 0 / 28px 3px, linear-gradient(var(--c), var(--c)) 100% 0 / 3px 28px,
-    linear-gradient(var(--c), var(--c)) 0 100% / 28px 3px, linear-gradient(var(--c), var(--c)) 0 100% / 3px 28px,
-    linear-gradient(var(--c), var(--c)) 100% 100% / 28px 3px, linear-gradient(var(--c), var(--c)) 100% 100% / 3px 28px;
+    linear-gradient(var(--c), var(--c)) 0 0 / 24px 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 24px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 24px 2px, linear-gradient(var(--c), var(--c)) 100% 0 / 2px 24px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 24px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 24px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 24px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 24px;
   background-repeat: no-repeat;
 }
-.g-cam-frame > i.g-cam-reticle { inset: auto; left: 50%; top: 50%; width: 54px; height: 42px; transform: translate(-50%, -50%); border: 2px solid rgba(255, 224, 122, .9); border-radius: 4px; }
+.g-cam-frame > i.g-cam-reticle { inset: auto; left: 50%; top: 50%; width: 46px; height: 36px; transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 224, 122, .85); border-radius: 3px; }
 .g-cam-reticle::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ffe07a; }
 
-.g-cam-top { position: absolute; left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.g-cam-status { display: flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; white-space: nowrap; padding: 6px 12px; border-radius: 999px; background: rgba(20, 16, 13, .66); color: #fffdf6; font: 700 11.5px/1.2 ui-monospace, Consolas, monospace; }
-.g-cam-battery { position: relative; flex: none; width: 22px; height: 11px; border: 1.5px solid #fffdf6; border-radius: 2px; }
-.g-cam-battery::after { content: ''; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; background: #fffdf6; }
+/* nút "kính mờ" dùng chung trong khung ngắm */
+.g-ui .g-cam-top button, .g-ui .g-cam-pill, .g-ui .g-cam-zoom button { background: var(--cam-glass); color: var(--cam-ink); border: 1px solid var(--cam-line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+
+.g-cam-top { position: absolute; left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.g-ui .g-cam-top .g-cam-close { justify-self: start; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 18px; }
+.g-ui .g-cam-top .g-cam-status { display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 0 16px; border-radius: 999px; font: 700 12.5px/1.2 ui-monospace, Consolas, monospace; }
+.g-cam-status b { color: #ffd978; font-size: 13.5px; }
+.g-cam-battery { position: relative; flex: none; width: 22px; height: 11px; border: 1.5px solid var(--cam-ink); border-radius: 2px; }
+.g-cam-battery::after { content: ''; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; background: var(--cam-ink); }
 .g-cam-battery i { position: absolute; left: 1px; top: 1px; bottom: 1px; width: 74%; background: #9be37f; }
-.g-cam-album { white-space: nowrap; }
+.g-ui .g-cam-top .g-cam-album { justify-self: end; white-space: nowrap; padding: 0 14px; border-radius: 999px; font-size: 14px; }
 
+/* chế độ chụp: nút gộp liền khối */
+/* cụm nút luôn nằm trên vùng chạm của nút tròn nổi */
+.g-cam-top, .g-cam-modes { z-index: 1; }
 .g-cam-modes { position: absolute; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 16px); }
-.g-cam-seg { display: flex; gap: 6px; }
-.g-ui .g-cam-seg button { font-size: 13.5px; padding: 6px 11px; white-space: nowrap; }
-.g-cam-hint { margin: 0; max-width: 340px; padding: 4px 12px; border-radius: 10px; background: rgba(20, 16, 13, .66); color: #fffdf6; font-size: 12.5px; font-weight: 700; line-height: 1.35; text-align: center; }
+.g-cam-rig { display: flex; gap: 6px; }
+.g-cam-seg { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--cam-glass); border: 1px solid var(--cam-line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.g-ui .g-cam-seg button { border: 0; border-radius: 999px; background: transparent; color: var(--cam-ink); font-size: 13px; padding: 0 12px; white-space: nowrap; }
+.g-ui .g-cam-seg button.on { background: var(--cam-gold); color: #2c1f14; box-shadow: none; }
+.g-ui .g-cam-pill { border-radius: 999px; font-size: 13px; padding: 0 12px; white-space: nowrap; }
+.g-cam-hint { margin: 0; max-width: 340px; padding: 3px 11px; border-radius: 999px; background: var(--cam-glass); color: var(--cam-ink); font-size: 11.5px; font-weight: 700; line-height: 1.35; text-align: center; pointer-events: none; animation: g-cam-hint-out .6s ease 7s forwards; }
+.g-cam-hint.is-message { animation: none; border-radius: 10px; background: rgba(120, 62, 20, .86); }
+@keyframes g-cam-hint-out { to { opacity: 0; visibility: hidden; } }
 
-.g-cam-options { position: absolute; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: calc(100% - 16px); max-width: 560px; }
-.g-cam-tray { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; padding: 6px; border-radius: 14px; background: rgba(20, 16, 13, .66); pointer-events: auto; scrollbar-width: thin; touch-action: pan-x; }
-.g-ui .g-cam-chip { flex: none; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13.5px; padding: 6px 12px; }
-.g-cam-swatch { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--ink); background: linear-gradient(135deg, #f2b53a 0 33%, #5aa469 33% 66%, #4a7fd0 66%); }
-.g-cam-tabs { display: flex; justify-content: center; gap: 6px; max-width: 100%; }
-.g-ui .g-cam-tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 72px; padding: 3px 9px; line-height: 1.2; }
-.g-cam-tabs small { font-size: 10px; font-weight: 800; opacity: .62; text-transform: uppercase; }
-.g-cam-tabs b { font-size: 12.5px; white-space: nowrap; }
+/* dock thông số + dải chọn bật lên */
+.g-cam-options { position: absolute; left: 50%; bottom: calc(140px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 16px); }
+.g-cam-tray { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; padding: 6px; border-radius: 16px; background: rgba(26, 19, 14, .86); border: 1px solid var(--cam-line); box-shadow: 0 10px 26px rgba(0, 0, 0, .35); pointer-events: auto; scrollbar-width: none; touch-action: pan-x; }
+.g-ui .g-cam-chip { flex: none; display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 13px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--cam-line); background: rgba(255, 247, 230, .1); color: var(--cam-ink); }
+.g-ui .g-cam-chip.on { background: var(--cam-gold); color: #2c1f14; border-color: var(--cam-gold); box-shadow: none; }
+.g-cam-dock { display: flex; gap: 2px; max-width: 100%; padding: 3px; border-radius: 16px; background: var(--cam-glass); border: 1px solid var(--cam-line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.g-ui .g-cam-dock button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 70px; height: 48px; padding: 2px 8px; border: 0; border-radius: 13px; background: transparent; color: var(--cam-ink); line-height: 1; }
+.g-ui .g-cam-dock button.on { background: rgba(242, 181, 58, .26); box-shadow: inset 0 0 0 1.5px var(--cam-gold); }
+.g-cam-dock b { font-size: 11.5px; white-space: nowrap; }
+.g-cam-swatch { display: block; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgba(255, 247, 230, .85); background: linear-gradient(135deg, #f2b53a 0 33%, #5aa469 33% 66%, #4a7fd0 66%); }
+.g-cam-ico { display: block; height: 18px; font-style: normal; font-size: 15px; line-height: 18px; }
+.g-cam-ico-ratio { display: block; height: 15px; margin: 1.5px 0; border: 2px solid currentColor; border-radius: 3px; }
+.g-cam-ico-ratio.is-polaroid { border-bottom-width: 5px; }
 
-.g-cam-shoot { position: absolute; left: 50%; bottom: calc(38px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.g-cam-shoot small { color: #fffdf6; font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); white-space: nowrap; }
-.g-ui .g-cam-shoot .g-cam-shutter { width: 76px; height: 76px; padding: 0; border-radius: 50%; border: 5px solid #fffdf6; background: #d8332a; box-shadow: 0 0 0 3px rgba(58, 44, 38, .85), 0 4px 12px rgba(0, 0, 0, .35); color: #fffdf6; font: 800 17px Nunito, sans-serif; }
-.g-ui .g-cam-shoot .g-cam-shutter:active { transform: scale(.93); }
-.g-ui .g-cam-shoot .g-cam-shutter.is-counting { background: #3a2c26; }
-.g-cam-zoom { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
-.g-ui .g-cam-zoom button { width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 21px; line-height: 1; }
+/* nút chụp hai vòng */
+.g-cam-shoot { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.g-cam-shoot small { color: #fffdf6; font-size: 11.5px; font-weight: 800; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); white-space: nowrap; }
+.g-ui .g-cam-shoot .g-cam-shutter { width: 80px; height: 80px; padding: 5px; border-radius: 50%; border: 3.5px solid #fffdf6; background: rgba(26, 19, 14, .35); box-shadow: 0 0 0 1.5px rgba(26, 19, 14, .7), 0 6px 16px rgba(0, 0, 0, .35); }
+.g-cam-shutter > i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f0675c, #d8332a 62%, #b3251d); font-style: normal; color: #fffdf6; font: 800 17px Nunito, sans-serif; transition: transform .1s ease; }
+.g-ui .g-cam-shoot .g-cam-shutter:active > i { transform: scale(.86); }
+.g-cam-shutter.is-counting > i { background: #3a2c26; }
+
+.g-cam-zoom { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.g-ui .g-cam-zoom button { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; }
+.g-cam .g-stick { bottom: 18px; left: 22px; }
 .g-cam-countdown { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fffdf6; font-size: clamp(84px, 22vmin, 170px); font-weight: 800; text-shadow: 0 3px 0 rgba(58, 44, 38, .6), 0 0 24px rgba(0, 0, 0, .55); }
-.g-cam-toast { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 12px; background: rgba(255, 250, 238, .95); font-weight: 800; text-align: center; }
+.g-cam-toast { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 12px; background: rgba(255, 250, 238, .95); font-weight: 800; text-align: center; }
 
-/* Màn hình NGANG (máy tính, điện thoại xoay ngang): nút chụp bên phải, chế độ ở cột trái, khung/màu ở đáy giữa. */
+/* Màn NGANG (máy tính, máy tính bảng, điện thoại xoay ngang): chế độ ở cột trái, nút chụp + zoom cột phải, dock đáy giữa. */
 @media (orientation: landscape) {
-  .g-cam-shoot { left: auto; right: calc(14px + env(safe-area-inset-right)); top: 50%; bottom: auto; transform: translateY(-50%); }
-  .g-cam-zoom { flex-direction: row; right: calc(10px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
-  .g-cam-modes { left: calc(8px + env(safe-area-inset-left)); transform: none; align-items: flex-start; max-width: 230px; }
-  .g-cam-hint { max-width: 200px; text-align: left; }
-  .g-cam-options { bottom: calc(10px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 320px); min-width: 300px; }
+  .g-cam-modes { left: calc(8px + env(safe-area-inset-left)); transform: none; align-items: flex-start; width: 156px; }
+  .g-cam-rig { flex-direction: column; align-items: flex-start; }
+  .g-cam-seg { flex-direction: column; border-radius: 22px; }
+  .g-ui .g-cam-seg button { text-align: left; }
+  .g-cam-hint { max-width: 100%; border-radius: 10px; text-align: left; }
+  .g-cam-shoot { left: auto; right: calc(20px + env(safe-area-inset-right)); top: 50%; bottom: auto; transform: translateY(-50%); }
+  .g-cam-zoom { right: calc(38px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .g-cam-options { bottom: calc(6px + env(safe-area-inset-bottom)); max-width: calc(100% - 300px); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .g-ui .g-cam-seg button { font-size: 12px; padding: 4px 8px; }
+  .g-cam-modes { top: calc(58px + env(safe-area-inset-top)); gap: 4px; }
+  /* máy thấp: hai nửa nằm cạnh nhau (chữ 2 dòng) để cột trái không chạm nút tròn */
+  .g-cam-seg { flex-direction: row; width: 156px; border-radius: 16px; }
+  .g-ui .g-cam-modes .g-cam-seg button { flex: 1 1 0; min-width: 0; padding: 0 3px; border-radius: 13px; font-size: 11.5px; line-height: 1.15; white-space: normal; text-align: center; }
+  .g-ui .g-cam-pill { width: 156px; font-size: 12px; }
   .g-cam-hint { display: none; }
-  .g-ui .g-cam-tabs button { min-width: 60px; padding: 2px 6px; }
-  .g-cam-tabs b { font-size: 11.5px; }
-  .g-cam .g-stick { bottom: 18px; }
+  .g-cam-hint.is-message { display: block; font-size: 11px; }
+  .g-ui .g-cam-dock button { min-width: 60px; height: 46px; padding: 2px 5px; }
+  .g-ui .g-cam-shoot .g-cam-shutter { width: 70px; height: 70px; }
+  /* máy thấp: zoom nằm ngang dưới nút chụp để không chạm nhau */
+  .g-cam-zoom { flex-direction: row; right: calc(10px + env(safe-area-inset-right)); }
+  .g-cam-shoot { top: 45%; }
+}
+/* Màn dọc rộng (máy tính bảng): dock và nút chụp cao hơn một chút cho vừa ngón cái */
+@media (orientation: portrait) and (min-width: 700px) {
+  .g-ui .g-cam-dock button { min-width: 92px; height: 54px; }
 }
 
-/* ===== Màn xem lại ảnh vừa chụp ===== */
-.g-review { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); background: rgba(14, 11, 9, .84); pointer-events: auto; }
-.g-review-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(640px, 100%); max-height: 100%; overflow: auto; padding: 14px 16px; border: 3px solid var(--ink); border-radius: 18px; background: #fffaee; text-align: center; overscroll-behavior: contain; }
-.g-review-card h2 { margin: 0; font-size: 20px; }
-.g-review-card > img { flex: none; display: block; max-width: 100%; max-height: min(50vh, 420px); border-radius: 6px; box-shadow: 0 3px 12px rgba(0, 0, 0, .28); }
-.g-review-card > img.is-small { max-height: 20vh; }
-.g-review-card p { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
+/* ===== Màn xem lại ảnh vừa chụp ("phòng rửa ảnh") ===== */
+.g-review { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); background: radial-gradient(circle at 50% 38%, rgba(88, 44, 30, .86), rgba(18, 11, 8, .94) 72%); pointer-events: auto; }
+.g-review-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: min(540px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain; }
+.g-review-photo { margin: 0; display: grid; place-items: center; min-width: 0; }
+.g-review-print { position: relative; display: inline-block; max-width: 100%; padding: 10px 10px 30px; background: #fffdf8; border-radius: 4px; box-shadow: 0 2px 4px rgba(0, 0, 0, .3), 0 18px 40px rgba(0, 0, 0, .45); animation: g-print-in .35s ease-out; }
+.g-review-print img { display: block; max-width: 100%; max-height: min(48vh, 460px); }
+.g-review-badge { position: absolute; right: 10px; bottom: 6px; font: 400 15px 'Patrick Hand', cursive; color: #6b5142; }
+@keyframes g-print-in { from { opacity: 0; transform: translateY(14px) rotate(-1.4deg); } to { opacity: 1; transform: none; } }
+.g-review-panel { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding: 14px; border: 3px solid var(--ink); border-radius: 18px; background: #fffaee; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
+.g-review-panel h2 { margin: 0; font: 700 19px Nunito, sans-serif; }
+.g-review-panel p { margin: 0; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
 .g-review-message { padding: 6px 12px; border-radius: 10px; background: #eef6e4; }
-.g-review-full { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-.g-review-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
-.g-ui .g-review-actions button { flex: 1 1 150px; min-height: 44px; }
-.g-review-used { opacity: .65; }
-@media (orientation: landscape) and (max-height: 520px) {
-  .g-review-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-content: start; width: min(820px, 100%); }
-  .g-review-card > * { grid-column: 2; }
-  .g-review-card > img { grid-column: 1; grid-row: 1 / span 7; align-self: center; max-height: calc(100vh - 56px); }
-  .g-review-card > img.is-small { max-height: 50vh; }
-  .g-ui .g-review-actions button { flex-basis: 120px; font-size: 13.5px; }
+.g-review-full { display: flex; flex-direction: column; gap: 8px; }
+.g-ui .g-review-panel .g-review-save { min-height: 50px; font-size: 16px; font-weight: 800; border-radius: 14px; box-shadow: 0 3px 0 rgba(58, 44, 38, .35); }
+.g-ui .g-review-panel .g-review-save:disabled { opacity: .6; box-shadow: none; }
+.g-review-secondary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.g-ui .g-review-secondary button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; padding: 6px 2px; border-radius: 12px; border: 1.5px solid rgba(58, 44, 38, .4); background: #fff7e2; font-size: 11.5px; line-height: 1.15; }
+.g-review-secondary i { font-style: normal; font-size: 17px; line-height: 1; }
+.g-free-pick { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; max-height: 24vh; overflow-y: auto; }
+.g-free-pick li { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.g-free-pick img, .g-free-pick-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border: 1.5px solid var(--ink); border-radius: 6px; }
+.g-free-pick-blank { display: grid; place-items: center; font-size: 10px; }
+.g-free-pick small { font-size: 10.5px; font-weight: 700; }
+.g-ui .g-free-pick button { min-height: 38px; width: 100%; padding: 4px; font-size: 12.5px; }
+@media (orientation: landscape) {
+  .g-review-card { grid-template-columns: minmax(0, 1.6fr) minmax(230px, 1fr); align-items: center; width: min(1060px, 100%); }
+  .g-review-print img { max-height: min(calc(100vh - 100px), 620px); max-height: min(calc(100dvh - 100px), 620px); }
+  .g-review-panel { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; justify-content: safe center; }
 }
+@media (orientation: landscape) and (max-height: 520px) {
+  .g-review-panel { gap: 7px; padding: 10px; }
+  .g-review-panel h2 { font-size: 16px; }
+  .g-review-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-ui .g-review-secondary button { flex-direction: row; gap: 6px; min-height: 46px; font-size: 12px; }
+  .g-ui .g-review-panel .g-review-save { min-height: 46px; font-size: 14.5px; }
+}
+/* Màn dọc thấp (vd. 360×640): thu ảnh để cả cụm nút vừa một màn hình */
+@media (orientation: portrait) and (max-height: 700px) {
+  .g-review-card { gap: 10px; }
+  .g-review-print { padding: 7px 7px 26px; }
+  .g-review-print img { max-height: 32vh; }
+  .g-review-panel { gap: 8px; padding: 10px; }
+}
+/* Bộ nhớ đầy: ảnh vừa chụp thu nhỏ để chỗ cho lưới chọn ảnh xóa */
+.g-review.is-full .g-review-print img { max-height: 20vh; }
+@media (orientation: landscape) { .g-review.is-full .g-review-print img { max-height: 55vh; } .g-review.is-full .g-free-pick { max-height: 34vh; } }
 
-/* ===== Album: hai tab + lưới ảnh "Khoảnh khắc tự do" ===== */
+/* ===== Album: hai tab ===== */
 .g-album-tabs { flex: none; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .g-ui .g-album-tabs button { min-height: 36px; padding: 5px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 800; background: #e6d7ba; border-color: rgba(58, 44, 38, .3); }
 .g-ui .g-album-tabs button.is-active { background: #3a2c26; color: #fffdf6; border-color: #3a2c26; }
-.g-album-book.g-album-free { overflow: auto; }
-.g-free-album { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; }
-.g-free-count { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 800; }
+
+/* ===== Sổ "Khoảnh khắc tự do" (scrapbook): cùng khung sách, giấy, bìa, băng dính với tab Kỷ niệm ===== */
+.g-panel.g-album-book.g-album-free { height: calc(100% - 36px); max-height: 780px; }
+.g-album-free .g-album-spread { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.g-album-free.is-single .g-album-spread { grid-template-columns: minmax(0, 1fr); }
+.g-album-free .g-album-leaf { height: 100%; min-height: 0; max-height: none; overflow: hidden; }
+.g-album-free .g-album-page { height: 100%; min-height: 0; gap: 8px; }
+.g-album-free .g-free-page { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 10px 4px 16px; }
+.g-free-folio { position: absolute; right: 6px; bottom: -4px; font: 400 16px 'Patrick Hand', cursive; opacity: .5; }
+
+/* tấm ảnh dán trong sổ */
+.g-snap { position: relative; justify-self: center; display: flex; flex-direction: column; gap: 3px; width: min(100%, 340px); height: 100%; min-height: 0; margin: 0; padding: 9px 9px 5px; background: #fffdf8; color: #3a2c26; box-shadow: 0 1px 2px rgba(58, 44, 38, .28), 0 8px 18px rgba(58, 44, 38, .18); }
+.g-snap > .g-washi { z-index: 3; }
+/* Ô chứa tấm ảnh: tấm ảnh rộng vừa đủ để cả khung (ảnh đúng tỉ lệ `--a` + lề + dòng chú thích) nằm gọn trong ô. */
+.g-snap-cell { display: grid; place-items: center; min-width: 0; min-height: 0; container-type: size; }
+.g-snap-cell > .g-snap.is-photo { width: min(100%, 340px); width: min(calc(100cqw - 14px), calc((100cqh - 56px) * var(--a, 1.333) + 18px)); height: auto; }
+.g-snap-cell > .g-snap.is-photo .g-snap-img { flex: none; aspect-ratio: var(--a, 1.333); }
+.g-snap-cell > .g-snap:not(.is-photo) { width: min(calc(100% - 8px), 320px); height: calc(100% - 4px); }
+.g-ui .g-snap .g-snap-img, .g-snap .g-snap-img { position: relative; flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 0; background: #efe7d6; overflow: hidden; }
+.g-snap-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.g-snap-blank { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; text-align: center; font-size: 12px; font-weight: 700; opacity: .6; }
+.g-snap figcaption { position: relative; flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.g-ui .g-snap .g-snap-caption, .g-snap .g-snap-caption { flex: 1; min-width: 0; min-height: 30px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: #3a2c26; font: 400 17px/1.2 'Patrick Hand', cursive; text-align: center; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.g-ui .g-snap .g-snap-caption.is-empty { display: block; opacity: .5; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+.g-ui .g-snap .g-snap-caption.note-sticky:not(.is-empty), .g-snap .g-snap-caption.note-sticky:not(.is-empty) { background: #fff3a0; box-shadow: 1px 2px 4px rgba(58, 44, 38, .2); transform: rotate(-.8deg); }
+.g-ui .g-snap .g-snap-caption.note-caption, .g-snap .g-snap-caption.note-caption { font: 400 15px/1.2 'Patrick Hand', cursive; letter-spacing: .2px; }
+.g-ui .g-snap .g-snap-caption.note-ink, .g-snap .g-snap-caption.note-ink { font-size: 19px; color: #22428c; text-shadow: 0 0 .6px currentColor; }
+.g-snap-date { flex: none; font: 400 11.5px 'Patrick Hand', cursive; opacity: .6; }
+.g-snap-cell .g-snap-date { position: absolute; right: 5px; bottom: calc(100% + 5px); color: #fff6df; text-shadow: 0 0 3px rgba(0, 0, 0, .95), 0 1px 2px rgba(0, 0, 0, .8); opacity: .95; pointer-events: none; }
+
+/* bốn kiểu khung */
+.g-snap.frame-classic { padding: 7px 7px 4px; background: #fbf1dc; border: 6px solid #8a5a32; outline: 1.5px solid #e9c987; outline-offset: -4px; }
+.g-snap.frame-rounded { padding: 6px 6px 4px; border-radius: 18px; }
+.g-ui .g-snap.frame-rounded .g-snap-img, .g-snap.frame-rounded .g-snap-img { border-radius: 13px; }
+.g-snap.frame-stamp { isolation: isolate; padding: 13px 13px 9px; background: radial-gradient(circle at 7px 7px, transparent 3.6px, #fffdf8 4.2px) -7px -7px / 14px 14px; box-shadow: none; filter: drop-shadow(0 5px 8px rgba(58, 44, 38, .28)); }
+.g-snap.frame-stamp::before { content: ''; position: absolute; inset: 7px; background: #fffdf8; border: 1.5px solid #c46a4c; z-index: -1; }
+
+/* ô còn chờ ảnh */
+.g-snap.is-waiting { align-items: center; justify-content: center; gap: 10px; text-align: center; background: rgba(255, 253, 246, .6); border: 2px dashed rgba(58, 44, 38, .32); box-shadow: none; font: 400 17px 'Patrick Hand', cursive; }
+.g-snap.is-waiting > span:not(.g-washi) { opacity: .65; }
+.g-snap.is-beyond { visibility: hidden; }
+.g-ui .g-free-open-camera { min-height: 40px; padding: 6px 16px; border-radius: 999px; font-size: 13.5px; background: #ffe9ad; }
+
+/* trang bìa của sổ ảnh tự chụp */
+.g-album-free .g-free-cover { justify-content: safe center; gap: 10px; }
+.g-snap.g-free-cover-snap { flex: 0 1 auto; width: min(76%, 280px); height: auto; padding: 10px 10px 26px; }
+.g-snap.g-free-cover-snap .g-snap-img { flex: 0 1 auto; width: 100%; aspect-ratio: var(--a, 1.333); }
+.g-free-cover .g-snap-blank svg { width: 56px; height: 56px; }
+.g-free-count { display: flex; align-items: center; gap: 10px; width: min(84%, 300px); font-size: 13px; font-weight: 800; }
 .g-free-count i { flex: 1; height: 8px; overflow: hidden; border-radius: 999px; background: rgba(58, 44, 38, .15); }
 .g-free-count b { display: block; height: 100%; background: #f2b53a; }
-.g-panel p.g-free-message { padding: 6px 12px; border-radius: 10px; background: #eef6e4; font-size: 13.5px; font-weight: 700; }
-.g-panel p.g-free-empty { padding: 28px 12px; text-align: center; opacity: .72; }
-.g-free-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
-.g-free-grid li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; }
-.g-ui .g-free-thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; padding: 4px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; }
-.g-ui .g-free-thumb:disabled { opacity: 1; cursor: default; }
-.g-free-thumb img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.g-ui .g-free-thumb.is-blank { border: 2px dashed rgba(58, 44, 38, .3); text-align: center; }
-.g-free-big { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.g-free-big img { max-width: 100%; max-height: min(52vh, 440px); border-radius: 6px; box-shadow: 0 3px 12px rgba(0, 0, 0, .25); }
-.g-free-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.g-ui .g-free-actions button, .g-ui .g-free-grid li > button:not(.g-free-thumb) { min-height: 40px; }
+.g-panel p.g-free-message { padding: 6px 12px; border-radius: 10px; background: #eef6e4; color: #3a2c26; font-size: 13px; font-weight: 700; }
+.g-panel p.g-free-empty { max-width: 270px; text-align: center; font: 400 17px/1.3 'Patrick Hand', cursive; }
 
-/* Màn dọc thấp (vd. 360×640): thu ảnh xem lại để đủ chỗ cho cả 5 nút. */
-@media (orientation: portrait) and (max-height: 700px) {
-  .g-review-card { gap: 7px; padding: 10px 12px; }
-  .g-review-card > img { max-height: 34vh; }
+/* mảnh ghi chú dán tự do */
+.g-ui .g-page-note { position: absolute; z-index: 4; width: max-content; max-width: 64%; min-width: 88px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 2px; color: #3a2c26; font: 400 17px/1.25 'Patrick Hand', cursive; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; cursor: grab; touch-action: none; }
+.g-ui .g-page-note.is-dragging { cursor: grabbing; filter: brightness(1.04); }
+.g-ui .g-page-note.note-sticky { background: #fff08e; box-shadow: 2px 6px 12px rgba(58, 44, 38, .24); }
+.g-ui .g-page-note.note-caption { padding-bottom: 18px; background: #fffdf8; box-shadow: 0 5px 12px rgba(58, 44, 38, .24); font: 400 16px/1.25 'Patrick Hand', cursive; }
+.g-ui .g-page-note.note-ink { background: transparent; color: #22428c; font-size: 21px; text-shadow: 0 0 .6px currentColor; }
+.g-ui .paper-midnight .g-page-note.note-ink { color: #c5d6ff; }
+
+/* thanh lật trang + thêm ghi chú */
+.g-free-bar { flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 800; }
+.g-ui .g-free-bar button { min-width: 44px; min-height: 40px; border-radius: 999px; font-size: 13.5px; }
+.g-ui .g-free-bar button[data-act="free-prev"], .g-ui .g-free-bar button[data-act="free-next"] { padding: 0; font-size: 22px; line-height: 1; background: #fffdf6; }
+.g-ui .g-free-bar .g-free-add-note { background: #ffe9ad; padding: 6px 14px; }
+
+/* hộp sửa chữ + trang trí */
+.g-free-sheet { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 12; display: flex; flex-direction: column; gap: 8px; width: min(440px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: 12px; background: #fffaee; color: #3a2c26; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 0 16px 36px rgba(0, 0, 0, .38); text-align: left; }
+.g-free-text { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 800; }
+.g-free-text small { opacity: .55; }
+.g-free-text textarea { width: 100%; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 400 19px/1.25 'Patrick Hand', cursive; resize: none; pointer-events: auto; }
+.g-decor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.g-decor-row > span { min-width: 64px; font-size: 11.5px; font-weight: 800; opacity: .75; }
+.g-decor-row.is-end { justify-content: flex-end; }
+.g-ui .g-decor-row button { min-width: 40px; min-height: 38px; }
+.g-ui .g-decor-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1.5px solid #d8cbb0; background: #fff; font-size: 12.5px; }
+.g-ui .g-decor-chip.on { border: 2px solid var(--ink); background: #fff3cc; box-shadow: none; }
+.g-ui .g-decor-chip.locked { border-style: dashed; opacity: .78; }
+
+/* xem lớn một tấm */
+.g-free-viewer { position: absolute; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(250px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 14px; background: radial-gradient(circle at 35% 40%, rgba(92, 66, 50, .97), rgba(34, 24, 18, .98)); }
+.g-free-viewer-photo { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 10px; }
+.g-free-viewer-photo .g-snap { width: auto; max-width: 100%; height: auto; max-height: 100%; padding-top: 11px; }
+.g-free-viewer-photo .g-snap .g-snap-img { flex: 0 1 auto; background: transparent; }
+.g-free-viewer-photo .g-snap-img img { position: static; display: block; width: auto; height: auto; max-width: 100%; max-height: min(56vh, 520px); }
+.g-free-viewer-photo .g-snap-blank { position: static; width: 260px; height: 190px; }
+.g-free-viewer-photo .g-snap figcaption { flex-direction: column; gap: 0; max-width: 460px; align-self: center; }
+.g-free-viewer-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; padding: 12px; background: #fffaee; color: #3a2c26; border-radius: 14px; align-self: center; max-height: 100%; }
+.g-free-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.g-ui .g-free-actions button { flex: 1 0 auto; min-height: 42px; padding: 5px 11px; font-size: 13px; }
+/* hàng nút thao tác đứng yên, chỉ phần trang trí cuộn */
+.g-free-decor { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; text-align: left; border-top: 2px dashed #d6c8ad; padding-top: 9px; }
+.g-free-decor > * { flex: none; }
+
+/* điện thoại / máy tính bảng dọc */
+@media (orientation: portrait) {
+  .g-free-viewer { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-content: center; }
+  .g-free-viewer-photo .g-snap-img img { max-height: 40vh; }
+  .g-free-viewer.is-decorating .g-free-viewer-photo .g-snap-img img { max-height: 22vh; }
+  .g-free-viewer-side { align-self: start; }
 }
+@media (max-width: 680px) and (orientation: portrait) {
+  .g-panel.g-album-book.g-album-free { height: calc(100% - 16px); max-height: calc(100% - 16px); width: calc(100% - 12px); padding: 10px; gap: 7px; }
+  .g-album-free .g-album-head { gap: 6px; }
+  .g-album-free .g-album-head h2 { display: none; }
+  .g-album-free .g-sticker-bar { justify-content: flex-start; flex: none; }
+}
+/* điện thoại ngang (màn thấp): hai ảnh nằm cạnh nhau trên mỗi trang, thanh công cụ gọn lại */
+@media (orientation: landscape) and (max-height: 520px) {
+  .g-panel.g-album-book.g-album-free { height: calc(100% - 8px); max-height: calc(100% - 8px); width: calc(100% - 12px); padding: 6px 10px; gap: 4px; }
+  .g-album-free .g-sticker-bar { flex: none; padding: 2px 8px; }
+  .g-album-free .g-sticker-chip svg { width: 22px; height: 22px; }
+  .g-album-free .g-paper-bar { max-height: 76px; }
+  .g-album-free .g-album-leaf { padding: 6px 8px; }
+  .g-album-free .g-free-page { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 10px; padding: 8px 2px 12px; }
+  .g-snap { padding: 6px 6px 3px; }
+  .g-snap-cell > .g-snap.is-photo { width: min(calc(100cqw - 8px), calc((100cqh - 40px) * var(--a, 1.333) + 12px)); }
+  .g-ui .g-snap .g-snap-caption, .g-snap .g-snap-caption { font-size: 14px; min-height: 28px; }
+  .g-snap-date { display: none; }
+  .g-snap.is-waiting { font-size: 13px; gap: 6px; }
+  .g-ui .g-free-open-camera { min-height: 34px; padding: 4px 8px; font-size: 12px; }
+  .g-album-free .g-free-cover { gap: 4px; }
+  .g-snap.g-free-cover-snap { width: auto; padding: 5px 5px 10px; }
+  .g-snap.g-free-cover-snap .g-snap-img { height: 92px; width: calc(92px * var(--a, 1.333)); }
+  .g-free-cover .g-cover-badge { font-size: 10px; padding: 2px 10px; }
+  .g-panel p.g-free-empty { font-size: 14px; max-width: 100%; }
+  .g-ui .g-free-bar button { min-height: 34px; }
+  .g-free-viewer { padding: 8px; }
+  .g-free-viewer-photo .g-snap-img img { max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); }
+  .g-free-sheet { gap: 5px; padding: 8px; }
+}
+
 /* Điện thoại ngang: bỏ chữ tiêu đề để hai tab nằm cùng hàng đầu, chừa chiều cao cho cuốn sổ. */
 @media (orientation: landscape) and (max-height: 520px) {
   .g-album-book .g-album-head h2 { display: none; }

@@ -109,8 +109,11 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   function frameSize() {
     const v = deps.viewport();
     const landscape = v.width > v.height;
-    // Ngang: nút nằm hai bên. Dọc: nút nằm trên và dưới.
-    const inset = landscape ? { x: Math.max(92, v.width * 0.09), y: Math.min(40, v.height * 0.05) } : { x: 8, y: Math.max(110, v.height * 0.2) };
+    // Chừa chỗ cho cụm nút để chúng không đè khung ngắm: ngang → cụm nằm hai bên + thanh trên/dock dưới;
+    // dọc → thanh trên + cụm chế độ ở trên, dock + nút chụp ở dưới. Khung luôn ở giữa màn (khớp tâm ống kính).
+    const inset = landscape
+      ? { x: clamp(v.width * 0.16, 170, 250), y: v.height <= 520 ? 60 : 76 }
+      : { x: 8, y: Math.max(196, v.height * 0.2) };
     return fitFrame(v.width, v.height, ratioOf().aspect, inset);
   }
 
