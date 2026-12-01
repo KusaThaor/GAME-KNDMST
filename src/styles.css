@@ -2502,6 +2502,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui .g-free-bar button { min-width: 44px; min-height: 40px; border-radius: 999px; font-size: 13.5px; }
 .g-ui .g-free-bar button[data-act="free-prev"], .g-ui .g-free-bar button[data-act="free-next"] { padding: 0; font-size: 22px; line-height: 1; background: #fffdf6; }
 .g-ui .g-free-bar .g-free-add-note { background: #ffe9ad; padding: 6px 14px; }
+.g-free-add-note .g-short { display: none; }
 
 /* hộp sửa chữ + trang trí */
 .g-free-sheet { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 12; display: flex; flex-direction: column; gap: 8px; width: min(440px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: 12px; background: #fffaee; color: #3a2c26; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 0 16px 36px rgba(0, 0, 0, .38); text-align: left; }
@@ -2527,6 +2528,18 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-free-viewer-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; padding: 12px; background: #fffaee; color: #3a2c26; border-radius: 14px; align-self: center; max-height: 100%; }
 .g-free-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .g-ui .g-free-actions button { flex: 1 0 auto; min-height: 42px; padding: 5px 11px; font-size: 13px; }
+/* chọn bản gửi đi: ảnh gốc / ảnh có khung / cả trang sổ */
+.g-free-export { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
+.g-free-export > span { font-size: 11.5px; font-weight: 800; opacity: .75; }
+.g-panel .g-free-export + p.g-hint { text-align: center; }
+.g-free-export-preview { display: block; max-width: 100%; max-height: min(66vh, 600px); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .4); }
+@media (orientation: portrait) { .g-free-export-preview { max-height: 40vh; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .g-free-export-preview { max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); }
+  .g-free-viewer-side { gap: 6px; padding: 8px; }
+  .g-ui .g-free-export .g-decor-chip { min-height: 34px; padding: 3px 8px; font-size: 11.5px; }
+}
+
 /* hàng nút thao tác đứng yên, chỉ phần trang trí cuộn */
 .g-free-decor { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 9px; text-align: left; border-top: 2px dashed #d6c8ad; padding-top: 9px; }
 .g-free-decor > * { flex: none; }
@@ -2544,6 +2557,29 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-album-free .g-album-head h2 { display: none; }
   .g-album-free .g-sticker-bar { justify-content: flex-start; flex: none; }
 }
+/* máy nhỏ cầm dọc (vd. 360×640): gom đầu bảng còn hai hàng, một hàng lật trang — nhường chiều cao cho ảnh */
+@media (max-width: 680px) and (max-height: 700px) and (orientation: portrait) {
+  .g-panel.g-album-book.g-album-free { height: calc(100% - 8px); max-height: calc(100% - 8px); width: calc(100% - 8px); padding: 7px; gap: 5px; }
+  .g-ui .g-album-free .g-album-close-btn { position: absolute; top: 7px; right: 7px; padding: 4px 10px; }
+  .g-album-free .g-album-title-group { flex-wrap: nowrap; gap: 4px; padding-right: 62px; }
+  .g-ui .g-album-free .g-album-tabs { flex-wrap: nowrap; gap: 4px; }
+  .g-ui .g-album-free .g-album-tabs button { padding: 3px 8px; font-size: 12px; white-space: nowrap; }
+  .g-album-free .g-album-head { gap: 5px; }
+  .g-album-free .g-sticker-bar { padding: 2px 6px; }
+  .g-album-free .g-sticker-chip svg { width: 24px; height: 24px; }
+  .g-album-free .g-paper-bar { max-height: 78px; }
+  .g-album-free .g-album-leaf { padding: 3px 5px; }
+  .g-album-free .g-free-page { gap: 10px; padding: 9px 2px 7px; }
+  .g-album-free .g-snap { padding: 6px 6px 3px; }
+  .g-album-free .g-snap.frame-stamp { padding: 9px 9px 5px; }
+  .g-album-free .g-snap-cell > .g-snap.is-photo { width: min(calc(100cqw - 8px), calc((100cqh - 42px) * var(--a, 1.333) + 12px)); }
+  .g-ui .g-album-free .g-snap .g-snap-caption { min-height: 26px; font-size: 14px; -webkit-line-clamp: 1; }
+  .g-album-free .g-snap.g-free-cover-snap { width: min(64%, 200px); padding-bottom: 14px; }
+  .g-free-bar { flex-wrap: nowrap; gap: 6px; }
+  .g-free-add-note .g-long { display: none; }
+  .g-free-add-note .g-short { display: inline; }
+}
+
 /* điện thoại ngang (màn thấp): hai ảnh nằm cạnh nhau trên mỗi trang, thanh công cụ gọn lại */
 @media (orientation: landscape) and (max-height: 520px) {
   .g-panel.g-album-book.g-album-free { height: calc(100% - 8px); max-height: calc(100% - 8px); width: calc(100% - 12px); padding: 6px 10px; gap: 4px; }

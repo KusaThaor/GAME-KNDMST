@@ -15,6 +15,7 @@ export function PlacedStickers({ pageId, placed, onStartMoveSticker, onRemoveSti
       {placed.map((stk) => (
         <div
           key={stk.id}
+          data-sticker={stk.id}
           class={`g-placed-sticker ${stk.isPreview ? 'is-preview' : ''}`}
           style={{ left: `${stk.x}%`, top: `${stk.y}%` }}
           onPointerDown={(e) => {

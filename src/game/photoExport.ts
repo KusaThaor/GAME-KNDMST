@@ -1,7 +1,8 @@
 /** Đưa ảnh ra khỏi game: tải xuống máy, chia sẻ (Web Share) hoặc chép vào clipboard. Không gửi ảnh lên server nào. */
 
-export function photoFileName(at: Date): string {
-  return `vung-ky-uc-${at.toISOString().replace(/[:.]/g, '-').slice(0, 19)}.jpg`;
+/** `suffix` phân biệt bản gửi đi (vd. '-co-khung', '-trang-so'); ảnh gốc không có. */
+export function photoFileName(at: Date, suffix = ''): string {
+  return `vung-ky-uc-${at.toISOString().replace(/[:.]/g, '-').slice(0, 19)}${suffix}.jpg`;
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {

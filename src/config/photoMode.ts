@@ -95,6 +95,14 @@ export const FREE_NOTE_STYLES: readonly { id: FreeNoteStyleId; label: string }[]
   { id: 'caption', label: 'Chú thích Polaroid' },
   { id: 'ink', label: 'Mực viết tay' },
 ];
+/** Cách vẽ từng loại băng dính khi xuất ảnh đã trang trí (mã trùng WASHI_STYLES trong albumCatalog.ts). */
+export const FREE_WASHI_PAINT: Record<string, { kind: 'solid' | 'stripe' | 'gradient'; colors: string[]; angle?: number }> = {
+  amber: { kind: 'solid', colors: ['rgba(242,181,58,.78)'] },
+  mint_stripe: { kind: 'stripe', colors: ['#8fd3b8', '#d8f3e8'], angle: 45 },
+  glitter_gold: { kind: 'gradient', colors: ['#ffd95a', '#f29f05', '#ffe793'] },
+  sakura_tape: { kind: 'stripe', colors: ['#f8a5b8', '#ffd6e0'], angle: -45 },
+};
+
 export const FREE_ALBUM_CONFIG = {
   photos_per_page: 2,
   caption_max: 80,
@@ -175,11 +183,19 @@ export const PHOTO_TEXT = {
   washi_locked_milestone: 'Đang xem thử. Phục hồi đủ {n} trang kỷ niệm để dùng.',
   washi_locked_shop: 'Đang xem thử. Mở khóa trong Cửa hàng của Album để dùng.',
   add_note: 'Thêm ghi chú / quote',
+  add_note_short: 'Ghi chú',
   note_label: 'Ghi chú / quote',
   note_placeholder: 'Ghi chú…',
   note_drag_hint: 'Kéo mảnh ghi chú trên trang để dời chỗ.',
   notes_full: 'Trang này dán đủ ghi chú rồi.',
   done: 'Xong',
+  export_label: 'Gửi đi',
+  export_original: 'Ảnh gốc',
+  export_card: 'Ảnh có khung',
+  export_page: 'Cả trang sổ',
+  export_preparing: 'Đang chuẩn bị ảnh…',
+  export_error: 'Không dựng được bản này. Bạn chọn "Ảnh gốc" nhé.',
+  export_preview: 'Bản sẽ gửi đi',
   prev_page: 'Trang trước',
   next_page: 'Trang sau',
 };

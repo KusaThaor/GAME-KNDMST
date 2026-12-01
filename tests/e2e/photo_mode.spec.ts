@@ -87,7 +87,7 @@ function jpegSize(path: string) {
 
 for (const device of DEVICES) {
   test(`máy ảnh + album bằng nút trên màn hình — ${device.name}`, async ({ browser }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(480_000);                            // màn 1920×1080 vẽ 3D bằng phần mềm rất chậm
     const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, acceptDownloads: true, baseURL: 'http://localhost:5174' });
     const page = await context.newPage();
     const errors: string[] = [];
@@ -212,6 +212,9 @@ for (const device of DEVICES) {
     await expect(page.locator('[data-testid="free-photo"] img')).toHaveCount(2);
     await shot('09-album-free');
     expect(await hiddenAlbumButtons(page, '[data-testid="panel-album"]')).toEqual([]);
+    // ảnh trong sổ phải đủ lớn để xem được, kể cả trên máy nhỏ
+    const widths = await page.locator('[data-testid="free-photo"] .g-snap-img').evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetWidth));
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(100);
 
     // ---- trang trí: quote, khung, băng dính, nghiêng cho tấm thứ hai ----
     const second = page.locator('[data-testid="free-photo"][data-slot="1"]');
@@ -268,6 +271,43 @@ for (const device of DEVICES) {
     await shot('12-album-next-page');
     await press('free-prev');
     await page.waitForTimeout(600);
+
+    // ---- gửi đi: ảnh có khung / cả trang sổ / ảnh gốc ----
+    // chạm góc trên trái của ảnh: giữa ảnh có thể đang bị chính sticker vừa dán che
+    const corner = page.locator('[data-testid="free-photo"][data-slot="1"] [data-act="free-view"]');
+    if (device.touch) await corner.tap({ position: { x: 14, y: 14 } }); else await corner.click({ position: { x: 14, y: 14 } });
+    const download2 = async (kind: string) => {
+      const [file] = await Promise.all([page.waitForEvent('download'), press('free-download')]);
+      const path = `${OUT}/${device.name}-export-${kind}.jpg`;
+      await file.saveAs(path);
+      return { name: file.suggestedFilename(), size: jpegSize(path) };
+    };
+    for (const [kind, suffix] of [['card', '-co-khung'], ['page', '-trang-so']] as const) {
+      await press(`free-export-${kind}`);
+      await expect(page.getByTestId('free-export')).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+      await expect(page.getByTestId('export-preview')).toBeVisible();
+      await page.waitForTimeout(300);
+      await shot(`15-export-${kind}`);
+      expect(await hiddenAlbumButtons(page, '.g-free-viewer')).toEqual([]);
+      const got = await download2(kind);
+      expect(got.name).toMatch(new RegExp(`^vung-ky-uc-.*${suffix}\\.jpg$`));
+      expect(Math.abs(Math.max(got.size.width, got.size.height) - 1600)).toBeLessThanOrEqual(2);
+    }
+    // Chia sẻ phải gọi NGAY trong cú bấm, kèm đúng bản đã chọn (navigator.share ở đây là bản giả để ghi lại)
+    await page.evaluate(() => {
+      const w = window as unknown as { __shared: unknown[] };
+      w.__shared = [];
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: { files: File[] }) => { w.__shared.push({ name: d.files[0].name, big: d.files[0].size > 20_000, inTap: navigator.userActivation.isActive }); } });
+    });
+    await press('free-share');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toEqual([{ name: expect.stringMatching(/-trang-so\.jpg$/), big: true, inTap: true }]);
+    await press('free-export-original');
+    const plain = await download2('original');
+    expect(plain.name).toMatch(/^vung-ky-uc-[0-9T-]+\.jpg$/);
+    expect(plain.size).toEqual({ width: 1080, height: 1080 });
+    await press('free-back');
+    await page.waitForTimeout(300);
 
     // ---- xóa tấm đầu: tấm còn lại không đổi chỗ ----
     await hit(page.locator('[data-testid="free-photo"][data-slot="0"] [data-act="free-view"]'));

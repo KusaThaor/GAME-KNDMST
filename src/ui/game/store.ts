@@ -136,6 +136,9 @@ export interface FreePhotoView {
   slot: number;
   caption: string; noteStyle: FreeNoteStyleId; frame: FreeFrameId; washi: string; tilt: number;
 }
+/** Bản đã trang trí do giao diện dựng sẵn; không truyền = gửi ảnh gốc. */
+export interface DecoratedPhoto { blob: Blob; suffix: string }
+
 export interface FreePhotosView {
   /** Mới nhất trước. */
   items: FreePhotoView[];
@@ -330,8 +333,8 @@ export interface UiActions {
   openPhotoAlbum(): void;
   albumTab(tab: 'story' | 'free'): void;
   freePhotoDelete(id: string): void;
-  freePhotoDownload(id: string): void;
-  freePhotoShare(id: string): void;
+  freePhotoDownload(id: string, decorated?: DecoratedPhoto): void;
+  freePhotoShare(id: string, decorated?: DecoratedPhoto): void;
   /** Tiệm Ký Ức: đổi "Thẻ nhớ mở rộng". false = không đủ Xu. */
   buyPhotoSlots(): boolean;
 }

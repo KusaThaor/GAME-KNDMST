@@ -79,6 +79,7 @@ function PageNote({ pageId, note, a, onEdit }: { pageId: string; note: FreePageN
       type="button"
       class={`g-page-note note-${note.style} ${drag ? 'is-dragging' : ''}`}
       data-testid="free-note"
+      data-note={note.id}
       data-act="free-note-edit"
       style={{ left: `${note.x}%`, top: `${note.y}%`, transform: `translate(calc(-50% + ${drag?.dx ?? 0}px), calc(-50% + ${drag?.dy ?? 0}px)) rotate(${note.tilt}deg)` }}
       onPointerDown={start}

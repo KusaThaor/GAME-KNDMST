@@ -726,7 +726,9 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
           <button type="button" data-act="free-prev" aria-label={PHOTO_TEXT.prev_page} disabled={!canPrev} onClick={() => turn(-1)}>‹</button>
           <span data-testid="free-folio">Trang {at + 1}{single ? '' : `–${at + 2}`} / {leaves.length}</span>
           <button type="button" data-act="free-next" aria-label={PHOTO_TEXT.next_page} disabled={!canNext} onClick={() => turn(1)}>›</button>
-          <button type="button" class="g-free-add-note" data-act="free-add-note" disabled={!pageIdOf(left) && !pageIdOf(right)} onClick={addNote}>＋ {PHOTO_TEXT.add_note}</button>
+          <button type="button" class="g-free-add-note" data-act="free-add-note" aria-label={PHOTO_TEXT.add_note} disabled={!pageIdOf(left) && !pageIdOf(right)} onClick={addNote}>
+            ＋ <span class="g-long">{PHOTO_TEXT.add_note}</span><span class="g-short">{PHOTO_TEXT.add_note_short}</span>
+          </button>
           {freeNotice && <em role="status">{freeNotice}</em>}
         </div>
       ) : (
@@ -736,8 +738,8 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
         </div>
       )}
       {editing && editedNote && <FreeNoteEditor key={editing.noteId} pageId={editing.pageId} note={editedNote} a={a} onClose={() => setEditing(null)} />}
-      {viewer && viewed && (
-        <FreePhotoViewer key={viewed.id} photo={viewed} a={a} message={s.albumMessage} startDecorating={viewer.decorate} pagesRestored={pagesRestored} iapPacks={iapPacks} onClose={() => setViewer(null)} />
+      {viewer && viewed && free && (
+        <FreePhotoViewer key={viewed.id} photo={viewed} view={free} albumStyle={al.albumStyle ?? { paperColor: 'cream', paperPattern: 'dots', coverTheme: 'classic', washiStyle: 'amber' }} a={a} message={s.albumMessage} startDecorating={viewer.decorate} pagesRestored={pagesRestored} iapPacks={iapPacks} onClose={() => setViewer(null)} />
       )}
       {drag && (
         <div class="g-sticker-ghost" style={{ left: `${drag.x}px`, top: `${drag.y}px` }}>

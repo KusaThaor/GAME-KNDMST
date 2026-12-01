@@ -75,7 +75,7 @@ Bộ nhớ: 10 ô; +5 khi lần đầu làm xong hết bảng "Việc nhỏ trư
 - Bấm ảnh để xem lớn: Tải xuống, Chia sẻ, Xóa (bấm 2 lần), Trang trí (quote ≤ 80 ký tự, 3 kiểu chữ, 4 kiểu khung, băng dính, nghiêng ±8°).
 - "＋ Thêm ghi chú / quote": mảnh ghi chú ≤ 120 ký tự, kéo để dời, bấm để sửa; để trống thì tự bỏ.
 - Sticker khóa chỉ dán thử (không lưu), như tab Kỷ niệm.
-- Tải xuống / Chia sẻ trong sổ gửi **ảnh gốc**, không kèm khung, quote, sticker trang trí.
+- Tải xuống / Chia sẻ trong sổ chọn một trong ba bản (**Gửi đi**): **Ảnh gốc** (mặc định) · **Ảnh có khung** (khung, băng dính, quote, góc nghiêng, trên giấy của sổ) · **Cả trang sổ** (2 ảnh trên trang cùng ghi chú và sticker, xếp như đang thấy trên máy đó). Sticker/giấy đang xem thử không vào ảnh. Tên file thêm `-co-khung` / `-trang-so`.
 
 ## 3. Gợi ý nội dung màn hướng dẫn sau này (CHƯA LÀM — chờ duyệt)
 Đây là ghi chú để thiết kế, không phải nội dung đã chốt. Câu chữ thật do nhóm thiết kế viết.

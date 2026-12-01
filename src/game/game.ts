@@ -28,7 +28,7 @@ import { QuestEngine } from '../systems/questEngine';
 import { ReleaseTracker } from '../systems/release';
 import { ART_STYLES } from '../render/style';
 import { mountGameUi } from '../ui/game/GameUi';
-import { createUiStore, type UiActions, type UiState, type UiStore } from '../ui/game/store';
+import { createUiStore, type DecoratedPhoto, type UiActions, type UiState, type UiStore } from '../ui/game/store';
 import { createInput, type GameInput } from './input';
 import { createDayController } from './runtime/dayController';
 import { createHubController, FEEDBACK_SENT_FLAG } from './runtime/hubController';
@@ -229,9 +229,9 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     gallery.refresh();
   });
   /** Ảnh trong tab Album → tải / chia sẻ. Blob đã nạp sẵn nên chia sẻ được ngay trong cú bấm. */
-  const freePhoto = (id: string) => {
-    const blob = gallery.blob(id), item = photoStorage.items().find((p) => p.id === id);
-    return blob && item ? { blob, name: photoFileName(new Date(item.taken_at)) } : null;
+  const freePhoto = (id: string, decorated?: DecoratedPhoto) => {
+    const blob = decorated?.blob ?? gallery.blob(id), item = photoStorage.items().find((p) => p.id === id);
+    return blob && item ? { blob, name: photoFileName(new Date(item.taken_at), decorated?.suffix) } : null;
   };
 
   async function fadeTo(label: string, kind: 'to_day' | 'to_hub', day?: MemoryDay) {
@@ -398,14 +398,14 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (tab === 'free') void gallery.open(); else gallery.close();
     },
     freePhotoDelete: (id) => { ui.set({ albumMessage: null }); void gallery.remove(id); },
-    freePhotoDownload(id) {
-      const p = freePhoto(id);
+    freePhotoDownload(id, decorated) {
+      const p = freePhoto(id, decorated);
       if (!p) return;
       downloadBlob(p.blob, p.name);
       ui.set({ albumMessage: PHOTO_TEXT.downloaded });
     },
-    freePhotoShare(id) {
-      const p = freePhoto(id);
+    freePhotoShare(id, decorated) {
+      const p = freePhoto(id, decorated);
       if (!p) return;
       void sharePhoto(p.blob, p.name).then((r) => ui.set({
         albumMessage: r === 'shared' ? PHOTO_TEXT.shared : r === 'copied' ? PHOTO_TEXT.copied : r === 'unsupported' ? PHOTO_TEXT.share_unsupported : null,
