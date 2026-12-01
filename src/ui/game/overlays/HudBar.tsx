@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'preact/hooks';
 import { CAMERA_MODES } from '../../../config/camera';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { isVaultEnabled } from '../../../config/minigameVault';
+import { enterFullscreen, watchFullscreenButton } from '../../../game/fullscreen';
 import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
 import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchControls';
@@ -9,6 +11,18 @@ import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchCont
 function lookHint(s: UiState): string {
   if (s.freeLook && s.cameraMode !== 'B') return s.pointerLocked ? 'Rê touchpad/chuột để nhìn · Esc để thả' : 'Bấm vào màn hình để nhìn tự do (L để tắt)';
   return CAMERA_MODES[s.cameraMode].hint;
+}
+
+/** Nút vào lại toàn màn (chỉ điện thoại có hỗ trợ, và khi đang không toàn màn). */
+function FullscreenButton() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => watchFullscreenButton(setVisible), []);
+  if (!visible) return null;
+  return (
+    <button class="g-btn-fullscreen" data-act="fullscreen" title="Toàn màn hình" aria-label="Toàn màn hình" onClick={enterFullscreen}>
+      ⛶
+    </button>
+  );
 }
 
 export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking: boolean }) {
@@ -79,6 +93,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             )}
             {s.mode === 'day' && <button data-act="journal" onClick={() => a.openPanel('journal')}>Sổ tay <kbd>J</kbd></button>}
             {s.canEndDay && <button class="primary" data-act="end-day" onClick={a.endDayNow}>Kết thúc Ngày</button>}
+            {touch && <FullscreenButton />}
             <button data-act="menu" onClick={() => a.openPanel('menu')}>Menu <kbd>Esc</kbd></button>
           </div>
         </div>

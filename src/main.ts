@@ -7,6 +7,7 @@ import '@fontsource/caveat/700.css';
 import './styles.css';
 import { Tracker } from './analytics/tracker';
 import { RELEASES } from './content/release';
+import { initFullscreen } from './game/fullscreen';
 
 /**
  * Điểm vào. `?play=1` mở game (chỉ khi bản phát hành của môi trường này có Ngày ký ức — xem content/release.ts).
@@ -45,6 +46,7 @@ const HAS_GAME = RELEASES[__APP_ENV__].memory_day_ids.length > 0;
 
 async function startGame() {
   document.body.classList.add('game');
+  initFullscreen();                                   // trước khi tải game: lần chạm đầu có thể đến sớm
   const { runGame } = await import('./game/game');
   if (__DEV_TOOLS__) {
     const tools = await import('./lab/gameTools');
