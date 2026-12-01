@@ -2274,4 +2274,6 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-tut-box { padding: 22px 12px 8px; gap: 6px; border-width: 2.5px; }
   .g-tut-bar { height: 8px; }
   .g-tut-finger.is-look { top: 66%; }
+  /* nút ⛶ vào lại toàn màn: vuông, vùng chạm đủ 44 px */
+  .g-ui .g-top .g-buttons .g-btn-fullscreen { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; line-height: 1; }
 }
