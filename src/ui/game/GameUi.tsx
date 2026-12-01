@@ -42,7 +42,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
     // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
     <div class="g-ui" data-ready={String(s.ready)} data-mode={s.mode ?? ''} data-device={s.device} data-tutorial={tutorial ? (tutorial.done ? 'praise' : tutorial.step) : undefined}>
       {canClickAdvance && <div class="g-next-backdrop" data-act="next-backdrop" onClick={a.next} />}
-      {s.placeholderBanner && <div class="g-banner">Bản khung — nội dung [PLACEHOLDER], không phải cốt truyện</div>}
+      {s.placeholderBanner && !s.camera && <div class="g-banner">Bản khung — nội dung [PLACEHOLDER], không phải cốt truyện</div>}
       {/* Cầm máy ảnh thì HUD thường ẩn hết, chỉ còn khung ngắm. */}
       {!s.camera && <HudBar s={s} a={a} blocking={blocking} />}
       {!s.camera && <MinimapOverlay s={s} a={a} blocking={blocking} />}
@@ -62,9 +62,9 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
       {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} showCharacter={s.mode === 'day'} touch={touch} a={a} />}
       {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && !s.camera && <ThoughtBox thought={s.thought} />}
-      {s.discoveryToast && !s.fade.on && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}
+      {s.discoveryToast && !s.fade.on && !s.camera && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}
       {s.mode === 'day' && s.checklist && !s.keyHint && !s.fade.on && !s.titleCard && !s.narrator &&!s.photo && !s.camera && !s.minigame && !s.panel && !s.mapOpen && <ChecklistCard s={s} a={a} />}
-      {s.checklistToast && !s.fade.on && !s.minigame && <div class="hud-checklist-toast" data-testid="checklist-toast">{s.checklistToast}</div>}
+      {s.checklistToast && !s.fade.on && !s.minigame && !s.camera && <div class="hud-checklist-toast" data-testid="checklist-toast">{s.checklistToast}</div>}
       {s.narrator && <NarratorBanner narrator={s.narrator} touch={touch} a={a} />}
       {s.titleCard && <TitleCardOverlay titleCard={s.titleCard} />}
       {s.choice && <ChoiceBox choice={s.choice} a={a} />}
@@ -73,7 +73,8 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.dayEnd && <DayEndModal dayEnd={s.dayEnd} a={a} />}
       {s.photo && <PhotoOverlay photo={s.photo} touch={touch} a={a} />}
       {s.minigame && <MinigameFrame host={s.minigame} onExit={a.menuExit} />}
-      {s.free && !blocking && (
+      {/* Đang cầm máy ảnh: không để thanh "Đi tiếp" nằm đè khung ngắm — bấm nhầm là cốt truyện chạy tiếp. */}
+      {s.free && !blocking && !s.camera && (
         <div class="g-free" data-testid="free"><span>{s.free.text}</span><button class="primary" data-act="free-continue" onClick={a.freeContinue}>Đi tiếp</button></div>
       )}
       {s.notice && <NoticeModal notice={s.notice} a={a} />}

@@ -291,7 +291,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endDayNow: () => engine.requestEndDay(),
     photoStart: () => queue.signal('photo_start'), photoPose: photo.pose,
     photoKeep: () => queue.signal('photo_decide', 'keep'), photoRetry: () => queue.signal('photo_decide', 'retry'), photoPick: photo.pick,
-    freeContinue: () => queue.continueFree(), interact,
+    // Đang cầm máy ảnh thì không cho cốt truyện chạy tiếp (kể cả khi lệnh tới từ nút/phím sót lại).
+    freeContinue: () => { if (!photoMode.active()) queue.continueFree(); }, interact,
     hubClick: (id) => hubCtrl.hubClick(id, actions.openPanel),
     openPanel(p) {
       const s = ui.get();
@@ -442,6 +443,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   function continueKey(): boolean {
     const s = ui.get();
+    if (photoMode.active()) return false;
     if ((s.panel && s.panel !== 'box3d') || s.mapOpen || s.fade.on) return false;
     if (s.dialogue || s.narrator || s.notice) { actions.next(); return true; }
     if (s.dayEnd) { actions.continueDayEnd(); return true; }

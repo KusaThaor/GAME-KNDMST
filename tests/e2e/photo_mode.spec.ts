@@ -196,6 +196,44 @@ test('hướng dẫn đầu cảnh: bước chụp ảnh qua được chỉ bằ
   expect(errors).toEqual([]);
 });
 
+test('đang cầm máy ảnh: không còn nút "Đi tiếp", cốt truyện không nhảy tiếp', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?play=1&day=d.g06.01');
+  await freeInDay(page);
+  // chơi tới lúc thanh "Tự do di chuyển · Đi tiếp" hiện ra (dừng lại trước khi bot bấm nó)
+  const next = page.locator('[data-act="free-continue"]');
+  await expect.poll(async () => {
+    if (await next.count()) return true;
+    await page.evaluate(() => window.__game!.botStep({ name: 'Bot' }));
+    return false;
+  }, { timeout: 120_000, intervals: [250] }).toBe(true);
+  const story = () => page.evaluate(() => {
+    const s = window.__game!.state() as unknown as { step: string | null; ui: { dialogue: string | null; narrator: string | null } };
+    return JSON.stringify([s.step, s.ui.dialogue, s.ui.narrator]);
+  });
+  const before = await story();
+  const stale = (await next.elementHandle())!;                 // giữ lại nút cũ để thử gọi thẳng hành động
+
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  await expect(page.getByTestId('free')).toHaveCount(0);
+  await page.screenshot({ path: `${OUT}/no-free-prompt.png` });
+  await stale.evaluate((el) => (el as HTMLElement).click());   // hành động freeContinue bị chặn ở game.ts
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1200);
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  expect(await story()).toBe(before);
+
+  await page.locator('[data-act="cam-close"]').click();
+  await expect(next).toBeVisible();                           // đóng máy thì lời mời "Đi tiếp" còn nguyên
+  expect(await story()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
 test('đầy bộ nhớ: xóa bớt ngay tại màn xem lại, đổi thẻ nhớ trong Tiệm Ký Ức tăng ô', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
