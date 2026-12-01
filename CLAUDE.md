@@ -11,6 +11,7 @@ Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự �
 | 3 | `docs/handoff/DEMO_AUDIT.md` | Kiểm toán 21/11: ma trận tiến độ, luồng demo, asset, lỗi chặn, chỗ lệch GDD |
 | 4 | `docs/gdd/` | **Nguồn chân lý** về thiết kế. Code lệch GDD thì GDD thắng |
 | 5 | `WORKSPACE.md` | Bản đồ nhánh Git |
+| 6 | `docs/MOBILE_GUIDELINES.md` | **Quy chuẩn điện thoại** — bắt buộc khi đụng UI / 3D / âm thanh / tải asset |
 
 ## 2. Nhánh (ảnh chụp 22/11/2026)
 | Nhánh | Commit | Vai trò |
@@ -35,6 +36,7 @@ Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự �
 - **Không báo "đạt" cho thứ chưa chạy.** Ghi rõ đã test thật gì, chưa test gì. FPS chỉ đo trên laptop thật.
 - Commit nhỏ, thường xuyên. Không dán khóa bí mật vào repo hay chat.
 - Trả lời chủ dự án bằng tiếng Việt, ngắn, tách phần báo cáo và phần cần duyệt.
+- **Mọi thay đổi giao diện / 3D / âm thanh phải qua `docs/MOBILE_GUIDELINES.md`** (quy chuẩn + checklist). Báo cáo cuối việc ghi rõ mục checklist nào đã kiểm, mục nào chưa.
 
 ## 5. Lệnh kiểm (đã chạy thật 22/11, đều đạt)
 ```bash
