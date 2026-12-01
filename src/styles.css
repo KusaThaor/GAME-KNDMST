@@ -2276,6 +2276,42 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-tut-finger.is-look { top: 66%; }
   /* nút ⛶ vào lại toàn màn: vuông, vùng chạm đủ 44 px */
   .g-ui .g-top .g-buttons .g-btn-fullscreen { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; line-height: 1; }
+
+  /* HUD cảm ứng: một hàng trên = [mục tiêu 1 dòng] [nút chỉ còn icon] [bản đồ nhỏ ở góc, chỉ trong Ngày] */
+  .g-ui[data-device="touch"] .g-top { flex-direction: row; align-items: flex-start; gap: 8px; }
+  .g-ui[data-device="touch"] .g-top .g-top-left { order: 1; flex: 1 1 0; min-width: 0; max-width: none; height: 44px; justify-content: center; }
+  .g-ui[data-device="touch"] .g-top .g-buttons { order: 2; flex: none; flex-wrap: nowrap; gap: 8px; margin-left: auto; }
+  .g-ui[data-device="touch"][data-mode="day"] .g-top .g-buttons { margin-right: 96px; } /* chừa bản đồ 88 + hở 8 */
+  .g-ui[data-device="touch"] .g-top .g-buttons button { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-btn-label,
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-label { display: none; }
+  /* nút không có sẵn emoji trong chữ → icon bằng CSS */
+  .g-ui[data-device="touch"] .g-top .g-buttons [data-act="journal"]::before { content: "📔"; }
+  .g-ui[data-device="touch"] .g-top .g-buttons [data-act="end-day"]::before { content: "🌙"; }
+  .g-ui[data-device="touch"] .g-top .g-buttons [data-act="menu"]::before { content: "☰"; font-size: 22px; font-weight: 900; }
+  /* ô ví: xếp xu trên ngọc cho hẹp */
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-btn { width: auto; min-width: 52px; padding: 0 7px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-hud-cur { font-size: 12.5px; gap: 3px; }
+
+  /* mục tiêu: 1 dòng, dài thì "…" */
+  .g-ui[data-device="touch"] .g-top .hud-objective { gap: 7px; }
+  .g-ui[data-device="touch"] .g-top .hud-objective .dot,
+  .g-ui[data-device="touch"] .g-top .hud-objective .tag { flex: none; }
+  .g-ui[data-device="touch"] .g-top .hud-objective-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  /* bản đồ nhỏ: góc phải trên, cùng hàng với nút */
+  .g-ui[data-device="touch"] .g-minimap { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 88px; height: 88px; }
+
+  /* góc phải dưới: Chụp nằm trên E */
+  .g-ui[data-device="touch"] .g-touch-e { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .g-ui[data-device="touch"] .g-touch-camera { bottom: calc(96px + env(safe-area-inset-bottom)); width: 60px; height: 60px; }
+  .g-ui[data-device="touch"] .g-tut-finger.is-photo { bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+  /* thanh "Đi tiếp": 1 dòng, nằm giữa, chừa hai góc dưới; đang có thanh này thì nhãn nút E ngắn lại để không lấn */
+  .g-ui[data-device="touch"] .g-free { max-width: calc(100% - 344px - env(safe-area-inset-left) - env(safe-area-inset-right)); white-space: nowrap; }
+  .g-ui[data-device="touch"] .g-free > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .g-ui[data-device="touch"] .g-free button { flex: none; }
+  .g-ui[data-device="touch"]:has(.g-free) .g-touch-e { max-width: 140px; }
 }
 
 /* Màn nhắc xoay ngang (RotateGate.tsx). Chỉ vẽ ra trên máy cảm ứng cầm DỌC nên không nằm trong khối "điện thoại ngang".
