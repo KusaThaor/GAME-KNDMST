@@ -364,7 +364,11 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     },
     feedbackCancel: () => { if (ui.get().feedback === 'exit') ui.set({ feedback: false }); },
     toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),
-    toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => input.setStick(v),
+    toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => {
+      // màn thấp cảm ứng: bảng việc nhỏ đang mở thì tự thu khi người chơi bắt đầu đi (bảng mở còn ẩn tạm bản đồ + thanh "Đi tiếp")
+      if (v && ui.get().device === 'touch' && !ui.get().checklistCollapsed && window.matchMedia('(max-height: 500px)').matches) ui.set({ checklistCollapsed: true });
+      input.setStick(v);
+    },
     skipTutorial: dayCtrl.skipTutorial,
     toggleMap: () => {
       const s = ui.get();

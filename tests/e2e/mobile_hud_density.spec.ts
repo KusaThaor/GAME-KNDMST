@@ -5,6 +5,7 @@
  * Không tính (theo chuẩn): nút tròn đi, nút ✋ tương tác, nút Chụp. Mọi phần tử khác trong `.g-ui` đều bị tính, không lọc theo selector.
  * Vùng chạm đo bằng boundingBox rồi dò ra ngoài bằng elementFromPoint (bắt được vùng đệm ::before/::after).
  * Năm tình huống: Phòng 2026 · Ngày bình thường · có thẻ hướng dẫn · có bảng việc mở · có ChoiceBox.
+ * Bảng việc MỞ (màn thấp) tạm ẩn bản đồ nhỏ + thanh "Đi tiếp" và chỉ cao ≤ 30% màn; vẫn phải ≤ 20% ở mọi cỡ, không có trần riêng.
  * ChoiceBox là hộp chặn (không phải lúc "đang tự do đi lại") nên chỉ ghi số đo, không đòi ≤ 52 / ≤ 20%; nút vẫn phải ≥ 44.
  * `window.__game` chỉ dùng để đặt tình huống và đọc trạng thái.
  */
@@ -20,12 +21,6 @@ const SIZES = [
 ];
 const MAX_STRIP = 52;
 const MAX_COVER = 0.2;
-/**
- * CHƯA ĐẠT CHUẨN — chờ chủ dự án quyết. Bảng việc MỞ (rộng 200, cao tới 40% màn, theo đề bài) tự nó đã chiếm 10–13% màn thấp; cộng bản đồ, hàng nút 44 px,
- * mục tiêu và thanh "Đi tiếp" thì không thể ≤ 20% ở màn cao < 390 (đã thử thu nhỏ bản đồ 88→72, thanh Đi tiếp, chữ bảng). Mặc định bảng THU GỌN nên chuẩn 20% vẫn đạt ở mọi cỡ.
- * Chỉ riêng tình huống "bảng việc mở" ở màn cao < 390 dùng trần này; mọi tình huống khác giữ 20%.
- */
-const MAX_COVER_OPEN_CARD_SHORT = 0.3;
 
 type St = { mode: string | null; device: string; opening: string; camera: { locked: boolean } | null; ui: { panel: string | null; dialogue: string | null } };
 const state = (page: Page) => page.evaluate(() => window.__game!.state() as unknown as St);
@@ -139,7 +134,7 @@ function measureInPage() {
   return { strip, coverage: area / (vw * vh), rects, buttons };
 }
 
-type Scenario = 'hub' | 'ngay' | 'huong-dan' | 'bang-viec' | 'lua-chon';
+type Scenario = 'hub' | 'ngay' | 'huong-dan' | 'huong-dan-bo-qua' | 'bang-viec' | 'lua-chon';
 const EXEMPT_NAMES = ['stick-zone', 'stick', 'touch-camera'];
 
 async function check(page: Page, scenario: Scenario, vp: { width: number; height: number }) {
@@ -152,8 +147,7 @@ async function check(page: Page, scenario: Scenario, vp: { width: number; height
   console.log(`DO ${where} | strip=${Math.round(m.strip)} | cover=${(m.coverage * 100).toFixed(1)}% | ${m.rects.map((r) => `${r.name}[${[r.x, r.y, r.w, r.h].map(Math.round)}]`).join(' ')}`);
   if (scenario !== 'lua-chon') {
     expect.soft(m.strip, `${where}: dải trên`).toBeLessThanOrEqual(MAX_STRIP);
-    const limit = scenario === 'bang-viec' && vp.height < 390 ? MAX_COVER_OPEN_CARD_SHORT : MAX_COVER;
-    expect.soft(m.coverage, `${where}: tổng diện tích HUD (trần ${limit})`).toBeLessThanOrEqual(limit);
+    expect.soft(m.coverage, `${where}: tổng diện tích HUD`).toBeLessThanOrEqual(MAX_COVER);
   }
   for (const b of bt) {
     expect.soft(b.w, `${where}: vùng chạm rộng của ${b.name}`).toBeGreaterThanOrEqual(43.5);
@@ -197,7 +191,7 @@ test('mật độ HUD: trong Ngày — bình thường, rồi bảng việc mở
       if (wantOpen && vp.height <= 500) {
         const box = (await page.locator('[data-testid="checklist"]').boundingBox())!;
         expect.soft(box.width, `bảng việc mở ${vp.width}×${vp.height}: rộng ≤ 200`).toBeLessThanOrEqual(200.5);
-        expect.soft(box.height, `bảng việc mở ${vp.width}×${vp.height}: cao ≤ 40% màn`).toBeLessThanOrEqual(vp.height * 0.4 + 0.5);
+        expect.soft(box.height, `bảng việc mở ${vp.width}×${vp.height}: cao ≤ 30% màn`).toBeLessThanOrEqual(vp.height * 0.3 + 0.5);
       }
     }
   }
@@ -205,7 +199,7 @@ test('mật độ HUD: trong Ngày — bình thường, rồi bảng việc mở
 });
 
 test('mật độ HUD: thẻ hướng dẫn đầu Ngày', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const errors = collectErrors(page);
   await open(page, '&day=d.g06.01');
   await expect(page.locator('[data-testid="key-hint"]')).toBeVisible({ timeout: 90_000 });
@@ -215,6 +209,20 @@ test('mật độ HUD: thẻ hướng dẫn đầu Ngày', async ({ page }) => {
       const box = (await page.locator('[data-testid="key-hint"]').boundingBox())!;
       expect.soft(box.width, `thẻ hướng dẫn ${vp.width}×${vp.height}: rộng ≤ 60%`).toBeLessThanOrEqual(vp.width * 0.6 + 0.5);
       expect.soft(box.height, `thẻ hướng dẫn ${vp.width}×${vp.height}: cao ≤ 64`).toBeLessThanOrEqual(64.5);
+    }
+  }
+  // đứng yên ~30 s → hiện nút "Bỏ qua": chạm được ≥ 44, không đè HUD khác, tổng che vẫn ≤ 20%
+  await expect(page.locator('[data-act="tutorial-skip"]')).toBeVisible({ timeout: 90_000 });
+  for (const vp of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
+    await check(page, 'huong-dan-bo-qua', vp);
+    const skip = (await page.locator('[data-act="tutorial-skip"]').boundingBox())!;
+    const card = (await page.locator('[data-testid="key-hint"]').boundingBox())!;
+    expect.soft(card.height, `thẻ có nút Bỏ qua ${vp.width}×${vp.height}: thẻ vẫn ≤ 64`).toBeLessThanOrEqual(64.5);
+    const others = await page.evaluate(() => ['.g-top .g-buttons button', '[data-testid="objective"]', '[data-testid="minimap"]', '[data-testid="touch-camera"]', '[data-testid="stick"]']
+      .flatMap((s) => Array.from(document.querySelectorAll(s)).map((e) => { const r = e.getBoundingClientRect(); return { n: s, x: r.left, y: r.top, w: r.width, h: r.height }; })));
+    for (const o of others) {
+      const ov = Math.min(skip.x + skip.width, o.x + o.w) - Math.max(skip.x, o.x) > 0.5 && Math.min(skip.y + skip.height, o.y + o.h) - Math.max(skip.y, o.y) > 0.5;
+      expect.soft(ov, `Bỏ qua ${vp.width}×${vp.height} đè ${o.n}`).toBe(false);
     }
   }
   expect(errors).toEqual([]);
