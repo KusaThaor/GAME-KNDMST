@@ -281,11 +281,11 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
   });
 
   /** Ảnh của một ô. Nếu trong máy không còn ảnh nào (IndexedDB bị xóa) → dựng lại cảnh và chụp lại ảnh tự chụp. */
-  async function photoUrl(entry: AlbumEntry): Promise<string | null> {
+  async function photoUrl(entry: AlbumEntry, opts: { rebuild?: boolean } = {}): Promise<string | null> {
     const cached = photoUrls.get(entry.id);
     if (cached) return cached;
     let data = (await album.resolvePhoto(entry.id, photos))?.data ?? null;
-    if (!data && entry.snapshot) {
+    if (!data && entry.snapshot && opts.rebuild !== false) {
       const day = idx.dayOfPage(entry.page_id);
       const point = day?.cameras.find((c) => c.id === entry.snapshot!.camera_id);
       if (day && point) {

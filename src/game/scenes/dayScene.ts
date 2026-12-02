@@ -33,6 +33,9 @@ import type { ColliderShape, WorldManifest, WorldProblem } from '../../world/typ
 import { DECOR_SETS, DEFAULT_DECOR, DEFAULT_LIGHTING, LIGHTING_PRESETS, assetDecorSet, applySchoolDecor } from '../../world/variants';
 import { loadWorld, World, WORLD_EXTRAS, WorldLoadError } from '../../world/world';
 import { disposeScene } from '../view';
+import { PHOTO_MODE_CONFIG } from '../../config/photoMode';
+import { findStepOut, headTooClose, keepWithin, type Anchor, type Vec3 } from '../../systems/photoRig';
+import { createTripod, type Tripod } from '../../world/props/tripod';
 
 export interface DayTarget { id: string; label: string; position: THREE.Vector3; kind: 'npc' | 'object' | 'marker'; radius: number; zone: string | null }
 /** Ý định của người chơi trong một khung hình. `null` = đang khóa (thoại, bảng, ảnh xem trước…). */
@@ -65,6 +68,18 @@ export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId' |
   playerOutfit?: OutfitStyle;
 }
 
+/** Trạng thái camera/nhân vật do máy ảnh tự do đặt mỗi khung hình. */
+export interface PhotoRig {
+  /** 'lens' = màn hình nhìn qua máy ảnh; 'follow' = camera bám theo như thường (nhìn thấy chân máy). */
+  view: 'lens' | 'follow';
+  pose: { position: Vec3; look_at: Vec3; fov: number };
+  /** Hướng "đi tới" khi nhìn qua máy ảnh; null = theo camera. */
+  moveYaw: number | null;
+  hidePlayer: boolean;
+  motion: Motion | null;
+  anchor: Anchor | null;
+}
+
 export interface DayScene {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -91,7 +106,18 @@ export interface DayScene {
   setPrimaryTarget(id: string | null): void;
   mapRegions(): { zone: string; open: boolean; cx: number; cz: number; hx: number; hz: number; rot: number }[];
   navState(): { x: number; z: number; facing: number; cameraYaw: number; locked: boolean };
-  selfieCamera(): THREE.PerspectiveCamera;
+  /** Vào máy ảnh tự do: chỗ đặt mắt ngắm và hướng đang nhìn (quy ước yaw của CameraManager). */
+  photoStart(): { yaw: number; eyeHeight: number };
+  /** Máy ảnh tự do đang điều khiển camera/dáng đứng. null = trả mọi thứ về như trước. */
+  setPhotoRig(rig: PhotoRig | null): void;
+  /** Đưa người chơi ra trước ống kính (chân máy vừa đặt ngay chỗ đang đứng). false = không có chỗ trống. */
+  photoStepOut(yaw: number, distances: readonly number[]): boolean;
+  /** Xoay người chơi một góc (rad). */
+  rotatePlayer(delta: number): void;
+  /** Dựng / gỡ chân máy; `y` là độ cao ống kính (tọa độ thế giới). */
+  setTripod(at: { x: number; y: number; z: number; yaw: number } | null): void;
+  setTripodLed(on: boolean): void;
+  setTripodVisible(visible: boolean): void;
   /** Vòng đứng khi chụp ảnh, đã đổi từ ID marker ra tọa độ. */
   standSpot(zone: StandZone | null | undefined): StandSpot | null;
   setStandZone(spot: StandSpot | null): void;
@@ -147,7 +173,7 @@ export interface DayScene {
   dispose(): void;
 }
 
-const VALID_MOTIONS = new Set<Motion>(['idle', 'walk', 'run', 'talk', 'pose_peace', 'pose_wave', 'pose_tada', 'cheer', 'sit']);
+const VALID_MOTIONS = new Set<Motion>(['idle', 'walk', 'run', 'talk', 'pose_peace', 'pose_wave', 'pose_tada', 'cheer', 'sit', 'sit_ground', 'think', 'cool']);
 const turnToward = (cur: number, want: number, k: number) => cur + Math.atan2(Math.sin(want - cur), Math.cos(want - cur)) * Math.min(1, k);
 
 const GRADE_FOR_VARIANT = { AGE_G6_7: 6, AGE_G8_9: 9 } as const;
@@ -300,7 +326,6 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   questArrow.visible = false;
   gizmos.add(questArrow);
   let primaryTargetId: string | null = null;
-  const selfieCam = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 400);
 
   // ---- Player: hình (Avatar) + điều khiển + camera + theo dõi khu ----
   let player = rigAdapter.create({ id: rigOf('player'), grade, scarf: decor.scarf, seed: 0, outfit: opts.playerOutfit });
@@ -316,6 +341,22 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   viewCamera = cam.camera;
   const tracker = new ZoneTracker(world);
   let forcedMotion: Motion | null = null;
+  // ---- máy ảnh tự do (game/runtime/photoModeController.ts) ----
+  let photoRig: PhotoRig | null = null;
+  let rigHoldsCamera = false;
+  let rigVisibleBefore = true;
+  let tripod: Tripod | null = null;
+  const applyRigCamera = () => {
+    if (photoRig?.view === 'lens') { cam.lock(photoRig.pose); rigHoldsCamera = true; }
+    else if (rigHoldsCamera) { cam.release(); rigHoldsCamera = false; }
+  };
+  /** Đang chụp ảnh: cầm tay thì ẩn người chơi; camera lọt sát đầu (cả hai góc nhìn) cũng tạm ẩn để không cắt xuyên mặt/tóc. */
+  const applyRigVisibility = () => {
+    if (!photoRig) return;
+    const c = cam.camera.position, p = player.root.position;
+    const clipped = headTooClose([c.x, c.y, c.z], [p.x, p.y, p.z], player.height, PHOTO_MODE_CONFIG.clip.head_distance);
+    player.root.visible = photoRig.hidePlayer || clipped ? false : rigVisibleBefore;
+  };
   let onZoneChange: DayScene['onZoneChange'] = null;
 
   const sync = () => { player.root.position.set(ctl.x, ctl.y, ctl.z); player.root.rotation.y = ctl.facing; };
@@ -609,15 +650,29 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (!playerAuto) {
         // Đang ngồi mà người chơi bấm đi → đứng dậy.
         if (forcedMotion === 'sit' && c.move && (c.move.forward || c.move.strafe)) forcedMotion = null;
-        ctl.update(dt, c.move, cam.yaw);
+        const from = { x: ctl.x, y: ctl.y, z: ctl.z };
+        ctl.update(dt, c.move, photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw);
+        if (photoRig?.anchor) {
+          const kept = keepWithin(from, { x: ctl.x, z: ctl.z }, photoRig.anchor);
+          if (kept.x !== ctl.x || kept.z !== ctl.z) {
+            // điểm trượt quanh vùng đệm có thể rơi vào tường/bậc → không đứng được thì ở lại chỗ cũ
+            const g = world.ground(kept.x, kept.z, from.y);
+            const r = g === null ? null : resolveForActor('player', kept.x, kept.z, g);
+            const ok = g !== null && r !== null && g - from.y <= move.max_step_up && Math.hypot(r.x - kept.x, r.z - kept.z) <= 0.05;
+            if (ok) { ctl.x = kept.x; ctl.y = g; ctl.z = kept.z; } else { ctl.x = from.x; ctl.y = from.y; ctl.z = from.z; }
+          }
+        }
         if (c.move) handle(tracker.update(ctl.x, ctl.z));
         sync();
       }
       stepActorMoves(dt);
-      const motion: Motion = forcedMotion ?? ctl.state;
+      // Đang chụp ảnh tự do: bước đi thì đi/chạy bình thường, đứng lại thì vào tư thế đã chọn.
+      const motion: Motion = photoRig ? (ctl.state === 'idle' ? photoRig.motion ?? 'idle' : ctl.state) : forcedMotion ?? ctl.state;
       player.setMotion(motion, motion === 'run' ? move.run : motion === 'walk' ? move.walk : 0);
       for (const a of actors.values()) a.update(dt);
+      if (photoRig) applyRigCamera();
       cam.update(dt, ctl, c.look);
+      applyRigVisibility();
       sky.position.set(cam.camera.position.x, 0, cam.camera.position.z);
       atmosphere.update(dt);
       followSun();
@@ -675,26 +730,44 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     navState() {
       return { x: ctl.x, z: ctl.z, facing: ctl.facing, cameraYaw: cam.yaw, locked: cam.isLocked };
     },
-    selfieCamera() {
-      if (cam.isLocked) return cam.camera;
-      const fx = Math.sin(ctl.facing), fz = Math.cos(ctl.facing);
-      const rx = -fz, rz = fx;
-      const hx = ctl.x, hy = ctl.y + player.height * 0.82, hz = ctl.z;
-      let cx = ctl.x + fx * 1.75 + rx * 0.28;
-      let cy = ctl.y + player.height * 0.96;
-      let cz = ctl.z + fz * 1.75 + rz * 0.28;
-      const hit = world.segmentHit([hx, hy, hz], [cx, cy, cz], 0.18);
-      if (hit !== null) {
-        const k = Math.max(0.45, hit);
-        cx = hx + (cx - hx) * k;
-        cy = hy + (cy - hy) * k;
-        cz = hz + (cz - hz) * k;
-      }
-      selfieCam.position.set(cx, cy, cz);
-      selfieCam.lookAt(ctl.x, ctl.y + player.height * 0.72, ctl.z);
-      selfieCam.updateMatrixWorld(true);
-      return selfieCam;
+    photoStart() { return { yaw: cam.yaw, eyeHeight: player.height * 0.9 }; },
+    setPhotoRig(rig) {
+      if (rig && !photoRig) rigVisibleBefore = player.root.visible;
+      const leaving = !rig && !!photoRig;
+      photoRig = rig;
+      applyRigCamera();
+      if (rig) applyRigVisibility();                        // trước lúc chụp: máy chụp đúng thứ đang thấy
+      else if (leaving) player.root.visible = rigVisibleBefore;
     },
+    photoStepOut(yaw, distances) {
+      const free = (x: number, z: number) => {
+        const g = world.ground(x, z, ctl.y);
+        if (g === null || Math.abs(g - ctl.y) > 0.3) return false;
+        const r = resolveForActor('player', x, z, g);
+        return Math.hypot(r.x - x, r.z - z) <= 0.15 && clearFromPlayer(x, g, z);
+      };
+      const spot = findStepOut({ x: ctl.x, z: ctl.z }, yaw, distances, free, PHOTO_MODE_CONFIG.tripod.min_radius);
+      if (!spot) return false;
+      const facing = Math.atan2(ctl.x - spot.x, ctl.z - spot.z);   // quay mặt về ống kính
+      ctl.teleport(spot.x, spot.z, facing, world.ground(spot.x, spot.z, ctl.y) ?? ctl.y);
+      forcedMotion = null;                                   // đang ngồi ghế mà bị đưa ra chỗ khác thì đứng dậy
+      sync();
+      handle(tracker.arrive(ctl.x, ctl.z));
+      return true;
+    },
+    rotatePlayer(delta) { ctl.facing += delta; sync(); },
+    setTripod(at) {
+      tripod?.dispose();
+      tripod = null;
+      if (!at) return;
+      const floor = world.ground(at.x, at.z, ctl.y) ?? ctl.y;
+      tripod = createTripod({ lensHeight: at.y - floor });
+      tripod.root.position.set(at.x, floor, at.z);
+      tripod.root.rotation.y = at.yaw;
+      scene.add(tripod.root);
+    },
+    setTripodLed(on) { tripod?.setLed(on); },
+    setTripodVisible(visible) { if (tripod) tripod.root.visible = visible; },
     standSpot(zone) { return bindStandZone(zone, world); },
     setStandZone(spot) {
       standRing.visible = !!spot;
@@ -910,6 +983,9 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     },
     dispose() {
       disposed = true;
+      tripod?.dispose();
+      tripod = null;
+      photoRig = null;
       for (const off of stepOffs.splice(0)) off();
       for (const m of [...activeMoves.values()]) { activeMoves.delete(m.actor); m.resolve(); }
       beaconBeam.geometry.dispose(); beaconBeamMat.dispose();

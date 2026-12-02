@@ -4,6 +4,7 @@
  */
 import { TUTORIAL_SPEAKER, TUTORIAL_STEPS, TUTORIAL_STUCK_LABEL, type TutorialStepId } from '../../../config/opening';
 import type { UiActions, UiState } from '../store';
+import { CameraIcon } from '../TouchControls';
 
 function MouseDragArt() {
   return (
@@ -29,7 +30,7 @@ function KeyArt({ step }: { step: TutorialStepId }) {
       </div>
     );
   }
-  if (step === 'photo') return <div class="g-tut-keys" aria-hidden="true"><kbd class="hot">C</kbd></div>;
+  if (step === 'photo') return <div class="g-tut-keys" aria-hidden="true"><kbd class="hot"><CameraIcon size={20} /></kbd></div>;
   return <div class="g-tut-keys" aria-hidden="true"><MouseDragArt /></div>;
 }
 

@@ -12,6 +12,7 @@ import type { AlbumEntry, DialogueLine } from '../../content/types';
 import type { EventBus } from '../../core/eventBus';
 import { recordMg, type MinigameDifficulty, type SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
+import type { PhotoModeController } from './photoModeController';
 import { claimDailyQuest as claimDailyQuestReward, countClaimableDailyQuests, ensureDailyQuests, recordDailyQuestProgress } from '../../systems/dailyQuests';
 import type { PlayerProfile } from '../../systems/dialogue';
 import type { GameFlow } from '../../systems/gameFlow';
@@ -51,6 +52,8 @@ export interface HubControllerDeps {
   setCursor: (cursor: string) => void;
   refreshHud: () => void;
   goDay: (dayId: string, replay: boolean, resume: boolean) => Promise<void>;
+  /** Máy ảnh tự do (tạo sau controller này nên lấy qua hàm). */
+  photoMode: () => PhotoModeController;
 }
 
 export function createHubController(deps: HubControllerDeps) {
@@ -211,7 +214,9 @@ export function createHubController(deps: HubControllerDeps) {
     // Ô bìa (đã kiểm owned + ô ảnh trong coverEntryId) có thể không nằm trên trang nào của bản phát hành.
     const coverId = album.coverEntryId(), cover = coverId ? idx.entries.get(coverId) : undefined;
     if (cover && !photo.photoUrls.has(cover.id)) todo.set(cover.id, cover);
-    for (const entry of todo.values()) void photo.photoUrl(entry).then(() => { if (ui.get().panel === 'album') ui.set({ album: currentAlbumView() }); });
+    // Trong Ngày ký ức không dựng thêm một cảnh 3D chỉ để chụp lại ảnh đã mất.
+    const rebuild = ui.get().mode === 'hub';
+    for (const entry of todo.values()) void photo.photoUrl(entry, { rebuild }).then(() => { if (ui.get().panel === 'album') ui.set({ album: currentAlbumView() }); });
   }
 
   function refreshPanels() {
@@ -687,8 +692,11 @@ export function createHubController(deps: HubControllerDeps) {
 
   function tick(dt: number, t: number, moveIntent: () => { forward: number; strafe: number; run: boolean }) {
     if (!hubScene) return;
-    const free = !queue.locked();
     const drag = input.takeLook();                    // luôn đọc để chuyển động lúc đang khóa không dồn lại
+    const camera = deps.photoMode();
+    if (camera.active()) camera.frame(dt, { dx: 0, dy: 0, zoom: drag.zoom });   // hướng nhìn do phòng 2026 lo, máy ảnh chỉ nhận zoom
+    const shooting = camera.active();
+    const free = !queue.locked() && !camera.reviewing();
     // Phím mũi tên Left / Right dùng để xoay người (Arrow turn), còn WASD dùng để di chuyển
     const turnKey = (input.down.has('ArrowLeft') ? 1 : 0) - (input.down.has('ArrowRight') ? 1 : 0);
     const mv = moveIntent();
@@ -699,18 +707,19 @@ export function createHubController(deps: HubControllerDeps) {
     } : null;
     hubScene.update(dt, t, {
       move,
-      cursor: free ? hubCursor : null,
+      cursor: free && !shooting ? hubCursor : null,
       drag: free && (drag.dx || drag.dy) ? drag : null,
       turn: free ? turnKey : 0,
     });
     if (ui.get().hubSitting !== hubScene.isSitting) {
       ui.set({ hubSitting: hubScene.isSitting });
     }
-    hubProximity();
+    if (shooting) setPrompt(null, null); else hubProximity();
   }
 
   return {
     scene: () => hubScene,
+    boxHintWanted: () => !introDone(),
     mount,
     dispose,
     hubSettle,

@@ -28,6 +28,7 @@ import {
 import { createChecklistRunner } from './checklistRunner';
 import { createDiscoveryRunner } from './discoveryRunner';
 import { createOpeningRunner } from './openingRunner';
+import type { PhotoModeController } from './photoModeController';
 import { isSelfPresenting, type PresentationQueue } from './presentationQueue';
 import { resolveZoneName } from './zoneNames';
 
@@ -48,6 +49,8 @@ export interface DayControllerDeps {
   goHub: () => Promise<void>;
   /** Thẻ bối cảnh lúc vào Ngày (narrativeRunner.openTitleCard). */
   openTitleCard: (step: Step, alive: () => boolean) => Promise<boolean>;
+  /** Máy ảnh tự do (tạo sau controller này nên lấy qua hàm). */
+  photoMode: () => PhotoModeController;
 }
 
 export function createDayController(deps: DayControllerDeps) {
@@ -367,7 +370,19 @@ export function createDayController(deps: DayControllerDeps) {
 
   function tick(dt: number, t: number, moveIntent: () => { forward: number; strafe: number; run: boolean }) {
     if (!dayScene) return;
-    const free = !getQueue().locked();
+    const camera = deps.photoMode();
+    if (camera.active()) {
+      const look = input.takeLook();
+      camera.frame(dt, look);
+      if (camera.active()) {
+        // Đang chụp ảnh: vẫn đi lại được, nhưng không kích hoạt quest / cổng / góc khám phá.
+        dayScene.update(dt, t, { move: camera.reviewing() ? null : moveIntent(), look: camera.lookGoesToScene() && !camera.reviewing() ? look : null });
+        setPrompt(null, null);
+        return;
+      }
+    }
+    // Đang mở Album trong Ngày: đứng yên, khỏi đi lạc vào thoại phía sau cuốn sổ.
+    const free = !getQueue().locked() && ui.get().panel !== 'album';
     const intent = free && !opening.frozen() ? moveIntent() : null;
     const look = input.takeLook();                    // luôn đọc để chuyển động chuột lúc đang khóa không dồn lại
     const ctl: DayControl = free
@@ -401,6 +416,8 @@ export function createDayController(deps: DayControllerDeps) {
     /** Người chơi vừa chụp ảnh (tính cho bước hướng dẫn "chụp ảnh"). */
     notePhoto: () => opening.notePhoto(),
     openingPhase: () => opening.phase(),
+    /** Cảnh mở đầu đang dắt nhân vật chạy tới người chơi. */
+    openingBusy: () => opening.frozen(),
     currentDay: () => currentDay,
     dayHandle: () => (dayScene && currentDay ? { scene: dayScene, def: currentDay } : null),
     toast,

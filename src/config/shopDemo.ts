@@ -7,6 +7,7 @@
  * - Mặc định BẬT ở bản `test` / Preview (`enabled_in_test = true`), TẮT ở bản `production` (`enabled_in_production = false`).
  */
 import type { ShopItemArtKind } from '../ui/game/panels/shopIcons';
+import { PHOTO_SLOTS_CONFIG } from './photoMode';
 
 export type ShopNavId = 'store' | 'blindbox' | 'utility' | 'stories' | 'topup' | 'upcoming';
 export type ShopCurrencyType = 'coin' | 'stamp' | 'free';
@@ -174,6 +175,19 @@ export const SHOP_DEMO_ITEMS: readonly ShopStoreItem[] = [
   },
 
   // 3. Tiện ích Gameplay (đủ Xu/Ngọc trong ví demo → bấm vào hiện "Tính năng đang cập nhật")
+  // Riêng thẻ nhớ ảnh dùng được thật: trừ Xu trong ví minh họa, tăng ô "Khoảnh khắc tự do" (config/photoMode.ts).
+  {
+    id: PHOTO_SLOTS_CONFIG.shop_item.id,
+    section: 'utility',
+    art: 'film',
+    title: 'Thẻ Nhớ Mở Rộng +5 ô',
+    target: 'Album · Khoảnh khắc tự do',
+    description: 'Thêm 5 ô lưu ảnh tự chụp bằng máy ảnh. Đổi một lần.',
+    currency: 'coin',
+    price: PHOTO_SLOTS_CONFIG.shop_item.price,
+    actionLabel: 'Đổi thẻ nhớ',
+    featured: true,
+  },
   {
     id: 'utl_01',
     section: 'utility',

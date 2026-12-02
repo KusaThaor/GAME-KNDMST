@@ -6,7 +6,8 @@ import { CAMERA_OPTIONS, DEFAULT_CAMERA_MODE, isCameraMode, isControl } from '..
 import { DRAFT_QUESTS, GAME_CONFIG } from '../config/game';
 import { ALBUM_CONFIG } from '../config/album';
 import { HUB_CONFIG } from '../config/hub';
-import { PHOTO_CONFIG, SELFIE_FRAME } from '../config/photo';
+import { SELFIE_FRAME } from '../config/photo';
+import { PHOTO_SLOTS_CONFIG, PHOTO_TEXT } from '../config/photoMode';
 import { MEMORY_RECALL_BY_DAY, MEMORY_RECALL_CONFIG, resolveMemoryRecall, type MemoryRecallDef } from '../config/memoryRecall';
 import { isShopDemoEnabled } from '../config/shopDemo';
 import { isVaultEnabled } from '../config/minigameVault';
@@ -27,7 +28,7 @@ import { QuestEngine } from '../systems/questEngine';
 import { ReleaseTracker } from '../systems/release';
 import { ART_STYLES } from '../render/style';
 import { mountGameUi } from '../ui/game/GameUi';
-import { createUiStore, type UiActions, type UiState, type UiStore } from '../ui/game/store';
+import { createUiStore, type DecoratedPhoto, type UiActions, type UiState, type UiStore } from '../ui/game/store';
 import { createInput, type GameInput } from './input';
 import { createDayController } from './runtime/dayController';
 import { createHubController, FEEDBACK_SENT_FLAG } from './runtime/hubController';
@@ -43,7 +44,13 @@ import type { DayScene } from './scenes/dayScene';
 import type { BoxItemView, HubPlayer } from './scenes/hubScene';
 import { playSfx, playTransitionSound } from './sfx';
 import { createGameView, type GameView } from './view';
-import { framePolaroid, polaroidCaption } from '../render/polaroid';
+import { polaroidCaption } from '../render/polaroid';
+import { bakePhoto } from '../render/photoProcess';
+import { attachPhotoSlotRewards, PhotoStorageManager } from '../systems/photoStorage';
+import { downloadBlob, photoFileName, sharePhoto } from './photoExport';
+import { createFreePhotoGallery } from './runtime/freePhotoGallery';
+import { createPhotoModeController, type PhotoModeController, type PhotoStage } from './runtime/photoModeController';
+import { createDayPhotoStage, createHubPhotoStage } from './runtime/photoStages';
 
 export type TransitionHook = (kind: 'to_day' | 'to_hub', info: { day?: MemoryDay }) => void | Promise<void>;
 const transitionHooks: TransitionHook[] = [];
@@ -125,7 +132,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   let queue!: PresentationQueue;
   let narrative!: ReturnType<typeof createNarrativeRunner>;
-  const dayCtrl = createDayController({ idx, save, bus, engine, flow, ui, input, view, getQueue: () => queue, style, camOpts, fmt, setPrompt, goHub, openTitleCard: (step, alive) => narrative.openTitleCard(step, alive) });
+  let photoMode!: PhotoModeController;
+  const dayCtrl = createDayController({ idx, save, bus, engine, flow, ui, input, view, getQueue: () => queue, style, camOpts, fmt, setPrompt, goHub, openTitleCard: (step, alive) => narrative.openTitleCard(step, alive), photoMode: () => photoMode });
   const runMinigame = createMinigameRunner({ save, bus, engine, ui, getQueue: () => queue });
   let photo!: ReturnType<typeof createPhotoRunner>;
   /**
@@ -146,7 +154,85 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const setCursor = (cursor: string) => { view.stage.renderer.domElement.style.cursor = cursor; };
   const hubCtrl = createHubController({
     idx, save, bus, engine, album, hub, flow, ui, input, view, queue, photo, introId, introDone, profile, fmt, setPrompt, setCursor, refreshHud: dayCtrl.refreshHud, goDay,
+    photoMode: () => photoMode,
   });
+
+  // ---- Máy ảnh tự do + ảnh "Khoảnh khắc tự do" trong Album ----
+  const photoStorage = new PhotoStorageManager({ save, photos, bus });
+  const photoUrlFactory = { create: (blob: Blob) => URL.createObjectURL(blob), revoke: (url: string) => URL.revokeObjectURL(url) };
+  const gallery = createFreePhotoGallery({ ui, storage: photoStorage, urls: photoUrlFactory });
+  const photoStages = new WeakMap<object, PhotoStage>();
+  const currentPhotoStage = (): PhotoStage | null => {
+    const mode = ui.get().mode;
+    const day = mode === 'day' ? dayCtrl.scene() : null;
+    const room = mode === 'hub' ? hubCtrl.scene() : null;
+    const target = day ?? room;
+    if (!target) return null;
+    let stage = photoStages.get(target);
+    if (!stage) {
+      stage = day
+        ? createDayPhotoStage(day, save.current.memory_day_id ?? '')
+        : createHubPhotoStage(room!, (visible) => room!.setBoxHint(visible && hubCtrl.boxHintWanted()));
+      photoStages.set(target, stage);
+    }
+    return stage;
+  };
+  const canvasStyle = view.stage.renderer.domElement.style;
+  let lookBeforeCamera = input.lookMode;
+  let flashTimer = 0;
+  photoMode = createPhotoModeController({
+    ui, storage: photoStorage, gallery, urls: photoUrlFactory,
+    stage: currentPhotoStage,
+    // Đang dắt nhân vật theo kịch bản thì không mở máy; khi máy đã mở, chính nó giữ camera nên không hỏi `directing()`.
+    queueLocked: () => queue.locked() || dayCtrl.openingBusy() || (!photoMode.active() && ui.get().mode === 'day' && !!dayCtrl.scene()?.directing()),
+    viewport: () => ({ width: container.clientWidth, height: container.clientHeight }),
+    capture: (scene, camera, size) => view.capture(scene, camera, size),
+    bake: bakePhoto,
+    share: (blob, name) => sharePhoto(blob, name),
+    download: downloadBlob,
+    onShot(ok) {
+      if (ui.get().mode !== 'day') return;
+      dayCtrl.notePhoto();
+      // Đo (free_photo_taken đã có trong danh sách event) + bảng việc nhỏ.
+      if (ok && save.current.memory_day_id) bus.emit('free_photo_taken', { memory_day_id: save.current.memory_day_id, zone_id: save.current.zone_id ?? null });
+    },
+    onToggle(open) {
+      input.setStick(null);
+      promptId = null;
+      if (open) {
+        input.releasePointer();
+        lookBeforeCamera = input.lookMode;
+        input.setLookMode('free');
+        setCursor('');
+        ui.set({ prompt: null });
+      } else {
+        input.setLookMode(lookBeforeCamera);
+        if (ui.get().mode === 'day') dayCtrl.refreshHud();
+      }
+    },
+    preview: (css) => { canvasStyle.filter = css === 'none' ? '' : css; },
+    sfx: (cue) => playSfx(cue),
+    flash() {
+      window.clearTimeout(flashTimer);
+      ui.set({ shutterFlash: true });
+      flashTimer = window.setTimeout(() => ui.set({ shutterFlash: false }), 180);
+    },
+    caption() {
+      const day = ui.get().mode === 'day' ? idx.days.get(save.current.memory_day_id ?? '') : undefined;
+      const year = idx.pack.school_years.find((y) => y.id === day?.school_year_id);
+      return polaroidCaption(SELFIE_FRAME.caption, year ? `${year.start_year}–${year.end_year}` : '2026');
+    },
+  });
+  attachPhotoSlotRewards(bus, photoStorage, save, (added) => {
+    // chờ một nhịp để không đè lời báo của bảng việc nhỏ
+    window.setTimeout(() => dayCtrl.toast(PHOTO_TEXT.slots_rewarded.replace('{n}', String(added)), 4200), 1500);
+    gallery.refresh();
+  });
+  /** Ảnh trong tab Album → tải / chia sẻ. Blob đã nạp sẵn nên chia sẻ được ngay trong cú bấm. */
+  const freePhoto = (id: string, decorated?: DecoratedPhoto) => {
+    const blob = decorated?.blob ?? gallery.blob(id), item = photoStorage.items().find((p) => p.id === id);
+    return blob && item ? { blob, name: photoFileName(new Date(item.taken_at), decorated?.suffix) } : null;
+  };
 
   async function fadeTo(label: string, kind: 'to_day' | 'to_hub', day?: MemoryDay) {
     ui.set({ fade: { on: true, label }, prompt: null });
@@ -154,7 +240,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     await Promise.all([sleep(480), ...transitionHooks.map((h) => h(kind, { day }))]);
   }
   let pendingRecall: { def: MemoryRecallDef; dayEnd: NonNullable<UiState['dayEnd']> } | null = null;
-  const teardown = () => { pendingRecall = null; ui.set({ memoryBlur: null }); setCursor(''); view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
+  const teardown = () => { photoMode.close(); gallery.close(); pendingRecall = null; ui.set({ memoryBlur: null }); setCursor(''); view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
   async function goHub() { queue.cancelAll(); await fadeTo('Năm 2026', 'to_hub'); teardown(); hubCtrl.mount(); }
   async function goDay(dayId: string, replay: boolean, resume: boolean) {
     const day = idx.days.get(dayId);
@@ -162,6 +248,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     queue.cancelAll(); await fadeTo(fmt(day.title), 'to_day', day); teardown(); await dayCtrl.mount(day, replay, resume);
   }
   const interact = () => {
+    if (photoMode.active() || (ui.get().panel === 'album' && ui.get().mode === 'day')) return;
     if (pendingRecall && promptId === pendingRecall.def.targetId) {
       const rec = pendingRecall;
       pendingRecall = null;
@@ -188,19 +275,6 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   /** Rời game = về trang chủ (bỏ `?play=1`). Tiến trình đã lưu ở `save_requested`; analytics tự gửi nốt khi `pagehide`. */
   const leaveGame = () => { location.href = location.pathname; };
 
-  let capturingSelfie = false;
-  function downloadBlob(blob: Blob, filename: string) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   const actions: GameHandle['actions'] = {
     consent: (granted) => { tracker.setConsent(granted ? 'granted' : 'denied'); ui.set({ consentAsk: false }); queue.signal('consent'); },
     next: () => queue.signal('next'),
@@ -217,20 +291,24 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endDayNow: () => engine.requestEndDay(),
     photoStart: () => queue.signal('photo_start'), photoPose: photo.pose,
     photoKeep: () => queue.signal('photo_decide', 'keep'), photoRetry: () => queue.signal('photo_decide', 'retry'), photoPick: photo.pick,
-    freeContinue: () => queue.continueFree(), interact,
+    // Đang cầm máy ảnh thì không cho cốt truyện chạy tiếp (kể cả khi lệnh tới từ nút/phím sót lại).
+    freeContinue: () => { if (!photoMode.active()) queue.continueFree(); }, interact,
     hubClick: (id) => hubCtrl.hubClick(id, actions.openPanel),
     openPanel(p) {
       const s = ui.get();
       if (p === 'shop' && !s.shopDemo) return;
       if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
+      if (s.camera) return;                                   // đang cầm máy ảnh: đóng máy trước
       if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
       // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
-      if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
+      if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
+      if (p !== 'album') { gallery.close(); ui.set({ albumTab: 'story' }); }
       ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
+      if (p === 'album' && ui.get().albumTab === 'free') void gallery.open();
     },
-    closePanel: () => { ui.set({ panel: null, wipeArmed: false, boxView: null }); hubCtrl.onClosePanel(); },
+    closePanel: () => { gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null }); hubCtrl.onClosePanel(); },
     openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, openRulebook: () => hubCtrl.openRulebook(actions.openPanel), albumFlip: hubCtrl.albumFlip, albumSelect: hubCtrl.albumSelect,
     albumPlaceSticker: hubCtrl.albumPlaceSticker, albumMoveSticker: hubCtrl.albumMoveSticker, albumRemoveSticker: hubCtrl.albumRemoveSticker,
     albumSetStyle: hubCtrl.albumSetStyle, albumBuyIap: hubCtrl.albumBuyIap, albumResetIap: hubCtrl.albumResetIap,
@@ -290,39 +368,57 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (s.mode !== 'day' || s.fade.on || s.profile || s.consentAsk || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
       ui.set({ mapOpen: !s.mapOpen });
     },
-    takeSelfie: async () => {
-      const s = ui.get();
-      if (capturingSelfie || !s.mode || s.fade.on || s.consentAsk || s.profile || s.minigame) return;
-      const day = dayCtrl.scene();
-      const hubSc = hubCtrl.scene();
-      const target = s.mode === 'day' ? day : hubSc;
-      if (!target) return;
-      capturingSelfie = true;
-      try {
-        if (s.mode === 'day' && day) day.setGizmosVisible(false);
-        const cam = s.mode === 'day' && day ? day.selfieCamera() : hubSc!.camera;
-        const shot = view.capture(target.scene, cam, PHOTO_CONFIG.jpeg);
-        if (s.mode === 'day' && day) day.setGizmosVisible(true);
-        playSfx('sfx_camera_shutter');
-        ui.set({ shutterFlash: true });
-        window.setTimeout(() => ui.set({ shutterFlash: false }), 180);
-        const year = s.mode === 'day' ? idx.pack.school_years.find((y) => y.id === idx.days.get(save.current.memory_day_id ?? '')?.school_year_id) : null;
-        const blob = await framePolaroid(await shot, polaroidCaption(SELFIE_FRAME.caption, year ? `${year.start_year}–${year.end_year}` : '2026'), PHOTO_CONFIG.jpeg.quality);
-        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        downloadBlob(blob, `vung-ky-uc-${stamp}.jpg`);
-        dayCtrl.toast('Đã chụp & lưu ảnh tự sướng về máy!', 2200);
-        if (s.mode === 'day') dayCtrl.notePhoto();
-        // Ảnh tự chụp trong Trang: đo (free_photo_taken đã có trong danh sách event) + bảng việc nhỏ.
-        if (s.mode === 'day' && save.current.memory_day_id) {
-          bus.emit('free_photo_taken', { memory_day_id: save.current.memory_day_id, zone_id: save.current.zone_id ?? null });
-        }
-      } catch {
-        if (s.mode === 'day' && day) day.setGizmosVisible(true);
-        dayCtrl.toast('Không chụp được ảnh lúc này', 2200);
-        if (s.mode === 'day') dayCtrl.notePhoto();     // người chơi đã làm đúng thao tác; lỗi lưu ảnh không được giữ họ ở bước hướng dẫn
-      } finally {
-        capturingSelfie = false;
+    cameraOpen: () => photoMode.open(),
+    cameraClose: () => photoMode.close(),
+    cameraMode: (mode) => photoMode.setMode(mode),
+    cameraView: (v) => photoMode.setView(v),
+    cameraOption: (patch) => photoMode.setOption(patch),
+    cameraZoom: (direction) => photoMode.zoom(direction),
+    cameraZoomReset: () => photoMode.zoomReset(),
+    freePhotoDecorate: (id, patch) => gallery.decorate(id, patch),
+    freeStickerPlace: (pageId, kind, x, y) => { gallery.placeSticker(pageId, kind, x, y); },
+    freeStickerMove: (pageId, id, x, y) => gallery.moveSticker(pageId, id, x, y),
+    freeStickerRemove: (pageId, id) => gallery.removeSticker(pageId, id),
+    freeNoteAdd: (pageId) => gallery.addNote(pageId),
+    freeNoteUpdate: (pageId, id, patch) => gallery.updateNote(pageId, id, patch),
+    freeNoteRemove: (pageId, id) => gallery.removeNote(pageId, id),
+    cameraRotate: () => photoMode.rotatePlayer(),
+    cameraShutter: () => photoMode.shutter(),
+    cameraSave: () => { void photoMode.save(); },
+    cameraDownload: () => photoMode.download(),
+    cameraShare: () => { void photoMode.share(); },
+    cameraRetake: () => photoMode.retake(),
+    openPhotoAlbum() {
+      photoMode.close();
+      ui.set({ albumTab: 'free', albumMessage: null });
+      actions.openPanel('album');
+    },
+    albumTab(tab) {
+      ui.set({ albumTab: tab, albumMessage: null });
+      if (tab === 'free') void gallery.open(); else gallery.close();
+    },
+    freePhotoDelete: (id) => { ui.set({ albumMessage: null }); void gallery.remove(id); },
+    freePhotoDownload(id, decorated) {
+      const p = freePhoto(id, decorated);
+      if (!p) return;
+      downloadBlob(p.blob, p.name);
+      ui.set({ albumMessage: PHOTO_TEXT.downloaded });
+    },
+    freePhotoShare(id, decorated) {
+      const p = freePhoto(id, decorated);
+      if (!p) return;
+      void sharePhoto(p.blob, p.name).then((r) => ui.set({
+        albumMessage: r === 'shared' ? PHOTO_TEXT.shared : r === 'copied' ? PHOTO_TEXT.copied : r === 'unsupported' ? PHOTO_TEXT.share_unsupported : null,
+      }));
+    },
+    buyPhotoSlots() {
+      const rule = PHOTO_SLOTS_CONFIG.shop_item;
+      if (!photoStorage.hasGrant(rule.source)) {
+        if (!hubCtrl.unlockCosmetic(rule.id, 'coin', rule.price)) return false;
+        photoStorage.grantSlots(rule.source, rule.slots);
       }
+      ui.set({ photoCardOwned: true });
+      return true;
     },
   };
 
@@ -355,6 +451,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   function continueKey(): boolean {
     const s = ui.get();
+    if (photoMode.active()) return false;
     if ((s.panel && s.panel !== 'box3d') || s.mapOpen || s.fade.on) return false;
     if (s.dialogue || s.narrator || s.notice) { actions.next(); return true; }
     if (s.dayEnd) { actions.continueDayEnd(); return true; }
@@ -365,8 +462,14 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   }
   input.onKey((code) => {
     const s = ui.get();
+    // Máy ảnh điều khiển bằng nút trên màn hình; C / Esc chỉ là lối tắt đóng. Các phím khác không làm gì phía sau.
+    if (photoMode.active()) {
+      if (isControl('menu', code)) photoMode.back();
+      else if (isControl('film_camera', code)) photoMode.close();
+      return true;
+    }
     if (code === 'Space' || code === 'Enter') return continueKey();
-    if (isControl('film_camera', code)) { void actions.takeSelfie(); return true; }
+    if (isControl('film_camera', code)) { photoMode.open(); return true; }
     if (isControl('map', code) && s.mode === 'day') { actions.toggleMap(); return true; }
     if (isControl('interact', code)) interact();
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && s.choice && !s.panel) { const o = s.choice.options[Number(code.slice(-1)) - 1]; if (o) actions.choose(o.id); }
@@ -380,7 +483,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   input.onLockChange((isLocked, byUser) => { ui.set({ pointerLocked: isLocked }); if (!isLocked && byUser && ui.get().mode === 'day' && !ui.get().panel) actions.openPanel('menu'); });
   input.onLockError(() => { if (ui.get().mode === 'day') dayCtrl.toast('Trình duyệt không cho khóa chuột — vẫn xoay được bằng cách bấm giữ rồi kéo', 5000); });
   input.setFreeLook(!!save.settings.free_look);
-  input.onPointer((kind, x, y) => { if (!hubCtrl.handlePointer(kind, x, y, interact) && kind === 'click') interact(); });
+  input.onPointer((kind, x, y) => { if (photoMode.active()) return; if (!hubCtrl.handlePointer(kind, x, y, interact) && kind === 'click') interact(); });
   input.onDeviceChange((d) => ui.set({ device: d }));
   ui.set({ freeLook: !!save.settings.free_look, camOptions: camOpts, device: input.device, cosmetics: hubCtrl.currentCosmeticsView() });
 
@@ -398,7 +501,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   mountGameUi(uiEl, ui, actions);
   view.start((dt, t) => {
     queue.runTickers(dt);
-    if (ui.get().minigame) return;
+    if (ui.get().minigame) { photoMode.close(); return; }
     dayCtrl.tick(dt, t, moveIntent);
     hubCtrl.tick(dt, t, moveIntent);
   });
@@ -408,6 +511,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     checklistCollapsed: window.matchMedia('(max-width: 600px), (max-height: 500px)').matches,
     ready: true,
     shopDemo,
+    photoCardOwned: photoStorage.hasGrant(PHOTO_SLOTS_CONFIG.shop_item.source),
     placeholderBanner: idx.releaseDays.some((d) => d.main_chain.some((q) => idx.quests.get(q)?.ownership_label === 'AI_PROPOSED')),
   });
 

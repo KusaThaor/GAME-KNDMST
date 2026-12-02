@@ -1,5 +1,5 @@
 /**
- * Bảng "Việc nhỏ trước giờ tan trường" trên trình duyệt thật: hiện ở góc trái, phím C đánh dấu việc chụp ảnh,
+ * Bảng "Việc nhỏ trước giờ tan trường" trên trình duyệt thật: hiện ở góc trái, chụp bằng nút máy ảnh đánh dấu việc chụp ảnh,
  * bấm tiêu đề thu gọn, F5 giữ tiến độ. `window.__game` chỉ dùng để chờ vào Ngày và đọc trạng thái.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -16,7 +16,7 @@ async function freeInDay(page: Page) {
   }), { timeout: 90_000, intervals: [150] }).toBe(true);
 }
 
-test('bảng việc nhỏ: hiện đủ việc, C → xong việc chụp ảnh, thu gọn được, F5 còn nguyên', async ({ page }) => {
+test('bảng việc nhỏ: hiện đủ việc, chụp một tấm → xong việc chụp ảnh, thu gọn được, F5 còn nguyên', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/?play=1&day=d.g06.01');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
@@ -25,7 +25,10 @@ test('bảng việc nhỏ: hiện đủ việc, C → xong việc chụp ảnh, 
   await expect(card).toBeVisible();
   await expect(card.locator('li')).toHaveCount(4);
   await expect(card.locator('li[data-item="ck_photo"]')).toHaveAttribute('data-done', 'false');
-  await page.keyboard.press('KeyC');
+  await page.locator('[data-act="camera-open"]').first().click();
+  await page.locator('[data-act="cam-shutter"]').click();
+  await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 30_000 });
+  await page.locator('[data-act="cam-exit"]').click();
   await expect(card.locator('li[data-item="ck_photo"]')).toHaveAttribute('data-done', 'true', { timeout: 10_000 });
   await expect(page.locator('[data-testid="checklist-toast"]')).toContainText('Xong: Tự chụp một tấm ảnh');
   const count = await page.locator('[data-testid="checklist-count"]').textContent();

@@ -41,8 +41,8 @@ export const TUTORIAL_STEPS: { id: TutorialStepId; keyboard: string; touch: stri
   },
   {
     id: 'photo',
-    keyboard: 'Bấm C để chụp một tấm ảnh. Ảnh sẽ được lưu về máy.',
-    touch: 'Chạm nút “Chụp” để chụp một tấm ảnh. Ảnh sẽ được lưu về máy.',
+    keyboard: 'Bấm nút “Máy ảnh” để mở máy, rồi bấm nút tròn lớn để chụp một tấm.',
+    touch: 'Chạm nút “Chụp” để mở máy ảnh, rồi chạm nút tròn lớn để chụp một tấm.',
     praise: 'Tách! Bạn vừa có tấm ảnh đầu tiên.',
   },
   {

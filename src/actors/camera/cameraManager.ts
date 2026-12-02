@@ -4,11 +4,12 @@
  *  - Thông số lấy từ preset (src/config/camera.ts); mỗi khu có thể chỉ định preset khác (vd. trong nhà).
  *  - Kiểu điều khiển A/B chỉ khác cách lấy chuyển động chuột (giữ chuột phải / khóa con trỏ) — phần đó nằm ở game/input.ts.
  *    Ở đây chỉ nhận "độ xoay" đã tính sẵn, nên thêm kiểu C sau này không phải sửa file này.
- *  - Tự kéo gần khi bị tường che (dò đoạn thẳng từ đầu nhân vật tới camera trên dữ liệu va chạm).
+ *  - Tự kéo gần khi bị tường che (dò đoạn thẳng từ đầu nhân vật tới camera trên dữ liệu va chạm); không kéo vào gần đầu
+ *    hơn CAMERA_SAFE.min_distance mà nâng camera lên cao.
  *  - Cutscene/ảnh: `lock()` giữ camera ở một tư thế cố định, `release()` trả lại đúng trạng thái trước đó.
  */
 import * as THREE from 'three';
-import { LOOK_SENSITIVITY, type CameraPreset } from '../../config/camera';
+import { CAMERA_SAFE, LOOK_SENSITIVITY, type CameraPreset } from '../../config/camera';
 
 export interface CameraPose { position: [number, number, number]; look_at: [number, number, number]; fov?: number }
 /** Chỗ camera hỏi "đoạn thẳng này có bị che không". World đáp ứng sẵn. */
@@ -153,16 +154,31 @@ export class CameraManager {
     this.place(dt);
   }
 
+  /** Vật che đầu tiên trên đoạn từ tâm nhìn ra theo góc `pitch`, dài `length`: tỉ lệ 0..1, null = thoáng. */
+  private blockedAt(pitch: number, length: number): number | null {
+    if (!this.occluder) return null;
+    const a: [number, number, number] = [this.focus.x, this.focus.y, this.focus.z];
+    const h = Math.cos(pitch) * length;
+    const b: [number, number, number] = [a[0] + Math.sin(this.yaw) * h, a[1] + Math.sin(pitch) * length, a[2] + Math.cos(this.yaw) * h];
+    return this.occluder.segmentHit(a, b, this.preset.collide_pad);
+  }
+
   private place(dt: number): void {
-    const h = Math.cos(this.pitch), v = Math.sin(this.pitch);
-    const dirX = Math.sin(this.yaw) * h, dirY = v, dirZ = Math.cos(this.yaw) * h;
+    let pitch = this.pitch;
     let want = this.distance;
-    if (this.occluder) {
-      const a: [number, number, number] = [this.focus.x, this.focus.y, this.focus.z];
-      const b: [number, number, number] = [a[0] + dirX * want, a[1] + dirY * want, a[2] + dirZ * want];
-      const t = this.occluder.segmentHit(a, b, this.preset.collide_pad);
-      if (t !== null) want = Math.max(0.6, want * t);
+    const t = this.blockedAt(pitch, want);
+    if (t !== null) {
+      want *= t;
+      const safe = CAMERA_SAFE.min_distance;
+      if (want < safe) {
+        // không đủ chỗ phía sau: giữ khoảng cách an toàn và nâng camera qua đầu (this.pitch giữ nguyên)
+        want = safe;
+        const max = deg(CAMERA_SAFE.lift_max_deg);
+        while (pitch < max && this.blockedAt(pitch, safe) !== null) pitch = Math.min(max, pitch + deg(CAMERA_SAFE.lift_step_deg));
+      }
     }
+    const h = Math.cos(pitch);
+    const dirX = Math.sin(this.yaw) * h, dirY = Math.sin(pitch), dirZ = Math.cos(this.yaw) * h;
     // bị che: kéo gần ngay; hết che: lùi ra từ từ (đỡ giật)
     this.current = want < this.current ? want : this.current + (want - this.current) * Math.min(1, dt * 4);
     this.camera.position.set(this.focus.x + dirX * this.current, this.focus.y + dirY * this.current, this.focus.z + dirZ * this.current);

@@ -99,6 +99,12 @@ export type PointerInputConfig = typeof POINTER_INPUT;
 
 export const LOOK_SENSITIVITY = { yaw: 0.0045, pitch: 0.003, zoom_step: 0.5 };
 
+/**
+ * Camera bám theo bị tường che: không kéo vào gần đầu nhân vật hơn `min_distance`. Phía sau không đủ chỗ thì
+ * NÂNG camera (dốc dần từng `lift_step_deg` tới `lift_max_deg`) cho tới khi đoạn đó thoáng — tránh cả xuyên đầu lẫn xuyên tường.
+ */
+export const CAMERA_SAFE = { min_distance: 1.05, lift_max_deg: 86, lift_step_deg: 3 };
+
 /** Phím (mã `KeyboardEvent.code`). Phím C để dành cho máy ảnh cầm tay/cuộn phim (GDD v0.3 §3) — không gán việc khác. */
 export const CONTROLS = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],

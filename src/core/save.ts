@@ -70,6 +70,31 @@ export interface RulebookRecord {
   promise?: string;
 }
 
+/** Một ảnh "Khoảnh khắc tự do" (chụp bằng máy ảnh). Ảnh thật nằm ở PhotoStore theo `key`. */
+export interface FreePhoto {
+  id: string; key: string; taken_at: string;
+  day_id: string | null; mode: string; ratio: string; filter: string;
+  /** Ô cố định trong sổ (0 = ô đầu). Thiếu (bản lưu cũ) → xếp theo thứ tự chụp. */
+  slot?: number;
+  /** Trang trí người chơi tự làm (src/config/photoMode.ts). Đều là trường tùy chọn: thiếu = mặc định. */
+  caption?: string;
+  note_style?: string;
+  frame_style?: string;
+  /** 'auto' = theo băng dính của quyển sổ, 'none' = không dán, còn lại là mã trong WASHI_STYLES. */
+  washi_style?: string;
+  tilt?: number;
+}
+export interface PlacedSticker { id: string; kind: string; x: number; y: number; rotate: number }
+/** Mảnh ghi chú / quote dán tự do trên một trang sổ; x, y tính theo % trang. */
+export interface FreePageNote { id: string; text: string; style: string; x: number; y: number; tilt: number }
+/** `grants` = các lần mở rộng bộ nhớ ảnh: nguồn → số ô (mỗi nguồn một lần). */
+export interface PhotoAlbumRecord {
+  items: FreePhoto[]; grants: Record<string, number>;
+  /** Khóa là mã trang `free.cover` | `free.p<n>`. */
+  page_stickers?: Record<string, PlacedSticker[]>;
+  page_notes?: Record<string, FreePageNote[]>;
+}
+
 export interface SaveState {
   v: typeof SAVE_VERSION;
   attempt_id: string;
@@ -89,7 +114,7 @@ export interface SaveState {
   artifacts: Record<string, ArtifactState>;
   album: Record<string, AlbumRecord>;
   /** Sticker người chơi tự kéo thả trang trí lên từng trang Album (lưu cục bộ theo page_id). */
-  album_stickers?: Record<string, { id: string; kind: string; x: number; y: number; rotate: number }[]>;
+  album_stickers?: Record<string, PlacedSticker[]>;
   /** Tùy chỉnh giao diện sổ Album (màu giấy, kiểu giấy, bìa sổ, băng dính). */
   album_style?: { paperColor: string; paperPattern: string; coverTheme: string; washiStyle: string };
   /** Các gói vật phẩm IAP đã mở khóa. */
@@ -109,6 +134,8 @@ export interface SaveState {
     accessory: 'none' | 'glasses' | 'headphones' | 'cap' | 'ribbon_bow';
     scarfOverride?: boolean;
   };
+  /** Ảnh tự chụp trong Album (src/systems/photoStorage.ts). Trường mới, không đổi SAVE_VERSION. */
+  photo_album?: PhotoAlbumRecord;
   /** Danh sách ID vật phẩm trang trí phòng & trang phục đã mở khóa. */
   unlocked_cosmetics?: string[];
   /** Ví tiền tệ (Xu Kỷ Niệm & Ngọc Thanh Xuân). */

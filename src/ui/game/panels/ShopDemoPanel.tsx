@@ -16,9 +16,11 @@ import { playSfx } from '../../../game/sfx';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
 import { CoinSvg, ItemArtSvg, ShopBagSvg, StampSvg, type ShopItemArtKind } from './shopIcons';
+import { PHOTO_SLOTS_CONFIG } from '../../../config/photoMode';
 
 type NoticeModalState =
   | { kind: 'coming_soon'; art: ShopItemArtKind; title: string; subtitle: string }
+  | { kind: 'bought'; art: ShopItemArtKind; title: string }
   | { kind: 'topup_done'; art: ShopItemArtKind; title: string; subtitle: string }
   | { kind: 'shortage'; art: ShopItemArtKind; title: string; currency: 'coin' | 'stamp'; required: number; current: number };
 
@@ -115,6 +117,13 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
   };
 
   const handleStoreItem = (item: ShopStoreItem) => {
+    if (item.id === PHOTO_SLOTS_CONFIG.shop_item.id) {
+      if (s.photoCardOwned) return;
+      playSfx('sfx_tick');
+      if (item.price > wallet.coin) setModal({ kind: 'shortage', art: item.art, title: item.title, currency: 'coin', required: item.price, current: wallet.coin });
+      else if (a.buyPhotoSlots()) setModal({ kind: 'bought', art: item.art, title: item.title });
+      return;
+    }
     if (item.section === 'decor' && s.mode === 'hub') {
       playSfx('sfx_tick');
       a.openPanel('room_decor');
@@ -136,7 +145,8 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
     tryPurchase(item.art, item.title, sub, item.currency, item.price);
   };
 
-  const bySection = (sec: ShopStoreItem['section']) => SHOP_DEMO_ITEMS.filter((it) => it.section === sec);
+  const bySection = (sec: ShopStoreItem['section']) => SHOP_DEMO_ITEMS.filter((it) => it.section === sec)
+    .map((it) => (it.id === PHOTO_SLOTS_CONFIG.shop_item.id && s.photoCardOwned ? { ...it, actionLabel: 'Đã sở hữu' } : it));
 
   return (
     <>
@@ -433,6 +443,16 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                     {modal.currency === 'stamp' ? shortage_notice.cta_topup_stamp : shortage_notice.cta_topup_coin}
                   </button>
                 </div>
+              </>
+            ) : modal.kind === 'bought' ? (
+              <>
+                <span class="g-shop-soon-badge" style={{ background: '#2b7a42', color: '#fff' }}>Đã đổi</span>
+                <div class="g-shop-soon-item">
+                  <ItemArtSvg kind={modal.art} size={38} />
+                  <div><h3>{modal.title}</h3></div>
+                </div>
+                <p data-testid="shop-photo-card-bought">Bộ nhớ ảnh đã tăng thêm {PHOTO_SLOTS_CONFIG.shop_item.slots} ô. Mở Album, tab “Khoảnh khắc tự do” để xem.</p>
+                <button type="button" class="primary" data-act="close-bought" onClick={() => setModal(null)}>Tuyệt vời</button>
               </>
             ) : modal.kind === 'topup_done' ? (
               <>
