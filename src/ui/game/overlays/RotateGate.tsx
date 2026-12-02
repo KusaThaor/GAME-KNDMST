@@ -4,6 +4,7 @@
  * ?rotategate=0 tắt hẳn; ?rotategate=1 bỏ qua điều kiện "không phải bot kiểm thử" (vẫn phải là máy cảm ứng cầm dọc).
  */
 import { useEffect, useState } from 'preact/hooks';
+import { ROTATE_GATE_SETTLE_MS } from '../../../config/mobile';
 
 /** Con trỏ CHÍNH là ngón tay: laptop cảm ứng có chuột/touchpad và cửa sổ desktop thu hẹp đều không khớp. */
 const FINGER_ONLY = '(pointer: coarse) and (hover: none)';
@@ -29,19 +30,28 @@ export function RotateGate() {
   const [show, setShow] = useState(shouldShow);
   useEffect(() => {
     const queries = [matchMedia(FINGER_ONLY), matchMedia(PORTRAIT)];
-    let timer = 0;
-    const update = () => setShow(shouldShow());
+    let timer = 0, settle = 0;
+    const update = () => {
+      clearTimeout(settle);
+      if (!shouldShow()) { setShow(false); return; }      // ẩn thì ẩn ngay
+      // hiện thì chờ kích thước đứng yên (đang xoay máy / bàn phím ảo nháy cỡ → không nháy gate)
+      settle = window.setTimeout(() => setShow(shouldShow()), ROTATE_GATE_SETTLE_MS);
+    };
     // lúc `focusout` thì activeElement chưa kịp đổi → xét lại ở lượt sau
     const updateLater = () => { clearTimeout(timer); timer = window.setTimeout(update, 0); };
     for (const q of queries) q.addEventListener('change', update);
     window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
     document.addEventListener('focusin', updateLater);
     document.addEventListener('focusout', updateLater);
     update();
     return () => {
-      clearTimeout(timer);
+      clearTimeout(timer); clearTimeout(settle);
       for (const q of queries) q.removeEventListener('change', update);
       window.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
       document.removeEventListener('focusin', updateLater);
       document.removeEventListener('focusout', updateLater);
     };

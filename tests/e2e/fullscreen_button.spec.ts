@@ -67,7 +67,7 @@ test.describe('điện thoại ngang (cảm ứng mô phỏng 844×390)', () => 
     });
     test.info().annotations.push({ type: 'headless vào được toàn màn', description: String(entered) });
     // sự kiện `fullscreenchange` đến sau khi exitFullscreen() xong → chờ có kiểm lại
-    if (entered) await expect.poll(() => page.evaluate(() => localStorage.getItem('vku.fs.optout'))).toBe('1');
+    if (entered) await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vku.fs.optout'))).toBe('1');
 
     await expect(fsButton(page)).toBeVisible();
     await expect(fsButton(page)).toHaveAttribute('aria-label', 'Toàn màn hình');
@@ -90,7 +90,7 @@ test.describe('điện thoại ngang (cảm ứng mô phỏng 844×390)', () => 
     await expect.poll(async () => (await calls(page)).length).toBeGreaterThan(before);
     if (entered) {
       await expect(fsButton(page)).toHaveCount(0);                     // đang toàn màn thì ẩn nút
-      expect(await page.evaluate(() => localStorage.getItem('vku.fs.optout'))).toBeNull();
+      expect(await page.evaluate(() => sessionStorage.getItem('vku.fs.optout'))).toBeNull();
     }
     expect(errors).toEqual([]);
   });

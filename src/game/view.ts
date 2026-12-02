@@ -3,7 +3,7 @@
  * Dùng lại renderer + viền nét của render/stage.ts để cùng phong cách với các trang thử.
  */
 import * as THREE from 'three';
-import { createStage, type Stage } from '../render/stage';
+import { createStage, onViewportChange, type Stage } from '../render/stage';
 
 export interface GameView {
   stage: Stage;
@@ -11,6 +11,8 @@ export interface GameView {
   setRenderPaused(paused: boolean): void;
   start(update: (dt: number, t: number) => void): void;
   stop(): void;
+  /** Gỡ bộ nghe đổi cỡ của khung nhìn và của stage. */
+  dispose(): void;
   /** Chụp ảnh từ một máy ảnh ảo trong cảnh (không dính HUD) → JPEG. */
   capture(scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: { width: number; height: number; quality: number }): Promise<Blob>;
   stats(): { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number };
@@ -28,7 +30,7 @@ export function createGameView(container: HTMLElement): GameView {
     camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
     camera.updateProjectionMatrix();
   };
-  window.addEventListener('resize', fit);
+  const offViewport = onViewportChange(container, fit);
 
   return {
     stage,
@@ -49,6 +51,7 @@ export function createGameView(container: HTMLElement): GameView {
       raf = requestAnimationFrame(loop);
     },
     stop() { cancelAnimationFrame(raf); },
+    dispose() { cancelAnimationFrame(raf); offViewport(); stage.dispose(); },
     capture(s, c, size) {
       const prevRatio = renderer.getPixelRatio();
       const prev = renderer.getSize(new THREE.Vector2());

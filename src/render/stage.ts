@@ -17,7 +17,31 @@ export interface Stage {
   render(): void;
   start(update: (dt: number, t: number) => void): void;
   stop(): void;
+  /** Gỡ bộ nghe đổi cỡ (renderer vẫn do chỗ gọi quản lý). */
+  dispose(): void;
   stats: { fps: number; drawCalls: number; triangles: number };
+}
+
+/**
+ * Gọi `fn` khi khung `el` đổi cỡ hoặc khung nhìn đổi (xoay máy, thanh địa chỉ co giãn, bàn phím ảo):
+ * ResizeObserver + visualViewport.resize + orientationchange, gộp thành 1 lần mỗi khung hình (rAF).
+ * `fn` tự đọc `clientWidth/clientHeight` lúc chạy. Trả về hàm gỡ.
+ */
+export function onViewportChange(el: HTMLElement, fn: () => void): () => void {
+  let raf = 0;
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fn(); }); };
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+  ro?.observe(el);
+  if (!ro) window.addEventListener('resize', schedule);   // trình duyệt quá cũ
+  window.visualViewport?.addEventListener('resize', schedule);
+  window.addEventListener('orientationchange', schedule);
+  return () => {
+    cancelAnimationFrame(raf); raf = 0;
+    ro?.disconnect();
+    window.removeEventListener('resize', schedule);
+    window.visualViewport?.removeEventListener('resize', schedule);
+    window.removeEventListener('orientationchange', schedule);
+  };
 }
 
 export function createStage(container: HTMLElement, opts: { preserve?: boolean; fov?: number; pixelRatioMax?: number } = {}): Stage {
@@ -44,11 +68,12 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
 
   const onResize = () => {
     const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
-  window.addEventListener('resize', onResize);
+  const offViewport = onViewportChange(container, onResize);
 
   const stats = { fps: 0, drawCalls: 0, triangles: 0 };
   let raf = 0;
@@ -75,6 +100,7 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
       loop();
     },
     stop() { cancelAnimationFrame(raf); },
+    dispose() { offViewport(); },
   };
 }
 

@@ -18,6 +18,7 @@ function fakeBrowser(o: Opts = {}) {
   const doc = Object.assign(new EventTarget(), {
     fullscreenEnabled: 'enabled' in o ? o.enabled : true,
     fullscreenElement: null as unknown,
+    visibilityState: 'visible' as 'visible' | 'hidden',
     documentElement: { requestFullscreen: request },
   });
   vi.stubGlobal('window', win);
@@ -27,20 +28,24 @@ function fakeBrowser(o: Opts = {}) {
   vi.stubGlobal('screen', { orientation: { lock } });
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse) and (hover: none)' && (o.phone ?? true) }));
   const guard = () => { if (o.brokenStorage) throw new Error('blocked'); };
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => { guard(); return store.get(k) ?? null; },
-    setItem: (k: string, v: string) => { guard(); store.set(k, v); },
-    removeItem: (k: string) => { guard(); store.delete(k); },
+  const mem = (m: Map<string, string>) => ({
+    getItem: (k: string) => { guard(); return m.get(k) ?? null; },
+    setItem: (k: string, v: string) => { guard(); m.set(k, v); },
+    removeItem: (k: string) => { guard(); m.delete(k); },
   });
+  const legacy = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', mem(store));          // nơi nhớ opt-out (chỉ trong phiên)
+  vi.stubGlobal('localStorage', mem(legacy));           // bản cũ: chỉ được dọn, không được ghi
+  const visibility = (state: 'visible' | 'hidden') => { doc.visibilityState = state; doc.dispatchEvent(new Event('visibilitychange')); };
   const pointerUp = (pointerType: string) => win.dispatchEvent(Object.assign(new Event('pointerup'), { pointerType }));
   const fsChange = (element: unknown) => { doc.fullscreenElement = element; doc.dispatchEvent(new Event('fullscreenchange')); };
-  return { request, lock, store, doc, pointerUp, fsChange };
+  return { request, lock, store, legacy, doc, pointerUp, fsChange, visibility };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 let stop: () => void = () => {};
-beforeEach(() => { stop = () => {}; });
-afterEach(() => { stop(); vi.unstubAllGlobals(); });
+beforeEach(() => { stop = () => {}; vi.useFakeTimers({ toFake: ['Date'] }); });
+afterEach(() => { stop(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('điều kiện bật', () => {
   it('điện thoại cảm ứng + trình duyệt cho phép → bật', () => {
@@ -104,14 +109,64 @@ describe('lần chạm đầu', () => {
 });
 
 describe('thoát và vào lại', () => {
-  it('thoát toàn màn → ghi optout, không tự bật lại', () => {
+  it('người chơi chủ động thoát khi trang đang hiện → opt-out trong phiên (sessionStorage), không tự bật lại', () => {
     const b = fakeBrowser();
     stop = initFullscreen();
     b.pointerUp('touch');
     b.fsChange({});
     expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
+    vi.advanceTimersByTime(5000);
     b.fsChange(null);
     expect(b.store.get(FS_OPTOUT_KEY)).toBe('1');
+    expect(b.legacy.size).toBe(0);                         // không ghi localStorage nữa
+    b.pointerUp('touch');
+    expect(b.request).toHaveBeenCalledTimes(1);
+  });
+  it('trang bị ẩn (đổi app / khóa màn) rồi thoát toàn màn → KHÔNG opt-out; quay lại + chạm → vào toàn màn và khóa ngang', async () => {
+    const b = fakeBrowser();
+    stop = initFullscreen();
+    b.pointerUp('touch');
+    await settle();
+    expect(b.request).toHaveBeenCalledTimes(1);
+    b.fsChange({});
+    b.visibility('hidden');
+    b.fsChange(null);
+    expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
+    b.visibility('visible');
+    b.pointerUp('mouse');
+    expect(b.request).toHaveBeenCalledTimes(1);
+    b.pointerUp('touch');
+    await settle();
+    expect(b.request).toHaveBeenCalledTimes(2);
+    expect(b.lock).toHaveBeenCalledTimes(2);
+    expect(b.lock).toHaveBeenLastCalledWith('landscape');
+  });
+  it('thoát toàn màn ngay sau khi trang vừa hiện lại (≤ 1 s) → không tính là chủ động', () => {
+    const b = fakeBrowser();
+    stop = initFullscreen();
+    b.visibility('hidden');
+    b.visibility('visible');
+    vi.advanceTimersByTime(300);
+    b.fsChange(null);
+    expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
+    vi.advanceTimersByTime(2000);
+    b.fsChange(null);
+    expect(b.store.get(FS_OPTOUT_KEY)).toBe('1');
+  });
+  it('đã opt-out thì trang hiện lại cũng không gắn lại listener', () => {
+    const b = fakeBrowser();
+    b.store.set(FS_OPTOUT_KEY, '1');
+    stop = initFullscreen();
+    b.visibility('hidden');
+    b.visibility('visible');
+    b.pointerUp('touch');
+    expect(b.request).not.toHaveBeenCalled();
+  });
+  it('khóa opt-out cũ trong localStorage bị xóa một lần và không còn ảnh hưởng', () => {
+    const b = fakeBrowser();
+    b.legacy.set(FS_OPTOUT_KEY, '1');
+    stop = initFullscreen();
+    expect(b.legacy.has(FS_OPTOUT_KEY)).toBe(false);
     b.pointerUp('touch');
     expect(b.request).toHaveBeenCalledTimes(1);
   });
