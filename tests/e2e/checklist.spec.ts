@@ -7,9 +7,11 @@ import { expect, test, type Page } from '@playwright/test';
 async function freeInDay(page: Page) {
   await expect.poll(async () => page.evaluate(() => {
     const g = window.__game!;
-    const s = g.state() as unknown as { mode: string | null; camera: { locked: boolean } | null; ui: { dialogue: string | null; narrator: string | null; titleCard: string | null; panel: string | null } };
-    if (g.ready() && s.mode === 'day' && !s.ui.dialogue && !s.ui.narrator && !s.ui.titleCard && !s.ui.panel && s.camera && !s.camera.locked) return true;
-    if (s.mode !== 'day' || s.ui.dialogue || s.ui.narrator) g.botStep({ name: 'Bot' });
+    // `opening` = cảnh mở đầu của Ngày (thẻ "Hướng dẫn 1/3" → Đức tự chạy tới): suốt lúc đó bảng việc nhỏ bị ẩn (GameUi: !s.keyHint)
+    const s = g.state() as unknown as { mode: string | null; opening: string; camera: { locked: boolean } | null; ui: { dialogue: string | null; narrator: string | null; titleCard: string | null; panel: string | null } };
+    if (g.ready() && s.mode === 'day' && s.opening === 'off' && !s.ui.dialogue && !s.ui.narrator && !s.ui.titleCard && !s.ui.panel && s.camera && !s.camera.locked) return true;
+    // botStep bỏ qua từng bước hướng dẫn rồi đợi cảnh mở đầu tự chạy xong
+    if (s.mode !== 'day' || s.opening !== 'off' || s.ui.dialogue || s.ui.narrator) g.botStep({ name: 'Bot' });
     return false;
   }), { timeout: 90_000, intervals: [150] }).toBe(true);
 }
