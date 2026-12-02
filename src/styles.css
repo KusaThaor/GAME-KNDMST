@@ -2954,3 +2954,27 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui .g-kb-open .g-phone-notch, .g-ui .g-kb-open .g-openers { display: none; }
 .g-ui .g-kb-open .g-msgs { min-height: 0; }
 .g-ui .g-kb-open .g-compose { padding-top: 4px; gap: 4px; }
+
+/* ===== SỬA LỖI CẢM ỨNG: sách hồ sơ + nút × gỡ sticker (tầng cảm ứng/điện thoại, laptop không đổi) =====
+   Sách: ô giấy có min-height nên trong khung flex bị co mà nội dung tràn đè lên hàng nút lật trang.
+   Cho phần giấy là VÙNG CUỘN DUY NHẤT, tiêu đề + hàng nút lật trang luôn nằm ngoài, không bị đè. */
+.g-ui[data-device="touch"] .g-corp-modal { overflow: hidden; }
+.g-ui[data-device="touch"] .g-corp-binder { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.g-ui[data-device="touch"] .g-corp-header, .g-ui[data-device="touch"] .g-corp-footer { flex: none; }
+.g-ui[data-device="touch"] .g-corp-btn, .g-ui[data-device="touch"] .g-corp-close-btn { min-width: 44px; min-height: 44px; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-ui .g-corp-modal { overflow: hidden; padding: 8px 14px; max-height: calc(100% - 12px); }
+  .g-ui .g-corp-binder { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .g-ui .g-corp-header, .g-ui .g-corp-footer { flex: none; }
+  .g-ui .g-corp-header { padding-bottom: 6px; margin-bottom: 8px; }
+  .g-ui .g-corp-footer { margin-top: 8px; gap: 8px; }
+  .g-ui .g-corp-subtitle, .g-ui .g-corp-folder-icon { display: none; }
+  .g-ui .g-corp-title-box h2 { font-size: 13px; letter-spacing: 0; }
+  .g-ui .g-corp-btn, .g-ui .g-corp-close-btn { min-width: 44px; min-height: 44px; }
+  .g-ui .g-corp-footer-hint { font-size: 11.5px; text-align: center; }
+}
+/* Nút × gỡ sticker: trên cảm ứng hiện sẵn (không có rê chuột), vùng chạm 44 px đặt tâm ở góc trên-phải, chỉ phủ một phần tư lên
+   sticker (kéo sticker vẫn dùng phần thân); chấm đỏ nhỏ vẽ bằng ::after. */
+.g-ui[data-device="touch"] .g-placed-sticker-del { display: grid; width: 44px; height: 44px; min-width: 44px; min-height: 44px; top: -22px; right: -22px; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.g-ui[data-device="touch"] .g-placed-sticker-del::after { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #d8332a; border: 1.5px solid #fff; z-index: -1; }
+.g-ui[data-device="touch"] .g-placed-sticker-del { color: #fff; font-size: 15px; position: absolute; z-index: 5; }
