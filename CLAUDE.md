@@ -37,6 +37,7 @@ Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự �
 - Commit nhỏ, thường xuyên. Không dán khóa bí mật vào repo hay chat.
 - Trả lời chủ dự án bằng tiếng Việt, ngắn, tách phần báo cáo và phần cần duyệt.
 - **Mọi thay đổi giao diện / 3D / âm thanh phải qua `docs/MOBILE_GUIDELINES.md`** (quy chuẩn + checklist). Báo cáo cuối việc ghi rõ mục checklist nào đã kiểm, mục nào chưa.
+- **Điện thoại & máy tính bảng chỉ chơi màn ngang** (được lật 180°): tính năng mới không được bắt xoay dọc, không test tính năng ở cỡ dọc cảm ứng. Không hiện gợi ý phím (E, Esc, Space, WASD…) trên cảm ứng — dùng `<Kbd>` và token `{act:*}`; máy tính giữ nguyên gợi ý phím.
 
 ## 5. Lệnh kiểm (đã chạy thật 22/11, đều đạt)
 ```bash

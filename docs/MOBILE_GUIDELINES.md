@@ -1,51 +1,88 @@
-# MOBILE_GUIDELINES — Quy chuẩn điện thoại (Vùng Ký Ức)
+# MOBILE_GUIDELINES — Quy chuẩn điện thoại (Vùng Ký Ức) · v2 (02/12/2026)
 
-> Bắt buộc đọc khi sửa **giao diện, 3D, âm thanh, tải asset**. Áp dụng cho người và mọi AI agent.
+> Bắt buộc đọc khi sửa **giao diện, 3D, âm thanh, tải asset, nội dung chữ có nhắc thao tác**. Áp dụng cho người và mọi AI agent.
 > Điện thoại chơi **màn NGANG**. Laptop là ưu tiên số 1: thay đổi cho điện thoại **không được làm đổi laptop**.
 
-## 1. Thông số chuẩn
-
+## 1. Hướng màn & toàn màn hình
 | Mục | Quy định |
 |---|---|
-| Nhận diện máy cảm ứng | `matchMedia('(pointer: coarse) and (hover: none)')` (pointer **chính**, không dùng `any-pointer`). Hiện/ẩn theo `UiState.device` / `[data-device="touch"]` |
+| Hướng chơi | Điện thoại **và máy tính bảng** cảm ứng: **chỉ ngang** (chủ dự án chốt 01/12 + 02/12). Cầm dọc → `RotateGate` che. **Không tính năng nào được yêu cầu xoay dọc** (máy ảnh, Album, minigame, form…). Muốn ngoại lệ phải ghi lý do kỹ thuật + chủ dự án duyệt |
+| Khóa ngang | Chỉ qua `src/game/fullscreen.ts`. Kiểu khóa `'landscape'`: **được lật 180°** (ngang trái ↔ ngang phải) nhưng **bắt buộc ngang** (chốt 02/12). Giá trị để trong `src/config/mobile.ts`. Sau **mỗi** lần vào toàn màn phải khóa lại |
+| Thoát toàn màn | Chỉ coi là "người chơi không muốn" khi họ chủ động thoát lúc trang đang hiện; lưu trong phiên (`sessionStorage`). Chuyển app / khóa màn **không** được tính |
+| iPhone | Safari trên iPhone **không** ẩn được thanh địa chỉ/tab và **không** khóa xoay bằng code. Không viết code giả vờ làm được; không dùng mẹo xoay cả trang bằng CSS. Cách bỏ thanh: web app từ Màn hình chính (manifest + thẻ `apple-*`) |
+| Icon app | Ảnh gốc `docs/assets/app-icon-source.png` (mặt nhân vật, chủ dự án chốt 02/12). Bản dùng: `public/icons/apple-touch-icon-180.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png` (nền giấy #f6efe1, mặt chiếm 80%). Không tự vẽ icon khác |
+| Đổi cỡ | Renderer/camera đổi cỡ theo `ResizeObserver` + `visualViewport` + `orientationchange`, gộp 1 lần/khung. Không chỉ dựa `window.resize` |
+| Chặn màn dọc / toàn màn trong test | Phải tự tắt khi `navigator.webdriver === true`; bật lại bằng `?rotategate=1`, `?fullscreen=1` |
+
+## 2. Bố cục & kích thước
+| Mục | Quy định |
+|---|---|
+| Nhận diện máy cảm ứng | `matchMedia('(pointer: coarse) and (hover: none)')` (pointer **chính**, không `any-pointer`). Hiện/ẩn theo `UiState.device` / `[data-device="touch"]` |
 | Tầng chiều cao | Điện thoại ngang = `@media (max-height: 500px) and (orientation: landscape)`. Không tự đặt mốc mới; nếu thật cần, ghi lý do trong PR |
 | Chiều cao khung | Viết cặp `height: 100vh; height: 100dvh;` (và `max-height` tương tự). Không dùng `100vh` một mình |
-| Safe-area | Chữ/nút sát mép phải cộng `env(safe-area-inset-*)`. Canvas 3D được tràn tai thỏ |
-| Vùng chạm | Nút trên cảm ứng **≥ 44×44 px** (vùng bấm, có thể lớn hơn hình). Hai nút cạnh nhau cách **≥ 8 px** |
-| Vùng ngón cái | Trái-dưới: nút tròn đi. Phải-dưới: nút E + Chụp. **Không** đặt thông tin quan trọng ở 2 vùng này |
-| Cỡ chữ | Nội dung đọc ≥ 14 px; `input`/`textarea` **≥ 16 px** (dưới 16 iPhone tự phóng to) |
-| Bảng / modal | Nút chính + Đóng ở **header** (luôn thấy). Mỗi bảng **một** vùng cuộn. Trang không bao giờ cuộn ngang |
-| Hover | Mọi hiệu ứng `:hover` bọc trong `@media (hover: hover)`. **Cấm** chức năng chỉ lộ ra khi rê chuột (nút xóa, góc lật…) — phải có cách chạm tương đương |
+| Safe-area | Chữ/nút sát mép cộng `env(safe-area-inset-*)`. Canvas 3D được tràn tai thỏ. Ngang: tai thỏ có thể ở trái **hoặc** phải |
+| Vùng chạm | Mọi nút trên cảm ứng **vùng chạm ≥ 44×44 px** (hình vẽ được nhỏ hơn nhờ đệm). Hai nút cạnh nhau cách ≥ 8 px |
+| Vùng ngón cái | Trái-dưới: nút tròn đi. Phải-dưới: nút ✋ tương tác + Chụp. **Không** đặt thông tin quan trọng ở 2 vùng này |
+| **Mật độ HUD (màn cao ≤ 500)** | Khi đang tự do đi lại: dải trên (nút + mục tiêu) cao ≤ **52 px**; mọi thứ cố định trên màn (không tính nút tròn, ✋, Chụp) che ≤ **20% diện tích**. Bảng việc nhỏ mặc định thu gọn; thẻ hướng dẫn dạng dải 1 dòng cao ≤ 64 px, rộng ≤ 60% |
+| Nút HUD mới | Thêm nút lên hàng trên phải: chữ bọc `.g-btn-label`, có `aria-label` + `title`, icon **không trùng** nút khác, và được thêm vào `mobile_landscape_hud.spec.ts` |
+| Cỡ chữ | Nội dung đọc ≥ 14 px (nhãn phụ ≥ 12 px); `input`/`textarea` **≥ 16 px** (dưới 16 iPhone tự phóng to) |
+| Bảng / modal | Nút chính + Đóng ở **header** (luôn thấy). Mỗi bảng **một** vùng cuộn. Trang không bao giờ cuộn ngang. Phải vừa ở **667×320** (còn thanh Safari) |
+| Hover | Hiệu ứng `:hover` bọc trong `@media (hover: hover)`. **Cấm** chức năng chỉ lộ ra khi rê chuột (nút xóa, góc lật…) |
 | Chuyển động | Hiệu ứng lắc/xoay/nhún có bản tắt trong `@media (prefers-reduced-motion: reduce)` |
-| Độ nét 3D | Lấy từ `src/config/quality.ts`. **Cấm** tự gọi `setPixelRatio(devicePixelRatio)`. Điện thoại ≤ 1,5; laptop ≤ 2 |
-| WebGL context | Mặc định **chỉ 1** (renderer chính). Thêm renderer phụ phải: DPR theo hồ sơ chất lượng, ngừng vẽ khi đứng yên/ẩn, `dispose()` + `forceContextLoss()` khi đóng |
-| Vòng lặp | Không tạo object/mảng mới mỗi khung trong vòng lặp nóng; dùng lại biến. Bảng che kín đang mở → cảnh chính dừng vẽ |
+
+## 3. Không gợi ý phím trên cảm ứng
+| Mục | Quy định |
+|---|---|
+| Phạm vi | Chỉ đổi trên **cảm ứng**. Laptop/máy tính **giữ nguyên** mọi gợi ý phím như hiện tại (chốt 02/12) |
+| Phím trong giao diện | Dùng component `<Kbd>` dùng chung (tự ẩn trên cảm ứng). **Cấm** viết thẳng `<kbd>` trong `src/ui/game/**` |
+| Chữ có nhắc thao tác | Trong `src/content/`, `src/config/`, hướng dẫn minigame: không viết cứng "nhấn E", "phím C", "Esc", "Space", "Enter", "WASD", "Shift", "1–5"… Dùng token `{act:interact}`, `{act:close}`, `{act:photo}`… để `fmt()` đổi theo máy (bàn phím ra đúng chữ cũ, cảm ứng ra chữ chạm); hoặc tách `*_keyboard` / `*_touch`. Với chữ đã duyệt: chỉ thay **đúng cụm nhắc phím**, giữ nguyên phần còn lại |
+| Nút tương tác ảo | Icon ✋ + nhãn hành động. Không in chữ "E" |
+| Tính năng chỉ cho chuột | (Nhìn tự do, khóa chuột kiểu B…) không render trên cảm ứng |
+| Test | Mọi màn hình mới phải được thêm vào `tests/e2e/mobile_no_keyboard_hints.spec.ts` |
+
+## 4. Hiệu năng, âm thanh, tải
+| Mục | Quy định |
+|---|---|
+| Độ nét 3D | Lấy từ hồ sơ chất lượng (`src/config/quality.ts` khi có). **Cấm** `setPixelRatio(devicePixelRatio)` không giới hạn. Điện thoại ≤ 1,5; laptop ≤ 2 |
+| WebGL context | Mặc định chỉ 1. Renderer phụ: DPR theo hồ sơ, ngừng vẽ khi đứng yên/ẩn, `dispose()` + `forceContextLoss()` khi đóng |
+| Vòng lặp | Không tạo object/mảng mới mỗi khung trong vòng lặp nóng. Bảng che kín đang mở → cảnh chính dừng vẽ |
 | Bóng & hạt | Bóng ≤ 1024 trên điện thoại. Hệ thống hạt nhân hệ số của hồ sơ chất lượng |
-| Asset mới | Ưu tiên dựng bằng code. File mới: GLB ≤ 300 KB, ảnh ≤ 150 KB (WebP/JPG), texture ≤ 1024 px cạnh dài. Ghi kích thước vào PR |
-| Tải | Không thêm tài nguyên tải từ tên miền ngoài (font, CDN). Lỗi tải phải có thông báo + nút thử lại, không màn đen |
-| Âm thanh | Chỉ phát qua `game/sfx.ts`. Không tạo AudioContext mới. Âm lặp (nền) phải dừng khi tab ẩn |
-| Bàn phím ảo | Ô nhập mới phải kiểm khi bàn phím mở: ô + nút gửi vẫn thấy. Không `autoFocus` trên cảm ứng |
-| Test | Không đổi/xóa `data-act`, `data-testid`. Cái gì chặn màn dọc phải tự tắt khi `navigator.webdriver === true` |
+| Asset mới | Ưu tiên dựng bằng code. GLB ≤ 300 KB, ảnh ≤ 150 KB, texture ≤ 1024 px cạnh dài. Ghi dung lượng vào PR |
+| Tải | Không thêm tài nguyên từ tên miền ngoài. Lỗi tải phải có thông báo + nút thử lại, không màn đen |
+| Âm thanh | Chỉ phát qua `game/sfx.ts`. Không tạo AudioContext mới. Âm lặp phải dừng khi tab ẩn |
+| Bàn phím ảo | Ô nhập mới: ô + nút gửi vẫn thấy khi bàn phím mở. Không `autoFocus` trên cảm ứng |
+| Lưu tiến trình iPhone | Web app trên Màn hình chính có bộ nhớ **riêng** với Safari → mọi lời mời "Thêm vào MH chính" phải hiện **trước** khi người chơi bắt đầu tiến trình |
+| Test | Không đổi/xóa `data-act`, `data-testid` |
 
-## 2. Cấm
-- Dùng thư viện điều khiển cảm ứng / UI mới khi chưa duyệt.
+## 5. Cấm
+- Thêm thư viện điều khiển cảm ứng / UI mới khi chưa duyệt.
 - Sửa luật CSS chung để "chữa" điện thoại → sửa trong tầng điện thoại.
-- Báo "chạy mượt trên điện thoại" khi chưa đo trên máy thật. FPS chỉ ghi số đo thật.
+- Làm yếu test (nới ngưỡng, xóa kiểm tra) để cho xanh.
+- Báo "chạy mượt / đã ẩn thanh trên iPhone" khi chưa thử trên máy thật.
 
-## 3. Checklist trước khi báo xong (chép vào báo cáo, đánh ✅/❌/"chưa kiểm")
+## 6. Checklist khi code tính năng mới (chép vào báo cáo, đánh ✅ / ❌ / "chưa kiểm")
 
-**Giả lập (Playwright / DevTools, cảm ứng + isMobile):**
-- [ ] 667×320 · 800×300 · 844×390 · 932×430 ngang: không phần tử đè nhau, không chữ/nút bị cắt, nút chính + Đóng thấy được không cần cuộn.
-- [ ] 390×844 dọc: chỉ thấy màn nhắc xoay; xoay ngang → chơi tiếp, tiến trình giữ.
-- [ ] Mọi nút mới ≥ 44 px trên cảm ứng (đo `boundingBox`).
-- [ ] Không có chức năng chỉ dùng được bằng rê chuột / bàn phím.
+**Bộ cỡ màn để test (bắt buộc dùng đúng bộ này):**
+- Điện thoại/máy tính bảng cảm ứng = **chỉ cỡ ngang**: **640×360** (máy nhỏ) · **667×375** · **844×390** · **932×430** · **1180×820** (máy tính bảng) và vùng thật còn thanh trình duyệt **667×320 · 800×300 · 844×340**.
+- Cỡ dọc (**360×640, 390×844, 820×1180**) **chỉ** dùng để kiểm màn nhắc xoay (`?rotategate=1`). **Cấm** viết test / chụp ảnh tính năng ở cỡ dọc cảm ứng — thiết kế theo ảnh dọc là sai hướng (bài học nhánh máy ảnh 01/12: máy nhỏ chỉ được test dọc 360×640).
+- Laptop: **1366×768 · 1280×720 · 1920×1080**.
+
+**Giả lập (Playwright, cảm ứng + `isMobile`):**
+- [ ] Đủ các cỡ ngang ở trên: không đè nhau, không cắt chữ/nút, nút chính + Đóng thấy không cần cuộn.
+- [ ] Dọc **390×844**: chỉ thấy màn nhắc xoay; xoay ngang → chơi tiếp, giữ tiến trình. Tính năng mới **không** yêu cầu dọc.
+- [ ] Nút mới ≥ 44×44 (đo `boundingBox`), có `aria-label`, icon không trùng.
+- [ ] HUD lúc đi lại: dải trên ≤ 52 px, che ≤ 20% màn (`mobile_hud_density.spec.ts`).
+- [ ] Không `kbd`, không chữ nhắc phím trên cảm ứng (`mobile_no_keyboard_hints.spec.ts`).
+- [ ] Không chức năng chỉ dùng được bằng rê chuột / bàn phím.
 - [ ] Laptop 1366×768 và 1280×720: ảnh trước/sau không khác (trừ khi việc này là sửa laptop).
-- [ ] Nếu đụng 3D: ghi draw call / tam giác / geometries / textures (`?fps=1`) trước và sau; đi Phòng ↔ Ngày 5 lần không tăng geometries/textures.
-- [ ] Nếu thêm asset: ghi dung lượng; "Slow 4G" vẫn có màn tải < 1 s.
-- [ ] `npx tsc --noEmit`, `npm test`, e2e liên quan + `world.spec.ts -g "11a|11c"` đều đạt.
+- [ ] Đụng 3D: ghi draw call / tam giác / geometries / textures trước–sau; đi Phòng ↔ Ngày 5 lần không tăng geometries/textures.
+- [ ] Thêm asset: ghi dung lượng.
+- [ ] `npx tsc --noEmit`, `npm test`, e2e liên quan + `world.spec.ts -g "11a|11c"` đạt.
 
 **Máy thật (bắt buộc trước khi lên production, ghi tên máy):**
-- [ ] iPhone Safari + Android Chrome: vào game, đi, xoay camera, chụm zoom, nói chuyện, mở/đóng bảng.
+- [ ] Android Chrome: chạm → toàn màn + ngang; chuyển app rồi quay lại, chạm → toàn màn + ngang lại.
+- [ ] iPhone Safari: chơi được ở ngang, thanh dưới không che nút. Mở từ icon MH chính: không thanh địa chỉ/tab.
+- [ ] Đi, xoay camera, chụm zoom, nói chuyện, chụp ảnh, mở/đóng bảng — không lúc nào phải xoay dọc.
 - [ ] Chạm đầu có tiếng; chuyển app 10 s → im; quay lại chạm → có tiếng.
 - [ ] Gõ chữ (tên, AloNhau, góp ý) khi bàn phím mở: thấy ô và nút gửi; trang không tự phóng to.
 - [ ] FPS khu nặng nhất (đứng yên 60 s): ghi số. Mục tiêu ≥ 30.
