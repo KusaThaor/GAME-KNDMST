@@ -100,7 +100,9 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     await page.evaluate(([x, z]) => window.__game!.hubTeleport(x, z, 0), [p0.x, p0.z]);   // trả về hướng ban đầu cho đoạn đi tới hộp
 
     // ---- đi tới Hộp Kỷ Vật (góc trong cùng bên trái) bằng W, nhìn về phía hộp bằng chuột ----
-    await page.mouse.move(Math.round(0.18 * 1280), 330);
+    // hộp lệch ~38° so với hướng xuất phát; từ 28/11 con trỏ chỉ liếc tối đa 35° (ở mép màn hình), con trỏ ở 18% chỉ cho ~20° →
+    // đi lệch hộp, tới được hay không tùy va chạm (lúc xanh lúc đỏ). Đặt con trỏ ở mép trái để nhìn gần đúng hướng hộp.
+    await page.mouse.move(0, 330);
     await page.waitForTimeout(800);
     await page.keyboard.down('KeyW');
     await expect.poll(async () => (await hubv(page)).nearest, { timeout: 30_000 }).toBe('itr.hub.memory_box');
