@@ -740,6 +740,7 @@ test.describe('HOTFIX touchpad — kéo xoay (Chuẩn) và Nhìn tự do (Nhìn 
     await expect.poll(async () => (await cam(page)).pointerLocked).toBe(false);
     const calls2 = await lockCalls(page);
     for (let i = 0; i < 10 && (await page.locator('[data-testid="dialogue"]').count()); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(150); }
+    await pressContinue(page);                                                         // thoại xong → đi lại tự do → "Đi tiếp" mới hiện lựa chọn kiểu ảnh (29/11, 87e08fd)
     await expect(page.locator('[data-act^="choice-"]').first()).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press('Digit1');
     await readThrough(page);                                                           // R-D: câu của Quân sau khi chọn kiểu ảnh
@@ -941,9 +942,11 @@ test.describe('S2 Chặng 2 — đi lại, va chạm, khu, camera bị che, ản
     await expect(page.locator('[data-testid="prompt"]')).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press('KeyE');
     await readThrough(page);                                                           // R-D: Hạ/Châu/Đức dặn sau khi đặt máy
+    await pressContinue(page);                                                         // đi lại tự do → "Đi tiếp" mới mở trò xếp đội hình (29/11, 87e08fd)
     // N-01: s04 xếp đội hình là trò thật (mg_lineup) → bấm "Bỏ qua"; ảnh hẹn giờ giờ là s05
     await skipMinigame(page);
     await readThrough(page);                                                           // R-D: câu của Đức sau khi xếp đội hình
+    await pressContinue(page);                                                         // "Đi tiếp" → bước ảnh hẹn giờ
     await expect(page.locator('[data-act="photo-start"]')).toBeVisible({ timeout: 20_000 });
     expect((await state(page)).step).toBe('q_m1_main_05.s05');
     expect((await cam(page)).locked).toBe(true);
@@ -969,13 +972,16 @@ test.describe('S2 Chặng 2 — đi lại, va chạm, khu, camera bị che, ản
       if (s.step === 'q_m1_main_05.s05' && (await page.getByTestId('dialogue').count())) await page.keyboard.press('Space');
       return s.step;
     }, { timeout: 30_000, intervals: [300] }).toBe('q_m1_main_05.s06');
+    await pressContinue(page);                                                         // đi lại tự do → "Đi tiếp" mới vào cảnh mưa s06 (29/11, 87e08fd)
     const dialogue = page.getByTestId('dialogue');
     await expect(dialogue).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/08-s06-mua-rao.png` });
     while (await dialogue.isVisible()) {
       expect((await cam(page)).locked).toBe(false);
-      await dialogue.click();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(150);
     }
+    await pressContinue(page);                                                         // "Đi tiếp" → ảnh cầu vồng s07
     // s07 ảnh cầu vồng (weather_by_step: s07 after_rain_rainbow): khung ngắm khóa, bấm hẹn giờ thì trả góc
     await expect.poll(async () => (await state(page)).step).toBe('q_m1_main_05.s07');
     await expect(page.locator('[data-act="photo-start"]')).toBeVisible({ timeout: 20_000 });

@@ -202,12 +202,15 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     return st.kind === 'goto' || st.kind === 'interact' || st.kind === 'place' ? st.target : st.kind === 'collect' ? st.targets[0] ?? null : null;
   };
 
+  /** Việc phụ (Side/Daily) đang mở, không tính đích của bước Main. */
+  const optionalTargets = (opts: BotOptions): string[] => opts.optional === false ? [] : h.engine.targetsOfInterest().filter((id) => id !== mainTarget());
+
   function botDay(opts: BotOptions): string {
     const d = h.day();
     if (!d) return 'wait';
     const main = mainTarget();
     // Việc phụ (Side/Daily) làm trước bước Main kế tiếp, để bot đi qua hết nội dung của Ngày.
-    const optional = opts.optional === false ? [] : h.engine.targetsOfInterest().filter((id) => id !== main);
+    const optional = optionalTargets(opts);
     if (h.ui.get().canEndDay && !optional.length) return click('end-day') ? 'end-day' : 'wait';
     const targetId = optional[0] ?? main;
     if (!targetId) return 'wait';
@@ -279,7 +282,12 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     }
     if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
-    if (s.free) return click('free-continue') ? 'free' : 'wait';
+    // Khoảng "Tự do di chuyển" sau mỗi đoạn trình diễn (29/11, 87e08fd): người thật dạo làm Side/Daily rồi mới bấm "Đi tiếp";
+    // bot cũng làm hết việc phụ đang mở trước khi bấm, nếu không Trang 1 (mọi bước Main tự hiện) trôi qua mà Side/Daily thành "missed".
+    if (s.free) {
+      if (s.mode === 'day' && !s.dialogue && optionalTargets(opts).length) return botDay(opts);
+      return click('free-continue') ? 'free' : 'wait';
+    }
     // Cảnh mở đầu: bot đi tắt qua từng bước hướng dẫn (như đi tắt khi di chuyển) rồi đợi nhân vật tự chạy tới.
     if (s.keyHint) { h.actions.skipTutorial(); return 'tutorial-skip'; }
     if (h.openingPhase() !== 'off') return 'wait';
