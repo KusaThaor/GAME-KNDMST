@@ -51,6 +51,7 @@ import { downloadBlob, photoFileName, sharePhoto } from './photoExport';
 import { createFreePhotoGallery } from './runtime/freePhotoGallery';
 import { createPhotoModeController, type PhotoModeController, type PhotoStage } from './runtime/photoModeController';
 import { createDayPhotoStage, createHubPhotoStage } from './runtime/photoStages';
+import { a2hsApplicable, a2hsDismissed, a2hsRememberDismissed } from './a2hs';
 
 export type TransitionHook = (kind: 'to_day' | 'to_hub', info: { day?: MemoryDay }) => void | Promise<void>;
 const transitionHooks: TransitionHook[] = [];
@@ -277,6 +278,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   const actions: GameHandle['actions'] = {
     consent: (granted) => { tracker.setConsent(granted ? 'granted' : 'denied'); ui.set({ consentAsk: false }); queue.signal('consent'); },
+    a2hsClose: (stay) => { if (stay) a2hsRememberDismissed(); ui.set({ a2hsCard: false }); queue.signal('a2hs'); },
+    a2hsOpen: () => { if (ui.get().a2hsAvailable && !ui.get().a2hsCard) ui.set({ a2hsCard: 'menu' }); },
     next: () => queue.signal('next'),
     choose: (id) => queue.signal('choice', id),
     submitProfile(name, gender: Gender) {
@@ -300,7 +303,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (s.camera) return;                                   // đang cầm máy ảnh: đóng máy trước
-      if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
+      if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.a2hsCard || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
       // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
       if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
@@ -365,7 +368,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     skipTutorial: dayCtrl.skipTutorial,
     toggleMap: () => {
       const s = ui.get();
-      if (s.mode !== 'day' || s.fade.on || s.profile || s.consentAsk || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
+      if (s.mode !== 'day' || s.fade.on || s.profile || s.consentAsk || s.a2hsCard || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
       ui.set({ mapOpen: !s.mapOpen });
     },
     cameraOpen: () => photoMode.open(),
@@ -510,6 +513,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     // Màn nhỏ (điện thoại dọc/ngang): bảng việc nhỏ thu gọn sẵn cho đỡ che cảnh; người chơi bấm tiêu đề để mở.
     checklistCollapsed: window.matchMedia('(max-width: 600px), (max-height: 500px)').matches,
     ready: true,
+    a2hsAvailable: a2hsApplicable(),
     shopDemo,
     photoCardOwned: photoStorage.hasGrant(PHOTO_SLOTS_CONFIG.shop_item.source),
     placeholderBanner: idx.releaseDays.some((d) => d.main_chain.some((q) => idx.quests.get(q)?.ownership_label === 'AI_PROPOSED')),
@@ -517,6 +521,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   void (async () => {
     if (tracker.consent === 'unknown') { ui.set({ consentAsk: true }); await queue.wait('consent'); }
+    // Người mới trên iPhone/iPad: giới thiệu web app TRƯỚC khi nhập tên (bản trên Màn hình chính có bộ nhớ riêng).
+    if (!save.profile_done && a2hsApplicable() && !a2hsDismissed()) { ui.set({ a2hsCard: 'start' }); await queue.wait('a2hs'); }
     const where = engine.resume();
     tracker.track('game_ready', { load_ms: Math.round(performance.now() - t0) });
     if (where === 'day' && save.current.memory_day_id) {

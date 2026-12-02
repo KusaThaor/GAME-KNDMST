@@ -2757,3 +2757,20 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-shop-price-pill { grid-area: price; position: static; align-self: center; justify-self: center; padding: 2px 6px; white-space: nowrap; }
   .g-ui .g-shop-shell .g-shop-action { grid-area: action; min-height: 44px; margin: 0; padding: 3px 6px; font-size: 12px; line-height: 1.2; }
 }
+
+/* --- Thẻ "Thêm vào Màn hình chính" (iPhone/iPad) --- */
+.g-a2hs { z-index: 6; width: min(560px, calc(100% - 32px)); }
+.g-a2hs-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.g-a2hs-steps li { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.g-a2hs-num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f2b53a; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 14px; font-weight: 800; }
+.g-a2hs-icon { flex: none; color: var(--ink); }
+.g-ui .g-a2hs .g-a2hs-why { font-size: 14px; opacity: .75; }
+.g-a2hs > button { min-height: 44px; font-size: 16px; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-a2hs { width: min(760px, calc(100% - 24px)); }
+  .g-a2hs h2 { font-size: 18px; }
+  .g-a2hs-steps { flex-direction: row; align-items: stretch; gap: 8px; }
+  .g-a2hs-steps li { flex: 1 1 0; min-width: 0; flex-direction: column; text-align: center; gap: 4px; font-size: 14px; }
+  .g-ui .g-a2hs .g-a2hs-why { line-height: 1.25; }
+  .g-ui .g-a2hs > button { min-height: 44px; }
+}

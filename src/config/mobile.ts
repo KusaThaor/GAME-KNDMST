@@ -28,3 +28,19 @@ export const ROTATE_GATE_SETTLE_MS = 150;
 
 /** Thoát toàn màn lúc trang còn hiện: chờ chừng này; nếu trang kịp chuyển sang ẩn (tắt màn hình / đổi app) thì không tính là chủ động thoát. */
 export const FS_EXIT_CONFIRM_MS = 500;
+
+/** Thẻ "Thêm vào Màn hình chính" (iPhone/iPad). Quyết định Q2. */
+export const A2HS = {
+  /** Khóa localStorage nhớ người chơi đã chọn chơi luôn trong Safari. */
+  storageKey: 'vky_a2hs_dismissed',
+  title: 'Chơi toàn màn hình trên iPhone',
+  why: 'Mở từ icon trên Màn hình chính thì game chiếm cả màn hình, không còn thanh Safari. Lưu ý: bản đó có bộ nhớ riêng, tiến trình chơi trong Safari sẽ không theo sang.',
+  steps: [
+    { icon: 'share', text: 'Bấm Chia sẻ' },
+    { icon: 'add', text: 'Chọn Thêm vào Màn hình chính' },
+    { icon: 'app', text: 'Mở Vùng Ký Ức từ icon để chơi toàn màn hình' },
+  ],
+  stay: 'Chơi luôn trong Safari',
+  close: 'Đóng',
+  menuButton: 'Chơi toàn màn hình trên iPhone',
+} as const;
