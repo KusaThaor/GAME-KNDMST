@@ -59,8 +59,9 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
               </button>
             )}
             {s.mode && (
-              <button data-act="album-open" title="Album kỷ niệm" onClick={() => a.openPanel('album')}>
-                📔 Album
+              <button data-act="album-open" title="Album kỷ niệm" {...named('Album', 'Album kỷ niệm')} onClick={() => a.openPanel('album')}>
+                {/* cảm ứng: 🖼️ (Sổ tay giữ 📔, không trùng); máy tính giữ nguyên "📔 Album" */}
+                {touch ? '🖼️' : '📔'} <span class="g-btn-label">Album</span>
               </button>
             )}
             {s.mode === 'day' && s.device !== 'touch' && s.camOptions.modeSwitch && (

@@ -5,13 +5,15 @@ export function ChecklistCard({ s, a }: { s: UiState; a: UiActions }) {
   const c = s.checklist;
   if (!c) return null;
   const allDone = c.done === c.total;
+  // Cảm ứng: đang có thoại / lựa chọn thì tự thu thành viên nhỏ cho đỡ che cảnh (không đổi lựa chọn của người chơi, xong thoại là mở lại)
+  const collapsed = s.checklistCollapsed || (s.device === 'touch' && !!(s.dialogue || s.choice));
   return (
-    <div class={`hud-checklist${s.checklistCollapsed ? ' collapsed' : ''}${allDone ? ' all-done' : ''}`} data-testid="checklist">
-      <button class="hud-checklist-head" data-act="checklist-toggle" onClick={a.toggleChecklist} aria-expanded={!s.checklistCollapsed}>
+    <div class={`hud-checklist${collapsed ? ' collapsed' : ''}${allDone ? ' all-done' : ''}`} data-testid="checklist">
+      <button class="hud-checklist-head" data-act="checklist-toggle" onClick={a.toggleChecklist} aria-expanded={!collapsed}>
         <span class="title">{c.title}</span>
         <span class="count" data-testid="checklist-count">{c.done}/{c.total}</span>
       </button>
-      {!s.checklistCollapsed && (
+      {!collapsed && (
         <ul>
           {c.items.map((it) => (
             <li class={it.done ? 'done' : ''} data-item={it.id} data-done={String(it.done)}>

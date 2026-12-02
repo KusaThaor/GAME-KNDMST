@@ -9,8 +9,12 @@ import { mkdirSync } from 'node:fs';
 const SHOTS = process.env.HUD_SHOTS ?? 'shots/mobile-hud';
 mkdirSync(SHOTS, { recursive: true });
 
-// 667×320 và 800×300: cỡ lỗi trong ảnh chụp thật; 844×390 và 932×430: theo checklist MOBILE_GUIDELINES
-const SIZES = [{ width: 667, height: 320 }, { width: 800, height: 300 }, { width: 844, height: 390 }, { width: 932, height: 430 }];
+// Bộ cỡ ngang chuẩn của docs/MOBILE_GUIDELINES.md mục 6: máy nhỏ 640×360, 667×375, 844×390, 932×430, máy tính bảng 1180×820,
+// và vùng thật còn thanh trình duyệt 667×320 · 800×300 · 844×340 (667×320 và 800×300 là cỡ lỗi trong ảnh chụp thật).
+const SIZES = [
+  { width: 640, height: 360 }, { width: 667, height: 320 }, { width: 800, height: 300 }, { width: 844, height: 340 },
+  { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 932, height: 430 }, { width: 1180, height: 820 },
+];
 
 type Box = { name: string; x: number; y: number; width: number; height: number };
 type St = { mode: string | null; device: string; opening: string; camera: { locked: boolean } | null; ui: { panel: string | null; dialogue: string | null } };
@@ -133,6 +137,31 @@ async function expectIconRow(page: Page, buttons: Box[], where: string) {
   }
 }
 
+/** Nút Album (từ nhánh máy ảnh): có trong hàng nút, chữ bọc .g-btn-label, icon 🖼️ khác icon Sổ tay 📔, tên đọc được. */
+async function expectAlbumButton(page: Page, buttons: Box[], where: string) {
+  expect.soft(buttons.some((b) => b.name === 'nút album-open'), `${where}: có nút Album trong hàng nút`).toBe(true);
+  const r = await page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('.g-top .g-buttons [data-act="album-open"]');
+    const journal = document.querySelector<HTMLElement>('.g-top .g-buttons [data-act="journal"]');
+    if (!el) return null;
+    return {
+      labelInside: !!el.querySelector(':scope > .g-btn-label'),
+      labelHidden: getComputedStyle(el.querySelector('.g-btn-label')!).display === 'none',
+      icon: (el.firstChild?.textContent ?? '').trim(),
+      journalIcon: journal ? getComputedStyle(journal, '::before').content.replace(/"/g, '') : null,
+      aria: el.getAttribute('aria-label'), title: el.getAttribute('title'),
+    };
+  });
+  expect.soft(r, `${where}: thấy nút Album`).not.toBeNull();
+  if (!r) return;
+  expect.soft(r.labelInside, `${where}: chữ Album bọc trong .g-btn-label`).toBe(true);
+  expect.soft(r.labelHidden, `${where}: chữ Album ẩn (chỉ còn icon)`).toBe(true);
+  expect.soft(r.icon, `${where}: icon Album`).toBe('🖼️');
+  if (r.journalIcon !== null) expect.soft(r.journalIcon, `${where}: icon Sổ tay khác icon Album`).not.toBe(r.icon);
+  expect.soft(r.aria, `${where}: aria-label Album`).toBe('Album');
+  expect.soft(r.title, `${where}: title Album`).toBe('Album kỷ niệm');
+}
+
 /** Chữ dài phải gói trong một dòng và cắt "…" (thử bằng cách nhồi chữ dài vào đúng ô chữ đang hiện, đo, rồi trả lại). */
 async function expectOneLine(page: Page, container: string, textSelector: string, where: string) {
   const r = await page.evaluate(([c, t]) => {
@@ -187,13 +216,17 @@ test('Ngày ký ức (ngang): bản đồ, nút trên, Chụp, E, nút tròn kh�
     expectNoOverlap([badge, e], where);
     expectInside([...all, badge], vp, where);
     for (const b of [map, camera, e]) expect.soft(b.height, `${where}: ${b.name} cao`).toBeGreaterThanOrEqual(40);
-    expect.soft(map.width, `${where}: bản đồ rộng`).toBeLessThanOrEqual(88.5);
-    expect.soft(map.height, `${where}: bản đồ cao`).toBeLessThanOrEqual(88.5);
+    // giới hạn 88 px là của điện thoại (màn cao ≤ 500); máy tính bảng 1180×820 giữ bản đồ cỡ thường nằm dưới hàng nút
+    if (vp.height <= 500) {
+      expect.soft(map.width, `${where}: bản đồ rộng`).toBeLessThanOrEqual(88.5);
+      expect.soft(map.height, `${where}: bản đồ cao`).toBeLessThanOrEqual(88.5);
+    }
     expect.soft(camera.y + camera.height, `${where}: Chụp nằm trên nút E`).toBeLessThanOrEqual(e.y - 7.5);
     expect.soft(camera.y + camera.height / 2, `${where}: tâm nút Chụp ở nửa dưới màn`).toBeGreaterThanOrEqual(vp.height / 2);
     expect.soft(camera.y - (badge.y + badge.height), `${where}: Chụp cách nhãn khu của bản đồ`).toBeGreaterThanOrEqual(24);
-    expect.soft(Math.max(...buttons.map((b) => b.y + b.height), objective.y + objective.height), `${where}: dải trên gọn`).toBeLessThanOrEqual(60);
+    expect.soft(Math.max(...buttons.map((b) => b.y + b.height), objective.y + objective.height), `${where}: dải trên gọn (chuẩn 52 px)`).toBeLessThanOrEqual(52.5);
     await expectIconRow(page, buttons, where);
+    await expectAlbumButton(page, buttons, where);
     await expectOneLine(page, '[data-testid="objective"]', '[data-testid="objective"] .hud-objective-text', where);
   }
   expect(errors).toEqual([]);
