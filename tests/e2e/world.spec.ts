@@ -12,7 +12,7 @@ mkdirSync(SHOTS, { recursive: true });
 
 type Cam = { mode: string; look: string; state: string; freeLook: boolean; pointerLocked: boolean; yaw: number; pitch: number; distance: number; cameraDistance: number; locked: boolean };
 type St = {
-  mode: string | null; step: string | null; zone: string | null; device: string; listeners: number;
+  mode: string | null; step: string | null; zone: string | null; device: string; listeners: number; opening: string;
   player: { x: number; y: number; z: number } | null; camera: Cam | null;
   ui: { panel: string | null; dialogue: string | null; prompt: string | null };
 };
@@ -35,26 +35,32 @@ async function captureCollect(page: Page) {
 }
 
 /** Mở game, cho bot qua câu hỏi đồng ý và lời dẫn tới khi đứng tự do trong Ngày (không thoại, không bảng). */
-async function openDay(page: Page, query = '&day=d.g06.01') {
+async function openDay(page: Page, query = '&day=d.g06.01', afterOpening = false) {
   await page.goto(`/?play=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await freeInDay(page);
+  await freeInDay(page, afterOpening);
 }
-async function freeInDay(page: Page) {
+/**
+ * `afterOpening`: chờ HẾT cảnh mở đầu của Ngày (thẻ "Hướng dẫn 1/3" → Đức tự chạy tới; ff74c55). Trong lúc đó mục tiêu
+ * (`objective`) và bảng việc nhỏ bị ẩn, và thoại của bước đầu chưa chạy. Ca nào kiểm những thứ đó thì bật cờ này;
+ * các ca khác (vd. 11a, 11d kiểm nút tròn ngay giữa phần hướng dẫn) giữ nguyên như cũ.
+ */
+async function freeInDay(page: Page, afterOpening = false) {
   const t0 = Date.now();
   for (;;) {
     const s = await state(page);
     const ready = await page.evaluate(() => window.__game!.ready());
-    if (ready && s.mode === 'day' && !s.ui.dialogue && !s.ui.panel && s.camera && !s.camera.locked) return s;
+    if (ready && s.mode === 'day' && !s.ui.dialogue && !s.ui.panel && s.camera && !s.camera.locked && !(afterOpening && s.opening !== 'off')) return s;
     if (Date.now() - t0 > 90_000) throw new Error(`không vào được Ngày: ${JSON.stringify(s)}`);
     // bot chỉ được bấm qua đồng ý/lời dẫn trước khi vào Ngày; trong Ngày không để bot đi.
     // Kiểm lại điều kiện ngay trong lượt gọi bot: giữa lượt đọc `s` ở trên và lượt này game có thể vừa vào Ngày,
     // khi đó botStep sẽ dịch chuyển người chơi tới mục tiêu quest (làm hỏng ca 10: tải lại về sân thay vì hành lang).
-    await page.evaluate(() => {
+    await page.evaluate((waitOpening) => {
       const g = window.__game!;
-      const now = g.state() as unknown as { mode: string | null; ui: { dialogue: string | null } };
-      if (now.mode !== 'day' || now.ui.dialogue) g.botStep({ name: 'Bot' });
-    });
+      const now = g.state() as unknown as { mode: string | null; opening: string; ui: { dialogue: string | null } };
+      // waitOpening: botStep bỏ qua từng bước hướng dẫn rồi đợi cảnh mở đầu tự chạy xong (bot không đi trong Ngày khi cảnh mở đầu đã tắt)
+      if (now.mode !== 'day' || now.ui.dialogue || (waitOpening && now.opening !== 'off')) g.botStep({ name: 'Bot' });
+    }, afterOpening);
     await page.waitForTimeout(100);
   }
 }
@@ -70,6 +76,15 @@ async function readThrough(page: Page, touch = false, ms = 20_000) {
     if (await box.count()) { if (touch) await box.tap(); else await page.keyboard.press('Space'); }
     return box.count();
   }, { timeout: ms, intervals: [250] }).toBe(0);
+}
+/**
+ * Sau mỗi bước vừa trình diễn (thoại, lựa chọn, đặt máy…) game dừng cho đi lại tự do với thanh "Đi tiếp" (presentationQueue `pauseBeforeNext`,
+ * post-dialogue free roam); bước kế chỉ hiện sau khi bấm nút này. Chờ thanh hiện rồi chạm (touch) hoặc bấm.
+ */
+async function pressContinue(page: Page, touch = false) {
+  const btn = page.locator('[data-act="free-continue"]');
+  await expect(btn).toBeVisible({ timeout: 20_000 });
+  if (touch) await btn.tap(); else await btn.click();
 }
 /** Bước minigame mở trò thật (N-11a/N-11b): chờ khung trò hiện rồi bấm "Bỏ qua" ở màn luật. */
 async function skipMinigame(page: Page) {
@@ -406,6 +421,7 @@ test.describe('S2 Chặng 2 — cảm ứng mô phỏng (điện thoại)', () =
       await page.locator('[data-testid="dialogue"]').tap();
       await page.waitForTimeout(200);
     }
+    await pressContinue(page, true);                                                   // thoại xong → đi lại tự do → "Đi tiếp" mới hiện lựa chọn kiểu ảnh
     const choice = page.locator('[data-act^="choice-"]').first();
     await expect(choice).toBeVisible({ timeout: 20_000 });
     await choice.tap();
@@ -428,9 +444,11 @@ test.describe('S2 Chặng 2 — cảm ứng mô phỏng (điện thoại)', () =
     await expect(e).toBeVisible({ timeout: 20_000 });
     await e.tap();
     await readThrough(page, true);                                                     // R-D: Hạ/Châu/Đức dặn sau khi đặt máy
+    await pressContinue(page, true);                                                   // đi lại tự do → "Đi tiếp" mới mở trò xếp đội hình
     // N-01: s04 xếp đội hình là trò thật (mg_lineup) → chạm "Bỏ qua"; ảnh hẹn giờ giờ là s05
     await page.locator('[data-testid="minigame"]').getByRole('button', { name: 'Bỏ qua', exact: true }).tap();
     await readThrough(page, true);                                                     // R-D: câu của Đức sau khi xếp đội hình
+    await pressContinue(page, true);                                                   // "Đi tiếp" → bước ảnh hẹn giờ
     await expect(page.locator('[data-act="photo-start"]')).toBeVisible({ timeout: 20_000 });
     expect((await state(page)).step).toBe('q_m1_main_05.s05');
     await page.locator('[data-act="photo-start"]').tap();
@@ -493,9 +511,14 @@ test.describe('S2 Chặng 2 — cảm ứng mô phỏng (điện thoại)', () =
     const errors = collectErrors(page);
     await captureCollect(page);
     await page.setViewportSize({ width: 844, height: 390 });
-    await openDay(page);
+    await openDay(page, '&day=d.g06.01', true);                                       // chờ hết cảnh mở đầu: lúc đó mục tiêu mới hiện để đo
+    if ((await state(page)).device !== 'touch') {                                     // bot gõ phím giả nên game sang chế độ bàn phím → chạm một chỗ trống trên cảnh 3D để về cảm ứng (như người chơi)
+      await page.touchscreen.tap(844 * 0.55, 390 * 0.55);
+      await expect.poll(async () => (await state(page)).device).toBe('touch');
+    }
     const cdp = await page.context().newCDPSession(page);
     const stick = (await page.locator('[data-testid="stick"]').boundingBox())!;
+    await expect(page.locator('[data-testid="objective"]')).toBeVisible();              // mục tiêu phải có mặt để vòng kiểm dưới thật sự đo nó (không lặng lẽ bỏ qua)
     for (const sel of ['[data-act="journal"]', '[data-act="menu"]', '[data-testid="objective"]']) {
       const b = await page.locator(sel).boundingBox();
       if (!b) continue;
