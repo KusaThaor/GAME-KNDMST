@@ -1,4 +1,4 @@
-import { FS_RESUME_GRACE_MS, resolveOrientationLock, type OrientationLockDir } from '../config/mobile';
+import { FS_EXIT_CONFIRM_MS, FS_RESUME_GRACE_MS, resolveOrientationLock, type OrientationLockDir } from '../config/mobile';
 
 /**
  * Toàn màn hình trên điện thoại (Android Chrome ẩn thanh địa chỉ + khóa ngang).
@@ -30,8 +30,12 @@ function dropLegacyOptOut(): void {
   try { localStorage.removeItem(FS_OPTOUT_KEY); } catch { /* bị chặn */ }
 }
 
+/** Hủy việc chờ xác nhận "người chơi chủ động thoát" đang chạy (nếu có). */
+let cancelExitConfirm: () => void = () => {};
+
 /** Phải gọi ngay trong thao tác của người chơi (chạm / bấm), trình duyệt mới cho vào toàn màn. Vào xong thì khóa hướng màn. */
 export function enterFullscreen(): void {
+  cancelExitConfirm();
   setOptOut(false);
   try {
     document.documentElement.requestFullscreen({ navigationUI: 'hide' })
@@ -55,20 +59,30 @@ export function initFullscreen(): () => void {
   dropLegacyOptOut();
   let shownAt = -Infinity;                                 // lần cuối trang chuyển sang hiện
   let armed = false;
+  let confirmTimer: ReturnType<typeof setTimeout> | undefined;                    // đang chờ xác nhận lần thoát là chủ động
+  const cancelConfirm = () => { clearTimeout(confirmTimer); confirmTimer = undefined; };
+  cancelExitConfirm = cancelConfirm;
   // nghe ở pha capture: lớp giao diện nào chặn sự kiện cũng không nuốt mất lần chạm đầu
   const onUp = (e: PointerEvent) => {
     if (e.pointerType !== 'touch') return;
+    if (confirmTimer !== undefined) return;                // vừa thoát, đang chờ xác nhận: đừng kéo vào lại
     disarm();
     if (!optedOut() && !document.fullscreenElement) enterFullscreen();
   };
   const arm = () => { if (!armed) { armed = true; window.addEventListener('pointerup', onUp, CAPTURE); } };
   const disarm = () => { armed = false; window.removeEventListener('pointerup', onUp, CAPTURE); };
   const onChange = () => {
-    if (document.fullscreenElement) return;
-    if (document.visibilityState === 'visible' && Date.now() - shownAt > FS_RESUME_GRACE_MS) setOptOut(true);
+    if (document.fullscreenElement) { cancelConfirm(); return; }
+    if (document.visibilityState !== 'visible' || Date.now() - shownAt <= FS_RESUME_GRACE_MS) return;
+    // `fullscreenchange` có thể đến TRƯỚC `visibilitychange(hidden)` khi tắt màn hình → chờ rồi mới kết luận
+    cancelConfirm();
+    confirmTimer = setTimeout(() => {
+      confirmTimer = undefined;
+      if (document.visibilityState === 'visible' && !document.fullscreenElement) setOptOut(true);
+    }, FS_EXIT_CONFIRM_MS);
   };
   const onVisibility = () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { cancelConfirm(); return; }
     shownAt = Date.now();
     if (!document.fullscreenElement && !optedOut()) arm();
   };
@@ -77,6 +91,7 @@ export function initFullscreen(): () => void {
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
     disarm();
+    cancelConfirm();
     document.removeEventListener('fullscreenchange', onChange);
     document.removeEventListener('visibilitychange', onVisibility);
   };

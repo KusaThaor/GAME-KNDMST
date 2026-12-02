@@ -3,6 +3,7 @@
  * iPhone, vuốt thoát, trình duyệt từ chối).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FS_EXIT_CONFIRM_MS } from '../../src/config/mobile';
 import { enterFullscreen, FS_OPTOUT_KEY, fullscreenSupported, initFullscreen } from '../../src/game/fullscreen';
 
 type Opts = { search?: string; webdriver?: boolean; phone?: boolean; enabled?: boolean | undefined; reject?: boolean; throws?: boolean; brokenStorage?: boolean };
@@ -41,10 +42,10 @@ function fakeBrowser(o: Opts = {}) {
   const fsChange = (element: unknown) => { doc.fullscreenElement = element; doc.dispatchEvent(new Event('fullscreenchange')); };
   return { request, lock, store, legacy, doc, pointerUp, fsChange, visibility };
 }
-const settle = () => new Promise((r) => setTimeout(r, 0));
+const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };   // timer giả → chỉ xả microtask
 
 let stop: () => void = () => {};
-beforeEach(() => { stop = () => {}; vi.useFakeTimers({ toFake: ['Date'] }); });
+beforeEach(() => { stop = () => {}; vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] }); });
 afterEach(() => { stop(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('điều kiện bật', () => {
@@ -117,6 +118,8 @@ describe('thoát và vào lại', () => {
     expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
     vi.advanceTimersByTime(5000);
     b.fsChange(null);
+    expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);        // còn đang chờ xác nhận
+    vi.advanceTimersByTime(FS_EXIT_CONFIRM_MS);
     expect(b.store.get(FS_OPTOUT_KEY)).toBe('1');
     expect(b.legacy.size).toBe(0);                         // không ghi localStorage nữa
     b.pointerUp('touch');
@@ -151,7 +154,51 @@ describe('thoát và vào lại', () => {
     expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
     vi.advanceTimersByTime(2000);
     b.fsChange(null);
+    vi.advanceTimersByTime(FS_EXIT_CONFIRM_MS);
     expect(b.store.get(FS_OPTOUT_KEY)).toBe('1');
+  });
+  it('thoát trước, 100 ms sau trang mới ẩn (tắt màn hình) → không opt-out; quay lại + chạm → vào lại + khóa', async () => {
+    const b = fakeBrowser();
+    stop = initFullscreen();
+    b.pointerUp('touch');
+    await settle();
+    b.fsChange({});
+    vi.advanceTimersByTime(5000);
+    b.fsChange(null);
+    vi.advanceTimersByTime(100);
+    b.visibility('hidden');
+    vi.advanceTimersByTime(5000);
+    expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
+    b.visibility('visible');
+    b.pointerUp('touch');
+    await settle();
+    expect(b.request).toHaveBeenCalledTimes(2);
+    expect(b.lock).toHaveBeenCalledTimes(2);
+  });
+  it('trong lúc chờ xác nhận, chạm không kéo người vừa thoát vào lại; hết chờ vẫn hiện → opt-out', () => {
+    const b = fakeBrowser();
+    stop = initFullscreen();
+    b.pointerUp('touch');
+    b.fsChange({});
+    vi.advanceTimersByTime(5000);
+    b.fsChange(null);
+    b.pointerUp('touch');
+    expect(b.request).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(FS_EXIT_CONFIRM_MS);
+    expect(b.store.get(FS_OPTOUT_KEY)).toBe('1');
+  });
+  it('bấm nút ⛶ trong lúc chờ → hủy việc chờ, không opt-out', async () => {
+    const b = fakeBrowser();
+    stop = initFullscreen();
+    b.pointerUp('touch');
+    b.fsChange({});
+    vi.advanceTimersByTime(5000);
+    b.fsChange(null);
+    enterFullscreen();
+    vi.advanceTimersByTime(FS_EXIT_CONFIRM_MS * 2);
+    await settle();
+    expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
+    expect(b.request).toHaveBeenCalledTimes(2);
   });
   it('đã opt-out thì trang hiện lại cũng không gắn lại listener', () => {
     const b = fakeBrowser();

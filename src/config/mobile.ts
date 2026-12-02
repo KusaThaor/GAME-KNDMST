@@ -25,3 +25,6 @@ export const FS_RESUME_GRACE_MS = 1000;
 
 /** Màn nhắc xoay chỉ đổi sang "hiện" sau khi kích thước đứng yên chừng này (tránh nháy lúc đang xoay máy). */
 export const ROTATE_GATE_SETTLE_MS = 150;
+
+/** Thoát toàn màn lúc trang còn hiện: chờ chừng này; nếu trang kịp chuyển sang ẩn (tắt màn hình / đổi app) thì không tính là chủ động thoát. */
+export const FS_EXIT_CONFIRM_MS = 500;
