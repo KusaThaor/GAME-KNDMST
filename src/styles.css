@@ -1011,7 +1011,7 @@ body.game canvas { display: block; }
 /* Vùng chơi: không cuộn, không phóng trang, không chọn chữ, không menu giữ lâu, không kéo-để-tải-lại.
    Bảng có thanh cuộn (Album, tin nhắn) vẫn cuộn được vì trình duyệt chỉ xét touch-action tới khung cuộn gần nhất. */
 html:has(body.game), body.game { overscroll-behavior: none; }
-body.game { position: fixed; inset: 0; overflow: hidden; }
+body.game { position: fixed; inset: 0; overflow: hidden; height: 100vh; height: 100dvh; }
 body.game #app { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 body.game canvas { touch-action: none; }
 body.game input, body.game textarea { user-select: text; -webkit-user-select: text; }
@@ -2233,11 +2233,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-wardrobe-stage-wrap { height: 220px; flex: none; }
   .g-wardrobe-sub { display: none; }
 }
-/* Điện thoại ngang: xem trước nhân vật bên trái, danh sách bên phải */
-@media (max-height: 500px) and (orientation: landscape) and (min-width: 560px) {
-  .g-wardrobe-grid { grid-template-columns: 200px minmax(0, 1fr); }
-  .g-wardrobe-stage-wrap { height: 180px; }
-}
+/* Điện thoại ngang: bố cục Tủ đồ riêng ở khối "ĐIỆN THOẠI NGANG — TỦ ĐỒ" cuối file (đè lên khối trên). */
 
 /* Tiệm Ký Ức trên màn thấp: 5 tab xếp dọc cao hơn màn → xếp ngang như bản dọc, phần hàng hóa tự cuộn. */
 @media (max-height: 500px) {
@@ -2274,4 +2270,151 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-tut-box { padding: 22px 12px 8px; gap: 6px; border-width: 2.5px; }
   .g-tut-bar { height: 8px; }
   .g-tut-finger.is-look { top: 66%; }
+  /* nút ⛶ vào lại toàn màn: vuông, vùng chạm đủ 44 px */
+  .g-ui .g-top .g-buttons .g-btn-fullscreen { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; line-height: 1; }
+
+  /* HUD cảm ứng: một hàng trên = [mục tiêu 1 dòng] [nút chỉ còn icon] [bản đồ nhỏ ở góc, chỉ trong Ngày] */
+  .g-ui[data-device="touch"] .g-top { flex-direction: row; align-items: flex-start; gap: 8px; }
+  .g-ui[data-device="touch"] .g-top .g-top-left { order: 1; flex: 1 1 0; min-width: 0; max-width: none; height: 44px; justify-content: center; }
+  .g-ui[data-device="touch"] .g-top .g-buttons { order: 2; flex: none; flex-wrap: nowrap; gap: 8px; margin-left: auto; }
+  .g-ui[data-device="touch"][data-mode="day"] .g-top .g-buttons { margin-right: 96px; } /* chừa bản đồ 88 + hở 8 */
+  .g-ui[data-device="touch"] .g-top .g-buttons button { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-btn-label,
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-label { display: none; }
+  /* nút không có sẵn emoji trong chữ → icon bằng CSS */
+  .g-ui[data-device="touch"] .g-top .g-buttons [data-act="journal"]::before { content: "📔"; }
+  .g-ui[data-device="touch"] .g-top .g-buttons [data-act="end-day"]::before { content: "🌙"; }
+  .g-ui[data-device="touch"] .g-top .g-buttons [data-act="menu"]::before { content: "☰"; font-size: 22px; font-weight: 900; }
+  /* ô ví: xếp xu trên ngọc cho hẹp */
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-btn { width: auto; min-width: 52px; padding: 0 7px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-hud-cur { font-size: 12.5px; gap: 3px; }
+
+  /* mục tiêu: 1 dòng, dài thì "…" */
+  .g-ui[data-device="touch"] .g-top .hud-objective { gap: 7px; }
+  .g-ui[data-device="touch"] .g-top .hud-objective .dot,
+  .g-ui[data-device="touch"] .g-top .hud-objective .tag { flex: none; }
+  .g-ui[data-device="touch"] .g-top .hud-objective-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  /* bản đồ nhỏ: góc phải trên, cùng hàng với nút */
+  .g-ui[data-device="touch"] .g-minimap { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 88px; height: 88px; }
+
+  /* góc phải dưới: Chụp nằm trên E */
+  .g-ui[data-device="touch"] .g-touch-e { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .g-ui[data-device="touch"] .g-touch-camera { bottom: calc(96px + env(safe-area-inset-bottom)); width: 60px; height: 60px; }
+  .g-ui[data-device="touch"] .g-tut-finger.is-photo { bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+  /* thanh "Đi tiếp": 1 dòng, nằm giữa, chừa hai góc dưới; đang có thanh này thì nhãn nút E ngắn lại để không lấn */
+  .g-ui[data-device="touch"] .g-free { max-width: calc(100% - 344px - env(safe-area-inset-left) - env(safe-area-inset-right)); white-space: nowrap; }
+  .g-ui[data-device="touch"] .g-free > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .g-ui[data-device="touch"] .g-free button { flex: none; }
+  .g-ui[data-device="touch"]:has(.g-free) .g-touch-e { max-width: 140px; }
+}
+
+/* Màn nhắc xoay ngang (RotateGate.tsx). Chỉ vẽ ra trên máy cảm ứng cầm DỌC nên không nằm trong khối "điện thoại ngang".
+   z-index cao hơn mọi lớp khác (lớn nhất đang dùng là 100). */
+.g-rotate-gate { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px calc(24px + env(safe-area-inset-right)) 24px calc(24px + env(safe-area-inset-left)); background: #f6efe1; color: #3a2c26; text-align: center; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.g-rotate-phone { position: relative; width: 64px; height: 112px; margin: 12px 0 22px; border: 4px solid #3a2c26; border-radius: 14px; background: #f2b53a; box-shadow: 0 4px 0 rgba(58,44,38,.3); animation: g-rotate-phone 2.4s ease-in-out infinite; }
+.g-rotate-phone::before { content: ''; position: absolute; inset: 11px 6px; border: 2px solid #3a2c26; border-radius: 6px; background: #fffdf6; }
+.g-rotate-phone::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 18px; height: 4px; transform: translateX(-50%); border-radius: 999px; background: #3a2c26; }
+.g-rotate-title { margin: 0; max-width: 320px; font-size: 21px; font-weight: 800; line-height: 1.35; text-wrap: balance; }
+.g-rotate-sub { margin: 0; max-width: 300px; font-size: 14px; font-weight: 700; line-height: 1.4; opacity: .75; text-wrap: balance; }
+@keyframes g-rotate-phone { 0%, 20% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .g-rotate-phone { animation: none; transform: rotate(-90deg); } }
+
+/* ===== ĐIỆN THOẠI NGANG — TỦ ĐỒ =====
+   Lưới đặt ngay trên khung bảng (2 lớp bọc thành display: contents) để "Đặt lại mặc định" + "Lưu & Xong" lên hàng đầu
+   cạnh nút Đóng mà không đổi DOM. Vùng cuộn duy nhất: danh sách. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-wardrobe-backdrop { padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); }
+  .g-ui .g-panel.g-wardrobe-modal { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "head head foot" "stage tabs tabs" "stage notice notice" "stage list list" "stage bar bar"; gap: 0 8px; height: 100%; max-height: 100%; padding: 8px 10px; }
+  .g-wardrobe-grid, .g-wardrobe-right { display: contents; }
+
+  .g-wardrobe-head { grid-area: head; flex-wrap: nowrap; gap: 6px; padding: 0; border-bottom: none; }
+  .g-wardrobe-title-wrap { flex: 1 1 auto; min-width: 0; }
+  .g-wardrobe-head h2 { font-size: 15px; line-height: 1.2; }
+  .g-wardrobe-head-right { flex: none; flex-wrap: nowrap; gap: 5px; }
+  .g-wardrobe-head .g-decor-wallet-pills { gap: 4px; }
+  .g-wardrobe-head .g-wallet-mini { padding: 2px 6px; font-size: 12px; }
+  .g-ui .g-wardrobe-head .g-decor-shop-link { padding: 5px 8px; font-size: 11.5px; white-space: nowrap; }
+  .g-ui .g-wardrobe-head .g-album-close-btn { min-width: 52px; min-height: 44px; padding: 4px 10px; }
+  .g-wardrobe-modal .g-decor-foot { grid-area: foot; align-self: center; gap: 8px; padding: 0; border-top: none; }
+  .g-ui .g-wardrobe-modal .g-decor-reset-link { max-width: 84px; min-height: 44px; padding: 3px 6px; font-size: 11.5px; line-height: 1.2; }
+  .g-ui .g-wardrobe-modal .g-decor-btn-done { min-height: 44px; padding: 4px 12px; white-space: nowrap; }
+
+  .g-wardrobe-left { grid-area: stage; min-height: 0; margin-top: 6px; gap: 5px; }
+  .g-wardrobe-stage-wrap { height: auto; flex: 1; min-height: 0; }
+  /* canvas xem trước được tạo cỡ tối thiểu 220×260 → thu vừa khung, giữ tỉ lệ, để không cắt mất nhân vật */
+  .g-wardrobe-stage canvas { width: 100% !important; height: 100% !important; object-fit: contain; }
+  .g-wardrobe-preview-pill { flex: none; padding: 2px 8px; font-size: 11px; }
+  .g-wardrobe-tabs { grid-area: tabs; margin-top: 6px; }
+  .g-wardrobe-modal .g-decor-notice { grid-area: notice; margin-top: 5px; }
+  .g-wardrobe-list { grid-area: list; min-height: 0; margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
+  .g-wardrobe-list .g-decor-theme-card { flex: none; padding: 6px 10px; }
+  .g-wardrobe-modal .g-decor-preview-bar { grid-area: bar; flex-direction: row; align-items: center; justify-content: space-between; margin-top: 6px; padding: 4px 8px; gap: 8px; }
+  .g-wardrobe-modal .g-decor-preview-btns { flex: none; flex-wrap: nowrap; }
+  .g-ui .g-wardrobe-modal .g-decor-preview-btns button { min-height: 44px; }
+}
+
+/* ===== ĐIỆN THOẠI NGANG — TRANG TRÍ PHÒNG =====
+   Ngăn kéo phải cao toàn màn (đè luôn kiểu "tấm đáy" của màn ≤ 720 px) để phía trái còn thấy phòng 3D.
+   "Xong" lên hàng đầu cạnh nút đóng; ví + 2 tab chung một hàng. Vùng cuộn duy nhất: danh sách. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-decor-drawer { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); width: min(42%, 380px); max-height: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "title title done close" "wallet tabs tabs tabs" "notice notice notice notice" "list list list list" "foot foot foot foot"; gap: 0 6px; padding: 6px 8px; }
+  .g-decor-head, .g-decor-drawer .g-decor-foot { display: contents; }
+  .g-decor-head > div { grid-area: title; align-self: center; min-width: 0; }
+  .g-decor-head h3 { font-size: 13.5px; line-height: 1.2; }
+  .g-decor-head p { display: none; }
+  .g-ui .g-decor-close { grid-area: close; width: 44px; height: 44px; }
+  .g-ui .g-decor-drawer .g-decor-btn-done { grid-area: done; min-width: 52px; min-height: 44px; padding: 4px 10px; }
+  .g-ui .g-decor-drawer .g-decor-reset-link { grid-area: foot; justify-self: start; min-height: 44px; margin-top: 4px; padding: 3px 10px; font-size: 11.5px; }
+
+  .g-decor-wallet-bar { grid-area: wallet; gap: 4px; margin-top: 6px; padding: 0; background: none; }
+  .g-decor-wallet-bar .g-decor-wallet-pills { flex-direction: column; align-items: stretch; gap: 3px; }
+  .g-decor-wallet-bar .g-wallet-mini { padding: 0 6px; font-size: 11.5px; }
+  .g-ui .g-decor-wallet-bar .g-decor-shop-link { align-self: stretch; max-width: 54px; min-height: 44px; padding: 2px 4px; border-radius: 10px; font-size: 11px; line-height: 1.2; }
+  .g-decor-tabs { grid-area: tabs; margin-top: 6px; border-radius: 12px; }
+  .g-ui .g-decor-tabs .g-decor-tab { min-height: 40px; padding: 2px 4px; border-radius: 10px; font-size: 11.5px; line-height: 1.2; }
+
+  .g-decor-drawer .g-decor-notice { grid-area: notice; margin-top: 5px; padding: 4px 8px; font-size: 11.5px; line-height: 1.25; }
+  .g-decor-body { grid-area: list; margin-top: 6px; overscroll-behavior: contain; }
+  .g-decor-theme-list { gap: 6px; }
+  .g-ui .g-decor-body .g-decor-theme-card { flex: none; gap: 8px; padding: 5px 8px; }
+  .g-decor-body .g-decor-swatch-lg { width: 24px; height: 24px; }
+  .g-decor-body .g-decor-card-info small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .g-decor-body .g-decor-badge { padding: 2px 6px; }
+  .g-decor-drawer .g-decor-preview-bar { grid-area: foot; margin-top: 5px; padding: 3px 8px 4px; gap: 3px; }
+  .g-decor-drawer .g-decor-preview-info { gap: 0; font-size: 11.5px; line-height: 1.25; }
+  .g-ui .g-decor-drawer .g-decor-preview-btns button { min-height: 44px; }
+}
+
+/* ===== ĐIỆN THOẠI NGANG — TIỆM KÝ ỨC =====
+   Nối tiếp khối "Tiệm Ký Ức trên màn thấp" (tab xếp ngang, chỉ phần hàng cuộn). Thẻ gọn: icon nhỏ cạnh tên,
+   giá + nút mua chung một hàng, lưới 3 cột (thắng luật 2 cột của màn ≤ 820 px) để thẻ đầu thấy trọn. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .g-panel.g-shop-shell { width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)); height: calc(100vh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 5px 10px; gap: 4px; }
+  .g-shop-head { flex-wrap: nowrap; padding-bottom: 4px; }
+  .g-shop-logo { width: 30px; height: 30px; border-radius: 9px; }
+  .g-shop-title-row h2 { font-size: 17px; }
+  .g-shop-head-right { flex-wrap: nowrap; }
+  .g-ui .g-shop-shell .g-wallet-pill { min-height: 44px; }
+  .g-ui .g-shop-shell .g-shop-close { min-width: 56px; min-height: 44px; padding: 4px 12px; }
+  .g-shop-body { gap: 4px; }
+  .g-shop-nav { padding-bottom: 3px; }
+
+  .g-shop-content { gap: 12px; overscroll-behavior: contain; }
+  .g-shop-section { gap: 5px; }
+  .g-shop-section-head { align-items: center; padding-bottom: 2px; }
+  .g-shop-section-head > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .g-shop-section-head h3 { flex: none; font-size: 14px; }
+  .g-shop-section-head p { margin: 0; overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+
+  .g-shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .g-shop-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; grid-template-areas: "art title" "art target" "desc desc" "price action"; column-gap: 6px; row-gap: 2px; padding: 5px 6px; }
+  .g-shop-art, .g-shop-card-body { display: contents; }
+  .g-shop-art > svg { grid-area: art; align-self: start; justify-self: center; width: 28px; height: 28px; padding: 3px; box-sizing: content-box; border-radius: 9px; background: inherit; }
+  .g-shop-card-body h4 { grid-area: title; min-height: 0; font-size: 13px; line-height: 1.22; }
+  .g-shop-target { grid-area: target; min-width: 0; font-size: 11px; line-height: 1.25; }
+  .g-shop-card .g-shop-desc { grid-area: desc; min-height: 0; margin: 0; font-size: 13px; line-height: 1.25; -webkit-line-clamp: 2; }
+  .g-shop-price-pill { grid-area: price; position: static; align-self: center; justify-self: center; padding: 2px 6px; white-space: nowrap; }
+  .g-ui .g-shop-shell .g-shop-action { grid-area: action; min-height: 44px; margin: 0; padding: 3px 6px; font-size: 12px; line-height: 1.2; }
 }

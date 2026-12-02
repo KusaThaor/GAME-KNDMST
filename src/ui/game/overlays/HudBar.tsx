@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'preact/hooks';
 import { CAMERA_MODES } from '../../../config/camera';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { isVaultEnabled } from '../../../config/minigameVault';
+import { enterFullscreen, watchFullscreenButton } from '../../../game/fullscreen';
 import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
 import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchControls';
@@ -11,10 +13,25 @@ function lookHint(s: UiState): string {
   return CAMERA_MODES[s.cameraMode].hint;
 }
 
+/** Nút vào lại toàn màn (chỉ điện thoại có hỗ trợ, và khi đang không toàn màn). */
+function FullscreenButton() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => watchFullscreenButton(setVisible), []);
+  if (!visible) return null;
+  return (
+    <button class="g-btn-fullscreen" data-act="fullscreen" title="Toàn màn hình" aria-label="Toàn màn hình" onClick={enterFullscreen}>
+      ⛶
+    </button>
+  );
+}
+
 export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking: boolean }) {
   const touch = s.device === 'touch';
   const canSelfie = !!(s.mode && !s.fade.on && !s.minigame && !s.consentAsk && !s.profile && s.panel !== 'box3d');
   const wallet = s.cosmetics?.wallet ?? SHOP_DEMO_CONFIG.demo_wallet;
+  /** Cảm ứng: điện thoại ngang chỉ hiện icon (CSS ẩn chữ) nên nút cần tên đọc được. Laptop không thêm gì. */
+  const named = (name: string, title: string = name) => (touch ? { 'aria-label': name, title } : {});
+  const walletName = `${SHOP_DEMO_CONFIG.ui.panel_title}: ${wallet.coin} ${SHOP_DEMO_CONFIG.demo_wallet.coin_label}, ${wallet.stamp} ${SHOP_DEMO_CONFIG.demo_wallet.stamp_label}`;
   return (
     <>
       {s.mode && !s.fade.on && s.panel !== 'box3d' && (
@@ -23,7 +40,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             {s.objective && (
               <div class="hud-objective" data-testid="objective">
                 <span class="dot" />
-                <span>{s.objective}</span>
+                <span class="hud-objective-text">{s.objective}</span>
                 {s.collectProgress && (
                   <span class="tag" data-testid="collect-counter">
                     {s.collectProgress.done}/{s.collectProgress.total}
@@ -55,6 +72,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
                 class="g-shop-hud-btn"
                 data-act="shop-demo"
                 title={SHOP_DEMO_CONFIG.ui.panel_title}
+                {...named(walletName, SHOP_DEMO_CONFIG.ui.panel_title)}
                 onClick={() => a.openPanel('shop')}
               >
                 <span class="g-hud-cur"><CoinSvg size={15} /> {wallet.coin}</span>
@@ -63,23 +81,24 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
               </button>
             )}
             {s.mode === 'hub' && isVaultEnabled(__APP_ENV__) && (
-              <button data-act="minigame-vault" title="Kho trò chơi & Nhiệm vụ ngày" onClick={() => a.openPanel('vault')}>
-                🎮 Kho trò chơi
+              <button data-act="minigame-vault" title="Kho trò chơi & Nhiệm vụ ngày" {...named('Kho trò chơi', 'Kho trò chơi & Nhiệm vụ ngày')} onClick={() => a.openPanel('vault')}>
+                🎮 <span class="g-btn-label">Kho trò chơi</span>
               </button>
             )}
             {s.mode === 'hub' && (
-              <button data-act="room-decor" title="Trang trí phòng 2026" onClick={() => a.openPanel('room_decor')}>
-                🛋️ Trang trí phòng
+              <button data-act="room-decor" title="Trang trí phòng 2026" {...named('Trang trí phòng', 'Trang trí phòng 2026')} onClick={() => a.openPanel('room_decor')}>
+                🛋️ <span class="g-btn-label">Trang trí phòng</span>
               </button>
             )}
             {s.mode && (
-              <button data-act="wardrobe" title="Tủ đồ & trang phục 3D" onClick={() => a.openPanel('wardrobe')}>
-                👕 Tủ đồ
+              <button data-act="wardrobe" title="Tủ đồ & trang phục 3D" {...named('Tủ đồ', 'Tủ đồ & trang phục 3D')} onClick={() => a.openPanel('wardrobe')}>
+                👕 <span class="g-btn-label">Tủ đồ</span>
               </button>
             )}
-            {s.mode === 'day' && <button data-act="journal" onClick={() => a.openPanel('journal')}>Sổ tay <kbd>J</kbd></button>}
-            {s.canEndDay && <button class="primary" data-act="end-day" onClick={a.endDayNow}>Kết thúc Ngày</button>}
-            <button data-act="menu" onClick={() => a.openPanel('menu')}>Menu <kbd>Esc</kbd></button>
+            {s.mode === 'day' && <button data-act="journal" {...named('Sổ tay')} onClick={() => a.openPanel('journal')}><span class="g-btn-label">Sổ tay</span> <kbd>J</kbd></button>}
+            {s.canEndDay && <button class="primary" data-act="end-day" {...named('Kết thúc Ngày')} onClick={a.endDayNow}><span class="g-btn-label">Kết thúc Ngày</span></button>}
+            {touch && <FullscreenButton />}
+            <button data-act="menu" {...named('Menu')} onClick={() => a.openPanel('menu')}><span class="g-btn-label">Menu</span> <kbd>Esc</kbd></button>
           </div>
         </div>
       )}
