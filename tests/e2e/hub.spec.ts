@@ -72,22 +72,37 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     await expect.poll(async () => (await state(page)).mode).toBe('hub');
     await expect(page.locator('[data-testid="keys"]')).toContainText('WASD');
 
-    // ---- nhìn quanh: theo con trỏ, chỉ trong giới hạn (±65°), không quay vòng ----
+    // ---- nhìn quanh (đổi có chủ ý ở 5d07e15, 28/11: phòng quay 360°): rê con trỏ chỉ LIẾC ±35° quanh hướng người,
+    //      để yên ở mép màn hình thì không quay vòng; xoay người thật bằng phím ←/→ hoặc kéo chuột/chạm ----
     const p0 = (await hubv(page)).player;
     await page.mouse.move(1279, 360);
     await page.waitForTimeout(1500);
     const right = (await hubv(page)).player;
-    expect(right.yaw).toBeLessThan(-55 * DEG);
-    expect(right.yaw).toBeGreaterThanOrEqual(-65.5 * DEG);
+    expect(right.yaw).toBeLessThan(-34 * DEG);
+    expect(right.yaw).toBeGreaterThanOrEqual(-35.5 * DEG);
+    await page.waitForTimeout(1000);                                          // con trỏ vẫn ở mép: không được quay tiếp
+    expect(Math.abs((await hubv(page)).player.yaw - right.yaw)).toBeLessThan(0.5 * DEG);
     await page.mouse.move(0, 360);
     await page.waitForTimeout(1500);
     const left = (await hubv(page)).player;
-    expect(left.yaw).toBeGreaterThan(55 * DEG);
-    expect(left.yaw).toBeLessThanOrEqual(65.5 * DEG);
+    expect(left.yaw).toBeGreaterThan(34 * DEG);
+    expect(left.yaw).toBeLessThanOrEqual(35.5 * DEG);
+    await page.waitForTimeout(1000);
+    expect(Math.abs((await hubv(page)).player.yaw - left.yaw)).toBeLessThan(0.5 * DEG);
     expect(Math.hypot(left.x - p0.x, left.z - p0.z)).toBeLessThan(0.01);      // rê chuột không làm người chơi di chuyển
 
+    // phím ← xoay cả người, vượt giới hạn ±65° của bản cũ (con trỏ để giữa màn nên không liếc thêm)
+    await page.mouse.move(640, 360);
+    await page.keyboard.down('ArrowLeft');
+    // tốc độ xoay theo dt nên phụ thuộc nhịp khung hình của máy chạy test → giữ phím tới khi vượt ngưỡng (tối đa 6 giây), không canh theo thời gian cố định
+    await expect.poll(async () => (await hubv(page)).player.yaw, { timeout: 6_000, intervals: [100] }).toBeGreaterThan(66 * DEG);
+    await page.keyboard.up('ArrowLeft');
+    await page.evaluate(([x, z]) => window.__game!.hubTeleport(x, z, 0), [p0.x, p0.z]);   // trả về hướng ban đầu cho đoạn đi tới hộp
+
     // ---- đi tới Hộp Kỷ Vật (góc trong cùng bên trái) bằng W, nhìn về phía hộp bằng chuột ----
-    await page.mouse.move(Math.round(0.18 * 1280), 330);
+    // hộp lệch ~38° so với hướng xuất phát; từ 28/11 con trỏ chỉ liếc tối đa 35° (ở mép màn hình), con trỏ ở 18% chỉ cho ~20° →
+    // đi lệch hộp, tới được hay không tùy va chạm (lúc xanh lúc đỏ). Đặt con trỏ ở mép trái để nhìn gần đúng hướng hộp.
+    await page.mouse.move(0, 330);
     await page.waitForTimeout(800);
     await page.keyboard.down('KeyW');
     await expect.poll(async () => (await hubv(page)).nearest, { timeout: 30_000 }).toBe('itr.hub.memory_box');
@@ -103,16 +118,19 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     let h = await hubv(page);
     expect(h.boxOpen).toBe(true);
     expect(item(h, 'art_m1_01')).toMatchObject({ state: 'glow', clickable: true });
-    for (const id of ['art_m1_02', 'art_m1_03', 'art_m1_05']) expect(item(h, id), id).toMatchObject({ state: 'dim', clickable: false });
+    // đổi có chủ ý ở 27fd244 (28/11): mọi vật trong hộp đều bấm xem được; kỷ vật chưa tới lượt chỉ còn MỜ (state 'dim'), bấm chỉ nói, không vào cảnh
+    for (const id of ['art_m1_02', 'art_m1_03', 'art_m1_05']) expect(item(h, id), id).toMatchObject({ state: 'dim', clickable: true });
     expect(h.items.filter((i) => i.kind === 'decor').length).toBeGreaterThan(h.items.filter((i) => i.kind === 'artifact').length);   // phần lớn là đồ linh tinh
-    expect(h.items.filter((i) => i.clickable).map((i) => i.id)).toEqual(['art_m1_01']);
+    expect(h.items.filter((i) => i.state === 'glow').map((i) => i.id)).toEqual(['art_m1_01']);     // chỉ một món sáng: mật lệnh
     await boxSettled(page);                                                     // camera lướt xong vào cận cảnh
 
-    // lần đầu: bấm đồ linh tinh / kỷ vật chưa tới lượt → không có gì xảy ra, vẫn ở phòng
+    // lần đầu: bấm đồ linh tinh / kỷ vật chưa tới lượt → lời dẫn + câu của người chơi (27fd244), KHÔNG vào cảnh, vẫn ở phòng
     await clickHub(page, 'deco.ruler');
+    await expect(page.locator('[data-testid="narrator-banner"]')).toContainText('Cây thước nhựa dẻo 20cm', { timeout: 10_000 });
+    await spaceThrough(page);
     await clickHub(page, 'art_m1_02');
-    await page.waitForTimeout(800);
-    expect(await page.locator('[data-testid="dialogue"]').count()).toBe(0);
+    await expect(page.locator('[data-testid="narrator-banner"]')).toContainText('thuyền giấy gấp', { timeout: 10_000 });
+    await spaceThrough(page);
     expect((await state(page)).mode).toBe('hub');
 
     // bấm mật lệnh → độc thoại B10 của Player (N-08: mở thùng trước, độc thoại sau; chờ Space) → chuyển cảnh → Trang 1
@@ -135,7 +153,9 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     expect((await state(page)).artifacts.art_m1_01).toBe('on_shelf');
 
     // tới hộp lần nữa (đặt sẵn cạnh hộp, nhìn về phía hộp), E mở, đồ linh tinh giờ nói một câu, kỷ vật mờ chỉ nói, không vào cảnh
-    await page.evaluate(() => window.__game!.hubTeleport(-1.9, -0.9, 0.75));
+    // (28/11, 5d07e15: thêm cuốn hồ sơ ở (-3,-0.6), cách đây ~1,1 m — hướng 0,75 rad thì nó nằm trong góc nhìn 75° và gần hơn hộp
+    //  nên `nearest` ra "itr.hub.book". Quay bớt về phía hộp (0,3 rad): hộp lệch ~25°, cuốn hồ sơ lệch ~88° → ra khỏi góc nhìn.)
+    await page.evaluate(() => window.__game!.hubTeleport(-1.9, -0.9, 0.3));
     await page.mouse.move(640, 300);
     await expect.poll(async () => (await hubv(page)).nearest, { timeout: 10_000 }).toBe('itr.hub.memory_box');
     await page.keyboard.press('KeyE');
@@ -151,8 +171,13 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     }, { timeout: 10_000, intervals: [300] }).toBe(1);
     await expect(page.locator('[data-testid="dialogue"]')).toContainText('Khăn quàng đỏ nè');
     await spaceThrough(page);
-    await clickHub(page, 'art_m1_05');
-    await expect(page.locator('[data-testid="dialogue"]')).toBeVisible();
+    await clickHub(page, 'art_m1_05');                                          // kỷ vật mờ: lời dẫn (HUB_ARTIFACT_LOCKED_LINES) rồi mới tới câu của người chơi
+    await expect(page.locator('[data-testid="narrator-banner"]')).toContainText('nhóm bạn thân trong buổi cắm trại');
+    await expect.poll(async () => {
+      if (!(await page.locator('[data-testid="dialogue"]').count())) await page.keyboard.press('Space');
+      return page.locator('[data-testid="dialogue"]').count();
+    }, { timeout: 10_000, intervals: [300] }).toBe(1);
+    await expect(page.locator('[data-testid="dialogue"]')).toContainText('Tấm ảnh chụp chung cả bọn');
     await spaceThrough(page);
     expect((await state(page)).mode).toBe('hub');
     // bấm thuyền giấy (đang sáng) → câu móc → Trang 2
