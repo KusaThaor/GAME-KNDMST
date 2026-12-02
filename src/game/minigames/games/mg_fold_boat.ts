@@ -8,6 +8,7 @@
 import { createHiDpiCanvas, MG_FONT, MG_INK, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
 import type { MinigameModule, MinigameResult } from '../types';
+import { getTextDevice } from '../../../systems/dialogue';
 
 export interface WishOption {
   id: string;
@@ -267,6 +268,11 @@ export default {
       'Chọn một điều ước, rồi giữ chuột kéo tô theo nét chữ mờ trên cánh buồm (hoặc giữ Space).',
       'Không có thua — tô rõ điều ước lên buồm là thuyền sẵn sàng xuống nước.',
     ],
+    touch_lines: [
+      'Vuốt dọc theo đường nét đứt để gấp tờ giấy thành chiếc thuyền.',
+      'Chọn một điều ước, rồi chạm giữ và kéo tô theo nét chữ mờ trên cánh buồm.',
+      'Không có thua — tô rõ điều ước lên buồm là thuyền sẵn sàng xuống nước.',
+    ],
   },
   mount(el, ctx) {
     const logic = new FoldBoatLogic(ctx.save.get('choice_options') ?? ctx.save.get('wish_options')); // R-D5: lựa chọn lấy từ step.choice nếu có
@@ -493,13 +499,13 @@ export default {
           g.stroke();
         }
 
-        statusBar.textContent = `${step.prompt} (hoặc bấm Space/Enter)`;
+        statusBar.textContent = getTextDevice() === 'touch' ? step.prompt : `${step.prompt} (hoặc bấm Space/Enter)`;
       } else if (logic.phase === 'wish') {
         drawFinishedBoat(W / 2, 110, 0.72);
         g.fillStyle = MG_INK;
         g.font = mgFont(14);
         g.textAlign = 'center';
-        g.fillText('Thuyền đã gấp xong! Chọn một điều ước (phím 1–3):', W / 2, 152);
+        g.fillText(getTextDevice() === 'touch' ? 'Thuyền đã gấp xong! Chọn một điều ước:' : 'Thuyền đã gấp xong! Chọn một điều ước (phím 1–3):', W / 2, 152);
         statusBar.textContent = 'Chọn điều ước để ghi lên cánh buồm trắng';
       } else {
         const progress = logic.writeProgress;
@@ -510,7 +516,7 @@ export default {
           g.fillStyle = MG_INK;
           g.font = mgFont(13, 700);
           g.textAlign = 'center';
-          g.fillText('Giữ chuột kéo tô lên cánh buồm (hoặc giữ Space)', W / 2, 24);
+          g.fillText(getTextDevice() === 'touch' ? 'Chạm giữ và kéo tô lên cánh buồm' : 'Giữ chuột kéo tô lên cánh buồm (hoặc giữ Space)', W / 2, 24);
           const pct = Math.min(100, Math.round((progress / FOLD_BOAT.writeDoneRatio) * 100));
           statusBar.textContent = `Đang ghi điều ước: ${pct}%`;
         } else {

@@ -160,6 +160,8 @@ export interface GameToolsApi {
   /** Bản đồ đang nạp: khu, marker, lỗi — để test đối chiếu. */
   world(): Record<string, unknown> | null;
   hubClick(id: string): void;
+  /** Mở thẳng một bảng (như bấm nút trên HUD); vẫn đi qua các chốt chặn của `actions.openPanel`. Chỉ để test đặt tình huống. */
+  openPanel(panel: string): void;
   hubPoint(id: string): { x: number; y: number } | null;
   /** Phòng 2026: vị trí/hướng nhìn của người chơi, vật trong tầm, hộp mở chưa, các món trong hộp (null khi không ở phòng). */
   hubView(): Record<string, unknown> | null;
@@ -334,6 +336,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       };
     },
     hubClick: (id) => h.actions.hubClick(id),
+    openPanel: (panel) => h.actions.openPanel(panel as Parameters<typeof h.actions.openPanel>[0]),
     hubPoint: (id) => h.hubPoint(id),
     hubView: () => h.hubView(),
     hubTeleport: (x, z, yaw) => h.hubTeleport(x, z, yaw),

@@ -116,7 +116,7 @@ export function createHubController(deps: HubControllerDeps) {
     const first = boxFirstTime();
     ui.set({
       boxView: {
-        hint: first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal,
+        hint: fmt(first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal),
         hover: ui.get().boxView?.hover ?? null,
         hoverDesc: ui.get().boxView?.hoverDesc ?? null,
         hoverIcon: ui.get().boxView?.hoverIcon ?? null,
@@ -416,7 +416,7 @@ export function createHubController(deps: HubControllerDeps) {
       const first = boxFirstTime();
       ui.set({
         boxView: {
-          hint: first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal,
+          hint: fmt(first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal),
           hover: null,
           hoverDesc: null,
           hoverIcon: null,

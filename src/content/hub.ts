@@ -56,7 +56,7 @@ export const HUB_QUESTS: Quest[] = [
         id: 'q_hub_pd_01.s02',
         kind: 'interact',
         target: 'itr.hub.memory_box',
-        objective: 'Bước tới chiếc thùng cũ góc phòng, nhấn E để mở Hộp Kỷ Vật',
+        objective: 'Bước tới chiếc thùng cũ góc phòng, {act:interact} để mở Hộp Kỷ Vật',
       },
     ],
   },

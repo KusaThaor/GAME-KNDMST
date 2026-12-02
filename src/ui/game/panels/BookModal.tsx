@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
+import { Kbd } from '../Kbd';
 
 export interface FinancialSpread {
   left: {
@@ -162,6 +163,9 @@ export const FINANCIAL_SPREADS: FinancialSpread[] = [
 ];
 
 export function BookModal({ s, a }: { s: UiState; a: UiActions }) {
+  const touch = s.device === 'touch';
+  /** Vuốt ngang trên tập hồ sơ để lật trang (cảm ứng). */
+  const swipeFrom = useRef<{ x: number; y: number } | null>(null);
   const pageIdx = s.bookPage ?? 0;
   const totalSpreads = FINANCIAL_SPREADS.length;
   const spread = FINANCIAL_SPREADS[pageIdx] ?? FINANCIAL_SPREADS[0];
@@ -205,13 +209,22 @@ export function BookModal({ s, a }: { s: UiState; a: UiActions }) {
         </div>
         <div class="g-row g-book-header-actions">
           <button data-act="close" class="g-corp-close-btn" onClick={a.closePanel}>
-            Gấp hồ sơ lại <kbd>Esc</kbd>
+            Gấp hồ sơ lại <Kbd>Esc</Kbd>
           </button>
         </div>
       </header>
 
       {/* Thân tập hồ sơ 2 trang A4 */}
-      <div class="g-corp-binder">
+      <div
+        class="g-corp-binder"
+        onTouchStart={(e) => { const t = e.touches[0]; swipeFrom.current = t ? { x: t.clientX, y: t.clientY } : null; }}
+        onTouchEnd={(e) => {
+          const f = swipeFrom.current; const t = e.changedTouches[0]; swipeFrom.current = null;
+          if (!f || !t) return;
+          const dx = t.clientX - f.x; const dy = t.clientY - f.y;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) a.turnBookPage(dx < 0 ? 1 : -1);
+        }}
+      >
         <div class="g-corp-binder-rings" aria-hidden="true">
           <span class="ring" />
           <span class="ring" />
@@ -351,13 +364,13 @@ export function BookModal({ s, a }: { s: UiState; a: UiActions }) {
           data-act="prev-page"
           disabled={pageIdx === 0}
           onClick={() => a.turnBookPage(-1)}
-          title="Trang trước (← hoặc A)"
+          title={touch ? 'Trang trước' : 'Trang trước (← hoặc A)'}
         >
-          ◄ Lật trang trước <kbd>A</kbd>
+          ◄ Lật trang trước <Kbd>A</Kbd>
         </button>
 
         <span class="g-corp-footer-hint">
-          {pageIdx === 1 ? '👀 Ủa? Có một mảnh giấy học sinh cũ kẹp rơi ra kìa!' : 'Dùng phím ← / → hoặc A / D để lật các trang báo cáo'}
+          {pageIdx === 1 ? '👀 Ủa? Có một mảnh giấy học sinh cũ kẹp rơi ra kìa!' : (touch ? 'Chạm mũi tên hoặc vuốt để lật trang' : 'Dùng phím ← / → hoặc A / D để lật các trang báo cáo')}
         </span>
 
         <button
@@ -365,9 +378,9 @@ export function BookModal({ s, a }: { s: UiState; a: UiActions }) {
           data-act="next-page"
           disabled={pageIdx >= totalSpreads - 1}
           onClick={() => a.turnBookPage(1)}
-          title="Trang sau (→ hoặc D)"
+          title={touch ? 'Trang sau' : 'Trang sau (→ hoặc D)'}
         >
-          Lật trang sau ► <kbd>D</kbd>
+          Lật trang sau ► <Kbd>D</Kbd>
         </button>
       </footer>
 
@@ -385,7 +398,7 @@ export function BookModal({ s, a }: { s: UiState; a: UiActions }) {
               aria-label="Cất lại mảnh giấy"
               onClick={() => setPoemOpen(false)}
             >
-              ✕ Nhét lại vào hồ sơ <kbd>Esc</kbd>
+              ✕ Nhét lại vào hồ sơ <Kbd>Esc</Kbd>
             </button>
 
             <header class="g-poem-header">

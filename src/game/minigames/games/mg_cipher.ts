@@ -90,6 +90,10 @@ export default {
     'Mỗi ký hiệu trong mật lệnh của Đức là một chữ cái.',
     'Chọn ký hiệu rồi chọn chữ cái hợp với nó (chuột, hoặc phím mũi tên + Enter).',
     'Ghép sai thì Châu gạch bút đỏ và khoanh chữ đúng.',
+  ], touch_lines: [
+    'Mỗi ký hiệu trong mật lệnh của Đức là một chữ cái.',
+    'Chạm ký hiệu rồi chạm chữ cái hợp với nó.',
+    'Ghép sai thì Châu gạch bút đỏ và khoanh chữ đúng.',
   ] },
   mount(el, ctx) {
     const logic = new CipherLogic(ctx.seed);

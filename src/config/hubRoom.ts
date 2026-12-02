@@ -106,8 +106,8 @@ export const HUB_ARTIFACT_LOCKED_LINES: Record<string, DialogueLine[]> = {
 
 /** Dòng hướng dẫn trên màn hình (không phải thoại). */
 export const HUB_BOX_HINTS = {
-  first: 'Bấm vào mẩu giấy gấp tư đang sáng · hoặc rê chuột khám phá các đồ vật trong thùng',
-  normal: 'Bấm vào một món để xem · món đang sáng sẽ đưa bạn về quá khứ · Esc để đóng hộp',
+  first: 'Bấm vào mẩu giấy gấp tư đang sáng · hoặc {act:hover} khám phá các đồ vật trong thùng',
+  normal: 'Bấm vào một món để xem · món đang sáng sẽ đưa bạn về quá khứ · {act:close} để đóng hộp',
 };
 
 /** Chú thích gợi nhớ và lời thoại riêng cho từng món kỷ vật chính */

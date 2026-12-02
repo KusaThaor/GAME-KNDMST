@@ -30,6 +30,7 @@ import { ProfileCard } from './panels/ProfileCard';
 import { RoomDecorPanel } from './panels/RoomDecorPanel';
 import { ShopDemoPanel } from './panels/ShopDemoPanel';
 import { WardrobePanel } from './panels/WardrobePanel';
+import { DeviceContext } from './Kbd';
 import type { UiActions, UiStore } from './store';
 
 function Ui({ store, a }: { store: UiStore; a: UiActions }) {
@@ -42,6 +43,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && !s.camera ? s.keyHint : null;
   return (
     // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
+    <DeviceContext.Provider value={s.device}>
     <div class="g-ui" data-ready={String(s.ready)} data-mode={s.mode ?? ''} data-device={s.device} data-tutorial={tutorial ? (tutorial.done ? 'praise' : tutorial.step) : undefined}>
       {canClickAdvance && <div class="g-next-backdrop" data-act="next-backdrop" onClick={a.next} />}
       {s.placeholderBanner && !s.camera && <div class="g-banner">Bản khung — nội dung [PLACEHOLDER], không phải cốt truyện</div>}
@@ -111,6 +113,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       <div class={`g-fade ${s.fade.on ? 'on' : ''}`} data-testid="fade" data-on={String(s.fade.on)}><span>{s.fade.label}</span></div>
       <RotateGate />
     </div>
+    </DeviceContext.Provider>
   );
 }
 

@@ -62,6 +62,9 @@ export default {
     'Cả nhóm nói từng điều theo lượt; sổ đã ghi nửa đầu.',
     'Chọn mảnh câu ghép đúng nửa sau của điều đang ghi. Đủ 5 điều là xong.',
     'Bàn phím: ←/→ chọn mảnh, Enter ghép (hoặc phím 1–5).',
+  ], touch_lines: [
+    'Cả nhóm nói từng điều theo lượt; sổ đã ghi nửa đầu.',
+    'Chạm mảnh câu ghép đúng nửa sau của điều đang ghi. Đủ 5 điều là xong.',
   ] },
   mount(el, ctx) {
     const logic = new RulesLogic(ctx.seed);

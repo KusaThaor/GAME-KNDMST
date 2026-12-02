@@ -1,5 +1,6 @@
 import type { UiActions, UiState } from '../store';
 import { Pop } from './NoticeModal';
+import { Kbd } from '../Kbd';
 
 export function PhotoOverlay({ photo, touch, a }: { photo: NonNullable<UiState['photo']>; touch: boolean; a: UiActions }) {
   if (photo.phase === 'ready') {
@@ -30,7 +31,7 @@ export function PhotoOverlay({ photo, touch, a }: { photo: NonNullable<UiState['
           {photo.picks.map((p, i) => (
             <button type="button" class={i === photo.picked ? 'on' : ''} data-act={`photo-pick-${i}`} aria-pressed={i === photo.picked} onClick={() => a.photoPick(i)}>
               <img src={p.url} alt="" style={{ width: '92px', height: '68px', objectFit: 'cover', borderWidth: '3px', marginBottom: '4px', pointerEvents: 'none' }} />
-              <span>{!touch && <kbd>{i + 1}</kbd>} Tấm {i + 1}</span>
+              <span>{!touch && <Kbd>{i + 1}</Kbd>} Tấm {i + 1}</span>
             </button>
           ))}
         </div>
@@ -48,7 +49,7 @@ export function PhotoOverlay({ photo, touch, a }: { photo: NonNullable<UiState['
     return (
       <div class="g-countdown" data-testid="photo-countdown">
         <b>{Math.max(0, Math.ceil(photo.seconds))}</b>
-        {!photo.hidePose && (photo.posed ? <span>Giữ nguyên nha!</span> : <button class="primary" data-act="photo-pose" onClick={a.photoPose}>Tạo dáng{!touch && <> <kbd>Space</kbd></>}</button>)}
+        {!photo.hidePose && (photo.posed ? <span>Giữ nguyên nha!</span> : <button class="primary" data-act="photo-pose" onClick={a.photoPose}>Tạo dáng{!touch && <> <Kbd>Space</Kbd></>}</button>)}
         {photo.countdownLine && (
           <div class="g-countdown-line" data-testid="photo-countdown-line" style={{
             marginTop: '10px', padding: '6px 14px', borderRadius: '12px',

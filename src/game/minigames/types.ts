@@ -25,6 +25,7 @@ export interface MinigameModule {
   id: string;
   title: string;
   kind: 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K6' | 'special';
-  rules: { lines: string[]; image?: string };
+  /** `lines` = bản bàn phím/chuột (laptop, giữ nguyên chữ). `touch_lines` = bản cảm ứng (chỉ chạm/kéo); thiếu thì dùng `lines`. */
+  rules: { lines: string[]; touch_lines?: string[]; image?: string };
   mount(el: HTMLElement, ctx: MinigameCtx): MinigameInstance;
 }

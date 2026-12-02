@@ -6,14 +6,34 @@ import type { ContentIndex } from '../content/indexContent';
 import type { DialogueLine, Gender } from '../content/types';
 import { evalCondition, type ConditionContext } from '../core/conditions';
 
-export interface PlayerProfile { player_name: string; gender: Gender }
+export type TextDevice = 'keyboard' | 'touch';
+export interface PlayerProfile { player_name: string; gender: Gender; device?: TextDevice }
 const DEFAULT_NAME = 'bạn';
+
+/**
+ * Token nhắc thao tác theo máy: `{act:<tên>}`. Bản bàn phím = đúng chữ cũ (laptop không đổi); bản cảm ứng không nhắc phím.
+ * Chỉ thay CỤM nhắc phím — phần chữ còn lại của câu nằm ngoài token.
+ */
+export const ACT_TOKENS: Record<string, Record<TextDevice, string>> = {
+  interact: { keyboard: 'nhấn E', touch: 'chạm nút ✋' },
+  interact_bam: { keyboard: 'bấm E', touch: 'chạm nút ✋' },
+  close: { keyboard: 'Esc', touch: 'nút Đóng' },
+  photo: { keyboard: 'phím C', touch: 'nút Chụp' },
+  hover: { keyboard: 'rê chuột', touch: 'chạm' },
+};
+const ACT_RE = /\{act:([a-z_]+)\}/g;
+
+/** Thiết bị hiện tại cho mọi lời gọi `formatText` không chỉ rõ `device` (game.ts cập nhật khi input đổi thiết bị). */
+let currentDevice: TextDevice = 'keyboard';
+export function setTextDevice(d: TextDevice): void { currentDevice = d; }
+export function getTextDevice(): TextDevice { return currentDevice; }
 
 /** `{player_name}` → tên người chơi (không đổi hoa/thường); `{g:<khi nam>|<khi nữ>}` → theo giới đã chọn. */
 export function formatText(text: string, p: PlayerProfile): string {
   return text
     .replace(/\{g:([^|{}]*)\|([^|{}]*)\}/g, (_m, male: string, female: string) => (p.gender === 'male' ? male : female))
-    .replace(/\{player_name\}/g, () => p.player_name || DEFAULT_NAME);
+    .replace(/\{player_name\}/g, () => p.player_name || DEFAULT_NAME)
+    .replace(ACT_RE, (m, k: string) => ACT_TOKENS[k]?.[p.device ?? currentDevice] ?? m);
 }
 
 export interface ResolvedLine { speaker: string; text: string; thought?: boolean }

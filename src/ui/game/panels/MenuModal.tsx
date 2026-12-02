@@ -3,6 +3,7 @@ import { CAMERA_MODES } from '../../../config/camera';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
+import { Kbd } from '../Kbd';
 
 export function MenuModal({ s, a }: { s: UiState; a: UiActions }) {
   return (
@@ -15,7 +16,7 @@ export function MenuModal({ s, a }: { s: UiState; a: UiActions }) {
       )}
       {s.mode === 'day' && s.device !== 'touch' && s.camOptions.freeLook && (
         <button data-act="menu-free-look" data-on={String(s.freeLook)} onClick={a.toggleFreeLook}>
-          Nhìn tự do bằng touchpad: {s.freeLook ? 'BẬT' : 'TẮT'} <kbd>L</kbd>
+          Nhìn tự do bằng touchpad: {s.freeLook ? 'BẬT' : 'TẮT'} <Kbd>L</Kbd>
         </button>
       )}
       {s.mode === 'day' && s.camOptions.modeSwitch && (

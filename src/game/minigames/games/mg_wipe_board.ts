@@ -76,6 +76,10 @@ export default {
     'Giữ chuột trái và di chuột để lau bảng (bàn phím: giữ Space, di bằng phím mũi tên).',
     'Lau sạch 90% bảng là xong.',
     'Xong trong 10 giây: 3 sao · trong 16 giây: 2 sao.',
+  ], touch_lines: [
+    'Chạm giữ và kéo ngón tay để lau bảng.',
+    'Lau sạch 90% bảng là xong.',
+    'Xong trong 10 giây: 3 sao · trong 16 giây: 2 sao.',
   ] },
   mount(el, ctx) {
     const W = WIPE.width, H = WIPE.height;

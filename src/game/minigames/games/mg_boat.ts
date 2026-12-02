@@ -163,6 +163,10 @@ export default {
     'Chọn kiểu gấp, rồi giữ chuột (hoặc Space) cho thanh lực chạy; thả lúc kim ở vùng xanh.',
     'Lái bằng A/D, ←/→ hoặc giữ chuột kéo trái/phải để tránh rác và xoáy nước.',
     'Đụng rác 3 lần là thuyền lật. Về đích không lật là thắng.',
+  ], touch_lines: [
+    'Chọn kiểu gấp, rồi chạm giữ cho thanh lực chạy; thả tay lúc kim ở vùng xanh.',
+    'Chạm giữ rồi kéo trái/phải để lái, tránh rác và xoáy nước.',
+    'Đụng rác 3 lần là thuyền lật. Về đích không lật là thắng.',
   ] },
   mount(el, ctx) {
     const logic = new BoatLogic(makeCourse(ctx.seed));

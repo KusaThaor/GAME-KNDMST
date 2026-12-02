@@ -70,6 +70,10 @@ export default {
     'Giữ chuột trên gói mì và lắc qua lại tới khi thanh Vụn đầy.',
     'Kéo gói gia vị thả vào bịch, rồi giữ chuột lắc bịch tới khi thanh Đều vị đầy.',
     'Bàn phím: giữ Space, bấm ←/→ để lắc; Enter thả gia vị. Xong trong 6 giây: 3 sao.',
+  ], touch_lines: [
+    'Chạm giữ trên gói mì và lắc qua lại tới khi thanh Vụn đầy.',
+    'Kéo gói gia vị thả vào bịch, rồi chạm giữ và lắc bịch tới khi thanh Đều vị đầy.',
+    'Xong trong 6 giây: 3 sao.',
   ] },
   mount(el, ctx) {
     const { canvas, ctx: g, toLocal } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-noodle', cursor: 'grab' });

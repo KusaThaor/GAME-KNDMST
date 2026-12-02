@@ -128,6 +128,10 @@ export default {
     'Quả cầu bay tới, vòng quanh điểm rơi thu nhỏ dần.',
     'Bấm Space hoặc click khi vòng trùng vòng đích.',
     'Chuyền 10 lượt liên tiếp là thắng; hụt 3 lần là thua.',
+  ], touch_lines: [
+    'Quả cầu bay tới, vòng quanh điểm rơi thu nhỏ dần.',
+    'Chạm vào màn hình khi vòng trùng vòng đích.',
+    'Chuyền 10 lượt liên tiếp là thắng; hụt 3 lần là thua.',
   ] },
   mount(el, ctx) {
     const cfg = footbagConfigFor(ctx.difficulty);

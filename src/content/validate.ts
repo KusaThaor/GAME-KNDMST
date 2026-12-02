@@ -7,6 +7,7 @@ import { WORLD_INDEXES } from '../world/maps';
 import type { Marker } from '../world/types';
 import { LIGHTING_PRESETS } from '../world/variants';
 import { CAST_ROLES, type Condition, type ContentConfig, type ContentPack, type DialogueLine, type MemoryDay, type NarrativeLine, type Quest, type Step } from './types';
+import { ACT_TOKENS } from '../systems/dialogue';
 
 export interface Issue { code: string; id: string; message: string }
 export interface ValidationReport { errors: Issue[]; warnings: Issue[] }
@@ -93,6 +94,7 @@ export function renderedLength(text: string): number {
     .replace(PLACEHOLDER_TAG, '').trim()
     .replace(/\{player_name\}/g, 'x'.repeat(LINE_LIMITS.playerNameChars))
     .replace(/\{g:([^|}]*)\|([^}]*)\}/g, (_m, a: string, b: string) => (a.length >= b.length ? a : b))
+    .replace(/\{act:([a-z_]+)\}/g, (tok, k: string) => { const t = ACT_TOKENS[k]; return t ? (t.keyboard.length >= t.touch.length ? t.keyboard : t.touch) : tok; })
     .length;
 }
 

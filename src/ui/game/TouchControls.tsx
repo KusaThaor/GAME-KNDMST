@@ -111,11 +111,20 @@ export function TouchCamera({ a }: { a: UiActions }) {
   );
 }
 
-/** Nút E ảo: hiện khi có gợi ý tương tác. */
+/** Bàn tay ✋ nét mực: thay chữ "E" trên nút tương tác cảm ứng (không nhắc phím). */
+export function HandIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-testid="hand-icon">
+      <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5V4a1.5 1.5 0 0 1 3 0v5.5m0-3.5a1.5 1.5 0 0 1 3 0v6m0-3a1.5 1.5 0 0 1 3 0v5.5a7 7 0 0 1-7 7h-1.2a7 7 0 0 1-5.6-2.8L4 15.5a1.6 1.6 0 0 1 2.4-2.1L8 15" />
+    </svg>
+  );
+}
+
+/** Nút tương tác ảo (✋): hiện khi có gợi ý tương tác. Tên đọc được = nhãn hành động. */
 export function TouchInteract({ a, text }: { a: UiActions; text: string }) {
   return (
-    <button class="g-touch-e" data-act="interact" onClick={a.interact}>
-      <b>E</b><span>{text}</span>
+    <button class="g-touch-e" data-act="interact" aria-label={text} onClick={a.interact}>
+      <b aria-hidden="true"><HandIcon /></b><span>{text}</span>
     </button>
   );
 }

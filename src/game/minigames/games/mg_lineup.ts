@@ -77,6 +77,9 @@ export default {
     'Kéo năm người vào năm chỗ đứng trong khung ảnh.',
     'Không để ai bị che: người hàng trước không được cao hơn người đứng ngay sau lưng.',
     'Bàn phím: ←/→ chọn người, phím 1–5 đặt vào chỗ có số đó.',
+  ], touch_lines: [
+    'Kéo năm người vào năm chỗ đứng trong khung ảnh.',
+    'Không để ai bị che: người hàng trước không được cao hơn người đứng ngay sau lưng.',
   ] },
   mount(el, ctx) {
     const { canvas, ctx: g, toLocal } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-lineup', cursor: 'grab' });

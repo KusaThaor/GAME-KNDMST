@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import type { MinigameHost } from '../../game/minigames/host';
+import { DeviceContext, Kbd } from './Kbd';
 
 const labels = { win: 'THẮNG!', lose: 'THUA RỒI', draw: 'HÒA', complete: 'HOÀN THÀNH!', quit: 'ĐÃ BỎ QUA' };
 const subLabels = {
@@ -12,6 +13,7 @@ const subLabels = {
 
 export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
+  const touch = useContext(DeviceContext) === 'touch';
   const play = () => { if (root.current) host.play(root.current); };
   useLayoutEffect(() => {
     if (host.seen) play();
@@ -26,7 +28,7 @@ export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: (
       </div>
       {rules && <div class="g-mg-rules">
         {host.game.rules.image && <img src={host.game.rules.image} alt="" style={{ maxWidth: '100%' }} />}
-        {host.game.rules.lines.map(line => <p key={line}>{line}</p>)}
+        {(touch ? host.game.rules.touch_lines ?? host.game.rules.lines : host.game.rules.lines).map(line => <p key={line}>{line}</p>)}
       </div>}
       <div ref={root} hidden={host.phase !== 'playing' || !!host.overlay} />
       {host.overlay ? <>
@@ -44,7 +46,7 @@ export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: (
         {host.phase === 'playing' && <div class="g-row">
           <button aria-label="Luật chơi" onClick={() => host.toggleOverlay('help')}>?</button>
           <button onClick={() => host.quit()}>Bỏ qua</button>
-          <button onClick={() => host.toggleOverlay('menu')}>Menu <kbd>Esc</kbd></button>
+          <button onClick={() => host.toggleOverlay('menu')}>Menu <Kbd>Esc</Kbd></button>
         </div>}
         {res && <div class="g-mg-result" data-result={res.result}>
           <div class="g-mg-stamp-wrap">

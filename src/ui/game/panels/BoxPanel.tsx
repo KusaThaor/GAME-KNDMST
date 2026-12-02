@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { RULEBOOK_CONFIG } from '../../../config/rulebook';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
+import { Kbd } from '../Kbd';
 
 const ART_LABEL: Record<string, string> = { hidden: '', dim: 'Chưa nhớ ra', glowing: 'Đang sáng', visited: 'Đã ghé lại', on_shelf: 'Trên kệ' };
 
@@ -17,7 +18,7 @@ export function Box3dBar({ boxView, touch, a }: { boxView: NonNullable<UiState['
         {boxView.hasRulebook && (
           <button data-act="open-rulebook" onClick={a.openRulebook}>Sổ Căn cứ</button>
         )}
-        <button data-act="close" onClick={a.closePanel}>Đóng hộp{!touch && <> <kbd>Esc</kbd></>}</button>
+        <button data-act="close" onClick={a.closePanel}>Đóng hộp{!touch && <> <Kbd>Esc</Kbd></>}</button>
       </div>
       <div class="g-box3d-note">
         {boxView.hover ? (

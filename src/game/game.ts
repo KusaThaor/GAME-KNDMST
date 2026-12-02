@@ -40,6 +40,7 @@ import { createStepHooks } from './runtime/stepHooks';
 import { createStageRunner } from './runtime/stageRunner';
 import { createStepReactions } from './runtime/stepReactions';
 import { formatGameText } from './runtime/uiAdapters';
+import { setTextDevice } from '../systems/dialogue';
 import type { DayScene } from './scenes/dayScene';
 import type { BoxItemView, HubPlayer } from './scenes/hubScene';
 import { playSfx, playTransitionSound } from './sfx';
@@ -117,6 +118,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     ui.set({ gfxLost: null });
   });
   const input = createInput(container);
+  setTextDevice(input.device);
   const camTest = __DEV_TOOLS__ && new URLSearchParams(location.search).get('camtest') === '1';
   const camOpts = { modeSwitch: CAMERA_OPTIONS.allow_mode_switch || camTest, freeLook: CAMERA_OPTIONS.allow_free_look || camTest };
   if (!camOpts.modeSwitch || !isCameraMode(save.settings?.camera_mode)) save.settings = { ...save.settings, camera_mode: DEFAULT_CAMERA_MODE };
@@ -440,7 +442,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ds.setMemoryBlur(true, rec.targetId);
       dayCtrl.setRecallTarget({ id: rec.targetId, label: rec.promptLabel });
       ui.set({
-        memoryBlur: { label: rec.label, hint: rec.blurHint },
+        memoryBlur: { label: rec.label, hint: fmt(rec.blurHint) },
         objective: rec.objective,
         endPrompt: null,
         canEndDay: false,
@@ -491,7 +493,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   input.onLockError(() => { if (ui.get().mode === 'day') dayCtrl.toast('Trình duyệt không cho khóa chuột — vẫn xoay được bằng cách bấm giữ rồi kéo', 5000); });
   input.setFreeLook(!!save.settings.free_look);
   input.onPointer((kind, x, y) => { if (photoMode.active()) return; if (!hubCtrl.handlePointer(kind, x, y, interact) && kind === 'click') interact(); });
-  input.onDeviceChange((d) => ui.set({ device: d }));
+  // đổi thiết bị giữa chừng: chữ đã dựng sẵn (mục tiêu, gợi ý hộp) có token theo máy → dựng lại để đổi theo
+  input.onDeviceChange((d) => { setTextDevice(d); ui.set({ device: d }); if (ui.get().mode) { dayCtrl.refreshHud(); if (ui.get().mode === 'hub') hubCtrl.refreshPanels(); } });
   ui.set({ freeLook: !!save.settings.free_look, camOptions: camOpts, device: input.device, cosmetics: hubCtrl.currentCosmeticsView() });
 
   const heartbeat = new ActivePlaytime({ now: () => performance.now(), onBeat: (ms) => tracker.track('active_heartbeat', { active_delta_ms: ms, memory_day_id: engine.dayId, step_id: engine.mainStep()?.step.id ?? null }) });

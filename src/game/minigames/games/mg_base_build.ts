@@ -66,6 +66,9 @@ export default {
     'Kéo bàn và thùng giấy vào đúng chỗ đánh dấu dưới mái che.',
     'Đặt đủ 6 món là xong.',
     'Bàn phím: ←/→ chọn món, phím 1–6 đặt vào chỗ có số đó.',
+  ], touch_lines: [
+    'Kéo bàn và thùng giấy vào đúng chỗ đánh dấu dưới mái che.',
+    'Đặt đủ 6 món là xong.',
   ] },
   mount(el, ctx) {
     const { canvas, ctx: g, toLocal } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-base-build', cursor: 'grab' });

@@ -46,7 +46,7 @@ export const MEMORY_RECALL_BY_DAY: Record<string, MemoryRecallDef> = {
     targetId: 'itr.thcs.shuttle_bush',
     promptLabel: 'Nhặt lại quả cầu ký ức',
     label: 'Ký ức đang nhòe dần…',
-    blurHint: 'Tìm lại quả cầu mắc cạnh bụi cây ở sân trường (bấm E)',
+    blurHint: 'Tìm lại quả cầu mắc cạnh bụi cây ở sân trường ({act:interact_bam})',
     objective: 'Tìm lại quả cầu mắc cạnh bụi cây để giữ rõ ký ức Trang 1',
     recallFlag: 'm1.recall.d.g06.01',
     blurThought: [
@@ -64,7 +64,7 @@ export const MEMORY_RECALL_BY_DAY: Record<string, MemoryRecallDef> = {
     targetId: 'itr.thcs.gutter_end',
     promptLabel: 'Vớt chiếc thuyền giấy ký ức',
     label: 'Ký ức đang nhòe dần…',
-    blurHint: 'Ra cuối rãnh nước tìm lại chiếc thuyền giấy (bấm E)',
+    blurHint: 'Ra cuối rãnh nước tìm lại chiếc thuyền giấy ({act:interact_bam})',
     objective: 'Tìm chiếc thuyền giấy ở cuối rãnh nước để giữ rõ ký ức Trang 2',
     recallFlag: 'm1.recall.d.g07.01',
     blurThought: [
@@ -81,7 +81,7 @@ export const MEMORY_RECALL_BY_DAY: Record<string, MemoryRecallDef> = {
     targetId: 'itr.thcs.old_table',
     promptLabel: 'Chạm lại chiếc bàn gỗ Căn cứ',
     label: 'Ký ức đang nhòe dần…',
-    blurHint: 'Chạm vào chiếc bàn gỗ cũ ở Căn cứ (bấm E)',
+    blurHint: 'Chạm vào chiếc bàn gỗ cũ ở Căn cứ ({act:interact_bam})',
     objective: 'Chạm vào bàn gỗ cũ ở Căn cứ để giữ rõ ký ức Trang 3',
     recallFlag: 'm1.recall.d.g07.02',
     blurThought: [
@@ -98,7 +98,7 @@ export const MEMORY_RECALL_BY_DAY: Record<string, MemoryRecallDef> = {
     targetId: 'itr.thcs.base_photo_wall',
     promptLabel: 'Nhìn lại tường ảnh kỷ niệm',
     label: 'Ký ức đang nhòe dần…',
-    blurHint: 'Nhìn lại tường ảnh trong Căn cứ (bấm E)',
+    blurHint: 'Nhìn lại tường ảnh trong Căn cứ ({act:interact_bam})',
     objective: 'Nhìn lại tường ảnh trong Căn cứ để giữ rõ ký ức Trang 4',
     recallFlag: 'm1.recall.d.g07.03',
     blurThought: [
