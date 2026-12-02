@@ -72,6 +72,23 @@ export const PHOTO_MODE_CONFIG = {
   },
 };
 
+/**
+ * Điện thoại ngang (màn cao ≤ 520 px — cùng mốc với `@media (orientation: landscape) and (max-height: 520px)` của `.g-cam-*`):
+ * không có hàng trên/dưới, mọi nút dồn vào hai cột hẹp nên khung ngắm cao gần hết màn. Số px phải khớp styles.css:
+ * cột trái = 8 lề + 112 nút + 8 hở, cột phải = 8 lề + 88 nút + 8 hở.
+ */
+export const PHONE_FRAME = {
+  max_height: 520,
+  left: 128,
+  right: 104,
+  y: 12,
+  /** Màn cực thấp (vd. 800×300 còn thanh trình duyệt): lề trên dưới 12 thì khung 4:3 chỉ được 42% màn → thu còn 6. */
+  tiny_height: 310,
+  tiny_y: 6,
+  /** Khung Polaroid: chừa chỗ cho cả phần giấy trắng dưới ảnh, cách mép màn bấy nhiêu. */
+  paper_margin: 4,
+} as const;
+
 export const PHOTO_SLOTS_CONFIG = {
   base: 10,
   max: 20,

@@ -53,6 +53,7 @@ import { createFreePhotoGallery } from './runtime/freePhotoGallery';
 import { createPhotoModeController, type PhotoModeController, type PhotoStage } from './runtime/photoModeController';
 import { createDayPhotoStage, createHubPhotoStage } from './runtime/photoStages';
 import { a2hsApplicable, a2hsDismissed, a2hsRememberDismissed } from './a2hs';
+import { safeAreaX } from './safeArea';
 
 export type TransitionHook = (kind: 'to_day' | 'to_hub', info: { day?: MemoryDay }) => void | Promise<void>;
 const transitionHooks: TransitionHook[] = [];
@@ -188,7 +189,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     stage: currentPhotoStage,
     // Đang dắt nhân vật theo kịch bản thì không mở máy; khi máy đã mở, chính nó giữ camera nên không hỏi `directing()`.
     queueLocked: () => queue.locked() || dayCtrl.openingBusy() || (!photoMode.active() && ui.get().mode === 'day' && !!dayCtrl.scene()?.directing()),
-    viewport: () => ({ width: container.clientWidth, height: container.clientHeight }),
+    viewport: () => ({ width: container.clientWidth, height: container.clientHeight, ...safeAreaX() }),
     capture: (scene, camera, size) => view.capture(scene, camera, size),
     bake: bakePhoto,
     share: (blob, name) => sharePhoto(blob, name),

@@ -6,8 +6,9 @@
 import type * as THREE from 'three';
 import type { Motion } from '../../actors/character/animate';
 import { LOOK_SENSITIVITY } from '../../config/camera';
+import { SELFIE_FRAME } from '../../config/photo';
 import {
-  PHOTO_FILTERS, PHOTO_MODE_CONFIG as CFG, PHOTO_POSES, PHOTO_RATIOS, PHOTO_TEXT,
+  PHONE_FRAME, PHOTO_FILTERS, PHOTO_MODE_CONFIG as CFG, PHOTO_POSES, PHOTO_RATIOS, PHOTO_TEXT,
   type PhotoFilterId, type PhotoPoseId, type PhotoRatioId, type PhotoShootMode, type PhotoTimer,
 } from '../../config/photoMode';
 import type { BakeOptions } from '../../render/photoProcess';
@@ -56,7 +57,8 @@ export interface PhotoModeDeps {
   /** Cảnh đang chơi; null = không có cảnh để chụp. */
   stage: () => PhotoStage | null;
   queueLocked: () => boolean;
-  viewport: () => { width: number; height: number };
+  /** Cỡ màn; `safeLeft/safeRight` = phần tai thỏ lấn vào hai bên (px). */
+  viewport: () => { width: number; height: number; safeLeft?: number; safeRight?: number };
   capture: (scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: { width: number; height: number; quality: number }) => Promise<Blob>;
   bake: (raw: Blob, opts: BakeOptions) => Promise<Blob>;
   share: (blob: Blob, name: string) => Promise<ShareResult>;
@@ -74,6 +76,18 @@ export interface PhotoModeDeps {
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * Lề khung ngắm trên điện thoại ngang. Khung phải nằm GIỮA màn (khớp tâm ống kính) nên hai bên chừa bằng nhau, theo cột rộng hơn.
+ * Polaroid: giấy trắng dưới ảnh thò ra ngoài khung, thu khung lại để cả tấm giấy còn nằm trong màn.
+ */
+function phoneInset(v: ReturnType<PhotoModeDeps['viewport']>, ratio: (typeof PHOTO_RATIOS)[number]) {
+  const x = Math.max(PHONE_FRAME.left + (v.safeLeft ?? 0), PHONE_FRAME.right + (v.safeRight ?? 0));
+  const y = v.height <= PHONE_FRAME.tiny_height ? PHONE_FRAME.tiny_y : PHONE_FRAME.y;
+  if (!ratio.polaroid) return { x, y };
+  const frameH = (v.height - 2 * PHONE_FRAME.paper_margin) / (1 + 2 * SELFIE_FRAME.bottom * ratio.aspect);
+  return { x, y: Math.max(y, (v.height - frameH) / 2) };
+}
 
 /** Cốt truyện / giao diện khác đang giữ màn hình → không được mở máy, đang mở thì đóng. */
 export function photoBlocked(s: UiState): boolean {
@@ -109,12 +123,14 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   function frameSize() {
     const v = deps.viewport();
     const landscape = v.width > v.height;
-    // Chừa chỗ cho cụm nút để chúng không đè khung ngắm: ngang → cụm nằm hai bên + thanh trên/dock dưới;
+    const ratio = ratioOf();
+    if (landscape && v.height <= PHONE_FRAME.max_height) return fitFrame(v.width, v.height, ratio.aspect, phoneInset(v, ratio));
+    // Chừa chỗ cho cụm nút để chúng không đè khung ngắm: ngang → cụm nằm hai bên + thanh trên/dock dưới (điện thoại ngang: chỉ hai cột, xem `phoneInset`);
     // dọc → thanh trên + cụm chế độ ở trên, dock + nút chụp ở dưới. Khung luôn ở giữa màn (khớp tâm ống kính).
     const inset = landscape
-      ? { x: clamp(v.width * 0.16, 170, 250), y: v.height <= 520 ? 60 : 76 }
+      ? { x: clamp(v.width * 0.16, 170, 250), y: 76 }
       : { x: 8, y: Math.max(196, v.height * 0.2) };
-    return fitFrame(v.width, v.height, ratioOf().aspect, inset);
+    return fitFrame(v.width, v.height, ratio.aspect, inset);
   }
 
   function applyPreview() {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { SELFIE_FRAME } from '../../src/config/photo';
 import { PHOTO_MODE_CONFIG, PHOTO_TEXT } from '../../src/config/photoMode';
 import { EventBus } from '../../src/core/eventBus';
 import { MemoryPhotoStore, newSave } from '../../src/core/save';
@@ -11,7 +12,7 @@ import { createUiStore } from '../../src/ui/game/store';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const NO_LOOK = { dx: 0, dy: 0, zoom: 0 };
 
-function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: number; height: number } } = {}) {
+function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: number; height: number; safeLeft?: number; safeRight?: number } } = {}) {
   const ui = createUiStore();
   ui.set({ mode: 'day', fade: { on: false, label: '' } });
   const bus = new EventBus();
@@ -147,6 +148,64 @@ describe('chỉnh máy', () => {
     expect(s.cam().canZoomIn).toBe(false);
     s.ctl.frame(0.016, { dx: 0, dy: 0, zoom: 100 });
     expect(s.cam().canZoomOut).toBe(false);
+  });
+});
+
+describe('khung ngắm theo cỡ màn', () => {
+  const frameAt = (viewport: { width: number; height: number; safeLeft?: number; safeRight?: number }, ratio: '4:3' | '1:1' | '16:9' | 'polaroid' = '4:3') => {
+    const s = setup({ viewport });
+    s.ctl.open();
+    s.ctl.setOption({ ratio });
+    return s.cam().frame;
+  };
+
+  it.each([
+    [640, 360, 384, 288], [667, 320, 395, 296], [667, 375, 411, 308], [844, 340, 421, 316],
+    [844, 390, 488, 366], [932, 430, 541, 406], [800, 300, 384, 288],
+  ])('điện thoại ngang %i×%i: khung 4:3 cao gần hết màn, hai bên chừa đủ cột nút', (width, height, w, h) => {
+    const f = frameAt({ width, height });
+    expect(f).toEqual({ width: w, height: h });
+    expect((width - f.width) / 2).toBeGreaterThanOrEqual(128);
+    expect((f.width * f.height) / (width * height)).toBeGreaterThanOrEqual(width === 844 && height === 390 ? 0.5 : 0.45);
+  });
+
+  it('tai thỏ ở bên nào cũng không để cột nút đè khung', () => {
+    for (const notch of [{ safeLeft: 47 }, { safeRight: 47 }, { safeLeft: 47, safeRight: 47 }]) {
+      const f = frameAt({ width: 667, height: 375, ...notch });
+      const side = (667 - f.width) / 2;
+      expect(side).toBeGreaterThanOrEqual(128 + (notch.safeLeft ?? 0) - 0.5);
+      expect(side).toBeGreaterThanOrEqual(104 + (notch.safeRight ?? 0) - 0.5);
+    }
+  });
+
+  it('đổi khung trên điện thoại ngang: đúng tỉ lệ; Polaroid còn chỗ cho phần giấy trắng dưới ảnh', () => {
+    expect(frameAt({ width: 844, height: 390 }, '1:1')).toEqual({ width: 366, height: 366 });
+    const wide = frameAt({ width: 844, height: 390 }, '16:9');
+    expect(wide.width / wide.height).toBeCloseTo(16 / 9, 1);
+    for (const [width, height] of [[640, 360], [667, 320], [800, 300], [844, 390]]) {
+      const f = frameAt({ width, height }, 'polaroid');
+      expect(f.width / f.height).toBeCloseTo(4 / 3, 1);
+      expect(height / 2 + f.height / 2 + Math.round(f.width * SELFIE_FRAME.bottom)).toBeLessThanOrEqual(height);
+    }
+  });
+
+  it('laptop và máy tính bảng ngang giữ khung như trước', () => {
+    expect(frameAt({ width: 1280, height: 720 })).toEqual({ width: 757, height: 568 });
+    expect(frameAt({ width: 1366, height: 768 })).toEqual({ width: 821, height: 616 });
+    expect(frameAt({ width: 1920, height: 1080 })).toEqual({ width: 1237, height: 928 });
+    expect(frameAt({ width: 1180, height: 820 })).toEqual({ width: 802, height: 602 });
+  });
+
+  it('đang mở máy mà đổi cỡ / lật máy: khung và góc nhìn tính lại ngay, vùng trong khung vẫn đúng bằng ảnh sẽ chụp', () => {
+    const s = setup({ viewport: { width: 844, height: 390 } });
+    s.ctl.open();
+    for (const v of [{ width: 667, height: 320, safeLeft: 0 }, { width: 667, height: 320, safeLeft: 44 }, { width: 1280, height: 720, safeLeft: 0 }]) {
+      Object.assign(s.viewport, v);
+      s.ctl.frame(0.016, NO_LOOK);
+      const live = (s.frames.at(-1)!.liveFov * Math.PI) / 360, shown = s.cam().frame;
+      const inside = (Math.atan(Math.tan(live) * (shown.height / v.height)) * 360) / Math.PI;
+      expect(inside).toBeCloseTo(PHOTO_MODE_CONFIG.fov, 0);
+    }
   });
 });
 

@@ -9,13 +9,15 @@ import { mkdirSync, readFileSync } from 'node:fs';
 const OUT = 'shots/debug/photo';
 mkdirSync(OUT, { recursive: true });
 
+/** Máy cảm ứng chỉ chơi NGANG (docs/MOBILE_GUIDELINES.md): mọi cỡ cảm ứng ở đây là cỡ ngang, cỡ dọc chỉ dùng ở ca màn nhắc xoay. */
 const DEVICES = [
   { name: 'desktop', viewport: { width: 1280, height: 720 }, touch: false },
   { name: 'desktop-fhd', viewport: { width: 1920, height: 1080 }, touch: false },
-  { name: 'tablet', viewport: { width: 820, height: 1180 }, touch: true },
-  { name: 'phone-portrait', viewport: { width: 390, height: 844 }, touch: true },
+  { name: 'tablet', viewport: { width: 1180, height: 820 }, touch: true },
   { name: 'phone-landscape', viewport: { width: 844, height: 390 }, touch: true },
-  { name: 'phone-small', viewport: { width: 360, height: 640 }, touch: true },
+  { name: 'phone-max', viewport: { width: 932, height: 430 }, touch: true },
+  { name: 'phone-small', viewport: { width: 640, height: 360 }, touch: true },
+  { name: 'phone-safari', viewport: { width: 667, height: 320 }, touch: true },
 ];
 
 async function freeInDay(page: Page) {
@@ -273,9 +275,12 @@ for (const device of DEVICES) {
     await page.waitForTimeout(600);
 
     // ---- gửi đi: ảnh có khung / cả trang sổ / ảnh gốc ----
-    // chạm góc trên trái của ảnh: giữa ảnh có thể đang bị chính sticker vừa dán che
-    const corner = page.locator('[data-testid="free-photo"][data-slot="1"] [data-act="free-view"]');
-    if (device.touch) await corner.tap({ position: { x: 14, y: 14 } }); else await corner.click({ position: { x: 14, y: 14 } });
+    // chạm góc trên trái của ảnh: giữa ảnh có thể đang bị chính sticker / mảnh ghi chú vừa dán che (trang càng nhỏ càng dễ che)
+    const openPhoto = async (slot: number) => {
+      const photo = page.locator(`[data-testid="free-photo"][data-slot="${slot}"] [data-act="free-view"]`);
+      if (device.touch) await photo.tap({ position: { x: 14, y: 14 } }); else await photo.click({ position: { x: 14, y: 14 } });
+    };
+    await openPhoto(1);
     const download2 = async (kind: string) => {
       const [file] = await Promise.all([page.waitForEvent('download'), press('free-download')]);
       const path = `${OUT}/${device.name}-export-${kind}.jpg`;
@@ -310,7 +315,7 @@ for (const device of DEVICES) {
     await page.waitForTimeout(300);
 
     // ---- xóa tấm đầu: tấm còn lại không đổi chỗ ----
-    await hit(page.locator('[data-testid="free-photo"][data-slot="0"] [data-act="free-view"]'));
+    await openPhoto(0);
     await expect(page.getByTestId('free-big')).toBeVisible();
     await shot('13-album-big');
     await press('free-delete');
@@ -339,6 +344,42 @@ for (const device of DEVICES) {
     await context.close();
   });
 }
+
+test('điện thoại cầm dọc chỉ thấy màn nhắc xoay; xoay ngang thì mở được máy ảnh, khung đúng', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL: 'http://localhost:5174' });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
+  await page.goto('/?play=1&day=d.g06.01&rotategate=1');
+  await expect(page.getByTestId('rotate-gate')).toBeVisible({ timeout: 60_000 });
+  await page.screenshot({ path: `${OUT}/rotate-doc.png` });
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByTestId('rotate-gate')).toHaveCount(0);
+  await freeInDay(page);
+  await page.locator('[data-act="camera-open"]').first().tap();
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  await page.waitForTimeout(500);
+  const frame = (await page.getByTestId('cam-frame').boundingBox())!;
+  expect(Math.round(frame.width)).toBe(488);
+  expect(Math.round(frame.height)).toBe(366);
+  expect(Math.abs(frame.x + frame.width / 2 - 422)).toBeLessThanOrEqual(1);
+  expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+  expect(await coversFrame(page)).toEqual([]);
+  await page.screenshot({ path: `${OUT}/rotate-ngang.png` });
+
+  // đang mở máy mà lỡ xoay dọc: màn nhắc che lại; xoay về ngang thì máy ảnh còn nguyên, khung như cũ
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId('rotate-gate')).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByTestId('rotate-gate')).toHaveCount(0);
+  await expect.poll(async () => Math.round((await page.getByTestId('cam-frame').boundingBox())!.height)).toBe(366);
+  expect(await coversFrame(page)).toEqual([]);
+  expect(errors).toEqual([]);
+  await context.close();
+});
 
 test('hướng dẫn đầu cảnh: bước chụp ảnh qua được chỉ bằng nút trên màn hình', async ({ page }) => {
   test.setTimeout(180_000);

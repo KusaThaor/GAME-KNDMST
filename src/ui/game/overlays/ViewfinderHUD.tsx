@@ -2,6 +2,7 @@
  * ViewfinderHUD: khung ngắm kiểu máy compact + các cụm điều khiển.
  *  - Thanh trên: đóng · thanh trạng thái (pin, tỉ lệ, zoom — bấm để về 1.0×) · ô Album.
  *  - Cụm chế độ: Cầm tay / Chân máy; ở chân máy thêm Qua ống kính / Nhìn quanh và Xoay người.
+ *  - Điện thoại ngang: không có thanh trên; mọi nút chia vào hai cột hai bên khung (styles.css), nút tròn chỉ hiện ở chân máy.
  *  - Dock thông số: mỗi lúc chỉ mở một dải chọn; bấm ra ngoài hoặc bấm chụp thì tự đóng.
  *  - Nút chụp, zoom; nút tròn đi lại chỉ hiện trên cảm ứng (máy tính đi bằng WASD, ngắm bằng kéo chuột).
  * Chỉ đọc `UiState.camera` và gọi `UiActions`. Pin là hình trang trí. Bố cục theo màn hình nằm ở styles.css.
@@ -77,7 +78,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
     : tripod ? (touch ? T.hint_tripod : T.hint_tripod_keys) : touch ? T.hint_pov : T.hint_pov_keys);
 
   return (
-    <div class="g-cam" data-testid="viewfinder" data-mode={cam.mode} data-view={cam.view}>
+    <div class="g-cam" data-testid="viewfinder" data-mode={cam.mode} data-view={cam.view} data-tray={shown ?? undefined}>
       {cam.view === 'lens' && <Frame cam={cam} />}
 
       {!cam.review && (
@@ -90,14 +91,15 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
               <b data-testid="cam-zoom">{cam.zoom.toFixed(1)}×</b>
             </button>
             <button type="button" class="g-cam-album" data-act="cam-album" aria-label={T.open_album} onClick={a.openPhotoAlbum}>
-              📔 <b data-testid="cam-slots">{cam.used}/{cam.capacity}</b>
+              {/* cảm ứng: 🖼️ như nút Album ngoài HUD (📔 là Sổ tay); máy tính giữ nguyên */}
+              {touch ? '🖼️' : '📔'} <b data-testid="cam-slots">{cam.used}/{cam.capacity}</b>
             </button>
           </div>
 
           <div class="g-cam-modes">
             <div class="g-cam-seg" role="group">
-              <button type="button" class={tripod ? '' : 'on'} data-act="cam-mode-pov" aria-pressed={!tripod} onClick={() => a.cameraMode('pov')}>✋ {T.mode_pov}</button>
-              <button type="button" class={tripod ? 'on' : ''} data-act="cam-mode-tripod" aria-pressed={tripod} disabled={!cam.tripodAvailable} title={cam.tripodAvailable ? undefined : T.tripod_unavailable} onClick={() => a.cameraMode('tripod')}>📐 {T.mode_tripod}</button>
+              <button type="button" class={tripod ? '' : 'on'} data-act="cam-mode-pov" aria-pressed={!tripod} onClick={() => a.cameraMode('pov')}><i class="g-cam-seg-ico">✋</i> {T.mode_pov}</button>
+              <button type="button" class={tripod ? 'on' : ''} data-act="cam-mode-tripod" aria-pressed={tripod} disabled={!cam.tripodAvailable} title={cam.tripodAvailable ? undefined : T.tripod_unavailable} onClick={() => a.cameraMode('tripod')}><i class="g-cam-seg-ico">📐</i> {T.mode_tripod}</button>
             </div>
             {tripod && (
               <div class="g-cam-rig">
@@ -109,7 +111,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
               </div>
             )}
             {/* key đổi → hiệu ứng chạy lại: lời nhắc thường tự mờ sau vài giây, lời báo lỗi thì ở lại */}
-            <p key={`${cam.mode}|${cam.message ?? ''}|${touch}`} class={`g-cam-hint ${cam.message || !cam.tripodAvailable ? 'is-message' : ''}`} role="status" data-testid="cam-hint">{hint}</p>
+            <p key={`${cam.mode}|${cam.message ?? ''}|${touch}`} class={`g-cam-hint ${cam.message || !cam.tripodAvailable ? 'is-message' : ''} ${cam.message ? '' : 'is-note'}`} role="status" data-testid="cam-hint">{hint}</p>
           </div>
 
           {touch && <TouchStick a={a} />}

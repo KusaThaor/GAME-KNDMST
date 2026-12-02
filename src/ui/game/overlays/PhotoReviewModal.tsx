@@ -10,6 +10,8 @@ export function PhotoReviewModal({ s, a }: { s: UiState; a: UiActions }) {
   const cam = s.camera;
   const review = cam?.review;
   if (!cam || !review) return null;
+  /** Cảm ứng: 🖼️ như nút Album ngoài HUD; máy tính giữ 📔. */
+  const book = s.device === 'touch' ? '🖼️' : '📔';
   const secondary = (act: string, icon: string, label: string, run: () => void) => (
     <button type="button" data-act={act} onClick={run}>
       <i aria-hidden="true">{icon}</i>
@@ -22,7 +24,7 @@ export function PhotoReviewModal({ s, a }: { s: UiState; a: UiActions }) {
         <figure class="g-review-photo">
           <div class="g-review-print">
             <img src={review.url} alt={T.review_title} />
-            <span class="g-review-badge" data-testid="review-slots">📔 {cam.used}/{cam.capacity} ô</span>
+            <span class="g-review-badge" data-testid="review-slots">{book} {cam.used}/{cam.capacity} ô</span>
           </div>
         </figure>
         <div class="g-review-panel">
@@ -35,7 +37,7 @@ export function PhotoReviewModal({ s, a }: { s: UiState; a: UiActions }) {
             </div>
           )}
           <button type="button" class="primary g-review-save" data-act="cam-save" disabled={review.saved || review.saving || review.full} onClick={a.cameraSave}>
-            {review.saved ? `✓ ${T.saved}` : `📔 ${T.save}`}
+            {review.saved ? `✓ ${T.saved}` : `${book} ${T.save}`}
           </button>
           <div class="g-review-secondary">
             {secondary('cam-download', '⬇', T.download_short, a.cameraDownload)}
