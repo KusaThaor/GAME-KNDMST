@@ -18,6 +18,7 @@ import { toon } from '../../../render/materials';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
 import { CoinSvg, StampSvg } from './shopIcons';
+import { clampedPixelRatio } from '../../../render/quality';
 
 type LockMeta = { id: string; title: string; rule: CosmeticUnlockRule };
 
@@ -58,7 +59,7 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(clampedPixelRatio(2));
       renderer.setSize(width, height);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       el.innerHTML = '';

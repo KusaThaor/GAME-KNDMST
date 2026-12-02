@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { TONE_MAPPING } from '../config/look';
 import { installColorGrade } from './grade';
+import { clampedPixelRatio, renderQuality } from './quality';
 
 const TONE_MAPPING_MODES = { neutral: THREE.NeutralToneMapping, agx: THREE.AgXToneMapping, aces: THREE.ACESFilmicToneMapping, linear: THREE.LinearToneMapping } as const;
 
@@ -46,7 +47,7 @@ export function onViewportChange(el: HTMLElement, fn: () => void): () => void {
 
 export function createStage(container: HTMLElement, opts: { preserve?: boolean; fov?: number; pixelRatioMax?: number } = {}): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: opts.preserve ?? false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.pixelRatioMax ?? 2));
+  renderer.setPixelRatio(clampedPixelRatio(opts.pixelRatioMax));
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = TONE_MAPPING_MODES[TONE_MAPPING.mode];
@@ -69,6 +70,7 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
   const onResize = () => {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
+    renderer.setPixelRatio(clampedPixelRatio(opts.pixelRatioMax));   // đổi cỡ/xoay máy/kéo sang màn khác: áp lại trần
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -114,7 +116,8 @@ export function addDaylight(scene: THREE.Scene, opts: { sun?: THREE.Vector3; sha
   const s = opts.shadowSize ?? 12;
   sun.shadow.camera.left = -s; sun.shadow.camera.right = s; sun.shadow.camera.top = s; sun.shadow.camera.bottom = -s;
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowPx = renderQuality().sunShadowSize;
+  sun.shadow.mapSize.set(shadowPx, shadowPx);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 3;

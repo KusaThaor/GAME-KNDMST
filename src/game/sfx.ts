@@ -5,6 +5,12 @@
 let ctx: AudioContext | null = null;
 /** Nút đích tạm thời cho một lần phát (dùng để nén tiếng mưa khi đứng trong nhà). null = loa. */
 let routeTo: AudioNode | null = null;
+/** Tab đang ẩn: không tự resume khi có tiếng phát (tránh bật lại tiếng khi người chơi đã rời tab). */
+let hiddenByTab = false;
+/** Đã chạm lần đầu (mở khóa âm thanh). Tiếng mưa nền chỉ dựng sau lúc này. */
+let unlocked = false;
+/** Mức mưa mới nhất mà game yêu cầu trước khi mở khóa; áp ngay khi mở khóa nếu còn cần. */
+let pendingRain: { gain: number; hz: number } | null = null;
 const out = (ac: AudioContext): AudioNode => routeTo ?? ac.destination;
 
 function getAudioContext(): AudioContext | null {
@@ -14,7 +20,7 @@ function getAudioContext(): AudioContext | null {
       (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     ctx ??= new Ctor();
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+    if (ctx.state === 'suspended' && !hiddenByTab) void ctx.resume().catch(() => undefined);
     return ctx;
   } catch {
     return null;
@@ -212,6 +218,7 @@ let rainBed: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainN
  */
 export function setRainAmbience(gain: number, lowpass_hz: number): void {
   try {
+    if (!unlocked) { pendingRain = gain > 0 ? { gain, hz: lowpass_hz } : null; return; }
     if (gain <= 0 && !rainBed) return;
     const ac = getAudioContext();
     if (!ac) return;
@@ -256,4 +263,84 @@ export function playTransitionSound(kind: 'to_day' | 'to_hub'): void {
     osc.connect(gain).connect(ac.destination);
     osc.start(now); osc.stop(now + 0.75);
   } catch { /* không có âm thanh cũng không sao */ }
+}
+
+// ---------------------------------------------------------------- Mở khóa âm thanh + tắt tiếng khi ẩn tab
+
+const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'keydown'] as const;
+let unlockArmed: { doc: Document; win: Window } | null = null;
+let resuming = false;
+
+function disarmUnlock(): void {
+  if (!unlockArmed) return;
+  for (const ev of UNLOCK_EVENTS) unlockArmed.win.removeEventListener(ev, unlockAudio, true);
+  unlockArmed = null;
+}
+
+/**
+ * Mở khóa âm thanh bằng lần chạm/phím đầu tiên (trình duyệt điện thoại chặn AudioContext tới lúc đó):
+ * tạo/resume AudioContext + phát bộ đệm im lặng, rồi dựng tiếng mưa nền nếu đang cần. Không chờ (không await).
+ * Chỉ gỡ bộ nghe khi context đã thật sự chạy; còn chưa chạy thì chờ lần chạm kế.
+ */
+export function unlockAudio(): void {
+  try {
+    const ac = getAudioContext();
+    if (!ac) { unlocked = true; disarmUnlock(); return; }
+    if (ac.state !== 'running' && !hiddenByTab) {
+      try {
+        const src = ac.createBufferSource();
+        src.buffer = ac.createBuffer(1, 1, ac.sampleRate);
+        src.connect(ac.destination);
+        src.start(0);
+      } catch { /* im lặng */ }
+      if (!resuming) {
+        resuming = true;
+        void Promise.resolve(ac.resume()).then(
+          () => { resuming = false; if (ac.state === 'running') disarmUnlock(); },
+          () => { resuming = false; },
+        );
+      }
+    } else if (ac.state === 'running') {
+      disarmUnlock();
+    }
+    if (!unlocked) {
+      unlocked = true;
+      const p = pendingRain;
+      pendingRain = null;
+      if (p) setRainAmbience(p.gain, p.hz);
+    }
+  } catch { /* không có âm thanh cũng không sao */ }
+}
+
+function onVisibility(): void {
+  try {
+    const hidden = document.visibilityState === 'hidden';
+    hiddenByTab = hidden;
+    if (!ctx) return;
+    if (hidden) {
+      void Promise.resolve(ctx.suspend()).catch(() => undefined);
+    } else {
+      // Lỗi thì chờ lần chạm kế: gắn lại bộ nghe mở khóa.
+      void Promise.resolve(ctx.resume()).catch(() => { if (unlockArmed === null) armAudioUnlock(); });
+    }
+  } catch { /* im lặng */ }
+}
+
+/** Gắn bộ nghe mở khóa (1 lần, capture) và bộ nghe ẩn/hiện tab. Gọi một lần lúc khởi động game. */
+export function armAudioUnlock(win: Window = window, doc: Document = document): void {
+  if (!unlockArmed) {
+    unlockArmed = { doc, win };
+    for (const ev of UNLOCK_EVENTS) win.addEventListener(ev, unlockAudio, true);
+  }
+  if (!visibilityBound) {
+    visibilityBound = true;
+    doc.addEventListener('visibilitychange', onVisibility);
+  }
+}
+let visibilityBound = false;
+
+/** Chỉ dùng trong test: đưa module về trạng thái ban đầu. */
+export function __resetAudioForTest(): void {
+  disarmUnlock();
+  ctx = null; rainBed = null; unlocked = false; pendingRain = null; hiddenByTab = false; resuming = false; visibilityBound = false;
 }

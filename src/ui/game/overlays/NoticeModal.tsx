@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { fadeIn } from '../../motion';
 import { FeedbackForm } from '../FeedbackForm';
+import { useKeyboardAvoid } from '../keyboardAvoid';
 import type { UiActions, UiState } from '../store';
 
 export function Pop(props: { class: string; children: preact.ComponentChildren; testid?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (ref.current) fadeIn(ref.current); }, []);
+  useKeyboardAvoid(ref);                                   // cảm ứng: bàn phím ảo mở thì thẻ nhường chỗ cho ô nhập
   return <div ref={ref} class={props.class} data-testid={props.testid}>{props.children}</div>;
 }
 

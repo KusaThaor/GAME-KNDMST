@@ -5,6 +5,7 @@ import { CharacterAnimator } from '../../../actors/character/animate';
 import { buildCharacter, type CharacterRig } from '../../../actors/character/build';
 import type { CharacterId } from '../../../actors/character/presets';
 import type { OutfitStyle } from '../../../config/cosmetics';
+import { clampedPixelRatio } from '../../../render/quality';
 
 interface CachedActor {
   rig: CharacterRig;
@@ -84,7 +85,7 @@ export function DialogueCharacterStage({
     let outline: OutlineEffect;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(clampedPixelRatio(2));
       renderer.setSize(width, height);
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;

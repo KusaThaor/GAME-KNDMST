@@ -281,7 +281,7 @@ body.game canvas { display: block; }
 .g-openers { display: flex; flex-direction: column; gap: 6px; }
 .g-openers button { font-size: 13px; padding: 7px 10px; line-height: 1.35; }
 .g-phone-input-row { display: flex; gap: 6px; align-items: center; }
-.g-phone-input-row input { flex: 1; min-width: 0; font: 600 14px Nunito, sans-serif; padding: 7px 10px; border: 2px solid #c9b994; border-radius: 10px; background: #fff; color: var(--ink); }
+.g-phone-input-row input { flex: 1; min-width: 0; font: 600 16px Nunito, sans-serif; padding: 7px 10px; border: 2px solid #c9b994; border-radius: 10px; background: #fff; color: var(--ink); }
 .g-phone-input-row input:focus { outline: none; border-color: var(--ink); }
 .g-phone-input-row button { flex: none; padding: 7px 12px; }
 .g-draft { background: #e8eef7; border: 1.5px solid #9ab4d8; border-radius: 12px; padding: 8px 10px; font-size: 14px; }
@@ -2940,3 +2940,17 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-ui .g-a2hs .g-a2hs-why { line-height: 1.25; }
   .g-ui .g-a2hs > button { min-height: 44px; }
 }
+
+/* ===== BÀN PHÍM ẢO (cảm ứng) — P1-b =====
+   Chữ ô nhập ≥ 16 px (dưới 16 iPhone tự phóng to trang). :where() giữ độ ưu tiên 0 → các luật cỡ chữ riêng (19–20 px) vẫn thắng. */
+@media (pointer: coarse) and (hover: none) {
+  :where(.g-ui) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select) { font-size: 16px; }
+}
+:where(.g-ui[data-device="touch"]) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select) { font-size: 16px; }
+/* Bàn phím đang mở (class do ui/game/keyboardAvoid.ts gắn): thẻ nằm giữa phần còn thấy được, cuộn bên trong, gọn lại. */
+.g-ui .g-kb-open { top: var(--kb-top) !important; max-height: var(--kb-h) !important; overflow-y: auto; overscroll-behavior: contain; padding-top: 8px; padding-bottom: 8px; gap: 6px; }
+.g-ui .g-kb-open h2 { font-size: 16px; }
+.g-ui .g-kb-open.g-phone { height: var(--kb-h) !important; padding: 6px 8px 8px; gap: 4px; overflow: hidden; }
+.g-ui .g-kb-open .g-phone-notch, .g-ui .g-kb-open .g-openers { display: none; }
+.g-ui .g-kb-open .g-msgs { min-height: 0; }
+.g-ui .g-kb-open .g-compose { padding-top: 4px; gap: 4px; }

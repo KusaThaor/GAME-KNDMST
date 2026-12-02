@@ -321,7 +321,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     }),
     stats: () => {
       const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
-      return { ...h.view.stats(), heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : -1 };
+      return { ...h.view.stats(), heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : -1, pixelRatio: h.view.stage.renderer.getPixelRatio() };
     },
     botStep, teleportTo,
     teleport: (x, z, facing) => { const d = h.day(); if (!d) return false; d.scene.teleport(x, z, facing); return true; },

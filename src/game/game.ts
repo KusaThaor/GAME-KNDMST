@@ -43,7 +43,7 @@ import { formatGameText } from './runtime/uiAdapters';
 import { setTextDevice } from '../systems/dialogue';
 import type { DayScene } from './scenes/dayScene';
 import type { BoxItemView, HubPlayer } from './scenes/hubScene';
-import { playSfx, playTransitionSound } from './sfx';
+import { armAudioUnlock, playSfx, playTransitionSound } from './sfx';
 import { createGameView, type GameView } from './view';
 import { polaroidCaption } from '../render/polaroid';
 import { bakePhoto } from '../render/photoProcess';
@@ -500,6 +500,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   const heartbeat = new ActivePlaytime({ now: () => performance.now(), onBeat: (ms) => tracker.track('active_heartbeat', { active_delta_ms: ms, memory_day_id: engine.dayId, step_id: engine.mainStep()?.step.id ?? null }) });
   input.onActivity(() => heartbeat.markInput());
+  armAudioUnlock();
   document.addEventListener('visibilitychange', () => heartbeat.setVisible(document.visibilityState === 'visible'));
   setInterval(() => { heartbeat.setPlaying(!ui.get().fade.on && !ui.get().consentAsk && !!ui.get().mode); heartbeat.tick(); }, 5000);
 
