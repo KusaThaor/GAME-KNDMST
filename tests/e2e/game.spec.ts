@@ -348,7 +348,9 @@ test.describe('phần khung game', () => {
     // qua lời dẫn + nhập tên, dừng khi tới bước "mở Hộp Kỷ Vật"
     await drive(page, { name: 'Tí', optional: false }, (_l, s) => s.mode === 'hub' && s.active.includes('q_hub_pd_01.s02') && !s.ui.dialogue && s.name_length > 0);
     // đứng cạnh hộp (đường đi tới hộp bằng phím W: tests/e2e/hub.spec.ts), rê chuột lên hộp → gợi ý, bấm → mở
-    await page.evaluate(() => window.__game!.hubTeleport(-1.9, -0.9, 0.75));
+    // (28/11, 5d07e15: thêm cuốn hồ sơ `itr.hub.book` ở (-2,85;-0,6), cách chỗ đứng ~1 m — hướng 0,75 rad thì nó vào góc nhìn 75° và gần hơn hộp
+    //  nên gợi ý thành "Mở tập hồ sơ…". Quay về 0,3 rad như hub.spec: hộp lệch ~25°, cuốn hồ sơ lệch ~88° → ngoài góc nhìn.)
+    await page.evaluate(() => window.__game!.hubTeleport(-1.9, -0.9, 0.3));
     await page.mouse.move(640, 700);                                          // rê chuột xuống → cúi nhìn hộp dưới chân
     await expect.poll(() => page.evaluate(() => window.__game!.hubPoint('itr.hub.memory_box'))).not.toBeNull();
     await expect(page.locator('[data-testid="prompt"]')).toContainText('Hộp Kỷ Vật');
@@ -359,7 +361,7 @@ test.describe('phần khung game', () => {
     await expect.poll(() => page.evaluate(() => (window.__game!.hubView() as { boxBlend: number }).boxBlend)).toBe(1);
     const items = await page.evaluate(() => (window.__game!.hubView() as { items: { id: string; state: string; clickable: boolean }[] }).items);
     expect(items.find((i) => i.id === 'art_m1_01')).toMatchObject({ state: 'glow', clickable: true });
-    expect(items.find((i) => i.id === 'art_m1_05')).toMatchObject({ state: 'dim', clickable: false });   // kỷ vật tương lai chưa mở được
+    expect(items.find((i) => i.id === 'art_m1_05')).toMatchObject({ state: 'dim', clickable: true });   // kỷ vật tương lai vẫn mờ (chưa vào được cảnh) nhưng bấm xem chú thích/độc thoại được (28/11, 27fd244; như hub.spec)
     await page.screenshot({ path: `${SHOTS}/71-hub-hop-ky-vat.png` });
     const art = await page.evaluate(() => window.__game!.hubPoint('art_m1_01'));
     await page.mouse.click(art!.x, art!.y);
@@ -390,7 +392,9 @@ test.describe('phần khung game', () => {
     // menu "Chơi lại Ngày từ đầu". N-01: sau s01 Trang 1 là chuỗi bước tự hiện (trò thật, thẻ chữ, ảnh) — menu game không mở được
     // giữa chừng — nên lấy tiến độ ở Side: xong bước 1 (nói chuyện với Châu) rồi chơi lại → Side về bước 1, Main ở s01
     await drive(page, {}, (_l, s) => s.active.includes('q_m1_ai_side_01.s02') && !s.ui.dialogue);
-    expect((await state(page)).step).toBe('q_m1_main_01.s01');
+    // 29/11 (mở màn): s01 là cảnh mở đầu (Đức chạy tới, Châu) tự diễn xong ngay khi vào Ngày nên lúc Side bước 2 mở thì Main đã sang s02;
+    // chơi lại phải đưa Main về s01 (kiểm ở dưới).
+    expect((await state(page)).step).toBe('q_m1_main_01.s02');
     await page.keyboard.press('Escape');
     await page.locator('[data-act="restart-day"]').click();
     await expect.poll(async () => (await state(page)).active).not.toContain('q_m1_ai_side_01.s02');
