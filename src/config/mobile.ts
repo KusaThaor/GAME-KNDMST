@@ -45,8 +45,11 @@ export const A2HS = {
   menuButton: 'Chơi toàn màn hình trên iPhone',
 } as const;
 
-/** Độ nét 3D + bóng (P1-c). Điện thoại: trần độ nét 1,5 và bóng mặt trời 1024. Laptop giữ nguyên 2 / 2048. */
+/**
+ * Độ nét 3D + bóng (P1-c). Điện thoại: trần độ nét 1,5 và bóng mặt trời 1024. Laptop giữ nguyên 2 / 2048.
+ * `particleScale`: hệ số lượng hạt (mưa, bụi nắng, lửa trại) — laptop phải là 1.
+ */
 export const RENDER_QUALITY = {
-  phone: { maxPixelRatio: 1.5, sunShadowSize: 1024 },
-  desktop: { maxPixelRatio: 2, sunShadowSize: 2048 },
+  phone: { maxPixelRatio: 1.5, sunShadowSize: 1024, particleScale: 0.5 },
+  desktop: { maxPixelRatio: 2, sunShadowSize: 2048, particleScale: 1 },
 } as const;

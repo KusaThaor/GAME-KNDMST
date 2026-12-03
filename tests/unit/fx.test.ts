@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createFx } from '../../src/render/fx';
+import { RENDER_QUALITY } from '../../src/config/mobile';
 
 import { EventBus } from '../../src/core/eventBus';
 import { day } from '../../src/content/days/d_g07_03';
@@ -41,6 +42,23 @@ it('mưa bám camera, rơi xuống và giữ dưới 1.500 giọt khi rate quá 
   expect(system.particleNum).toBe(0);
   fx.dispose();
   expect(scene.children).toHaveLength(0);
+});
+
+it('hệ số hạt của hồ sơ chất lượng: laptop 1 (giữ nguyên), điện thoại ít hơn và áp cho mọi hiệu ứng, kể cả khi đổi lượng mưa', () => {
+  expect(RENDER_QUALITY.desktop.particleScale).toBe(1);
+  expect(RENDER_QUALITY.phone.particleScale).toBeLessThan(1);
+  const rate = (s: { emissionOverTime: unknown }) => (s.emissionOverTime as { value: number }).value;
+  const all = (particleScale?: number) => {
+    const fx = createFx(new THREE.Scene(), particleScale === undefined ? {} : { particleScale });
+    const rain = fx.addRain({ rate: 1000, area: 16 }), fire = fx.addCampfire(new THREE.Vector3()), motes = fx.addSunMotes({ rate: 20 });
+    const first = rate(rain.systems[0]);
+    rain.setRate(320); motes.setRate(10);
+    const out = [first, rate(rain.systems[0]), ...fire.systems.map(rate), rate(motes.system)];
+    fx.dispose();
+    return out;
+  };
+  expect(all()).toEqual([1000, 320, 65, 12, 10]);          // không có màn cảm ứng (laptop / Node)
+  expect(all(0.5)).toEqual([500, 160, 32.5, 6, 5]);
 });
 
 it('lửa trại có ngọn lửa, tàn lửa, ánh sáng dao động và dọn cả batch', () => {
