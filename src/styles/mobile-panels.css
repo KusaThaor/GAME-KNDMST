@@ -78,3 +78,96 @@
   .g-card.g-profile { width: min(400px, calc(100% - 16px - var(--sal) - var(--sar))); }
   .g-card.g-profile .g-row button { min-width: 72px; }
 }
+
+/* ===== AloNhau: hai cột — tin nhắn bên trái, câu mở đầu + ô nhập + Gửi bên phải (không cột nào phải co về 0) ===== */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-phone { width: min(780px, calc(100% - 16px - var(--sal) - var(--sar))); height: calc(100% - 12px - var(--sat) - var(--sab)); padding: 4px 8px 8px; border-width: 3px; border-radius: 20px; gap: 4px; }
+  .g-phone-notch { display: none; }
+  .g-phone header { flex: none; padding: 0 0 0 8px; }
+  .g-phone header button { padding: 4px 14px; font-size: 14px; }
+  .g-phone-screen { padding: 6px 8px; border-radius: 13px; }
+  .g-threads { overflow-y: auto; overscroll-behavior: contain; }
+  .g-thread-item { flex: none; padding: 6px 12px; }
+  .g-thread { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head compose" "msgs compose"; gap: 4px 10px; }
+  .g-thread:not(:has(.g-compose)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "msgs"; }
+  .g-thread-head { grid-area: head; min-width: 0; padding-bottom: 4px; font-size: 15px; line-height: 1.2; }
+  .g-thread-head button { flex: none; min-width: 44px; text-align: center; font-size: 20px; line-height: 1; }
+  .g-msgs { grid-area: msgs; min-height: 0; overscroll-behavior: contain; }
+  .g-msg { flex: none; max-width: 94%; line-height: 1.3; }
+  .g-msg small { font-size: 12px; }
+  .g-compose { grid-area: compose; min-height: 0; justify-content: flex-end; border-top: none; border-left: 1px solid #dfd6c6; padding: 0 0 0 10px; }
+  .g-openers { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 8px; }
+  .g-openers button { flex: none; padding: 5px 10px; font-size: 14px; line-height: 1.22; }
+  .g-phone-input-row { flex: none; gap: 8px; }
+  .g-phone-input-row input { height: 44px; }
+  .g-phone-input-row button { min-width: 56px; }
+  .g-draft { overflow-y: auto; line-height: 1.35; }
+  .g-compose .g-row { flex: none; }
+  /* bàn phím ảo mở: chỉ còn tin nhắn bên trái, ô nhập + Gửi bên phải */
+  .g-ui .g-kb-open.g-phone { padding: 4px 8px 6px; }
+  .g-kb-open .g-thread { grid-template-rows: minmax(0, 1fr); grid-template-areas: "msgs compose"; }
+  .g-kb-open .g-thread-head { display: none; }
+  .g-ui .g-kb-open .g-compose { justify-content: center; padding-top: 0; }
+}
+
+/* ===== Tập báo cáo (sách trên kệ) + tờ thơ con cóc ===== */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-ui .g-corp-modal { width: calc(100% - 12px - var(--sal) - var(--sar)); max-width: 940px; max-height: calc(100% - 12px - var(--sat) - var(--sab)); padding: 6px 10px; gap: 0; }
+  .g-ui .g-corp-header { flex-wrap: nowrap; gap: 8px; padding-bottom: 4px; margin-bottom: 5px; border-bottom-width: 1px; }
+  .g-corp-title-box { flex: 1; min-width: 0; gap: 8px; }
+  .g-corp-title-box > div { min-width: 0; }
+  .g-ui .g-corp-title-box h2 { font-size: 13.5px; line-height: 1.22; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .g-corp-page-pill { flex: none; padding: 3px 9px; font-size: 13px; }
+  .g-ui .g-corp-close-btn { padding: 4px 12px; font-size: 13.5px; white-space: nowrap; }
+  .g-ui .g-corp-footer { margin-top: 5px; }
+  .g-ui .g-corp-btn { flex: none; padding: 4px 12px; font-size: 13.5px; white-space: nowrap; }
+  .g-ui .g-corp-footer-hint { min-width: 0; font-size: 13px; line-height: 1.2; }
+  .g-ui .g-corp-binder { display: block; min-height: 0; border-radius: 8px; }
+  .g-corp-binder-rings { display: none; }
+  /* Hai trang cạnh nhau khi mỗi trang còn ≥ 26em (đủ bảng bốn cột); máy hẹp hoặc chữ ×1,3 thì tự xếp dọc */
+  .g-corp-spread { flex-flow: row wrap; min-height: 100%; font-size: 14px; }
+  .g-corp-page { flex: 1 1 26em; min-width: 0; padding: 10px 12px 22px; }
+  /* riêng trang có mảnh giấy rơi luôn giữ hai cột để thấy mảnh giấy ngay */
+  .g-corp-spread:has(.g-dropped-poem-slip) { flex-wrap: nowrap; }
+  .g-corp-spread:has(.g-dropped-poem-slip) .g-corp-page { flex: 1 1 0; }
+  .g-corp-page-meta { flex-wrap: wrap; gap: 0 10px; font-size: 12px; line-height: 1.25; margin-bottom: 6px; }
+  .g-corp-doc-title { font-size: 15.5px; line-height: 1.22; }
+  .g-corp-doc-sub { margin-bottom: 7px; font-size: 13px; }
+  .g-corp-table { font-size: 13.5px; line-height: 1.25; }
+  .g-corp-table th, .g-corp-table td { padding: 4px 6px; }
+  .g-corp-notes, .g-corp-paragraphs { font-size: 14px; line-height: 1.4; }
+  .g-corp-signoff, .g-corp-page-footer-num { font-size: 12px; }
+  .g-corp-red-stamp { position: static; align-self: flex-end; margin-top: 8px; transform: rotate(-4deg); font-size: 12px; }
+  /* mảnh giấy rơi ra phải thấy ngay khi vừa lật tới, không nằm dưới đáy trang */
+  .g-dropped-poem-slip { order: -1; margin: 10px 2px 16px; padding: 8px 12px; }
+  .g-dropped-tag, .g-dropped-cta { font-size: 12.5px; letter-spacing: 0; }
+  .g-dropped-tag { padding-left: 14px; }
+  .g-dropped-title { margin: 1px 0 0; font-size: 16px; line-height: 1.2; }
+  .g-dropped-snippet { line-height: 1.25; }
+  .g-dropped-cta { margin-top: 2px; }
+
+  /* Tờ thơ: phủ đúng khung tập hồ sơ (khung có transform nên `fixed` cũng chỉ tính theo nó), tự cuộn, nút ✕ dính mép trên */
+  .g-poem-overlay { position: absolute; padding: 6px; border-radius: 13px; }
+  .g-poem-paper { display: flex; flex-direction: column; max-width: none; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 8px 14px; transform: none; }
+  .g-poem-paper > * { flex: none; }
+  .g-ui .g-poem-close { position: sticky; top: 0; right: auto; z-index: 2; align-self: flex-end; min-height: 44px; margin-bottom: -44px; padding: 4px 12px; font-size: 14px; }
+  .g-poem-header { justify-content: flex-start; gap: 14px; min-height: 50px; padding: 0 12.6em 5px 0; margin-bottom: 5px; font-size: 14px; }
+  .g-poem-meta-left { flex: none; line-height: 1.25; }
+  .g-poem-score-box { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 8px; max-width: 360px; padding: 2px 8px; text-align: left; }
+  .g-poem-score-box .score-label { grid-column: 1; line-height: 1; text-align: center; }
+  .g-poem-score-box .score-num { grid-column: 1; font-size: 20px; }
+  .g-poem-score-box .score-note { grid-column: 2; grid-row: 1 / 3; font-size: 13px; line-height: 1.2; }
+  .g-poem-title { margin: 2px 0 5px; font-size: 18px; line-height: 1.2; }
+  .g-poem-stanzas { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 6px 12px; margin-bottom: 6px; padding-left: 4px; font-size: 16.5px; line-height: 1.32; }
+  .g-poem-stanzas p { margin: 0; }
+  .g-poem-doodle { align-items: center; padding-top: 4px; }
+  .g-poem-sign { font-size: 14px; line-height: 1.25; }
+  .g-poem-footer { margin-top: 4px; padding-top: 4px; font-size: 14px; line-height: 1.25; }
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (max-width: 720px) and (orientation: landscape) {
+  .g-ui .g-corp-footer-hint { font-size: 12px; }
+  /* tờ thơ: lời phê xuống hàng riêng, hàng đầu chừa chỗ nút ✕ */
+  .g-poem-header { flex-wrap: wrap; gap: 4px; padding-right: 0; }
+  .g-poem-meta-left { flex: 0 0 calc(100% - 12.6em); }
+  .g-poem-score-box { flex: 1 0 100%; max-width: none; }
+}
