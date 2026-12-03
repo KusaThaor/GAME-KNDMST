@@ -87,25 +87,27 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
     };
     raf = requestAnimationFrame(renderLoop);
 
-    let dragging = false;
+    let dragId: number | null = null;                   // ngón/chuột đang xoay; ngón khác chạm vào không xoay theo
     let lastX = 0;
-    const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; };
+    const onDown = (e: PointerEvent) => { if (dragId === null || dragId === e.pointerId) { dragId = e.pointerId; lastX = e.clientX; } };
     const onMove = (e: PointerEvent) => {
-      if (!dragging) return;
+      if (e.pointerId !== dragId) return;
       yawRef.current += (e.clientX - lastX) * 0.015;
       lastX = e.clientX;
     };
-    const onUp = () => { dragging = false; };
+    const onUp = (e: PointerEvent) => { if (e.pointerId === dragId) dragId = null; };
     const dom = renderer.domElement;
     dom.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);      // trình duyệt giành cú chạm để cuộn → thôi xoay
 
     return () => {
       cancelAnimationFrame(raf);
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       stageRef.current = null;
       disposePreviewGeometry(scene);
       preview.release();
