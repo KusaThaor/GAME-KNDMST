@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { POINTER_INPUT } from '../../config/camera';
 import { floatingStickCenter, joystickVector } from '../../game/gestures';
+import { onTouchReset } from '../../game/touchReset';
+import { touchPress } from './touchPress';
 import type { UiActions } from './store';
 
 const J = POINTER_INPUT.joystick;
@@ -28,6 +30,22 @@ export function TouchStick({ a }: { a: UiActions }) {
   // ẩn đi (mở thoại/bảng…) giữa lúc đang giữ → thả, không để nhân vật đi mãi
   useEffect(() => () => a.stick(null), []);
 
+  const release = () => {
+    if (pid.current === null) return;
+    pid.current = null;
+    origin.current = null;
+    setKnob({ x: 0, y: 0, run: false, on: false });
+    setAt(null);
+    a.stick(null);
+  };
+  useEffect(() => {
+    // ngón ĐẦU TIÊN đang chạm mà khác ngón đang ghi → ngón đang ghi đã rời từ lâu (mất `pointerup`); không bỏ thì nút tròn chết
+    const ghost = (e: PointerEvent) => { if (e.pointerType === 'touch' && e.isPrimary && e.pointerId !== pid.current) release(); };
+    window.addEventListener('pointerdown', ghost, true);
+    const off = onTouchReset(release);
+    return () => { window.removeEventListener('pointerdown', ghost, true); off(); };
+  }, []);
+
   const update = (e: PointerEvent) => {
     const o = origin.current!;
     const v = joystickVector(e.clientX - o.x, e.clientY - o.y, J);
@@ -37,7 +55,7 @@ export function TouchStick({ a }: { a: UiActions }) {
   const begin = (e: PointerEvent) => {
     if (pid.current !== null) return;
     pid.current = e.pointerId;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ngón đã rời: pointerup/pointercancel tự dọn */ }
     e.preventDefault();
     if (J.floating) {
       const z = zone.current!.getBoundingClientRect();
@@ -49,14 +67,7 @@ export function TouchStick({ a }: { a: UiActions }) {
     }
     update(e);
   };
-  const end = (e: PointerEvent) => {
-    if (e.pointerId !== pid.current) return;
-    pid.current = null;
-    origin.current = null;
-    setKnob({ x: 0, y: 0, run: false, on: false });
-    setAt(null);
-    a.stick(null);
-  };
+  const end = (e: PointerEvent) => { if (e.pointerId === pid.current) release(); };
   const handlers = {
     onPointerDown: begin,
     onPointerMove: (e: PointerEvent) => { if (e.pointerId === pid.current) update(e); },
@@ -104,7 +115,7 @@ export function CameraIcon({ size = 17 }: { size?: number }) {
 /** Nút máy ảnh lớn cho cảm ứng: góc dưới phải, nằm TRÊN nút E (không đè nút E, nút tròn). Bấm để mở khung ngắm. */
 export function TouchCamera({ a }: { a: UiActions }) {
   return (
-    <button class="g-touch-camera" data-act="camera-open" data-testid="touch-camera" aria-label="Mở máy ảnh" onClick={a.cameraOpen}>
+    <button class="g-touch-camera" data-act="camera-open" data-testid="touch-camera" aria-label="Mở máy ảnh" {...touchPress(a.cameraOpen)}>
       <CameraIcon size={26} />
       <span>Chụp</span>
     </button>
@@ -123,7 +134,7 @@ export function HandIcon({ size = 26 }: { size?: number }) {
 /** Nút tương tác ảo (✋): hiện khi có gợi ý tương tác. Tên đọc được = nhãn hành động. */
 export function TouchInteract({ a, text }: { a: UiActions; text: string }) {
   return (
-    <button class="g-touch-e" data-act="interact" aria-label={text} onClick={a.interact}>
+    <button class="g-touch-e" data-act="interact" aria-label={text} {...touchPress(a.interact)}>
       <b aria-hidden="true"><HandIcon /></b><span>{text}</span>
     </button>
   );

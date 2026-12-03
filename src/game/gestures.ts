@@ -59,6 +59,8 @@ export class LookGestures {
     return !!t?.dragging;
   }
   cancel(id: number): void { this.tracks.delete(id); }
+  /** Bỏ mọi ngón đang ghi (ngón ma do mất `pointerup`), giữ chuyển động đã cộng và lần kéo bằng chuột. */
+  dropTouches(): void { for (const [id, t] of this.tracks) if (t.kind !== 'mouse') this.tracks.delete(id); }
   clear(): void { this.tracks.clear(); this.dx = this.dy = this.zoom = 0; }
 
   /** Xem chuyển động đang chờ mà không xóa (cho bảng chẩn đoán). */

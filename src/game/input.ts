@@ -13,6 +13,7 @@
  */
 import { CONTROLS, POINTER_INPUT, type ControlAction, type LookStyle } from '../config/camera';
 import { ButtonDrag, LookGestures, WheelRouter } from './gestures';
+import { touchResetEvents } from './touchReset';
 
 export type LookMode = LookStyle;
 export type InputDevice = 'keyboard' | 'touch';
@@ -95,8 +96,9 @@ export function createInput(el: HTMLElement): GameInput {
   const act = () => actFns.forEach((f) => f());
   const setDevice = (d: InputDevice) => { if (d !== device) { device = d; devFns.forEach((f) => f(d)); } };
   const ndc = (e: MouseEvent): [number, number] => { const r = el.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1)]; };
-  const canvas = () => el.querySelector('canvas');
-  const onCanvas = (e: Event) => (e.target as HTMLElement | null)?.tagName === 'CANVAS';
+  /** Canvas 3D của game nằm thẳng trong khung; canvas khác (bản đồ, mặc thử đồ, trò chơi nhỏ) thuộc giao diện. */
+  const canvas = () => el.querySelector<HTMLCanvasElement>(':scope > canvas');
+  const onCanvas = (e: Event) => e.target !== null && e.target === canvas();
   const isLocked = () => !!canvas() && document.pointerLockElement === canvas();
   /** Kiểu B, hoặc đang bật "Nhìn tự do". */
   const lockWanted = () => mode === 'lock' || freeLook;
@@ -180,6 +182,8 @@ export function createInput(el: HTMLElement): GameInput {
       } else tap(e, mode === 'free' ? (onCanvas(e) ? (isLocked() ? 'đang khóa con trỏ: không kéo' : `bỏ qua nút ${e.button}`) : 'bấm trên giao diện: không xoay') : `kiểu ${mode}: nút ${e.button} không xoay`);
     } else {
       setDevice('touch');
+      // ngón ĐẦU TIÊN đang chạm → ngón nào còn ghi từ trước là ngón ma (iOS đôi khi mất `pointerup`), để lại sẽ thành chụm
+      if (e.pointerType === 'touch' && e.isPrimary) gestures.dropTouches();
       // chỉ ngón chạm vào vùng trống (canvas) mới xoay; ngón trên nút tròn/nút giao diện do UI tự lo
       if (onCanvas(e)) gestures.down(e.pointerId, 'touch', e.clientX, e.clientY);
     }
@@ -196,7 +200,11 @@ export function createInput(el: HTMLElement): GameInput {
     if (e.pointerType !== 'touch') dragging = false;
   };
   /** Mất giữ con trỏ giữa chừng (phần tử bị gỡ, trình duyệt lấy lại…): vẫn nghe ở window, chỉ ghi lại. */
-  const lpc = (e: PointerEvent) => tap(e, mouseDrag.active === e.pointerId ? 'mất giữ con trỏ giữa lúc kéo (vẫn nghe ở window)' : 'lostpointercapture');
+  const lpc = (e: PointerEvent) => {
+    tap(e, mouseDrag.active === e.pointerId ? 'mất giữ con trỏ giữa lúc kéo (vẫn nghe ở window)' : 'lostpointercapture');
+    // ngón tay được giữ ngầm tới lúc nhấc: mất giữ là ngón đã rời (bình thường `pointerup` tới trước, dòng này không làm gì)
+    if (e.pointerType === 'touch' && onCanvas(e)) gestures.cancel(e.pointerId);
+  };
   const pm = (e: PointerEvent) => {
     const mouse = e.pointerType !== 'touch' && e.pointerType !== 'pen';
     if (mouse && (lockWanted() ? isLocked() : mode === 'drag' && dragging)) {
@@ -242,7 +250,8 @@ export function createInput(el: HTMLElement): GameInput {
     if (debugTap) tap(e, r.lookDx ? `vuốt ngang 2 ngón → xoay ${r.lookDx.toFixed(1)} px` : `wheel → zoom ${r.zoom.toFixed(2)} nấc`);
   };
   const cm = (e: Event) => e.preventDefault();
-  const blur = () => {
+  /** Mất tiêu điểm, trang bị ẩn, màn nhắc xoay hiện: buông hết phím, chuột, ngón. */
+  const release = () => {
     down.clear(); dragging = false; stick = null;
     if (mouseDrag.active !== null) endMouseDrag(mouseDrag.active, false);
     gestures.clear();
@@ -259,7 +268,7 @@ export function createInput(el: HTMLElement): GameInput {
   const ple = (e: Event) => { tap(e, 'pointerlockerror: trình duyệt từ chối khóa'); lockError(); };
 
   const bound: [EventTarget, string, EventListener, AddEventListenerOptions?][] = [
-    [window, 'keydown', kd as EventListener], [window, 'keyup', ku as EventListener], [window, 'blur', blur],
+    [window, 'keydown', kd as EventListener], [window, 'keyup', ku as EventListener], ...touchResetEvents(release),
     [el, 'pointerdown', pd as EventListener], [window, 'pointerup', pu as EventListener], [window, 'pointercancel', pc as EventListener],
     [window, 'pointermove', pm as EventListener],
     [el, 'click', ck as EventListener], [el, 'wheel', wh as EventListener, { passive: false }], [el, 'contextmenu', cm],
