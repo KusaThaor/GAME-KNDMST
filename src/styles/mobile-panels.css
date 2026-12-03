@@ -1,1 +1,80 @@
-/* ===== MOBILE V3 — BẢNG & MODAL ===== */
+/* ===== MOBILE V3 — THẺ, BẢNG, MODAL =====
+   Nạp ở GameUi.tsx, sau styles.css và mobile-base.css. Tất cả nằm trong tầng "điện thoại cầm ngang" (hoặc máy cảm ứng):
+   laptop không đọc gì ở đây. Quy ước: nút chính + Đóng luôn thấy, mỗi bảng một vùng cuộn, chịu được chữ ×1,3 ở màn cao 300. */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  /* --- Bảng thường (Sổ tay, Hộp Kỷ Vật, Sổ Căn cứ): hàng tiêu đề + Đóng đứng yên, phần còn lại cuộn --- */
+  .g-panel:is([data-testid="panel-journal"], [data-testid="panel-box"], [data-testid="panel-rulebook"]) { width: min(720px, calc(100% - 16px - var(--sal) - var(--sar))); padding: 0 14px 10px; }
+  .g-panel:is([data-testid="panel-journal"], [data-testid="panel-box"], [data-testid="panel-rulebook"]) > header { position: sticky; top: 0; z-index: 2; flex: none; margin: 0 -14px; padding: 6px 8px 5px 14px; background: #fffaee; border-bottom: 1.5px solid rgba(58,44,38,.14); }
+  .g-panel:is([data-testid="panel-journal"], [data-testid="panel-box"], [data-testid="panel-rulebook"]) > header h2 { font-size: 18px; line-height: 1.2; }
+  .g-panel:is([data-testid="panel-journal"], [data-testid="panel-box"], [data-testid="panel-rulebook"]) > * { flex: none; }
+  .g-panel[data-testid="panel-journal"] { gap: 5px; }
+  .g-panel[data-testid="panel-journal"] p { font-size: 14.5px; line-height: 1.3; }
+  .g-quest { font-size: 14.5px; line-height: 1.25; }
+  .g-quest .tag { margin-left: 0; flex: none; }
+  .g-compartment { padding-top: 6px; gap: 6px; }
+  .g-artifact { padding: 5px 6px 5px 12px; }
+  .g-artifact p { font-size: 14px; line-height: 1.3; }
+  .g-artifact button { flex: none; padding: 4px 12px; font-size: 14px; }
+
+  .g-panel[data-testid="panel-rulebook"] > header { flex-wrap: nowrap; }
+  .g-panel[data-testid="panel-rulebook"] > header .g-hint { display: none; }
+  .g-panel[data-testid="panel-rulebook"] > header .g-row { flex: none; flex-wrap: nowrap; }
+  .g-panel[data-testid="panel-rulebook"] > header button { padding: 4px 11px; font-size: 14px; }
+  .g-panel[data-testid="panel-rulebook"] > header h2 { font-size: 16px; }
+  .g-rulebook-spine { width: 28px; font-size: 13px; }
+  .g-rulebook-sheet { min-width: 0; padding: 8px 12px; gap: 9px; }
+  .g-rulebook-sec h4 { margin-bottom: 4px; }
+  .g-rulebook-list, .g-rulebook-notes { gap: 4px; font-size: 14px; line-height: 1.35; }
+
+  /* --- Menu tạm dừng: tên + "Chơi tiếp" đứng yên ở hàng đầu, các nút khác chia cột --- */
+  .g-card.g-menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(186px, 1fr)); gap: 8px; width: min(720px, calc(100% - 16px - var(--sal) - var(--sar))); max-width: none; min-width: 0; padding: 0 14px 10px; }
+  .g-menu > h2 { position: sticky; top: 0; z-index: 2; grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; min-height: 58px; margin: 0 -14px; padding: 0 14px; background: #fffaee; font-size: 19px; }
+  .g-menu > [data-act="resume"] { position: sticky; top: 7px; z-index: 3; grid-column: 1 / -1; grid-row: 1; justify-self: end; align-self: center; width: min(62%, 400px); }
+  .g-menu > button { padding: 4px 10px; font-size: 14.5px; line-height: 1.2; }
+  .g-menu > .g-hint { grid-column: 1 / -1; line-height: 1.3; }
+
+  /* --- Form phản hồi: bốn câu chọn 2×2 bên trái, ô ý kiến bên phải, hàng nút luôn thấy ở đáy --- */
+  .g-card[data-testid="feedback"] { width: min(820px, calc(100% - 16px - var(--sal) - var(--sar))); max-width: none; padding: 8px 14px 0; }
+  .g-card[data-testid="feedback"] h2 { margin-bottom: 4px; font-size: 17px; line-height: 1.2; }
+  .g-card[data-testid="feedback"] fieldset { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto; gap: 6px 12px !important; min-width: 0; }
+  .g-card[data-testid="feedback"] label { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.22; }
+  .g-card[data-testid="feedback"] select { flex: none; width: 100%; height: 44px; padding: 4px 8px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 700 16px Nunito, sans-serif; pointer-events: auto; }
+  .g-card[data-testid="feedback"] label:has(textarea) { grid-column: 3; grid-row: 1 / 3; justify-content: flex-start; }
+  .g-card[data-testid="feedback"] textarea { flex: 1; min-height: 52px; width: 100%; padding: 6px 9px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 600 16px/1.25 Nunito, sans-serif; resize: none; pointer-events: auto; scroll-margin-bottom: 58px; }
+  .g-card[data-testid="feedback"] small.g-hint { font-size: 12px !important; line-height: 1.25; }
+  .g-card[data-testid="feedback"] [role="alert"] { grid-column: 1 / -1; font-size: 14px; color: #9f1239; }
+  .g-card[data-testid="feedback"] .g-row { position: sticky; bottom: 0; z-index: 2; grid-column: 1 / -1; flex-wrap: nowrap; margin: 0 -14px; padding: 4px 14px 8px; background: #fffaee; }
+  .g-card[data-testid="feedback"] .g-row button { padding: 4px 14px; }
+  /* bàn phím ảo mở: chỉ còn ô đang gõ + hàng nút */
+  .g-card.g-kb-open[data-testid="feedback"] label:not(:has(textarea)), .g-card.g-kb-open[data-testid="feedback"] small.g-hint { display: none; }
+  .g-card.g-kb-open[data-testid="feedback"] label:has(textarea) { grid-column: 1 / -1; grid-row: auto; }
+  .g-card.g-kb-open[data-testid="feedback"] { padding-bottom: 0; }
+
+  /* --- Chụp ảnh cốt truyện: ảnh bên trái cao hết thẻ, kết quả + nút bên phải --- */
+  .g-card.g-photo { display: grid; align-items: center; gap: 8px 14px; width: max-content; max-width: min(820px, calc(100% - 16px - var(--sal) - var(--sar))); padding: 10px 14px; }
+  .g-photo > img { width: auto; max-width: 100%; max-height: calc(100dvh - 48px - var(--sat) - var(--sab)) !important; grid-column: 1; min-width: 0; }
+  .g-photo .g-marks { flex-direction: column; gap: 3px; font-size: 15px; }
+  .g-photo:not(.g-photo-pick) { grid-template-columns: minmax(0, auto) minmax(176px, auto); grid-template-rows: 1fr 1fr; }
+  .g-photo:not(.g-photo-pick) > img { grid-row: 1 / 3; }
+  .g-photo:not(.g-photo-pick) > .g-marks { grid-column: 2; grid-row: 1; align-self: end; }
+  .g-photo:not(.g-photo-pick) > .g-row { grid-column: 2; grid-row: 2; align-self: start; flex-direction: column-reverse; flex-wrap: nowrap; align-items: stretch; }
+  .g-photo-pick { grid-template-columns: minmax(0, 1fr) minmax(276px, auto); grid-template-rows: auto auto auto auto; align-content: center; }
+  .g-photo-pick > h2, .g-photo-pick > .g-row, .g-photo-pick > .g-marks { grid-column: 2; }
+  .g-photo-pick > h2 { font-size: 17px; text-align: center; }
+  .g-photo-pick > img { grid-row: 1 / 5; }
+  .g-photo-pick .g-picks { flex-wrap: nowrap; gap: 8px; }
+  .g-photo-pick .g-picks button { flex: 1; padding: 4px; font-size: 13.5px; }
+  .g-photo-pick .g-picks img { width: 72px !important; height: 54px !important; max-width: 100%; margin-bottom: 2px !important; }
+  .g-photo-pick .g-marks { flex-flow: row wrap; justify-content: center; gap: 0 12px; font-size: 14px; }
+  .g-photo-pick > .g-row:last-child { flex-wrap: nowrap; }
+  .g-photo-pick > .g-row:last-child button { flex: 1 1 auto; padding: 4px 8px; font-size: 14px; line-height: 1.2; }
+  /* đếm ngược: gọn ở mép trên, chừa người và hai vùng ngón cái */
+  .g-countdown { left: calc(50% + (var(--sal) - var(--sar)) / 2); top: calc(56px + var(--sat)); width: max-content; max-width: calc(100% - 32px - var(--sal) - var(--sar)); align-items: center; }
+  .g-countdown b { font-size: clamp(38px, 15dvh, 62px); }
+  .g-countdown button { margin-top: 5px; padding: 4px 22px; font-size: 16px; }
+  .g-countdown .g-countdown-line { margin-top: 6px !important; padding: 4px 12px !important; font-size: 14.5px !important; line-height: 1.25; max-width: min(460px, 100%) !important; }
+
+  /* --- Thẻ nhập tên: lựa chọn Nam/Nữ và "Bắt đầu" chung một hàng để thẻ thấp, còn chỗ cho bàn phím --- */
+  .g-card.g-profile { width: min(400px, calc(100% - 16px - var(--sal) - var(--sar))); }
+  .g-card.g-profile .g-row button { min-width: 72px; }
+}
