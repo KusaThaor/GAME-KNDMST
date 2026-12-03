@@ -1,0 +1,39 @@
+/* ===== MOBILE V3 — NỀN CHUNG CHO CẢM ỨNG =====
+   Nạp ở GameUi.tsx, SAU styles.css. Mọi luật bó trong cảm ứng: laptop không đọc gì ở đây.
+   File cùng họ (mỗi vùng một file): mobile-gate · mobile-story · mobile-panels · mobile-hud · mobile-games. */
+
+/* Máy để cỡ chữ hệ thống lớn: trình duyệt phóng chữ ×1,15–1,3 làm vỡ bố cục → giữ đúng cỡ chữ đã thiết kế.
+   WebView trong Messenger/Zalo có thể bỏ qua dòng này → mọi màn vẫn phải chịu được chữ ×1,3 (tests/e2e/helpers/mobile.ts). */
+@media (pointer: coarse) and (hover: none) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+}
+
+.g-ui { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+
+/* Bố cục bó theo LOẠI MÁY (pointer chính là ngón tay), không theo [data-device]: cờ đó đổi qua lại khi có chuột/bàn phím
+   → thẻ đổi bề rộng ngay dưới ngón tay và nút chạy khỏi chỗ bấm. */
+@media (pointer: coarse) and (hover: none) {
+  /* Vùng chạm tối thiểu (trước là 40). Nút nhỏ hơn có chủ đích phải tự đặt vùng chạm bằng ::before. */
+  .g-ui.g-ui button { min-height: 44px; }
+}
+
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  /* Thẻ/bảng nằm giữa phần màn KHÔNG bị tai thỏ / thanh Home che. Độ ưu tiên giữ thấp để luật riêng từng bảng vẫn thắng. */
+  :is(.g-card, .g-panel, .g-phone) {
+    left: calc(50% + (var(--sal) - var(--sar)) / 2);
+    top: calc(50% + (var(--sat) - var(--sab)) / 2);
+    max-width: calc(100% - 16px - var(--sal) - var(--sar));
+    max-height: calc(100% - 12px - var(--sat) - var(--sab));
+    overscroll-behavior: contain;
+  }
+  /* `left: 50%` làm thẻ tự co còn nửa màn → chữ xuống dòng nhiều, thẻ cao vọt. Đặt theo nội dung, trần 560. */
+  .g-card:where(:not(.g-fullmap, .g-a2hs, .g-mg-card)) {
+    width: max-content;
+    max-width: min(560px, calc(100% - 16px - var(--sal) - var(--sar)));
+  }
+}
+
+/* Bàn phím ảo đang mở: nút đã cao 44 → bớt khoảng hở để ô nhập và nút gửi cùng thấy trong ~180 px. */
+@media (pointer: coarse) and (hover: none) {
+  .g-ui .g-kb-open { padding-top: 5px; padding-bottom: 5px; gap: 4px; }
+}

@@ -4,6 +4,7 @@
  */
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import '../../styles/mobile-base.css';
 import { MinigameFrame } from './MinigameFrame';
 import { ChecklistCard } from './overlays/ChecklistCard';
 import { ChoiceBox } from './overlays/ChoiceBox';
