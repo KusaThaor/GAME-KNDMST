@@ -13,7 +13,9 @@
   .g-ui.g-ui .g-mg-head h2 { font-size: 18px; line-height: 1.2; }
   .g-ui.g-ui .g-mg-card h3 { margin: 0; }
   .g-ui.g-ui .g-mg-rules { gap: 4px; }
-  .g-ui.g-ui .g-mg-rules p { font-size: 15px; line-height: 1.3; }
+  .g-ui.g-ui .g-mg-rules p { font-size: 14px; line-height: 1.22; }
+  /* luật dài (Gấp thuyền...): dùng hết bề ngang thay vì xếp cao, để chữ x1,3 vẫn vừa màn thấp */
+  .g-ui.g-ui .g-mg-card:has(.g-mg-rules) { max-width: calc(100% - 16px - var(--sal) - var(--sar)); padding-top: 6px; padding-bottom: 8px; gap: 6px; }
   .g-ui.g-ui .g-mg-card > .g-row > button { min-width: 92px; min-height: 44px; }
   .g-ui.g-ui .g-mg-result { gap: 8px; padding: 0; }
   .g-ui.g-ui .g-mg-stamp-wrap { min-height: 56px; }
