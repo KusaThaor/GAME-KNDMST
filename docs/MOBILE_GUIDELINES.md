@@ -1,4 +1,4 @@
-# MOBILE_GUIDELINES — Quy chuẩn điện thoại (Vùng Ký Ức) · v2 (02/12/2026)
+# MOBILE_GUIDELINES — Quy chuẩn điện thoại (Vùng Ký Ức) · v3 (03/12/2026)
 
 > Bắt buộc đọc khi sửa **giao diện, 3D, âm thanh, tải asset, nội dung chữ có nhắc thao tác**. Áp dụng cho người và mọi AI agent.
 > Điện thoại chơi **màn NGANG**. Laptop là ưu tiên số 1: thay đổi cho điện thoại **không được làm đổi laptop**.
@@ -19,6 +19,8 @@
 |---|---|
 | Nhận diện máy cảm ứng | `matchMedia('(pointer: coarse) and (hover: none)')` (pointer **chính**, không `any-pointer`). Hiện/ẩn theo `UiState.device` / `[data-device="touch"]` |
 | Tầng chiều cao | Điện thoại ngang = `@media (max-height: 500px) and (orientation: landscape)`. Không tự đặt mốc mới; nếu thật cần, ghi lý do trong PR |
+| **Điều kiện CSS cho điện thoại ngang (v3)** | Kích thước/vị trí viết trong `@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape)`, tức theo **loại máy**. **Không** đặt kích thước theo `[data-device="touch"]`: cờ này đổi khi có sự kiện chuột/phím, bảng sẽ nhảy cỡ ngay dưới ngón tay |
+| File CSS (v3) | `src/styles/mobile-*.css` theo khu: `base` (nền chung) · `gate` (màn xoay) · `story` · `panels` · `hud` · `games`. Luật mới cho điện thoại để vào đúng file khu, không nhét thêm vào `styles.css` |
 | Chiều cao khung | Viết cặp `height: 100vh; height: 100dvh;` (và `max-height` tương tự). Không dùng `100vh` một mình |
 | Safe-area | Chữ/nút sát mép cộng `env(safe-area-inset-*)`. Canvas 3D được tràn tai thỏ. Ngang: tai thỏ có thể ở trái **hoặc** phải |
 | Vùng chạm | Mọi nút trên cảm ứng **vùng chạm ≥ 44×44 px** (hình vẽ được nhỏ hơn nhờ đệm). Hai nút cạnh nhau cách ≥ 8 px |
@@ -26,6 +28,8 @@
 | **Mật độ HUD (màn cao ≤ 500)** | Khi đang tự do đi lại: dải trên (nút + mục tiêu) cao ≤ **52 px**; mọi thứ cố định trên màn (không tính nút tròn, ✋, Chụp) che ≤ **20% diện tích**. Bảng việc nhỏ mặc định thu gọn; thẻ hướng dẫn dạng dải 1 dòng cao ≤ 64 px, rộng ≤ 60% |
 | Nút HUD mới | Thêm nút lên hàng trên phải: chữ bọc `.g-btn-label`, có `aria-label` + `title`, icon **không trùng** nút khác, và được thêm vào `mobile_landscape_hud.spec.ts` |
 | Cỡ chữ | Nội dung đọc ≥ 14 px (nhãn phụ ≥ 12 px); `input`/`textarea` **≥ 16 px** (dưới 16 iPhone tự phóng to) |
+| **Chữ phóng ×1,3 (v3)** | Máy thật để cỡ chữ hệ thống lớn làm chữ to hơn CSS ~1,25–1,3 lần; `text-size-adjust: 100%` đã khóa nhưng trình duyệt nhúng (Messenger, Zalo) có thể bỏ qua. Mọi bố cục điện thoại phải đứng vững ở chữ **×1 và ×1,3**: test bằng `applyTextZoom(page, BIG_TEXT)` + `expectCleanLayout` trong `tests/e2e/helpers/mobile.ts` |
+| **Ngón thứ hai (v3)** | Nút bấm được trong lúc ngón kia giữ nút tròn (✋, Chụp, zoom, Tạo dáng…) phải dùng `touchPress()` (`src/ui/game/touchPress.ts`): điện thoại không tạo `click` cho ngón thứ hai. Kéo thả phải theo `pointerId`; `pointercancel` = bỏ dở, **không** phải thả tay |
 | Bảng / modal | Nút chính + Đóng ở **header** (luôn thấy). Mỗi bảng **một** vùng cuộn. Trang không bao giờ cuộn ngang. Phải vừa ở **667×320** (còn thanh Safari) |
 | Hover | Hiệu ứng `:hover` bọc trong `@media (hover: hover)`. **Cấm** chức năng chỉ lộ ra khi rê chuột (nút xóa, góc lật…) |
 | Chuyển động | Hiệu ứng lắc/xoay/nhún có bản tắt trong `@media (prefers-reduced-motion: reduce)` |
@@ -44,8 +48,8 @@
 | Mục | Quy định |
 |---|---|
 | Độ nét 3D | Lấy từ hồ sơ chất lượng (`src/config/quality.ts` khi có). **Cấm** `setPixelRatio(devicePixelRatio)` không giới hạn. Điện thoại ≤ 1,5; laptop ≤ 2 |
-| WebGL context | Mặc định chỉ 1. Renderer phụ: DPR theo hồ sơ, ngừng vẽ khi đứng yên/ẩn, `dispose()` + `forceContextLoss()` khi đóng |
-| Vòng lặp | Không tạo object/mảng mới mỗi khung trong vòng lặp nóng. Bảng che kín đang mở → cảnh chính dừng vẽ |
+| WebGL context | Mặc định chỉ 1. Khung xem nhân vật (thoại, Tủ đồ…) dùng chung một renderer phụ qua `acquirePreviewRenderer()` (`src/ui/game/previewRenderer.ts`), ngừng vẽ khi ẩn, `release()` khi đóng. Không tự tạo `WebGLRenderer` mới |
+| Vòng lặp | Không tạo object/mảng mới mỗi khung trong vòng lặp nóng. Bảng che kín đang mở trên cảm ứng → cảnh chính dừng vẽ; thêm bảng che kín mới thì khai báo trong `src/game/renderPause.ts` |
 | Bóng & hạt | Bóng ≤ 1024 trên điện thoại. Hệ thống hạt nhân hệ số của hồ sơ chất lượng |
 | Asset mới | Ưu tiên dựng bằng code. GLB ≤ 300 KB, ảnh ≤ 150 KB, texture ≤ 1024 px cạnh dài. Ghi dung lượng vào PR |
 | Tải | Không thêm tài nguyên từ tên miền ngoài. Lỗi tải phải có thông báo + nút thử lại, không màn đen |
@@ -70,6 +74,7 @@
 **Giả lập (Playwright, cảm ứng + `isMobile`):**
 - [ ] Đủ các cỡ ngang ở trên: không đè nhau, không cắt chữ/nút, nút chính + Đóng thấy không cần cuộn.
 - [ ] Dọc **390×844**: chỉ thấy màn nhắc xoay; xoay ngang → chơi tiếp, giữ tiến trình. Tính năng mới **không** yêu cầu dọc.
+- [ ] Chữ ×1,3 ở 667×320, 800×300, 844×390: như trên, không cắt, không đè.
 - [ ] Nút mới ≥ 44×44 (đo `boundingBox`), có `aria-label`, icon không trùng.
 - [ ] HUD lúc đi lại: dải trên ≤ 52 px, che ≤ 20% màn (`mobile_hud_density.spec.ts`).
 - [ ] Không `kbd`, không chữ nhắc phím trên cảm ứng (`mobile_no_keyboard_hints.spec.ts`).
@@ -85,5 +90,6 @@
 - [ ] Đi, xoay camera, chụm zoom, nói chuyện, chụp ảnh, mở/đóng bảng — không lúc nào phải xoay dọc.
 - [ ] Chạm đầu có tiếng; chuyển app 10 s → im; quay lại chạm → có tiếng.
 - [ ] Gõ chữ (tên, AloNhau, góp ý) khi bàn phím mở: thấy ô và nút gửi; trang không tự phóng to.
+- [ ] Mở link trong Messenger và Zalo, máy để cỡ chữ hệ thống lớn: không đè, không cắt chữ.
 - [ ] FPS khu nặng nhất (đứng yên 60 s): ghi số. Mục tiêu ≥ 30.
 - [ ] Chơi 15 phút: không tự tải lại trang, không màn đen.
