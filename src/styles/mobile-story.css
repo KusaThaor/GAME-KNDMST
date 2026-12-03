@@ -6,13 +6,13 @@
   .g-ui { --cx: calc(50% + (var(--sal) - var(--sar)) / 2); --safe-w: calc(100% - var(--sal) - var(--sar)); }
 
   /* --- Thanh Hộp Kỷ Vật: một hàng [📦 tên] [chú thích ≤ 3 dòng] [nút] để cái hộp 3D còn thấy trọn --- */
-  .g-ui .g-box3d { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 10px; left: var(--cx); top: calc(6px + var(--sat)); width: calc(var(--safe-w) - 12px); min-height: 54px; padding: 3px 4px 3px 12px; font-size: 14px; text-align: left; }
+  .g-ui .g-box3d { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 10px; left: var(--cx); top: calc(6px + var(--sat)); width: calc(var(--safe-w) - 12px); min-height: 50px; padding: 2px 4px 2px 12px; gap: 0 10px; line-height: 1.2; font-size: 14px; text-align: left; }
   .g-ui .g-box3d-head { display: contents; }
   .g-ui .g-box3d-title { grid-column: 1; grid-row: 1; white-space: nowrap; }
-  .g-ui .g-box3d-note { grid-column: 2; grid-row: 1; min-height: 0; justify-content: flex-start; font-size: 13px; line-height: 1.25; }
-  .g-ui .g-box3d-hover { gap: 0; }
-  .g-ui .g-box3d-hover-desc { font-size: 12.5px; }
-  .g-ui .g-box3d-head button { grid-row: 1; padding: 4px 12px; font-size: 14px; white-space: nowrap; }
+  .g-ui .g-box3d-note { grid-column: 2; grid-row: 1; min-height: 0; justify-content: flex-start; font-size: 13px; line-height: 1.2; }
+  .g-ui .g-box3d-hover { gap: 0; line-height: 1.2; }
+  .g-ui .g-box3d-hover-desc { font-size: 12px; line-height: 1.2; }
+  .g-ui .g-box3d-head button { grid-row: 1; padding: 4px 8px; font-size: 14px; white-space: nowrap; }
 
   /* --- Lời dẫn chuyện --- */
   .g-ui .g-narrator-screen-wrap { padding: calc(8px + var(--sat)) calc(16px + var(--sar)) calc(8px + var(--sab)) calc(16px + var(--sal)); }
@@ -59,6 +59,13 @@
 /* Máy hẹp (640–700): tên hộp xuống hai dòng, nhường bề ngang cho dòng chú thích */
 @media (pointer: coarse) and (hover: none) and (max-height: 500px) and (max-width: 720px) and (orientation: landscape) {
   .g-ui .g-box3d { column-gap: 8px; padding-left: 8px; }
-  .g-ui .g-box3d-title { width: min-content; min-width: 4.2em; white-space: normal; line-height: 1.2; }
-  .g-ui .g-box3d-head button { padding: 4px 9px; }
+  .g-ui .g-box3d-title { width: min-content; min-width: 4.4em; font-size: 13px; white-space: normal; line-height: 1.2; }
+  .g-ui .g-box3d-head button { padding: 4px 6px; font-size: 13px; }
+}
+/* Màn rất thấp (<= 340): nhân vật nhỏ lại để khung thoại rộng hơn, đệm và dãn dòng chặt hơn; chữ vẫn >= 15px */
+@media (pointer: coarse) and (hover: none) and (max-height: 340px) and (orientation: landscape) {
+  .g-ui .g-dlg-stage { --dlg-model: calc(clamp(104px, 38dvh, 196px) * .75); }
+  .g-ui .g-dlg-box { padding: 9px 14px 6px; }
+  .g-ui .g-dlg-row.is-current .g-dlg-box { padding-bottom: 17px; }
+  .g-ui .g-dlg-box .text { font-size: clamp(15px, 4.5dvh, 18.5px); line-height: 1.3; }
 }
