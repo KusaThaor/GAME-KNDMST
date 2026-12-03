@@ -9,14 +9,17 @@ import { FrameClock } from './frameClock';
 export interface GameView {
   stage: Stage;
   setScene(scene: THREE.Scene | null, camera: THREE.PerspectiveCamera | null): void;
+  /** Ngừng/tiếp tục vẽ cảnh (vòng lặp game vẫn chạy); hình cuối vẫn nằm trên canvas. */
   setRenderPaused(paused: boolean): void;
+  /** Xin vẽ thêm một khung dù đang ngừng vẽ (cảnh vừa đổi ở phần còn nhìn thấy, trang vừa hiện lại…). */
+  invalidate(): void;
   start(update: (dt: number, t: number) => void): void;
   stop(): void;
   /** Gỡ bộ nghe đổi cỡ của khung nhìn và của stage. */
   dispose(): void;
   /** Chụp ảnh từ một máy ảnh ảo trong cảnh (không dính HUD) → JPEG. */
   capture(scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: { width: number; height: number; quality: number }): Promise<Blob>;
-  stats(): { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number };
+  stats(): { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number; programs: number; frame: number };
 }
 
 export function createGameView(container: HTMLElement): GameView {
@@ -31,13 +34,20 @@ export function createGameView(container: HTMLElement): GameView {
     camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
     camera.updateProjectionMatrix();
   };
-  const renderNow = () => { if (scene && camera) outline.render(scene, camera); };
+  let needsFrame = false;
+  const renderNow = () => { needsFrame = false; if (scene && camera) outline.render(scene, camera); };
+  const invalidate = () => { needsFrame = true; };
   // Đổi cỡ xóa trắng canvas sau khi vòng lặp đã vẽ khung này → vẽ lại ngay, kể cả lúc cảnh đang ngừng vẽ.
   stage.onResized(() => { fit(); renderNow(); });
+  // Đổi app rồi quay lại / khôi phục WebGL: canvas có thể đã mất hình trong lúc ngừng vẽ.
+  const onVisible = () => { if (document.visibilityState === 'visible') invalidate(); };
+  document.addEventListener('visibilitychange', onVisible);
+  renderer.domElement.addEventListener('webglcontextrestored', invalidate);
 
   return {
     stage,
     setScene(s, c) { scene = s; camera = c; fit(); },
+    invalidate,
     setRenderPaused(p) { clock.setPaused(p, performance.now()); },
     start(update) {
       const loop = (now: number) => {
@@ -48,12 +58,12 @@ export function createGameView(container: HTMLElement): GameView {
           if (acc >= 0.5) { fps = Math.round(frames / acc); frames = 0; acc = 0; }
         }
         update(dt, elapsed);
-        if (!clock.paused) renderNow();
+        if (!clock.paused || needsFrame) renderNow();
       };
       raf = requestAnimationFrame(loop);
     },
     stop() { cancelAnimationFrame(raf); },
-    dispose() { cancelAnimationFrame(raf); stage.dispose(); },
+    dispose() { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisible); stage.dispose(); },
     capture(s, c, size) {
       const prevRatio = renderer.getPixelRatio();
       const prev = renderer.getSize(new THREE.Vector2());
@@ -71,7 +81,7 @@ export function createGameView(container: HTMLElement): GameView {
       renderNow();                                             // đổi cỡ ở trên đã xóa trắng canvas → trả lại hình, kể cả khi đang ngừng vẽ
       return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('không tạo được ảnh'))), 'image/jpeg', size.quality));
     },
-    stats: () => ({ fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
+    stats: () => ({ fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, frame: renderer.info.render.frame }),
   };
 }
 

@@ -44,6 +44,7 @@ import { setTextDevice } from '../systems/dialogue';
 import type { DayScene } from './scenes/dayScene';
 import type { BoxItemView, HubPlayer } from './scenes/hubScene';
 import { armAudioUnlock, playSfx, playTransitionSound } from './sfx';
+import { createGateProbe, createRenderPause } from './renderPause';
 import { createGameView, type GameView } from './view';
 import { polaroidCaption } from '../render/polaroid';
 import { bakePhoto } from '../render/photoProcess';
@@ -321,7 +322,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     roomSetDecor: hubCtrl.roomSetDecor,
     outfitSet: (outfit, persist) => {
       hubCtrl.outfitSet(outfit, persist);
-      if (persist) dayCtrl.refreshPlayerOutfit();
+      if (persist) { dayCtrl.refreshPlayerOutfit(); view.invalidate(); }
     },
     unlockCosmetic: hubCtrl.unlockCosmetic,
     topupWallet: hubCtrl.topupWallet,
@@ -509,9 +510,13 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     return f || s || !input.stick ? { forward: f, strafe: s, run: input.held('run') } : { forward: input.stick.forward, strafe: input.stick.strafe, run: input.stick.run || input.held('run') };
   };
 
-  ui.subscribe((s) => view.setRenderPaused(!!s.minigame));
   mountGameUi(uiEl, ui, actions);
+  const fingerOnly = window.matchMedia('(pointer: coarse) and (hover: none)');
+  const updateRenderPause = createRenderPause({
+    ui: ui.get, touchPrimary: () => fingerOnly.matches, gateShowing: createGateProbe(), setPaused: view.setRenderPaused,
+  });
   view.start((dt, t) => {
+    updateRenderPause(dt);
     queue.runTickers(dt);
     if (ui.get().minigame) { photoMode.close(); return; }
     dayCtrl.tick(dt, t, moveIntent);
