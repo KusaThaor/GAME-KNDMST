@@ -62,7 +62,7 @@ test('giữ nút tròn + kéo camera + bấm ✋: thoại mở đúng một lầ
   const { cdp, st, errors } = await openDay(page, true);
   await watchClicks(page);
   const s0 = await state(page);
-  const f1 = await hold(page, cdp, st, 0, 14);                                        // đẩy rất nhẹ để vẫn đứng gần bạn
+  const f1 = await hold(page, cdp, st, 0, -14);                                       // đi VỀ PHÍA bạn (bị chặn lại ngay trước mặt) để luôn còn trong tầm ✋
   await send(cdp, 'touchStart', [f1, { id: 2, x: 520, y: 150 }]);
   for (let i = 1; i <= 6; i++) await send(cdp, 'touchMove', [f1, { id: 2, x: 520 + i * 12, y: 150 }]);
   await send(cdp, 'touchEnd', [{ id: 2, x: 592, y: 150 }]);
