@@ -1,0 +1,63 @@
+/* ===== MOBILE V3 — CHUYỆN KỂ (lời dẫn, thoại, lựa chọn, thẻ chữ, câu suy nghĩ, thanh Hộp Kỷ Vật) =====
+   Nạp ở GameUi.tsx, sau styles.css và mobile-base.css. Tất cả nằm trong tầng "điện thoại cầm ngang": laptop không đọc gì ở đây.
+   Cỡ chữ và lề tính theo CHIỀU CAO màn (dvh); mỗi cỡ phải chịu được máy phóng chữ ×1,3. */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  /* Tâm ngang của phần màn không bị tai thỏ che (tai thỏ có thể ở trái hoặc phải) */
+  .g-ui { --cx: calc(50% + (var(--sal) - var(--sar)) / 2); --safe-w: calc(100% - var(--sal) - var(--sar)); }
+
+  /* --- Thanh Hộp Kỷ Vật: một hàng [📦 tên] [chú thích ≤ 3 dòng] [nút] để cái hộp 3D còn thấy trọn --- */
+  .g-ui .g-box3d { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 10px; left: var(--cx); top: calc(6px + var(--sat)); width: calc(var(--safe-w) - 12px); min-height: 54px; padding: 3px 4px 3px 12px; font-size: 14px; text-align: left; }
+  .g-ui .g-box3d-head { display: contents; }
+  .g-ui .g-box3d-title { grid-column: 1; grid-row: 1; white-space: nowrap; }
+  .g-ui .g-box3d-note { grid-column: 2; grid-row: 1; min-height: 0; justify-content: flex-start; font-size: 13px; line-height: 1.25; }
+  .g-ui .g-box3d-hover { gap: 0; }
+  .g-ui .g-box3d-hover-desc { font-size: 12.5px; }
+  .g-ui .g-box3d-head button { grid-row: 1; padding: 4px 12px; font-size: 14px; white-space: nowrap; }
+
+  /* --- Lời dẫn chuyện --- */
+  .g-ui .g-narrator-screen-wrap { padding: calc(8px + var(--sat)) calc(16px + var(--sar)) calc(8px + var(--sab)) calc(16px + var(--sal)); }
+  .g-ui .g-narrator { width: min(680px, 100%); padding: 4px; }
+  .g-ui .g-narrator .text { font-size: clamp(16px, 4.5dvh, 21px); line-height: 1.42; letter-spacing: .4px; text-wrap: pretty; }
+  .g-ui .g-narrator .next { margin-top: clamp(6px, 2.6dvh, 12px); font-size: 12.5px; }
+  /* Cả màn là chỗ "chạm để tiếp tục": nút đi không dùng được lúc này → ẩn cho chữ đỡ rối */
+  .g-ui:has(.g-narrator-screen-wrap) .g-stick { opacity: 0; }
+
+  /* --- Thoại: khung giữa, nhân vật đứng sát mép khung ở CẢ hai bên --- */
+  .g-ui .g-dlg-stage { --dlg-model: calc(clamp(132px, 46dvh, 196px) * .75); --dlg-w: min(620px, calc(var(--safe-w) - 24px)); }
+  .g-ui .g-dlg-stage.has-character { --dlg-w: min(620px, calc(var(--safe-w) - 2 * var(--dlg-model) - 4px)); }
+  .g-ui .g-dlg-stack { left: var(--cx); bottom: calc(8px + var(--sab)); width: var(--dlg-w); gap: 6px; }
+  .g-ui .g-dlg-char-slot { --dlg-slot: var(--dlg-model); width: var(--dlg-model); height: calc(var(--dlg-model) / .75); bottom: var(--sab); }
+  .g-ui .g-dlg-char-slot canvas { width: 100% !important; height: 100% !important; }
+  .g-ui .g-dlg-char-slot.is-left { left: auto; right: calc(100% - var(--cx) + var(--dlg-w) / 2 - 10px); }
+  .g-ui .g-dlg-char-slot.is-right { right: auto; left: calc(var(--cx) + var(--dlg-w) / 2 - 10px); }
+  .g-ui .g-dlg-name-oval { min-width: 72px; margin-left: 14px; margin-bottom: -9px; padding: 2px 14px; font-size: 13.5px; }
+  .g-ui .g-dlg-box { padding: 13px 16px 8px; border-radius: 14px; }
+  .g-ui .g-dlg-row.is-current .g-dlg-box { min-height: 56px; padding-bottom: 20px; }
+  .g-ui .g-dlg-box .text { font-size: clamp(15.5px, 4.5dvh, 18.5px); line-height: 1.36; }
+  .g-ui .g-dlg-box .next { right: 12px; bottom: 4px; font-size: 12px; line-height: 1.2; }
+  .g-ui .g-dlg-tail { bottom: 14px; }
+
+  /* --- Lựa chọn --- */
+  .g-ui .hud-dialogue { left: var(--cx); bottom: calc(8px + var(--sab)); width: min(760px, calc(var(--safe-w) - 16px)); max-height: calc(100% - 16px - var(--sat) - var(--sab)); padding: 8px 14px 10px; border-radius: 14px; }
+  .g-ui .hud-dialogue .who { font-size: 15.5px; margin-bottom: 1px; }
+  .g-ui .hud-dialogue .text { font-size: clamp(15px, 4.2dvh, 17px); line-height: 1.32; }
+  .g-ui .hud-dialogue .choices { margin-top: 7px; gap: 8px; }
+  .g-ui .hud-dialogue .choice { font-size: 14.5px; padding-left: 10px; padding-right: 10px; }
+
+  /* --- Câu suy nghĩ (vẫn đi lại được): nằm giữa, chừa vùng ngón cái trái (nút đi) và phải (✋, Chụp) --- */
+  .g-ui .hud-dialogue.hud-thought { width: max-content; max-width: min(460px, calc(var(--safe-w) - 340px)); min-width: min(240px, calc(var(--safe-w) - 340px)); padding: 6px 12px 8px; overflow: hidden; }
+  .g-ui .hud-dialogue.hud-thought .who { font-size: 13px; }
+  .g-ui .hud-dialogue.hud-thought .text { font-size: 14.5px; line-height: 1.28; }
+  .g-ui:has(.g-free) .hud-dialogue.hud-thought { bottom: calc(62px + var(--sab)); }
+
+  /* --- Thẻ chữ mở cảnh --- */
+  .g-ui .g-title-card-box { padding: 14px 24px; max-width: min(640px, calc(var(--safe-w) - 32px)); }
+  .g-ui .g-title-card-title { font-size: clamp(22px, 8dvh, 34px); }
+  .g-ui .g-title-card-sub { margin-top: 5px; font-size: clamp(14px, 4.6dvh, 18px); }
+}
+/* Máy hẹp (640–700): tên hộp xuống hai dòng, nhường bề ngang cho dòng chú thích */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (max-width: 720px) and (orientation: landscape) {
+  .g-ui .g-box3d { column-gap: 8px; padding-left: 8px; }
+  .g-ui .g-box3d-title { width: min-content; min-width: 4.2em; white-space: normal; line-height: 1.2; }
+  .g-ui .g-box3d-head button { padding: 4px 9px; }
+}
