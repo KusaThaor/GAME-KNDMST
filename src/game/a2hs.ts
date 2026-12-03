@@ -1,4 +1,5 @@
 import { A2HS } from '../config/mobile';
+import { detectInApp } from './inApp';
 
 /** `?a2hs=1` ép bật (kể cả bot kiểm thử / không phải iOS); `?a2hs=0` tắt hẳn. */
 const flag = () => new URLSearchParams(location.search).get('a2hs');
@@ -17,7 +18,8 @@ export function a2hsApplicable(): boolean {
   if (f === '0') return false;
   if (f === '1') return true;
   if (navigator.webdriver === true) return false;
-  return isIos() && !standalone();
+  // Trình duyệt nhúng (Zalo, Facebook…) thường không có mục "Thêm vào Màn hình chính" → ở đó mời mở bằng Safari (inApp.ts)
+  return isIos() && !standalone() && !detectInApp(navigator.userAgent, navigator.maxTouchPoints);
 }
 
 export function a2hsDismissed(): boolean {

@@ -13,6 +13,7 @@ import { SELFIE_FRAME } from '../../../config/photo';
 import { cssFilter, tintOf } from '../../../systems/photoFraming';
 import type { CameraView, UiActions, UiState } from '../store';
 import { TouchStick } from '../TouchControls';
+import { touchPress } from '../touchPress';
 
 type Tray = 'ratio' | 'filter' | 'pose' | 'timer';
 
@@ -136,15 +137,15 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
           </div>
 
           <div class="g-cam-shoot">
-            <button type="button" class={`g-cam-shutter ${counting ? 'is-counting' : ''}`} data-act="cam-shutter" disabled={cam.busy} aria-label={counting ? T.cancel_timer : T.shutter} onClick={() => { setTray(null); a.cameraShutter(); }}>
+            <button type="button" class={`g-cam-shutter ${counting ? 'is-counting' : ''}`} data-act="cam-shutter" disabled={cam.busy} aria-label={counting ? T.cancel_timer : T.shutter} {...touchPress(() => { setTray(null); a.cameraShutter(); })}>
               <i><span>{counting ? '■' : tripod ? `${cam.timer}s` : ''}</span></i>
             </button>
             <small>{counting ? T.cancel_timer : T.shutter}</small>
           </div>
 
           <div class="g-cam-zoom">
-            <button type="button" data-act="cam-zoom-in" aria-label={T.zoom_in} disabled={!cam.canZoomIn} onClick={() => a.cameraZoom(1)}>＋</button>
-            <button type="button" data-act="cam-zoom-out" aria-label={T.zoom_out} disabled={!cam.canZoomOut} onClick={() => a.cameraZoom(-1)}>－</button>
+            <button type="button" data-act="cam-zoom-in" aria-label={T.zoom_in} disabled={!cam.canZoomIn} {...touchPress(() => a.cameraZoom(1))}>＋</button>
+            <button type="button" data-act="cam-zoom-out" aria-label={T.zoom_out} disabled={!cam.canZoomOut} {...touchPress(() => a.cameraZoom(-1))}>－</button>
           </div>
 
           {counting && <div class="g-cam-countdown" data-testid="cam-countdown" aria-live="assertive">{cam.countdown}</div>}

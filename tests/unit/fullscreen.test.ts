@@ -3,7 +3,7 @@
  * iPhone, vuốt thoát, trình duyệt từ chối).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FS_EXIT_CONFIRM_MS } from '../../src/config/mobile';
+import { FS_EXIT_CONFIRM_MS, FS_SHARE_MS } from '../../src/config/mobile';
 import { enterFullscreen, FS_OPTOUT_KEY, fullscreenSupported, initFullscreen } from '../../src/game/fullscreen';
 
 type Opts = { search?: string; webdriver?: boolean; phone?: boolean; enabled?: boolean | undefined; reject?: boolean; throws?: boolean; brokenStorage?: boolean };
@@ -225,6 +225,64 @@ describe('thoát và vào lại', () => {
     expect(b.store.has(FS_OPTOUT_KEY)).toBe(false);
     expect(b.request).toHaveBeenCalledTimes(1);
     expect(b.lock).toHaveBeenCalledWith('landscape');
+  });
+});
+
+describe('nút "Xoay ngang & Toàn màn hình": một yêu cầu dùng chung + báo kết quả', () => {
+  it('lần chạm đầu (pointerup) rồi click của nút → chỉ MỘT lần xin toàn màn và MỘT lần khóa, cả hai nhận cùng kết quả', async () => {
+    const b = fakeBrowser();
+    stop = initFullscreen();
+    b.pointerUp('touch');
+    const fromButton = enterFullscreen();
+    expect(b.request).toHaveBeenCalledTimes(1);
+    expect(await fromButton).toBe('ok');
+    expect(b.lock).toHaveBeenCalledTimes(1);
+  });
+  it('xin ngay trong thao tác (đồng bộ), không đợi lượt sau', () => {
+    const b = fakeBrowser();
+    void enterFullscreen();
+    expect(b.request).toHaveBeenCalledTimes(1);
+  });
+  it('đã toàn màn nhưng đang dọc: không xin lại, vẫn khóa ngang lại mỗi lần bấm', async () => {
+    const b = fakeBrowser();
+    b.doc.fullscreenElement = {};
+    expect(await enterFullscreen()).toBe('ok');
+    expect(await enterFullscreen()).toBe('ok');
+    expect(b.request).not.toHaveBeenCalled();
+    expect(b.lock).toHaveBeenCalledTimes(2);
+  });
+  it('bị từ chối → "denied", bấm lại thì xin lại', async () => {
+    const b = fakeBrowser({ reject: true });
+    expect(await enterFullscreen()).toBe('denied');
+    expect(b.lock).not.toHaveBeenCalled();
+    await settle();
+    expect(await enterFullscreen()).toBe('denied');
+    expect(b.request).toHaveBeenCalledTimes(2);
+  });
+  it('requestFullscreen ném lỗi ngay → "denied"', async () => {
+    fakeBrowser({ throws: true });
+    expect(await enterFullscreen()).toBe('denied');
+  });
+  it('vào được nhưng máy không cho khóa (từ chối, hoặc không có hàm lock như iPad) → "unlocked"', async () => {
+    const b = fakeBrowser();
+    b.lock.mockImplementation(() => Promise.reject(new Error('NotSupportedError')));
+    expect(await enterFullscreen()).toBe('unlocked');
+    await settle();
+    vi.stubGlobal('screen', { orientation: {} });
+    expect(await enterFullscreen()).toBe('unlocked');
+  });
+  it('yêu cầu bị treo (WebView không trả lời) → sau một lúc bấm lại vẫn xin được', async () => {
+    const b = fakeBrowser();
+    const free: (() => void)[] = [];
+    b.request.mockImplementation(() => new Promise<void>((ok) => { free.push(ok); }));
+    void enterFullscreen();
+    void enterFullscreen();
+    expect(b.request).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(FS_SHARE_MS);
+    void enterFullscreen();
+    expect(b.request).toHaveBeenCalledTimes(2);
+    free.forEach((ok) => ok());                            // dọn để không rò sang ca sau
+    await settle();
   });
 });
 

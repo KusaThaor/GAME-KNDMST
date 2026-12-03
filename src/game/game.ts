@@ -53,6 +53,7 @@ import { createFreePhotoGallery } from './runtime/freePhotoGallery';
 import { createPhotoModeController, type PhotoModeController, type PhotoStage } from './runtime/photoModeController';
 import { createDayPhotoStage, createHubPhotoStage } from './runtime/photoStages';
 import { a2hsApplicable, a2hsDismissed, a2hsRememberDismissed } from './a2hs';
+import { offerInAppCard } from './inApp';
 import { safeAreaX } from './safeArea';
 
 export type TransitionHook = (kind: 'to_day' | 'to_hub', info: { day?: MemoryDay }) => void | Promise<void>;
@@ -532,6 +533,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     if (tracker.consent === 'unknown') { ui.set({ consentAsk: true }); await queue.wait('consent'); }
     // Người mới trên iPhone/iPad: giới thiệu web app TRƯỚC khi nhập tên (bản trên Màn hình chính có bộ nhớ riêng).
     if (!save.profile_done && a2hsApplicable() && !a2hsDismissed()) { ui.set({ a2hsCard: 'start' }); await queue.wait('a2hs'); }
+    else if (!save.profile_done) await offerInAppCard();          // trình duyệt nhúng trong Messenger/Zalo…: cũng hỏi trước khi có tiến trình
     const where = engine.resume();
     tracker.track('game_ready', { load_ms: Math.round(performance.now() - t0) });
     if (where === 'day' && save.current.memory_day_id) {
