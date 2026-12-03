@@ -3,7 +3,7 @@
  * Dùng lại renderer + viền nét của render/stage.ts để cùng phong cách với các trang thử.
  */
 import * as THREE from 'three';
-import { createStage, onViewportChange, type Stage } from '../render/stage';
+import { createStage, type Stage } from '../render/stage';
 import { FrameClock } from './frameClock';
 
 export interface GameView {
@@ -31,7 +31,9 @@ export function createGameView(container: HTMLElement): GameView {
     camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
     camera.updateProjectionMatrix();
   };
-  const offViewport = onViewportChange(container, fit);
+  const renderNow = () => { if (scene && camera) outline.render(scene, camera); };
+  // Đổi cỡ xóa trắng canvas sau khi vòng lặp đã vẽ khung này → vẽ lại ngay, kể cả lúc cảnh đang ngừng vẽ.
+  stage.onResized(() => { fit(); renderNow(); });
 
   return {
     stage,
@@ -46,12 +48,12 @@ export function createGameView(container: HTMLElement): GameView {
           if (acc >= 0.5) { fps = Math.round(frames / acc); frames = 0; acc = 0; }
         }
         update(dt, elapsed);
-        if (!clock.paused && scene && camera) outline.render(scene, camera);
+        if (!clock.paused) renderNow();
       };
       raf = requestAnimationFrame(loop);
     },
     stop() { cancelAnimationFrame(raf); },
-    dispose() { cancelAnimationFrame(raf); offViewport(); stage.dispose(); },
+    dispose() { cancelAnimationFrame(raf); stage.dispose(); },
     capture(s, c, size) {
       const prevRatio = renderer.getPixelRatio();
       const prev = renderer.getSize(new THREE.Vector2());
@@ -66,7 +68,7 @@ export function createGameView(container: HTMLElement): GameView {
       renderer.setPixelRatio(prevRatio);
       renderer.setSize(prev.x, prev.y, false);
       c.aspect = prevAspect; c.updateProjectionMatrix();
-      if (!clock.paused && scene && camera) outline.render(scene, camera);
+      renderNow();                                             // đổi cỡ ở trên đã xóa trắng canvas → trả lại hình, kể cả khi đang ngừng vẽ
       return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('không tạo được ảnh'))), 'image/jpeg', size.quality));
     },
     stats: () => ({ fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
