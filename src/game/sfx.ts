@@ -13,14 +13,38 @@ let unlocked = false;
 let pendingRain: { gain: number; hz: number } | null = null;
 const out = (ac: AudioContext): AudioNode => routeTo ?? ac.destination;
 
+/**
+ * Xin chạy lại khi context CHƯA chạy, bất kể vì sao: `suspended` (chưa chạm / ẩn tab) hay `interrupted` (iOS: có cuộc gọi, Siri…).
+ * Tab đang ẩn thì thôi. Không chờ; lời hứa có thể treo mãi trên iOS nên lần nào cũng gọi lại, không giữ cờ "đang xin".
+ */
+function tryResume(ac: AudioContext): void {
+  if (hiddenByTab || ac.state === 'running' || ac.state === 'closed') return;
+  void Promise.resolve(ac.resume()).then(() => { if (ac.state === 'running') disarmUnlock(); }, () => undefined);
+}
+
+/** Hệ điều hành tự đổi trạng thái: đang chạy thì gỡ bộ nghe, bị ngắt lúc trang còn hiện thì gắn lại để cú chạm kế mở tiếng. */
+function onStateChange(ac: AudioContext): void {
+  try {
+    if (ac !== ctx) return;
+    if (ac.state === 'running') {
+      if (hiddenByTab) void Promise.resolve(ac.suspend()).catch(() => undefined);   // xin chạy từ trước, tới lúc ẩn tab mới được → im
+      else disarmUnlock();
+    } else if (!hiddenByTab && unlocked && visibilityBound) armAudioUnlock();
+  } catch { /* im lặng */ }
+}
+
 function getAudioContext(): AudioContext | null {
   try {
     const Ctor =
       (globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ??
       (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
-    ctx ??= new Ctor();
-    if (ctx.state === 'suspended' && !hiddenByTab) void ctx.resume().catch(() => undefined);
+    if (!ctx) {
+      const made = new Ctor();
+      ctx = made;
+      made.addEventListener?.('statechange', () => onStateChange(made));
+    }
+    tryResume(ctx);
     return ctx;
   } catch {
     return null;
@@ -269,7 +293,6 @@ export function playTransitionSound(kind: 'to_day' | 'to_hub'): void {
 
 const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'keydown'] as const;
 let unlockArmed: { doc: Document; win: Window } | null = null;
-let resuming = false;
 
 function disarmUnlock(): void {
   if (!unlockArmed) return;
@@ -287,19 +310,13 @@ export function unlockAudio(): void {
     const ac = getAudioContext();
     if (!ac) { unlocked = true; disarmUnlock(); return; }
     if (ac.state !== 'running' && !hiddenByTab) {
+      // Lời xin chạy đã gửi trong getAudioContext() — ngay trong cú chạm này.
       try {
         const src = ac.createBufferSource();
         src.buffer = ac.createBuffer(1, 1, ac.sampleRate);
         src.connect(ac.destination);
         src.start(0);
       } catch { /* im lặng */ }
-      if (!resuming) {
-        resuming = true;
-        void Promise.resolve(ac.resume()).then(
-          () => { resuming = false; if (ac.state === 'running') disarmUnlock(); },
-          () => { resuming = false; },
-        );
-      }
     } else if (ac.state === 'running') {
       disarmUnlock();
     }
@@ -320,8 +337,9 @@ function onVisibility(): void {
     if (hidden) {
       void Promise.resolve(ctx.suspend()).catch(() => undefined);
     } else {
-      // Lỗi thì chờ lần chạm kế: gắn lại bộ nghe mở khóa.
-      void Promise.resolve(ctx.resume()).catch(() => { if (unlockArmed === null) armAudioUnlock(); });
+      // Gắn lại bộ nghe TRƯỚC (iOS hay để lời hứa treo thay vì từ chối); chạy được thì tự gỡ.
+      if (ctx.state !== 'running') armAudioUnlock();
+      tryResume(ctx);
     }
   } catch { /* im lặng */ }
 }
@@ -334,6 +352,7 @@ export function armAudioUnlock(win: Window = window, doc: Document = document): 
   }
   if (!visibilityBound) {
     visibilityBound = true;
+    hiddenByTab = doc.visibilityState === 'hidden';
     doc.addEventListener('visibilitychange', onVisibility);
   }
 }
@@ -342,5 +361,5 @@ let visibilityBound = false;
 /** Chỉ dùng trong test: đưa module về trạng thái ban đầu. */
 export function __resetAudioForTest(): void {
   disarmUnlock();
-  ctx = null; rainBed = null; unlocked = false; pendingRain = null; hiddenByTab = false; resuming = false; visibilityBound = false;
+  ctx = null; rainBed = null; unlocked = false; pendingRain = null; hiddenByTab = false; visibilityBound = false;
 }

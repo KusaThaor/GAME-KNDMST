@@ -1,8 +1,8 @@
 /** P1-a: mở khóa âm thanh bằng lần chạm đầu, tắt tiếng khi ẩn tab, tiếng mưa không bật sai (AudioContext giả). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetAudioForTest, armAudioUnlock, setRainAmbience, unlockAudio } from '../../src/game/sfx';
+import { __resetAudioForTest, armAudioUnlock, playSfx, setRainAmbience, unlockAudio } from '../../src/game/sfx';
 
-interface FakeCtx { state: string; resume: ReturnType<typeof vi.fn>; suspend: ReturnType<typeof vi.fn>; sources: number; bufferSources: number }
+interface FakeCtx { state: string; os(state: string): void; resume: ReturnType<typeof vi.fn>; suspend: ReturnType<typeof vi.fn>; sources: number; bufferSources: number }
 let made: FakeCtx[] = [];
 let resumeMode: 'ok' | 'reject' | 'hang' = 'ok';
 let doc: EventTarget & { visibilityState: string };
@@ -11,7 +11,7 @@ let win: EventTarget;
 function param() { return { value: 0, setTargetAtTime: vi.fn(), setValueAtTime: vi.fn() }; }
 function node() { const n: Record<string, unknown> = { connect: () => n, disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), gain: param(), frequency: param(), Q: param() }; return n; }
 
-class FakeAudioContext {
+class FakeAudioContext extends EventTarget {
   state = 'suspended'; sampleRate = 44100; currentTime = 0; destination = node(); bufferSources = 0;
   resume = vi.fn(() => {
     if (resumeMode === 'hang') return new Promise<void>(() => undefined);
@@ -23,7 +23,9 @@ class FakeAudioContext {
   createBufferSource() { this.bufferSources++; return node(); }
   createBiquadFilter() { return node(); }
   createGain() { return node(); }
-  constructor() { made.push(this as unknown as FakeCtx); }
+  /** Hệ điều hành đổi trạng thái (iOS: cuộc gọi tới → 'interrupted'). */
+  os(state: string) { this.state = state; this.dispatchEvent(new Event('statechange')); }
+  constructor() { super(); made.push(this as unknown as FakeCtx); }
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -126,5 +128,50 @@ describe('ẩn / hiện tab', () => {
     setRainAmbience(0, 0);
     visibility('visible'); await flush();
     expect(made[0].bufferSources).toBe(before);
+  });
+});
+
+describe("iOS: 'interrupted' (cuộc gọi, Siri…) và resume treo", () => {
+  const start = async () => { armAudioUnlock(win as Window, doc as unknown as Document); unlockAudio(); await flush(); };
+
+  it('bị ngắt lúc trang vẫn hiện → cú chạm kế mở lại được', async () => {
+    await start();
+    made[0].os('interrupted');
+    expect(made[0].state).toBe('interrupted');
+    win.dispatchEvent(new Event('touchend')); await flush();
+    expect(made[0].state).toBe('running');
+    const calls = made[0].resume.mock.calls.length;
+    win.dispatchEvent(new Event('touchend')); await flush();
+    expect(made[0].resume.mock.calls.length).toBe(calls);       // chạy lại rồi thì gỡ bộ nghe
+  });
+
+  it("phát tiếng lúc đang 'interrupted' cũng xin chạy lại", async () => {
+    await start();
+    made[0].state = 'interrupted';
+    playSfx('sfx_tick'); await flush();
+    expect(made[0].state).toBe('running');
+  });
+
+  it('hiện lại tab mà resume TREO (không từ chối) → cú chạm kế vẫn mở được', async () => {
+    await start();
+    visibility('hidden'); await flush();
+    made[0].state = 'interrupted';
+    resumeMode = 'hang';
+    visibility('visible'); await flush();
+    expect(made[0].state).toBe('interrupted');
+    win.dispatchEvent(new Event('pointerdown')); await flush();  // vẫn treo
+    resumeMode = 'ok';
+    win.dispatchEvent(new Event('touchend')); await flush();
+    expect(made[0].state).toBe('running');
+  });
+
+  it('tab đang ẩn thì im: không resume khi có tiếng phát / đổi trạng thái / chạm; lỡ chạy thì dừng lại', async () => {
+    await start();
+    visibility('hidden'); await flush();
+    const calls = made[0].resume.mock.calls.length;
+    playSfx('sfx_tick'); made[0].os('interrupted'); unlockAudio(); await flush();
+    expect(made[0].resume.mock.calls.length).toBe(calls);
+    made[0].os('running'); await flush();
+    expect(made[0].state).toBe('suspended');
   });
 });
