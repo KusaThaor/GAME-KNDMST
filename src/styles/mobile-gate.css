@@ -1,0 +1,37 @@
+/* ===== MOBILE V3 — MÀN NHẮC XOAY + LỜI MỜI MỞ BẰNG CHROME/SAFARI (RotateGate.tsx) =====
+   Màn nhắc là màn DỌC duy nhất của game; phải vừa 360×640 và 390×844 ở chữ ×1 và ×1,3. Cỡ chữ để px, khoảng cách theo dvh. */
+.g-rotate-gate {
+  gap: clamp(6px, 1.6dvh, 14px);
+  justify-content: safe center;
+  padding: calc(12px + var(--sat, 0px)) calc(20px + var(--sar, 0px)) calc(12px + var(--sab, 0px)) calc(20px + var(--sal, 0px));
+  overflow: hidden auto; touch-action: pan-y; overscroll-behavior: contain;
+}
+.g-rotate-gate > * { flex: none; }
+.g-rotate-sub { max-width: 340px; }
+.g-ui.g-ui .g-rotate-go {
+  width: min(320px, 100%); min-height: 52px; margin-top: 4px; padding: 10px 14px; border-width: 3px; border-radius: 14px;
+  font-size: 17px; font-weight: 800; line-height: 1.25; text-wrap: balance; box-shadow: 0 4px 0 rgba(58, 44, 38, .3); touch-action: manipulation;
+}
+.g-ui.g-ui .g-rotate-go:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(58, 44, 38, .3); }
+.g-rotate-fail { margin: 0; width: min(320px, 100%); padding: 8px 12px; border-left: 4px solid #d8332a; border-radius: 4px 10px 10px 4px; background: #fffaee; font-size: 14px; font-weight: 700; line-height: 1.4; text-align: left; }
+
+.g-inapp { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.g-inapp b { font-size: 15px; font-weight: 800; line-height: 1.3; }
+.g-inapp p, .g-card .g-inapp p { margin: 0; font-size: 14px; line-height: 1.35; opacity: .8; text-wrap: pretty; }
+.g-inapp-row { display: flex; gap: 8px; margin-top: 2px; }
+.g-ui .g-inapp-row > * {
+  flex: 1 1 0; min-width: 0; min-height: 44px; display: grid; place-items: center; padding: 6px; border: 2px solid var(--ink); border-radius: 10px;
+  background: #fff7e2; color: var(--ink); font: 700 15px/1.2 Nunito, sans-serif; text-align: center; text-decoration: none; pointer-events: auto; touch-action: manipulation;
+}
+.g-ui .g-inapp-row > .g-inapp-open { background: #f2b53a; }
+/* tờ giấy ghi chú dưới màn nhắc */
+.g-rotate-gate > .g-inapp { width: min(340px, 100%); margin-top: 4px; padding: 10px 12px; border: 2px dashed #c9b994; border-radius: 12px; background: #fffaee; }
+/* có lời mời thì hình điện thoại nhường chỗ */
+.g-rotate-gate:has(.g-inapp) .g-rotate-phone { width: 46px; height: 80px; margin: 6px 0 10px; border-width: 3px; border-radius: 11px; }
+/* thêm cả cách tự xoay (máy thấp, chữ to): bỏ hẳn hình để nút cuối không phải cuộn */
+@media (max-height: 720px) { .g-rotate-gate:has(.g-inapp):has(.g-rotate-fail) .g-rotate-phone { display: none; } }
+
+/* thẻ đầu game (cầm ngang) — cùng tầng với câu hỏi đồng ý, nằm trên màn tối lúc mở game */
+.g-card.g-inapp-card { z-index: 6; }
+.g-inapp-card .g-inapp { gap: 10px; }
+.g-inapp-card .g-inapp b { font-size: 18px; }

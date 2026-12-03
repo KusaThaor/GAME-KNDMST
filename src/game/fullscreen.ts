@@ -1,4 +1,4 @@
-import { FS_EXIT_CONFIRM_MS, FS_RESUME_GRACE_MS, resolveOrientationLock, type OrientationLockDir } from '../config/mobile';
+import { FS_EXIT_CONFIRM_MS, FS_RESUME_GRACE_MS, FS_SHARE_MS, resolveOrientationLock, type OrientationLockDir } from '../config/mobile';
 
 /**
  * Toàn màn hình trên điện thoại (Android Chrome ẩn thanh địa chỉ + khóa ngang).
@@ -33,19 +33,40 @@ function dropLegacyOptOut(): void {
 /** Hủy việc chờ xác nhận "người chơi chủ động thoát" đang chạy (nếu có). */
 let cancelExitConfirm: () => void = () => {};
 
-/** Phải gọi ngay trong thao tác của người chơi (chạm / bấm), trình duyệt mới cho vào toàn màn. Vào xong thì khóa hướng màn. */
-export function enterFullscreen(): void {
+/**
+ * Một lần chạm có thể gọi hai nơi (lần chạm đầu ở `pointerup`, rồi `click` của nút): nơi gọi sau dùng chung yêu cầu đang chạy.
+ * Hàm trả về chạy `start` NGAY (đồng bộ) để còn nằm trong thao tác của người chơi. Kết quả: thành công hay không, không bao giờ ném lỗi.
+ */
+function shared(start: () => Promise<unknown> | void): () => Promise<boolean> {
+  let current: Promise<boolean> | null = null, at = 0;
+  return () => {
+    if (current && Date.now() - at < FS_SHARE_MS) return current;
+    let run: Promise<boolean>;
+    try { run = Promise.resolve(start()).then(() => true, () => false); } catch { run = Promise.resolve(false); }
+    current = run; at = Date.now();
+    void run.then(() => { if (current === run) current = null; });
+    return run;
+  };
+}
+const requestOnce = shared(() => document.documentElement.requestFullscreen({ navigationUI: 'hide' }));
+const lockOnce = shared(() => {
+  const dir = resolveOrientationLock();
+  // `lock` chưa có trong kiểu DOM của TypeScript
+  if (dir) return (screen.orientation as ScreenOrientation & { lock(o: OrientationLockDir): Promise<void> }).lock(dir);
+});
+
+/** 'denied' = không vào được toàn màn; 'unlocked' = đã toàn màn nhưng máy không cho khóa ngang. */
+export type FullscreenResult = 'ok' | 'denied' | 'unlocked';
+
+/**
+ * Phải gọi ngay trong thao tác của người chơi (chạm / bấm), trình duyệt mới cho vào toàn màn. Vào xong thì khóa hướng màn;
+ * đang toàn màn sẵn (vd. mất khóa, cầm dọc) thì chỉ khóa lại. Không bao giờ ném lỗi.
+ */
+export async function enterFullscreen(): Promise<FullscreenResult> {
   cancelExitConfirm();
   setOptOut(false);
-  try {
-    document.documentElement.requestFullscreen({ navigationUI: 'hide' })
-      .then(() => {
-        const dir = resolveOrientationLock();
-        // `lock` chưa có trong kiểu DOM của TypeScript
-        if (dir) return (screen.orientation as ScreenOrientation & { lock(o: OrientationLockDir): Promise<void> }).lock(dir);
-      })
-      .catch(() => {});
-  } catch { /* trình duyệt không hỗ trợ */ }
+  if (!document.fullscreenElement && !(await requestOnce())) return 'denied';
+  return (await lockOnce()) ? 'ok' : 'unlocked';
 }
 
 /**
@@ -67,7 +88,7 @@ export function initFullscreen(): () => void {
     if (e.pointerType !== 'touch') return;
     if (confirmTimer !== undefined) return;                // vừa thoát, đang chờ xác nhận: đừng kéo vào lại
     disarm();
-    if (!optedOut() && !document.fullscreenElement) enterFullscreen();
+    if (!optedOut() && !document.fullscreenElement) void enterFullscreen();
   };
   const arm = () => { if (!armed) { armed = true; window.addEventListener('pointerup', onUp, CAPTURE); } };
   const disarm = () => { armed = false; window.removeEventListener('pointerup', onUp, CAPTURE); };
