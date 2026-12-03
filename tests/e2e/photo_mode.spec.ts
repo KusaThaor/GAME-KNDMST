@@ -87,6 +87,9 @@ function jpegSize(path: string) {
   throw new Error('không đọc được cỡ JPEG');
 }
 
+/** Chrome bỏ `click` của cú chạm tới ngay sau một cú kéo nhanh (đo được: 120 ms thì mất, 500 ms thì có); tay người không nhanh vậy. */
+const AFTER_DRAG_MS = 500;
+
 for (const device of DEVICES) {
   test(`máy ảnh + album bằng nút trên màn hình — ${device.name}`, async ({ browser }) => {
     test.setTimeout(480_000);                            // màn 1920×1080 vẽ 3D bằng phần mềm rất chậm
@@ -100,7 +103,7 @@ for (const device of DEVICES) {
     const press = (act: string) => hit(page.locator(`[data-act="${act}"]`).first());
     const touchPoints = device.touch ? await context.newCDPSession(page) : null;
     /** Kéo như người dùng thật: ngón tay (sự kiện chạm) trên cảm ứng, chuột trên máy tính. */
-    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, acrossFirst = false) => {
       if (!touchPoints) {
         await page.mouse.move(from.x, from.y); await page.mouse.down();
         await page.mouse.move(to.x, to.y, { steps: 12 }); await page.mouse.up();
@@ -109,10 +112,18 @@ for (const device of DEVICES) {
       const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
         touchPoints.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y! }] });
       await send('touchStart', from.x, from.y);
-      // đi dọc trước (thanh sticker chỉ nhường cử chỉ NGANG cho việc cuộn)
+      // khay sticker giữ lại hướng CUỘN của nó: khay ngang → kéo dọc trước; điện thoại ngang khay là cột dọc → kéo ngang trước
+      if (acrossFirst) {
+        for (let i = 1; i <= 8; i++) await send('touchMove', from.x + (to.x - from.x) * (i / 8), from.y);
+        for (let i = 1; i <= 6; i++) await send('touchMove', to.x, from.y + (to.y - from.y) * (i / 6));
+        await send('touchEnd');
+        await page.waitForTimeout(AFTER_DRAG_MS);
+        return;
+      }
       for (let i = 1; i <= 6; i++) await send('touchMove', from.x, from.y + (to.y - from.y) * (i / 6));
       for (let i = 1; i <= 8; i++) await send('touchMove', from.x + (to.x - from.x) * (i / 8), to.y);
       await send('touchEnd');
+      await page.waitForTimeout(AFTER_DRAG_MS);
     };
     const canvasFilter = () => page.evaluate(() => document.querySelector('canvas')!.style.filter);
 
@@ -242,9 +253,11 @@ for (const device of DEVICES) {
     await press('free-note-done');
     const note = page.getByTestId('free-note');
     await expect(note).toHaveText('Hè năm ấy 🌸');
-    const chip = (await page.locator('.g-sticker-bar .g-sticker-chip:not(.locked)').first().boundingBox())!;
+    const firstChip = page.locator('.g-sticker-bar .g-sticker-chip:not(.locked)').first();
+    const chip = (await firstChip.boundingBox())!;
+    const columnTray = (await firstChip.evaluate((el) => getComputedStyle(el).touchAction)) === 'pan-y';
     const leaf = (await page.locator('[data-drop-page="free.p0"]').boundingBox())!;
-    await drag({ x: chip.x + chip.width / 2, y: chip.y + chip.height / 2 }, { x: leaf.x + leaf.width * 0.82, y: leaf.y + leaf.height * 0.46 });
+    await drag({ x: chip.x + chip.width / 2, y: chip.y + chip.height / 2 }, { x: leaf.x + leaf.width * 0.82, y: leaf.y + leaf.height * 0.46 }, columnTray);
     await expect(page.locator('[data-drop-page="free.p0"] .g-placed-sticker')).toHaveCount(1);
     // kéo mảnh ghi chú sang chỗ khác
     const before = (await note.boundingBox())!;

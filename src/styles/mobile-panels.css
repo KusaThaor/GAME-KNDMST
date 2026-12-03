@@ -275,6 +275,10 @@
   .g-album > .g-sticker-bar { width: 108px; }
   .g-album .g-sticker-bar-list { grid-template-columns: 44px 44px; }
   .g-album:not(.g-album-free) .g-cover-stickers { display: none; }
+  /* cột công cụ hai nút lấy bớt bề ngang của sổ → dồn khe để ảnh trong sổ vẫn rộng ≥ 100 px */
+  .g-album-free .g-free-page { gap: 5px; }
+  .g-album-free .g-album-leaf { padding: 4px; }
+  .g-album-free .g-snap-cell > .g-snap.is-photo { width: min(calc(100cqw - 4px), calc((100cqh - 42px) * var(--a, 1.333) + 12px)); }
 }
 /* Máy tính bảng: hai nút ‹ › nằm cùng dòng gợi ý dưới cuốn sổ */
 @media (pointer: coarse) and (hover: none) and (min-height: 501px) {

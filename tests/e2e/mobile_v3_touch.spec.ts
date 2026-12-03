@@ -179,6 +179,7 @@ test('bản đồ: chạm bản đồ nhỏ cạnh bạn không mở thoại; k�
   await send(cdp, 'touchStart', [{ ...m, id: 1 }]);
   for (let i = 1; i <= 8; i++) await send(cdp, 'touchMove', [{ id: 1, x: m.x - i * 10, y: m.y }]);
   await send(cdp, 'touchEnd', []);
+  await page.waitForTimeout(500);                                                     // Chrome bỏ `click` của cú chạm tới ngay sau một cú kéo nhanh
   await page.locator('[data-act="map-close"]').tap();
   await expect(page.getByTestId('full-map')).toHaveCount(0);
   await frames(page);
