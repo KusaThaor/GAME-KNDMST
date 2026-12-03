@@ -194,6 +194,9 @@ function drawFullMap(canvas: HTMLCanvasElement, data: MinimapView) {
   }
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  // Điện thoại: bản đồ chỉ rộng ~400 px nên chữ 13 px của khung 720 còn ~7 px → phóng chữ bù lại. Laptop (≥ 600 px) giữ nguyên.
+  const shown = canvas.clientWidth;
+  const k = shown > 0 && shown < 600 ? Math.min(1.8, 720 / shown) : 1;
   ctx.save();
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, W, H);
@@ -219,7 +222,7 @@ function drawFullMap(canvas: HTMLCanvasElement, data: MinimapView) {
     cur.sx += z.cx; cur.sz += z.cz; cur.n += 1;
     grouped.set(z.zone, cur);
   }
-  ctx.font = '800 13px Nunito, sans-serif';
+  ctx.font = `800 ${13 * k}px Nunito, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const g of grouped.values()) {
@@ -234,7 +237,7 @@ function drawFullMap(canvas: HTMLCanvasElement, data: MinimapView) {
 
   // Điểm mục tiêu
   const drawLabel = (text: string, x: number, y: number, primary: boolean) => {
-    ctx.font = primary ? '800 13px Nunito, sans-serif' : '700 12px Nunito, sans-serif';
+    ctx.font = primary ? `800 ${13 * k}px Nunito, sans-serif` : `700 ${12 * k}px Nunito, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.lineWidth = 4;

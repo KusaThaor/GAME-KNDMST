@@ -9,6 +9,7 @@ import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
 import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchControls';
 import { Kbd } from '../Kbd';
+import '../../../styles/mobile-hud.css';
 
 /** Dòng hướng dẫn xoay camera trên máy tính: theo kiểu camera, hoặc theo "Nhìn tự do" nếu đang bật. */
 function lookHint(s: UiState): string {
