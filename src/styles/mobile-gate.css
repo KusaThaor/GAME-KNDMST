@@ -21,7 +21,7 @@
 .g-inapp-row { display: flex; gap: 8px; margin-top: 2px; }
 .g-ui .g-inapp-row > * {
   flex: 1 1 0; min-width: 0; min-height: 44px; display: grid; place-items: center; padding: 6px; border: 2px solid var(--ink); border-radius: 10px;
-  background: #fff7e2; color: var(--ink); font: 700 15px/1.2 Nunito, sans-serif; text-align: center; text-decoration: none; pointer-events: auto; touch-action: manipulation;
+  background: #fff7e2; color: var(--ink); font: 700 15px/1.2 Nunito, sans-serif; text-align: center; text-wrap: balance; text-decoration: none; pointer-events: auto; touch-action: manipulation;
 }
 .g-ui .g-inapp-row > .g-inapp-open { background: #f2b53a; }
 /* tờ giấy ghi chú dưới màn nhắc */

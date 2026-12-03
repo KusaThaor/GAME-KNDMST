@@ -67,8 +67,10 @@ describe('lời mời', () => {
     vi.stubGlobal('navigator', { userAgent: o.ua ?? ZALO, maxTouchPoints: 5, webdriver: o.webdriver ?? false });
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse) and (hover: none)' && (o.phone ?? true) }));
     vi.stubGlobal('sessionStorage', { getItem: (k: string) => { guard(); return store.get(k) ?? null; }, setItem: (k: string, v: string) => { guard(); store.set(k, v); } });
+    const doc = Object.assign(new EventTarget(), { fullscreenElement: null as unknown });
+    vi.stubGlobal('document', doc);
     vi.resetModules();
-    return { store, m: await import('../../src/game/inApp') };
+    return { store, doc, m: await import('../../src/game/inApp') };
   }
   afterEach(() => vi.unstubAllGlobals());
 
@@ -97,6 +99,20 @@ describe('lời mời', () => {
     expect(redraw).toHaveBeenCalledTimes(2);
     expect(store.get('vku.inapp.dismissed')).toBe('1');
     await m.offerInAppCard();                                   // lần sau: không chờ nữa
+  });
+  it('app cho toàn màn hình: đã vào thì khỏi hỏi; vào ngay sau khi thẻ hiện thì thẻ tự đóng, không ghi là đã từ chối', async () => {
+    const a = await setup();
+    a.doc.fullscreenElement = {};
+    await a.m.offerInAppCard();
+    const b = await setup();
+    const wait = b.m.offerInAppCard();
+    b.doc.dispatchEvent(new Event('fullscreenchange'));
+    expect(b.m.inAppCardOpen()).toBe(true);
+    b.doc.fullscreenElement = {};
+    b.doc.dispatchEvent(new Event('fullscreenchange'));
+    await wait;
+    expect(b.m.inAppCardOpen()).toBe(false);
+    expect(b.store.size).toBe(0);
   });
   it('trình duyệt thường / đã đóng trong phiên → không chờ', async () => {
     await (await setup({ ua: IN_APP[13][1] })).m.offerInAppCard();

@@ -70,15 +70,24 @@ let notify: () => void = () => {};
 export function dismissInApp(): void {
   closedHere = true;
   try { sessionStorage.setItem(INAPP.storageKey, '1'); } catch { /* bị chặn: đã nhớ bằng closedHere */ }
-  closeCard?.();
-  notify();
+  if (closeCard) closeCard(); else notify();
 }
 
-/** Người mới (chưa nhập tên): hiện thẻ và chờ họ chọn. Không cần nhắc thì xong ngay. */
+/**
+ * Người mới (chưa nhập tên): hiện thẻ và chờ họ chọn. Không cần nhắc thì xong ngay — kể cả khi app này cho toàn màn hình
+ * (lần chạm "Đồng ý" vừa bật được, hoặc bật xong ngay sau khi thẻ hiện).
+ */
 export function offerInAppCard(): Promise<void> {
-  if (!currentInApp() || inAppDismissed()) return Promise.resolve();
+  if (!currentInApp() || inAppDismissed() || document.fullscreenElement) return Promise.resolve();
   return new Promise((resolve) => {
-    closeCard = () => { closeCard = null; resolve(); };
+    const onFullscreen = () => { if (document.fullscreenElement) closeCard?.(); };
+    closeCard = () => {
+      closeCard = null;
+      document.removeEventListener('fullscreenchange', onFullscreen);
+      notify();
+      resolve();
+    };
+    document.addEventListener('fullscreenchange', onFullscreen);
     notify();
   });
 }
