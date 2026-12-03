@@ -68,6 +68,31 @@ test.describe('điện thoại ngang (cảm ứng mô phỏng)', () => {
     }
   });
 
+  test('mở/đóng Tủ đồ 5 lần chỉ dùng thêm MỘT WebGL context, không chồng khung cũ trong bộ nhớ', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.addInitScript(() => {
+      const w = window as unknown as { __gl: Set<unknown> };
+      const orig = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...a: unknown[]) => unknown;
+      w.__gl = new Set();
+      (HTMLCanvasElement.prototype as unknown as { getContext: unknown }).getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
+        const c = orig.apply(this, a);
+        if (c && /webgl/.test(String(a[0]))) w.__gl.add(c);
+        return c;
+      };
+    });
+    await openGame(page, '&hub=1');
+    await untilFree(page, 'hub');
+    for (let i = 0; i < 5; i++) {
+      await openPanel(page, 'wardrobe');
+      await expect(page.locator('.g-wardrobe-stage canvas')).toBeVisible();
+      await page.waitForTimeout(150);
+      const size = await page.locator('.g-wardrobe-stage canvas').evaluate((c: HTMLCanvasElement) => Math.min(c.width, c.height));
+      expect(size, `lần ${i + 1}: khung xem phải có cỡ thật`).toBeGreaterThan(100);
+      await closePanel(page);
+    }
+    expect(await page.evaluate(() => (window as unknown as { __gl: Set<unknown> }).__gl.size)).toBe(2);
+  });
+
   test('trong Ngày: màn xem ảnh → ngừng vẽ; chụp lại → vẽ ngay, canvas không trắng', async ({ page }) => {
     test.setTimeout(240_000);
     await openGame(page, '&day=d.g06.01');
