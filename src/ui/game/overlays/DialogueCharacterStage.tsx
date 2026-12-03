@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import * as THREE from 'three';
-import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { CharacterAnimator } from '../../../actors/character/animate';
 import { buildCharacter, type CharacterRig } from '../../../actors/character/build';
 import type { CharacterId } from '../../../actors/character/presets';
 import type { OutfitStyle } from '../../../config/cosmetics';
 import { clampedPixelRatio } from '../../../render/quality';
+import { acquirePreviewRenderer, disposePreviewGeometry, type PreviewRenderer } from '../previewRenderer';
 
 interface CachedActor {
   rig: CharacterRig;
@@ -51,12 +51,13 @@ export function DialogueCharacterStage({
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  /** Vòng lặp đọc mỗi khung: đang ẩn thì không vẽ (câu suy nghĩ có thể đứng yên rất lâu). */
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
 
   const stageRef = useRef<{
     scene: THREE.Scene;
     camera: THREE.PerspectiveCamera;
-    renderer: THREE.WebGLRenderer;
-    outline: OutlineEffect;
     cache: Map<string, CachedActor>;
     activeKey: string | null;
     talkUntil: number;
@@ -81,24 +82,21 @@ export function DialogueCharacterStage({
     rim.position.set(-1.5, 1.6, -1.2);
     scene.add(hemi, keyLight, rim);
 
-    let renderer: THREE.WebGLRenderer;
-    let outline: OutlineEffect;
+    let preview: PreviewRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-      renderer.setPixelRatio(clampedPixelRatio(2));
-      renderer.setSize(width, height);
-      renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      outline = new OutlineEffect(renderer, { defaultThickness: 0.0045, defaultColor: [0.22, 0.15, 0.13], defaultAlpha: 1 });
-      el.innerHTML = '';
-      el.appendChild(renderer.domElement);
+      preview = acquirePreviewRenderer();
     } catch {
       setWebglFailed(true);
       return;
     }
+    const { renderer, outline } = preview;
+    renderer.setPixelRatio(clampedPixelRatio(2));
+    renderer.setSize(width, height);
+    el.innerHTML = '';
+    el.appendChild(renderer.domElement);
 
     const cache = new Map<string, CachedActor>();
-    stageRef.current = { scene, camera, renderer, outline, cache, activeKey: null, talkUntil: 0 };
+    stageRef.current = { scene, camera, cache, activeKey: null, talkUntil: 0 };
 
     const ro = typeof ResizeObserver !== 'undefined'
       ? new ResizeObserver(() => {
@@ -107,6 +105,7 @@ export function DialogueCharacterStage({
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
           renderer.setSize(w, h);
+          if (!hiddenRef.current) outline.render(scene, camera);          // đổi cỡ xóa trắng canvas → vẽ lại trước khi lên màn
         })
       : null;
     ro?.observe(el);
@@ -117,6 +116,8 @@ export function DialogueCharacterStage({
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
+      raf = requestAnimationFrame(loop);
+      if (hiddenRef.current) return;
       const st = stageRef.current;
       if (st?.activeKey) {
         const actor = st.cache.get(st.activeKey);
@@ -128,7 +129,6 @@ export function DialogueCharacterStage({
         }
       }
       outline.render(scene, camera);
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
 
@@ -137,8 +137,8 @@ export function DialogueCharacterStage({
       ro?.disconnect();
       stageRef.current = null;
       cache.clear();
-      renderer.forceContextLoss();
-      renderer.dispose();
+      disposePreviewGeometry(scene);
+      preview.release();
     };
   }, []);
 

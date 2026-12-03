@@ -18,6 +18,8 @@ export interface Stage {
   render(): void;
   start(update: (dt: number, t: number) => void): void;
   stop(): void;
+  /** Hàm chạy ngay sau mỗi lần canvas THẬT SỰ đổi cỡ (đổi cỡ xóa trắng canvas → chỗ gọi vẽ lại luôn trong cùng khung). */
+  onResized(fn: () => void): void;
   /** Gỡ bộ nghe đổi cỡ (renderer vẫn do chỗ gọi quản lý). */
   dispose(): void;
   stats: { fps: number; drawCalls: number; triangles: number };
@@ -67,13 +69,20 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 40, container.clientWidth / container.clientHeight, 0.1, 400);
   const outline = new OutlineEffect(renderer, { defaultThickness: 0.0045, defaultColor: [0.22, 0.15, 0.13], defaultAlpha: 1 });
 
+  let afterResize: (() => void) | null = null;
+  const size = new THREE.Vector2();
   const onResize = () => {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(clampedPixelRatio(opts.pixelRatioMax));   // đổi cỡ/xoay máy/kéo sang màn khác: áp lại trần
+    const ratio = clampedPixelRatio(opts.pixelRatioMax);             // đổi cỡ/xoay máy/kéo sang màn khác: áp lại trần
+    renderer.getSize(size);
+    // Bàn phím ảo, thanh địa chỉ… bắn sự kiện mà khung không đổi: đụng vào canvas chỉ làm nó trắng một khung.
+    if (size.x === w && size.y === h && renderer.getPixelRatio() === ratio) return;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (afterResize) afterResize(); else if (raf) render();
   };
   const offViewport = onViewportChange(container, onResize);
 
@@ -101,7 +110,8 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
       };
       loop();
     },
-    stop() { cancelAnimationFrame(raf); },
+    stop() { cancelAnimationFrame(raf); raf = 0; },
+    onResized(fn) { afterResize = fn; },
     dispose() { offViewport(); },
   };
 }

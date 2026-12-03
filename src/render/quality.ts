@@ -4,7 +4,7 @@ import { RENDER_QUALITY } from '../config/mobile';
  * Hồ sơ độ nét hiện hành. Điện thoại = pointer chính là ngón tay và không rê chuột được.
  * `?quality=mobile|desktop` ép hồ sơ — CHỈ ở bản test (`__DEV_TOOLS__`), bản production bỏ hẳn.
  */
-export function renderQuality(): { phone: boolean; maxPixelRatio: number; sunShadowSize: number } {
+export function renderQuality(): { phone: boolean; maxPixelRatio: number; sunShadowSize: number; particleScale: number } {
   let phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse) and (hover: none)').matches;
   if (__DEV_TOOLS__ && typeof location !== 'undefined') {
     const q = new URLSearchParams(location.search).get('quality');

@@ -3,55 +3,67 @@
  * Dùng lại renderer + viền nét của render/stage.ts để cùng phong cách với các trang thử.
  */
 import * as THREE from 'three';
-import { createStage, onViewportChange, type Stage } from '../render/stage';
+import { createStage, type Stage } from '../render/stage';
+import { FrameClock } from './frameClock';
 
 export interface GameView {
   stage: Stage;
   setScene(scene: THREE.Scene | null, camera: THREE.PerspectiveCamera | null): void;
+  /** Ngừng/tiếp tục vẽ cảnh (vòng lặp game vẫn chạy); hình cuối vẫn nằm trên canvas. */
   setRenderPaused(paused: boolean): void;
+  /** Xin vẽ thêm một khung dù đang ngừng vẽ (cảnh vừa đổi ở phần còn nhìn thấy, trang vừa hiện lại…). */
+  invalidate(): void;
   start(update: (dt: number, t: number) => void): void;
   stop(): void;
   /** Gỡ bộ nghe đổi cỡ của khung nhìn và của stage. */
   dispose(): void;
   /** Chụp ảnh từ một máy ảnh ảo trong cảnh (không dính HUD) → JPEG. */
   capture(scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: { width: number; height: number; quality: number }): Promise<Blob>;
-  stats(): { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number };
+  stats(): { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number; programs: number; frame: number };
 }
 
 export function createGameView(container: HTMLElement): GameView {
   const stage = createStage(container);
   const { renderer, outline } = stage;
   let scene: THREE.Scene | null = null, camera: THREE.PerspectiveCamera | null = null;
-  let raf = 0, fps = 0, frames = 0, acc = 0, last = performance.now(), elapsed = 0;
-  let renderPaused = false;
+  let raf = 0, fps = 0, frames = 0, acc = 0, elapsed = 0;
+  const clock = new FrameClock(performance.now());
 
   const fit = () => {
     if (!camera) return;
     camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
     camera.updateProjectionMatrix();
   };
-  const offViewport = onViewportChange(container, fit);
+  let needsFrame = false;
+  const renderNow = () => { needsFrame = false; if (scene && camera) outline.render(scene, camera); };
+  const invalidate = () => { needsFrame = true; };
+  // Đổi cỡ xóa trắng canvas sau khi vòng lặp đã vẽ khung này → vẽ lại ngay, kể cả lúc cảnh đang ngừng vẽ.
+  stage.onResized(() => { fit(); renderNow(); });
+  // Đổi app rồi quay lại / khôi phục WebGL: canvas có thể đã mất hình trong lúc ngừng vẽ.
+  const onVisible = () => { if (document.visibilityState === 'visible') invalidate(); };
+  document.addEventListener('visibilitychange', onVisible);
+  renderer.domElement.addEventListener('webglcontextrestored', invalidate);
 
   return {
     stage,
     setScene(s, c) { scene = s; camera = c; fit(); },
-    setRenderPaused(p) { renderPaused = p; if (!p) last = performance.now(); },
+    invalidate,
+    setRenderPaused(p) { clock.setPaused(p, performance.now()); },
     start(update) {
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
-        const raw = (now - last) / 1000; last = now;
-        const dt = Math.min(raw, 0.1); elapsed += dt;          // game chậm lại khi máy quá yếu, không nhảy cóc
-        if (!renderPaused) {
+        const { raw, dt } = clock.tick(now); elapsed += dt;
+        if (!clock.paused) {
           acc += raw; frames++;                                // FPS tính theo thời gian thật
           if (acc >= 0.5) { fps = Math.round(frames / acc); frames = 0; acc = 0; }
         }
         update(dt, elapsed);
-        if (!renderPaused && scene && camera) outline.render(scene, camera);
+        if (!clock.paused || needsFrame) renderNow();
       };
       raf = requestAnimationFrame(loop);
     },
     stop() { cancelAnimationFrame(raf); },
-    dispose() { cancelAnimationFrame(raf); offViewport(); stage.dispose(); },
+    dispose() { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisible); stage.dispose(); },
     capture(s, c, size) {
       const prevRatio = renderer.getPixelRatio();
       const prev = renderer.getSize(new THREE.Vector2());
@@ -66,10 +78,10 @@ export function createGameView(container: HTMLElement): GameView {
       renderer.setPixelRatio(prevRatio);
       renderer.setSize(prev.x, prev.y, false);
       c.aspect = prevAspect; c.updateProjectionMatrix();
-      if (!renderPaused && scene && camera) outline.render(scene, camera);
+      renderNow();                                             // đổi cỡ ở trên đã xóa trắng canvas → trả lại hình, kể cả khi đang ngừng vẽ
       return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('không tạo được ảnh'))), 'image/jpeg', size.quality));
     },
-    stats: () => ({ fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
+    stats: () => ({ fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, frame: renderer.info.render.frame }),
   };
 }
 

@@ -5,6 +5,7 @@ import {
   ConstantValue, IntervalValue, RandomColor, ColorOverLife, Gradient, Noise,
   Vector3 as QVec3, Vector4 as QVec4,
 } from 'three.quarks';
+import { renderQuality } from './quality';
 
 /**
  * Lớp hiệu ứng hạt (three.quarks). Mọi hiệu ứng dùng chung một BatchedRenderer để gộp lượt vẽ.
@@ -67,7 +68,8 @@ function softDotTexture(size = 32) {
   return t;
 }
 
-export function createFx(scene: THREE.Scene): Fx {
+/** `particleScale` nhân lượng hạt phát ra của MỌI hiệu ứng (mặc định theo hồ sơ chất lượng: laptop 1, điện thoại ít hơn). */
+export function createFx(scene: THREE.Scene, { particleScale = renderQuality().particleScale }: { particleScale?: number } = {}): Fx {
   const batch = new BatchedRenderer();
   scene.add(batch);
   const textures: THREE.Texture[] = [];
@@ -76,6 +78,7 @@ export function createFx(scene: THREE.Scene): Fx {
   const weather: THREE.Group[] = [];
   const fires: THREE.PointLight[] = [];
   let time = 0;
+  const emission = (rate: number) => new ConstantValue(rate * particleScale);
 
   function register(system: ParticleSystem, parent: THREE.Object3D) {
     system.material.userData.outlineParameters = { visible: false };
@@ -123,13 +126,13 @@ export function createFx(scene: THREE.Scene): Fx {
         looping: true, duration: 2, shape: new RainEmitter({ width: area, height: area }),
         startLife: new ConstantValue(1), startSpeed: new IntervalValue(13, 16), startSize: new ConstantValue(0.055),
         startColor: new RandomColor(new QVec4(0.75, 0.85, 1, 0.28), new QVec4(0.88, 0.93, 1, 0.55)),
-        emissionOverTime: new ConstantValue(THREE.MathUtils.clamp(rate, 0, 1200)),
+        emissionOverTime: emission(THREE.MathUtils.clamp(rate, 0, 1200)),
         renderMode: RenderMode.StretchedBillBoard, rendererEmitterSettings: { speedFactor: 0.35, lengthFactor: 2.6 },
         material: particleMaterial(false), worldSpace: false,
       });
       const root = new THREE.Group(); root.name = 'rain';
       return { ...weatherEffect(root, [system]), setRate(rate: number) {
-        system.emissionOverTime = new ConstantValue(THREE.MathUtils.clamp(rate, 0, 1200));
+        system.emissionOverTime = emission(THREE.MathUtils.clamp(rate, 0, 1200));
       } };
     },
     addCampfire(position) {
@@ -143,7 +146,7 @@ export function createFx(scene: THREE.Scene): Fx {
           startLife: new IntervalValue(0.25, ember ? 1.7 : 0.8), startSpeed: new IntervalValue(0.7, ember ? 1.9 : 1.35),
           startSize: new ConstantValue(ember ? 0.045 : 0.55),
           startColor: new RandomColor(new QVec4(1, 0.19, 0.02, 0.8), new QVec4(1, 0.69, 0.12, 1)),
-          emissionOverTime: new ConstantValue(ember ? 12 : 65), material, worldSpace: true,
+          emissionOverTime: emission(ember ? 12 : 65), material, worldSpace: true,
           behaviors: [new ColorOverLife(new Gradient([[new QVec3(1, 1, 1), 0], [new QVec3(1, 0.4, 0.1), 1]],
             [[0, 0], [1, 0.15], [0, 1]]))],
         });
@@ -170,7 +173,7 @@ export function createFx(scene: THREE.Scene): Fx {
         startSpeed: new IntervalValue(0.05, 0.25),
         startSize: new IntervalValue(0.03, 0.08),
         startColor: new RandomColor(new QVec4(1, 0.95, 0.78, 0.55), new QVec4(1, 0.86, 0.6, 0.85)),
-        emissionOverTime: new ConstantValue(opts.rate ?? 14),
+        emissionOverTime: emission(opts.rate ?? 14),
         behaviors: [
           // hiện dần → mờ dần, tránh hạt bật/tắt đột ngột
           new ColorOverLife(new Gradient(
@@ -190,7 +193,7 @@ export function createFx(scene: THREE.Scene): Fx {
       register(system, scene);
       return {
         system,
-        setRate(n: number) { system.emissionOverTime = new ConstantValue(n); },
+        setRate(n: number) { system.emissionOverTime = emission(n); },
       };
     },
     dispose() {

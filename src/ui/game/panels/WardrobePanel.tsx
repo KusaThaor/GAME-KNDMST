@@ -19,6 +19,7 @@ import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
 import { CoinSvg, StampSvg } from './shopIcons';
 import { clampedPixelRatio } from '../../../render/quality';
+import { acquirePreviewRenderer, disposePreviewGeometry, type PreviewRenderer } from '../previewRenderer';
 
 type LockMeta = { id: string; title: string; rule: CosmeticUnlockRule };
 
@@ -56,17 +57,17 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
     ped.position.y = -0.025;
     scene.add(ped);
 
-    let renderer: THREE.WebGLRenderer | null = null;
+    let preview: PreviewRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
-      renderer.setPixelRatio(clampedPixelRatio(2));
-      renderer.setSize(width, height);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      el.innerHTML = '';
-      el.appendChild(renderer.domElement);
+      preview = acquirePreviewRenderer();
     } catch {
       return;
     }
+    const { renderer } = preview;
+    renderer.setPixelRatio(clampedPixelRatio(2));
+    renderer.setSize(width, height);
+    el.innerHTML = '';
+    el.appendChild(renderer.domElement);
 
     stageRef.current = { scene, rig: null, anim: null };
 
@@ -81,35 +82,35 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
         st.rig.root.rotation.y = yawRef.current;
         st.anim.update(dt);
       }
-      renderer?.render(scene, camera);
+      renderer.render(scene, camera);
       raf = requestAnimationFrame(renderLoop);
     };
     raf = requestAnimationFrame(renderLoop);
 
-    let dragging = false;
+    let dragId: number | null = null;                   // ngón/chuột đang xoay; ngón khác chạm vào không xoay theo
     let lastX = 0;
-    const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; };
+    const onDown = (e: PointerEvent) => { if (dragId === null || dragId === e.pointerId) { dragId = e.pointerId; lastX = e.clientX; } };
     const onMove = (e: PointerEvent) => {
-      if (!dragging) return;
+      if (e.pointerId !== dragId) return;
       yawRef.current += (e.clientX - lastX) * 0.015;
       lastX = e.clientX;
     };
-    const onUp = () => { dragging = false; };
+    const onUp = (e: PointerEvent) => { if (e.pointerId === dragId) dragId = null; };
     const dom = renderer.domElement;
     dom.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);      // trình duyệt giành cú chạm để cuộn → thôi xoay
 
     return () => {
       cancelAnimationFrame(raf);
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       stageRef.current = null;
-      if (renderer) {
-        renderer.forceContextLoss();
-        renderer.dispose();
-      }
+      disposePreviewGeometry(scene);
+      preview.release();
     };
   }, []);
 
@@ -118,6 +119,7 @@ function CharacterPreviewCanvas({ gender, outfit }: { gender: 'male' | 'female';
     if (!st) return;
     if (st.rig) {
       st.scene.remove(st.rig.root);
+      disposePreviewGeometry(st.rig.root);
     }
     const rigId = gender === 'female' ? 'player2' : 'player1';
     const rig = buildCharacter(rigId, 6, { outfit });
