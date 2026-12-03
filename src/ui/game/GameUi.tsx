@@ -5,6 +5,8 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import '../../styles/mobile-base.css';
+import '../../styles/mobile-story.css';
+import '../../styles/mobile-panels.css';
 import { MinigameFrame } from './MinigameFrame';
 import { ChecklistCard } from './overlays/ChecklistCard';
 import { ChoiceBox } from './overlays/ChoiceBox';
@@ -32,6 +34,7 @@ import { RoomDecorPanel } from './panels/RoomDecorPanel';
 import { ShopDemoPanel } from './panels/ShopDemoPanel';
 import { WardrobePanel } from './panels/WardrobePanel';
 import { DeviceContext } from './Kbd';
+import { isTouchPrimary } from './keyboardAvoid';
 import type { UiActions, UiStore } from './store';
 
 function Ui({ store, a }: { store: UiStore; a: UiActions }) {
@@ -64,7 +67,8 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       )}
       {tutorial && <KeyHintCard keyHint={tutorial} touch={touch} a={a} />}
       {tutorial && touch && !tutorial.done && <TutorialPointer step={tutorial.step} />}
-      {s.panel === 'box3d' && s.boxView && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
+      {/* Cảm ứng: màn thấp, thanh hộp sẽ đè lời dẫn và ép cái hộp giữa hai khung → đang có lời dẫn/thoại thì nhường chỗ. Laptop giữ nguyên. */}
+      {s.panel === 'box3d' && s.boxView && !((s.narrator || s.dialogue) && isTouchPrimary()) && <Box3dBar boxView={s.boxView} touch={touch} a={a} />}
       {s.dialogue && <DialogueBox dialogue={s.dialogue} outfit={s.cosmetics?.outfit} showCharacter={s.mode === 'day'} touch={touch} a={a} />}
       {s.thought && !s.dialogue && !s.narrator && !blocking && !s.photo && !s.camera && <ThoughtBox thought={s.thought} />}
       {s.discoveryToast && !s.fade.on && !s.camera && <div class="hud-discovery" data-testid="discovery-toast">{s.discoveryToast}</div>}

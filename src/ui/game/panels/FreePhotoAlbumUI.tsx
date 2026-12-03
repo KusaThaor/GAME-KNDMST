@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { FREE_ALBUM_CONFIG as CFG, FREE_NOTE_STYLES, PHOTO_TEXT as T } from '../../../config/photoMode';
 import type { FreePageNote } from '../../../core/save';
 import { COVER_PAGE_ID, freePageId } from '../../../systems/freeAlbumLayout';
+import { isTouchPrimary } from '../keyboardAvoid';
 import type { FreePhotoView, FreePhotosView, UiActions } from '../store';
 import { WASHI_STYLES } from './albumCatalog';
 import { AlbumSticker } from './albumStickers';
@@ -179,7 +180,10 @@ export function FreeEndLeaf() {
   );
 }
 
-/** Ô nhập chữ giữ bản nháp riêng: không ghi đè lại ô đang gõ (bộ gõ tiếng Việt trên điện thoại đang ghép dấu). */
+/**
+ * Ô nhập chữ giữ bản nháp riêng: không ghi đè lại ô đang gõ (bộ gõ tiếng Việt trên điện thoại đang ghép dấu).
+ * Cảm ứng không tự focus: bàn phím ảo bật lên sẽ che mất trang sổ, người chơi chạm vào ô mới mở.
+ */
 export function DraftText({ value, max, label, act, autoFocus, onChange }: { value: string; max: number; label: string; act: string; autoFocus?: boolean; onChange: (v: string) => void }) {
   const [draft, setDraft] = useState(value);
   return (
@@ -190,7 +194,7 @@ export function DraftText({ value, max, label, act, autoFocus, onChange }: { val
         rows={2}
         maxLength={max}
         value={draft}
-        ref={(el) => { if (el && autoFocus && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
+        ref={(el) => { if (el && autoFocus && !isTouchPrimary() && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
         onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; setDraft(v); onChange(v); }}
       />
     </label>
