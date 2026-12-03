@@ -48,6 +48,7 @@
   .g-ui .hud-dialogue.hud-thought { width: max-content; max-width: min(460px, calc(var(--safe-w) - 340px)); min-width: min(240px, calc(var(--safe-w) - 340px)); padding: 6px 12px 8px; overflow: hidden; }
   .g-ui .hud-dialogue.hud-thought .who { font-size: 13px; }
   .g-ui .hud-dialogue.hud-thought .text { font-size: 14.5px; line-height: 1.28; }
+  .g-ui.g-ui:has(.hud-thought) .g-touch-e { max-width: 140px; }        /* nhãn ✋ dài không lấn vào câu suy nghĩ */
   .g-ui:has(.g-free) .hud-dialogue.hud-thought { bottom: calc(62px + var(--sab)); }
 
   /* --- Thẻ chữ mở cảnh --- */

@@ -75,8 +75,10 @@
   .g-countdown .g-countdown-line { margin-top: 6px !important; padding: 4px 12px !important; font-size: 14.5px !important; line-height: 1.25; max-width: min(460px, 100%) !important; }
 
   /* --- Thẻ nhập tên: lựa chọn Nam/Nữ và "Bắt đầu" chung một hàng để thẻ thấp, còn chỗ cho bàn phím --- */
-  .g-card.g-profile { width: min(400px, calc(100% - 16px - var(--sal) - var(--sar))); }
-  .g-card.g-profile .g-row button { min-width: 72px; }
+  .g-card.g-profile { display: grid; grid-template-columns: auto minmax(0, 1fr); width: min(420px, calc(100% - 16px - var(--sal) - var(--sar))); }
+  .g-card.g-profile > :is(h2, input, .g-hint) { grid-column: 1 / -1; }
+  .g-card.g-profile .g-row { flex-wrap: nowrap; }
+  .g-card.g-profile .g-row button { min-width: 62px; }
 }
 
 /* ===== AloNhau: hai cột — tin nhắn bên trái, câu mở đầu + ô nhập + Gửi bên phải (không cột nào phải co về 0) ===== */
@@ -367,4 +369,119 @@
   .g-kb-open .g-free-sheet > .g-decor-row.is-end { grid-column: 1 / -1; grid-row: auto; }
   .g-kb-open .g-free-decor { border-top: none; padding-top: 0; }
   .g-kb-open .g-free-viewer-photo .g-snap-img img { max-height: calc(var(--kb-h) - 70px) !important; }
+}
+
+/* ===== TIỆM KÝ ỨC: tab Túi Mù và Nạp Ngọc gọn lại để nút mua thấy ngay ===== */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-ui .g-shop-nav-btn { font-size: 13px; }
+  .g-shop-nav { gap: 3px; scrollbar-width: none; }
+  .g-ui .g-shop-section-head p { font-size: 12.5px; line-height: 1.2; }
+  .g-ui .g-shop-card .g-shop-desc { font-size: 13px; line-height: 1.25; }
+  .g-shop-section-count { font-size: 12px; }
+
+  /* Túi Mù: hai nút xé nằm cột phải, ngang tên túi; mô tả trải hết bề ngang bên dưới */
+  .g-blindbox-hero { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto auto; gap: 2px 12px; padding: 8px 10px; border-width: 1.5px; box-shadow: none; }
+  .g-blindbox-info { display: contents; }
+  .g-blindbox-art { grid-column: 1; grid-row: 1 / 4; min-height: 0; padding: 4px 8px; border-width: 1px; }
+  .g-blindbox-art svg { width: 52px; height: 52px; }
+  .g-blindbox-tag, .g-blindbox-info h3, .g-blindbox-sub { grid-column: 2; }
+  .g-blindbox-tag { justify-self: start; font-size: 12px; line-height: 1.25; }
+  .g-blindbox-info h3 { font-size: 16.5px; line-height: 1.2; }
+  .g-ui .g-blindbox-info .g-blindbox-sub { font-size: 13px; line-height: 1.2; }
+  .g-blindbox-actions { grid-column: 3; grid-row: 1 / 4; flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 8px; }
+  .g-ui .g-roll-btn { justify-content: space-between; padding: 2px 11px; font-size: 13.5px; }
+  .g-ui .g-blindbox-info .g-blindbox-desc { grid-column: 1 / -1; margin: 4px 0 2px; font-size: 14px; line-height: 1.35; }
+  .g-blindbox-tags { grid-column: 1 / -1; margin: 0; }
+  .g-blindbox-chip { font-size: 12.5px; }
+
+  /* Nạp Ngọc: luôn ba cột */
+  .g-topup-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; padding-top: 7px; }
+  .g-topup-card { gap: 2px; padding: 8px 7px 6px; border-width: 1.5px; box-shadow: none; }
+  .g-topup-card.is-pass { grid-column: span 2; }
+  .g-topup-badge { font-size: 12px; line-height: 1.2; padding: 0 8px; }
+  .g-topup-amount { margin-top: 0; }
+  .g-topup-amount svg { width: 22px; height: 22px; }
+  .g-topup-amount b { font-size: 18px; line-height: 1.2; }
+  .g-topup-card h4 { font-size: 13.5px; line-height: 1.2; }
+  .g-ui .g-topup-card .g-topup-bonus { min-height: 0; font-size: 12.5px; line-height: 1.2; }
+  .g-ui .g-topup-btn { padding: 2px 8px; font-size: 14px; }
+  .g-exchange-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .g-exchange-card { padding: 6px 8px; border-width: 1.5px; }
+  .g-exchange-card.is-ad { grid-column: span 2; }
+  .g-exchange-left { min-width: 0; }
+  .g-exchange-left svg { flex: none; }
+  .g-exchange-left h4 { line-height: 1.2; }
+  .g-exchange-left small { font-size: 12.5px; line-height: 1.2; }
+  .g-exchange-title-row { flex-wrap: wrap; gap: 0 6px; }
+  .g-exchange-badge { font-size: 12px; }
+  .g-ui .g-exchange-btn { flex: none; font-size: 13px; }
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 345px) and (orientation: landscape) {
+  .g-shop-target { display: none; }
+  .g-ui .g-shop-card .g-shop-desc { -webkit-line-clamp: 1; }
+  .g-ui .g-shop-card-body h4 { -webkit-line-clamp: 1; }
+  .g-ui .g-topup-card .g-topup-bonus { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+/* ===== KHO TRÒ CHƠI (bản test): các ô bên trong dùng lại lớp .g-card (position: absolute) nên chồng lên nhau → trả về dòng chảy ===== */
+@media (pointer: coarse) and (hover: none) {
+  .g-vault-panel .g-card { position: static; transform: none; width: auto; max-width: none; max-height: none; border-width: 2px; border-radius: 12px; box-shadow: none; }
+  .g-vault-panel :is([data-daily-quest], .g-card:not([data-vault-game])) { flex-direction: row; }
+  .g-vault-panel .g-space-between { justify-content: space-between; flex-wrap: nowrap; }
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-panel.g-vault-panel { width: min(900px, calc(100% - 12px - var(--sal) - var(--sar))); height: calc(100% - 12px - var(--sat) - var(--sab)); max-height: none; padding: 4px 8px 6px 12px; gap: 5px; overflow: hidden; }
+  .g-vault-panel > header { flex: none; flex-wrap: nowrap; margin: 0 !important; gap: 8px; }
+  .g-vault-panel > header h2 { font-size: 16px; line-height: 1.15; }
+  .g-vault-panel > header .g-sub { display: none; }
+  .g-vault-panel > header { justify-content: space-between; }
+  .g-vault-panel > header .g-row { flex: none; flex-wrap: nowrap; }
+  .g-vault-panel > header .g-wallet-pill { padding: 3px 10px; }
+  .g-vault-panel > div.g-row { flex: none; margin: 0 !important; }
+  .g-vault-panel > div.g-row button { flex: 1 1 0; }
+  .g-vault-panel button { padding: 3px 11px; font-size: 14px; line-height: 1.15; }
+  .g-vault-panel > div:last-child { flex: 1 1 0; min-height: 0; max-height: none !important; gap: 8px !important; overscroll-behavior: contain; }
+  .g-vault-panel > div:last-child > * { flex: none; }
+  .g-vault-panel .g-card { padding: 7px 10px !important; gap: 7px !important; }
+  .g-vault-panel .g-card .g-row:not(.g-space-between) { justify-content: flex-start; }
+  .g-vault-panel .g-card .tag { flex: none; }
+  .g-vault-panel .g-card p { margin: 3px 0 !important; line-height: 1.3; }
+  .g-vault-panel .g-card > button { flex: none; }
+}
+
+/* ===== TỦ ĐỒ · TRANG TRÍ PHÒNG: chịu chữ ×1,3 ===== */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-wardrobe-head h2 { font-size: 15px; text-wrap: balance; }
+  .g-wardrobe-head .g-decor-wallet-pills { flex-direction: column; align-items: stretch; gap: 2px; }
+  .g-wardrobe-head .g-wallet-mini { padding: 0 7px; line-height: 1.25; }
+  .g-ui .g-wardrobe-head .g-decor-shop-link { max-width: 92px; min-height: 44px; padding: 2px 8px; border-radius: 12px; font-size: 12.5px; line-height: 1.12; white-space: normal; }
+  .g-ui .g-wardrobe-modal .g-decor-reset-link { max-width: 92px; font-size: 12.5px; line-height: 1.12; }
+  .g-ui .g-wardrobe-tabs .g-decor-tab { flex: 1 1 auto; min-width: min-content; padding: 2px 5px; font-size: 13px; line-height: 1.12; white-space: normal; }
+  .g-wardrobe-modal .g-decor-preview-btns { flex: 0 1 auto; min-width: 0; }
+  .g-ui .g-wardrobe-modal .g-decor-preview-btns button { min-width: min-content; padding: 2px 9px; line-height: 1.12; }
+  .g-wardrobe-modal .g-decor-preview-info { flex: 1 1 42%; min-width: 0; font-size: 13px; line-height: 1.2; }
+  .g-ui .g-wardrobe-modal .g-decor-preview-btns button, .g-ui .g-decor-drawer .g-decor-preview-btns button { font-size: 13px; }
+  .g-wardrobe-spin-hint { bottom: 4px; width: calc(100% - 10px); padding: 2px 6px; border-radius: 8px; opacity: .85; white-space: normal; text-align: center; line-height: 1.15; }
+  .g-wardrobe-preview-pill { border-radius: 10px; font-size: 12px; line-height: 1.15; text-align: center; }
+  .g-decor-card-info small { font-size: 12.5px; }
+  .g-decor-badge { font-size: 12px; }
+  .g-decor-body .g-decor-badge { max-width: 6.6em; line-height: 1.15; text-align: center; white-space: normal; }
+
+  .g-ui .g-decor-tabs .g-decor-tab { min-width: 0; min-height: 44px; padding: 2px 3px; font-size: 12.5px; line-height: 1.1; }
+  .g-ui .g-decor-wallet-bar .g-decor-shop-link { font-size: 12px; line-height: 1.08; }
+  .g-decor-drawer .g-decor-preview-btns { flex-wrap: nowrap; }
+  .g-ui .g-decor-drawer .g-decor-preview-btns button { flex: 1 1 auto; padding: 2px 6px; line-height: 1.12; }
+  .g-ui .g-decor-drawer .g-decor-reset-link { font-size: 12.5px; }
+}
+
+/* ===== XEM LẠI ẢNH VỪA CHỤP ===== */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-ui .g-review-secondary button { font-size: 13px; }
+  .g-review-secondary { gap: 8px; }
+  .g-free-pick small { font-size: 12px; line-height: 1.1; text-align: center; }
+  .g-review.is-full .g-review-full > p { font-size: 12.5px; }
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 345px) and (orientation: landscape) {
+  .g-review.is-full .g-free-pick small { display: none; }
+  .g-review.is-full .g-free-pick :is(img, .g-free-pick-blank) { height: 46px; aspect-ratio: auto; }
 }
