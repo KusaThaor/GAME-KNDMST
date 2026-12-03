@@ -171,3 +171,200 @@
   .g-poem-meta-left { flex: 0 0 calc(100% - 12.6em); }
   .g-poem-score-box { flex: 1 0 100%; max-width: none; }
 }
+
+/* ===== ALBUM (cả hai tab) =====
+   Màn rất thấp mà thừa bề ngang → khay sticker / giấy + nút lật trang đứng thành CỘT bên phải, cuốn sổ ăn trọn chiều cao còn lại. */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-ui .g-panel.g-album-book.g-album {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "head head" "book tools" "book nav"; gap: 5px 6px;
+    width: calc(100% - 8px - var(--sal) - var(--sar)); max-width: none; height: calc(100% - 8px - var(--sat) - var(--sab)); max-height: none; padding: 4px 6px 5px; border-width: 2.5px;
+  }
+  .g-ui .g-panel.g-album-book.g-album:has(> .g-preview-banner) { grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "head head" "try try" "book tools" "book nav"; }
+  .g-album > .g-album-head { grid-area: head; }
+  .g-album > .g-preview-banner { grid-area: try; }
+  .g-album > :is(.g-sticker-bar, .g-paper-bar) { grid-area: tools; }
+  .g-album > :is(.g-free-bar, .g-album-hint) { grid-area: nav; }
+  .g-album > .g-album-spread { grid-area: book; border-width: 2.5px; border-radius: 11px; box-shadow: none; }
+
+  /* đầu bảng: chữ ×1,3 thì nút tự xuống hai dòng, không đẩy nút Đóng ra ngoài */
+  .g-album .g-album-head { gap: 6px; }
+  .g-album .g-album-title-group, .g-album .g-album-header-actions { min-width: 0; gap: 6px; }
+  .g-album .g-album-title-group { flex: 1 1 auto; }
+  .g-album .g-album-header-actions { flex: 0 .25 auto; }
+  .g-album .g-album-tabs { flex: 0 1 auto; min-width: 0; gap: 6px; }
+  .g-album .g-progress { flex: 0 1 auto; min-width: min-content; font-size: 12px; line-height: 1.12; white-space: normal; }
+  .g-ui.g-ui .g-album.g-album .g-album-head button { flex: 0 1 auto; min-width: min-content; min-height: 44px; padding: 2px 9px; font-size: 13px; line-height: 1.12; white-space: normal; }
+  .g-ui.g-ui .g-album.g-album .g-album-head .g-album-close-btn { flex: none; }
+  .g-ui .g-album .g-album-head .g-iap-shop-btn svg { flex: none; }
+
+  /* thanh "đang xem thử": đúng một hàng */
+  .g-album .g-preview-banner { flex-wrap: nowrap; gap: 8px; min-height: 0; padding: 0 2px 0 10px; border-width: 1.5px; border-radius: 10px; font-size: 13px; line-height: 1.2; }
+  .g-album .g-preview-text { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .g-album .g-preview-actions { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; }
+  .g-album .g-preview-milestone { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; }
+  .g-ui .g-album .g-preview-actions button { flex: none; padding: 2px 11px; font-size: 13px; }
+
+  /* cột công cụ: vuốt dọc để cuộn, kéo ngang sang trang để dán */
+  .g-album > .g-sticker-bar { width: 58px; min-height: 0; padding: 4px 4px 4px 3px; overflow: hidden auto; overscroll-behavior: contain; align-items: flex-start; justify-content: center; border-radius: 10px; }
+  .g-album .g-sticker-bar-list { display: grid; grid-template-columns: 44px; gap: 8px; margin: 0; }
+  .g-ui .g-album .g-sticker-bar .g-sticker-chip { width: 44px; height: 44px; padding: 0; touch-action: pan-y; }
+  .g-album .g-sticker-bar .g-chip-lock { right: -2px; bottom: -2px; }
+  .g-album > .g-paper-bar { width: min(172px, 25vw); min-height: 0; flex-direction: column; gap: 8px; padding: 4px 6px; overflow: hidden auto; overscroll-behavior: contain; border-radius: 10px; }
+  .g-album .g-paper-bar .g-style-group { flex-direction: column; align-items: stretch; gap: 5px; }
+  .g-album .g-paper-bar .g-style-group-label { font-size: 13px; }
+  .g-album .g-paper-bar .g-style-options { flex-direction: column; align-items: stretch; gap: 8px; }
+  .g-ui .g-album .g-paper-bar .g-style-chip { width: 100%; padding: 2px 10px; font-size: 13px; line-height: 1.15; text-align: left; }
+  .g-album .g-paper-bar .g-style-name { flex: 1; min-width: 0; }
+
+  .g-album > :is(.g-free-bar, .g-album-hint) { display: flex; flex-flow: row wrap; align-items: center; justify-content: center; gap: 6px 8px; width: 0; min-width: 100%; font-size: 12px; font-weight: 800; line-height: 1.15; text-align: center; white-space: normal; opacity: 1; }
+  .g-album > :is(.g-free-bar, .g-album-hint) > span { order: -1; flex: 1 0 100%; }
+  .g-ui .g-album :is(.g-free-bar [data-act="free-prev"], .g-free-bar [data-act="free-next"], .g-album-turn) { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 999px; background: #fffdf6; font-size: 24px; line-height: 1; }
+  .g-ui .g-album .g-free-bar .g-free-add-note { flex: 1 0 44px; padding: 2px; font-size: 13px; line-height: 1.05; }
+  .g-album .g-album-hint-more { display: none; }
+  /* báo "hết chỗ ghi chú": nổi trên sổ, không chen vào cột hẹp */
+  .g-album .g-free-bar em { position: absolute; left: 50%; bottom: 14px; z-index: 6; transform: translateX(-50%); width: max-content; max-width: 70%; padding: 6px 14px; border-radius: 10px; background: #3a2c26; color: #fff7dc; font-size: 13.5px; }
+  .g-page-corner { display: none !important; }        /* đã có ‹ ›; chạm hoặc vuốt trang vẫn lật được */
+
+  /* --- trang sổ "Kỷ niệm": tấm ảnh luôn lọt trọn trong trang, phần ghi chú cuộn phía dưới --- */
+  .g-album:not(.g-album-free) .g-album-leaf { container-type: size; min-height: 0; padding: 6px 9px; overscroll-behavior: contain; }
+  .g-album .g-page-head { padding-bottom: 3px; }
+  .g-album .g-page-head h3 { min-width: 0; font-size: 14.5px; line-height: 1.15; }
+  .g-album .g-page-head .tag { flex: none; margin-left: 0; }
+  .g-album:not(.g-album-free) .g-album-page { gap: 5px; }
+  .g-album:not(.g-album-free) .g-album-cover-page, .g-album:not(.g-album-free) .g-album-end-page { height: 100%; }
+  .g-album .g-cover { flex: 1 1 0; height: auto; min-height: 60px; }
+  .g-album:not(.g-album-free) :is(.g-cover-badge, .g-cover-title) { flex: none; }
+  .g-album:not(.g-album-free) .g-cover-title { font-size: 17px; line-height: 1.15; }
+  .g-album .g-cover-stickers { flex: none; padding: 0; }
+  .g-album .g-sticker-tray { gap: 8px; padding: 2px; }
+  .g-album .g-scrapbook { gap: 10px; padding: 7px 0 8px; align-items: center; }
+  .g-album .g-scrapbook .g-scrap-photo { order: 1; width: fit-content; max-width: 100%; min-width: min(100%, 170px); padding: 6px; gap: 4px; }
+  .g-album .g-scrapbook .g-scrap-notes { order: 2; }
+  .g-album .g-scrapbook .g-scrap-extras { order: 3; }
+  .g-album .g-scrap-photo img { width: auto; max-width: 100%; max-height: calc(100cqh - 72px); margin: 0 auto; object-fit: contain; }
+  .g-album .g-scrap-photo .g-back { min-width: min(250px, 100%); min-height: 90px; padding: 12px 10px 48px; font-size: 14.5px; line-height: 1.35; }
+  .g-album .g-scrap-photo .g-scrap-caption { position: absolute; right: 10px; bottom: 10px; }
+  .g-ui .g-album .g-scrap-photo .g-scrap-caption button { padding: 2px 12px; font-size: 13px; background: rgba(255, 247, 226, .92); }
+  .g-album .g-photo-blank { width: 220px; max-width: 100%; height: min(150px, calc(100cqh - 56px)); }
+  .g-album .g-photo-blank-sub { font-size: 12px; }
+  .g-album .g-scrap-note { min-height: 0; padding: 8px 12px; font-size: 14.5px; }
+  .g-album .g-scrap-note-text { line-height: 1.35; }
+  .g-album .g-scrap-badge-text small { font-size: 12px; }
+
+  /* --- sổ "Khoảnh khắc tự do": ô chờ ảnh chừa chỗ băng dính, chữ và nút nằm gọn trong khung nét đứt --- */
+  .g-album-free .g-free-page { gap: 8px; padding: 9px 2px 8px; }
+  .g-album-free .g-album-leaf { padding: 4px 7px; }
+  .g-album-free .g-free-folio { bottom: -3px; }
+  .g-snap-cell > .g-snap.is-waiting { width: calc(100% - 6px); padding: 12px 5px 5px; gap: 5px; overflow: hidden; font-size: 14px; line-height: 1.12; }
+  .g-snap.is-waiting > .g-washi { top: -8px; }
+  .g-ui .g-album .g-free-open-camera { flex: none; max-width: 100%; padding: 2px 7px; font-size: 13px; line-height: 1.1; }
+  .g-album .g-free-cover { gap: 5px; }
+  .g-album .g-free-cover .g-cover-badge { font-size: 12px; letter-spacing: .4px; }
+  .g-album .g-free-count { font-size: 12.5px; }
+  /* chữ trên nút trong màn xem một ảnh */
+  .g-ui .g-album .g-free-actions button, .g-ui .g-album .g-free-export .g-decor-chip { line-height: 1.12; }
+  .g-album .g-decor-row > span { font-size: 12.5px; }
+  .g-album .g-free-text { font-size: 13px; }
+  .g-album .g-free-text textarea { padding: 5px 10px; font-size: 17px; }
+  .g-free-viewer-photo .g-snap:not(:has(.g-snap-caption)) .g-snap-img img { max-height: calc(100dvh - 96px); }
+}
+/* Còn thanh trình duyệt (cao ≤ 345): cột một nút không đủ chỗ cho khay + lật trang → hai cột nút */
+@media (pointer: coarse) and (hover: none) and (max-height: 345px) and (orientation: landscape) {
+  .g-album > .g-sticker-bar { width: 108px; }
+  .g-album .g-sticker-bar-list { grid-template-columns: 44px 44px; }
+  .g-album:not(.g-album-free) .g-cover-stickers { display: none; }
+}
+/* Máy tính bảng: hai nút ‹ › nằm cùng dòng gợi ý dưới cuốn sổ */
+@media (pointer: coarse) and (hover: none) and (min-height: 501px) {
+  .g-album-hint { align-items: center; }
+  .g-ui .g-album-hint .g-album-turn { width: 44px; height: 44px; padding: 0; border-radius: 999px; font-size: 24px; line-height: 1; }
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (max-width: 720px) and (orientation: landscape) {
+  .g-album .g-page-head h3 { font-size: 13.5px; }
+}
+
+/* ===== CỬA HÀNG TRANG TRÍ SỔ: trang mẫu bên trái luôn thấy, kho bên phải là vùng cuộn duy nhất =====
+   Ô sticker: vuốt dọc để cuộn kho, chạm để dán, kéo ngang sang trái để thả đúng chỗ. */
+@media (pointer: coarse) and (hover: none) {
+  .g-ui .g-iap-close { width: 44px; height: 44px; }
+  .g-ui .g-studio-sticker-tile { touch-action: pan-y; }
+  .g-ui .g-studio-mini-stick { min-width: 44px; align-items: center; justify-content: center; }
+  .g-shop-soon-backdrop { pointer-events: auto; }          /* chạm nền tối là đóng hộp, không lọt xuống nút mua phía sau */
+}
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-iap-backdrop, .g-shop-soon-backdrop { padding: calc(6px + var(--sat)) calc(6px + var(--sar)) calc(6px + var(--sab)) calc(6px + var(--sal)); backdrop-filter: none; }
+  .g-alb-studio-modal { width: 100%; height: 100%; max-height: 100%; padding: 4px 8px 8px; gap: 5px; border-width: 2.5px; border-radius: 16px; }
+  .g-alb-studio-head { flex-wrap: nowrap; gap: 8px; padding-bottom: 4px; border-bottom-width: 1px; }
+  .g-alb-studio-title { min-width: 0; }
+  .g-alb-studio-title .g-shop-logo, .g-alb-studio-title p { display: none; }
+  .g-alb-studio-title h3 { padding-left: 4px; font-size: 16px; line-height: 1.15; }
+  .g-alb-studio-head-right { flex: none; gap: 8px; }
+  .g-alb-studio-head .g-wallet-pill { padding: 3px 10px; font-size: 13.5px; }
+  .g-alb-studio-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 8px; overflow: visible; }
+
+  .g-alb-studio-left { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px; min-height: 0; padding: 6px; border-width: 1.5px; border-radius: 12px; }
+  .g-alb-studio-left-bar, .g-alb-studio-left-btns, .g-alb-studio-foot { display: contents; }
+  .g-alb-studio-left-bar > span, .g-alb-studio-foot > span { display: none; }
+  .g-alb-studio-left > .g-studio-page-frame { grid-column: 1 / -1; grid-row: 1; display: flex; min-height: 0; height: auto !important; padding: 5px !important; border-width: 2px; border-radius: 10px; }
+  .g-ui .g-alb-studio-left :is(.g-studio-mini-btn, .g-studio-unlock-cta) { grid-row: 2; min-width: 44px; padding: 2px 7px; border-radius: 10px; font-size: 12.5px; line-height: 1.1; }
+  .g-studio-sample-leaf { container-type: normal; min-height: 0; padding: 5px 8px; border-radius: 7px; overscroll-behavior: contain; }
+  .g-studio-sample-leaf .g-page-head { padding-bottom: 3px; }
+  .g-studio-sample-leaf .g-page-head h3 { font-size: 13.5px; line-height: 1.15; }
+  .g-studio-sample-leaf .g-page-head .tag { display: none; }
+  .g-studio-sample-leaf .g-scrapbook { flex-direction: row; align-items: center; gap: 8px; padding: 10px 0 2px; }
+  .g-studio-sample-leaf .g-scrap-photo { flex: 1.2 1 0; min-width: 0; width: auto; padding: 5px; }
+  .g-studio-sample-leaf .g-studio-sample-photo svg { display: block; height: clamp(74px, 26dvh, 130px); }
+  .g-studio-sample-leaf .g-scrap-note { flex: 1 1 0; min-width: 0; width: auto; min-height: 0; padding: 6px 8px; font-size: 13px; }
+  .g-studio-sample-leaf .g-scrap-note-text { line-height: 1.25; }
+
+  .g-alb-studio-right { gap: 6px; }
+  .g-studio-tabs { padding: 0; gap: 4px; border-radius: 12px; }
+  .g-ui .g-studio-tab { min-width: 0; padding: 2px 6px; border-radius: 11px; font-size: 13px; line-height: 1.12; }
+  .g-studio-scroll { overscroll-behavior: contain; }
+  .g-studio-pack-list { gap: 12px; padding-top: 9px; }
+  .g-studio-pack-card { padding: 9px 10px; gap: 5px; }
+  .g-studio-pack-badge { font-size: 12px; }
+  .g-studio-pack-card .g-iap-preview-strip { gap: 2px 4px; padding: 2px 6px; }
+  .g-studio-pack-card .g-iap-features { font-size: 13px; line-height: 1.3; gap: 2px; }
+  .g-ui .g-studio-pack-actions button { flex: 1 1 auto; padding: 2px 10px; font-size: 13.5px; }
+  .g-studio-sticker-grid { gap: 8px; }
+  .g-ui .g-studio-sticker-tile { padding: 5px 4px; font-size: 12.5px; line-height: 1.1; }
+  .g-studio-style-label { font-size: 13px; }
+  .g-studio-style-chips { gap: 8px; }
+  .g-ui .g-studio-style-chips .g-style-chip { padding: 2px 11px; font-size: 13px; }
+
+  /* hộp tiền: giá bên trái, gói nạp / nút xác nhận bên phải */
+  .g-alb-pay-modal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px 12px; align-items: start; width: min(720px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 10px; border-width: 2.5px; border-radius: 16px; }
+  .g-alb-pay-head { grid-column: 1 / -1; position: sticky; top: 0; z-index: 2; margin: 0 -12px; padding: 5px 6px 5px 14px; background: #fdf9ef; border-bottom: 1px solid rgba(58,44,38,.14); }
+  .g-alb-pay-head h3 { font-size: 16px; line-height: 1.2; }
+  .g-alb-pay-summary { padding: 8px 12px; }
+  .g-alb-pay-cost { flex-wrap: wrap; gap: 2px 8px; }
+  .g-alb-pay-shortage { gap: 6px; }
+  .g-alb-shortage-msg { line-height: 1.25; }
+  .g-alb-quick-topup { gap: 8px; }
+  .g-ui .g-alb-topup-row { padding: 2px 10px; font-size: 13.5px; line-height: 1.15; }
+  .g-alb-pay-actions { align-self: center; }
+  .g-alb-pay-actions button { flex: 1; }
+
+  /* hộp báo của Tiệm (đang cập nhật / thiếu tiền / đã nhận) */
+  .g-shop-soon-modal { width: min(520px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; gap: 6px; padding: 10px 14px; border-width: 2.5px; border-radius: 16px; }
+  .g-shop-soon-modal > * { flex: none; }
+  .g-shop-soon-badge { font-size: 12px; padding: 1px 10px; }
+  .g-shop-soon-item { padding: 5px 10px; }
+  .g-shop-soon-item svg { flex: none; width: 30px; height: 30px; }
+  .g-shop-soon-item h3 { line-height: 1.2; }
+  .g-shop-soon-item small { font-size: 13px; }
+  .g-shop-soon-modal h4 { margin: 0; font-size: 15px; line-height: 1.2; }
+  .g-shop-soon-modal p { font-size: 14px; line-height: 1.3; }
+  .g-shop-soon-modal > :is(button, .g-row):last-child { position: sticky; bottom: 0; background: #fdfaf2; }
+  .g-shop-soon-modal > button.primary:last-child { background: #f2b53a; }
+}
+
+/* Album khi bàn phím ảo mở (viết quote / ghi chú): chỉ còn ô đang gõ và nút xong */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-kb-open .g-free-sheet { inset: 4px 12%; width: auto; max-height: none; transform: none; align-content: center; }
+  .g-kb-open .g-free-sheet > :not(.g-free-text, .is-end), .g-kb-open .g-free-actions, .g-kb-open .g-free-decor > :not(.g-free-text) { display: none; }
+  .g-kb-open .g-free-sheet > .g-decor-row.is-end { grid-column: 1 / -1; grid-row: auto; }
+  .g-kb-open .g-free-decor { border-top: none; padding-top: 0; }
+  .g-kb-open .g-free-viewer-photo .g-snap-img img { max-height: calc(var(--kb-h) - 70px) !important; }
+}

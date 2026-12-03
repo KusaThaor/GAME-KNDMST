@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Pop } from '../overlays/NoticeModal';
+import { isTouchPrimary } from '../keyboardAvoid';
 import type { AlbumEntryView, AlbumStyle, AlbumView, PlacedStickerView, UiActions, UiState } from '../store';
 import { AlbumSticker, pageDecoStickers, pickStickerKind, type StickerKind } from './albumStickers';
 import {
@@ -218,8 +219,11 @@ function BackEndPage({ al }: { al: AlbumView }) {
   );
 }
 
+type PreviewMeta = { label: string; rule: UnlockRule };
 type DragState = {
   kind: StickerKind;
+  /** Ngón / chuột đang kéo: ngón thứ hai chạm màn không làm rơi sticker. */
+  pointerId: number;
   x: number;
   y: number;
   startX: number;
@@ -227,6 +231,8 @@ type DragState = {
   fromPageId?: string;
   stickerId?: string;
   isPreview?: boolean;
+  /** Sticker khóa: nội dung thanh "Đang xem thử", chỉ hiện khi đã dán thật (chạm hoặc kéo thả). */
+  meta?: PreviewMeta;
 };
 
 export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
@@ -237,7 +243,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   const [toolTab, setToolTab] = useState<'stickers' | 'paper'>('stickers');
   const [shopOpen, setShopOpen] = useState(false);
   const [previewStyle, setPreviewStyle] = useState<Partial<AlbumStyle> | null>(null);
-  const [previewMeta, setPreviewMeta] = useState<{ label: string; rule: UnlockRule } | null>(null);
+  const [previewMeta, setPreviewMeta] = useState<PreviewMeta | null>(null);
   const [previewStickers, setPreviewStickers] = useState<Record<string, PlacedStickerView[]>>({});
   /** Sổ "Khoảnh khắc tự do": lá đang mở (null = chưa lật, mở ở ảnh mới nhất), ảnh đang xem lớn, ghi chú đang sửa. */
   const [freeAt, setFreeAt] = useState<number | null>(null);
@@ -250,6 +256,8 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   const dragRef = useRef<DragState | null>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const timerRef = useRef<number>(0);
+  /** Cảm ứng không rê chuột được nên không thấy góc giấy lật: có thêm hai nút ‹ ›. */
+  const [touch] = useState(isTouchPrimary);
 
   useEffect(() => () => {
     window.clearTimeout(timerRef.current);
@@ -274,12 +282,14 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   useEffect(() => {
     if (!drag) return;
     const onMove = (e: PointerEvent) => {
-      const next = { ...dragRef.current!, x: e.clientX, y: e.clientY };
+      if (e.pointerId !== dragRef.current?.pointerId) return;
+      const next = { ...dragRef.current, x: e.clientX, y: e.clientY };
       dragRef.current = next;
       setDrag(next);
     };
     const onUp = (e: PointerEvent) => {
       const curDrag = dragRef.current;
+      if (curDrag && e.pointerId !== curDrag.pointerId) return;
       dragRef.current = null;
       setDrag(null);
       if (!curDrag || e.type === 'pointercancel') return;   // trình duyệt giành lại để cuộn thanh sticker: không dán gì
@@ -288,6 +298,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
       const pageId = el?.dataset.dropPage;
 
       if (curDrag.isPreview) {
+        if (curDrag.meta && ((el && pageId) || moved < 8)) setPreviewMeta(curDrag.meta);
         if (el && pageId) {
           const r = el.getBoundingClientRect();
           const px = Math.max(8, Math.min(92, ((e.clientX - r.left) / Math.max(1, r.width)) * 100));
@@ -368,10 +379,11 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
 
   if (!al) return null;
 
+  const previewStickerCount = Object.values(previewStickers).reduce((sum, list) => sum + list.length, 0);
   const tab = s.albumTab ?? 'story';
   const isFree = tab === 'free';
   const free = s.freePhotos ?? null;
-  const switchTab = (next: 'story' | 'free') => { setViewer(null); setEditing(null); setFreeNotice(null); setFlip(null); a.albumTab(next); };
+  const switchTab = (next: 'story' | 'free') => { setViewer(null); setEditing(null); setFreeNotice(null); setFlip(null); if (!previewStyle && previewStickerCount === 0) setPreviewMeta(null); a.albumTab(next); };
   const tabs = (
     <div class="g-album-tabs" role="tablist">
       <button type="button" role="tab" class={tab === 'story' ? 'is-active' : ''} aria-selected={tab === 'story'} data-act="album-tab-story" onClick={() => switchTab('story')}>
@@ -417,10 +429,11 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
     leaf?.kind === 'page' ? leaf.page.page_id : leaf?.kind === 'cover' ? 'cover'
       : leaf?.kind === 'free-page' ? freePageId(leaf.page) : leaf?.kind === 'free-cover' ? COVER_PAGE_ID : null;
 
-  const startNewStickerDrag = (kind: StickerKind, e: PointerEvent, isPreview = false) => {
+  const startNewStickerDrag = (kind: StickerKind, e: PointerEvent, isPreview = false, meta?: PreviewMeta) => {
     e.preventDefault();
     e.stopPropagation();
-    const next: DragState = { kind, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, isPreview };
+    if (dragRef.current) return;                              // đang kéo bằng ngón khác
+    const next: DragState = { kind, pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, isPreview, meta };
     dragRef.current = next;
     setDrag(next);
   };
@@ -428,8 +441,10 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   const startMoveStickerDrag = (pageId: string, sticker: PreviewPlacedSticker, e: PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (dragRef.current) return;
     const next: DragState = {
       kind: sticker.kind as StickerKind,
+      pointerId: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       startX: e.clientX,
@@ -512,7 +527,6 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
     washiStyle: 'amber',
   };
   const effectiveStyle: AlbumStyle = previewStyle ? { ...savedStyle, ...previewStyle } : savedStyle;
-  const previewStickerCount = Object.values(previewStickers).reduce((sum, list) => sum + list.length, 0);
 
   const clearPreview = () => {
     setPreviewStyle(null);
@@ -663,8 +677,9 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
                     }
                     onPointerDown={(e) => {
                       if (!unlocked) {
-                        setPreviewMeta({ label: `Sticker "${st.label}"`, rule: st.unlock });
-                        startNewStickerDrag(st.kind, e, true);
+                        const meta = { label: `Sticker "${st.label}"`, rule: st.unlock };
+                        if (e.pointerType !== 'touch') setPreviewMeta(meta);   // ngón tay: có thể chỉ đang vuốt thanh sticker → chờ dán thật
+                        startNewStickerDrag(st.kind, e, true, meta);
                         return;
                       }
                       startNewStickerDrag(st.kind, e, false);
@@ -733,8 +748,10 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
         </div>
       ) : (
         <div class="g-album-hint">
+          {touch && <button type="button" class="g-album-turn" data-act="album-turn-prev" aria-label={PHOTO_TEXT.prev_page} disabled={!canPrev} onClick={() => turn(-1)}>‹</button>}
           <span>Trang {at + 1}–{at + 2} / {leaves.length}</span>
-          <span>· Chạm/kéo trang để lật · Kéo sticker để trang trí</span>
+          {touch && <button type="button" class="g-album-turn" data-act="album-turn-next" aria-label={PHOTO_TEXT.next_page} disabled={!canNext} onClick={() => turn(1)}>›</button>}
+          <span class="g-album-hint-more">· Chạm/kéo trang để lật · Kéo sticker để trang trí</span>
         </div>
       )}
       {editing && editedNote && <FreeNoteEditor key={editing.noteId} pageId={editing.pageId} note={editedNote} a={a} onClose={() => setEditing(null)} />}

@@ -17,7 +17,7 @@ import { AlbumSticker, type StickerKind } from './albumStickers';
 import { CoinSvg, ShopBagSvg, StampSvg } from './shopIcons';
 
 type StudioTab = 'packs' | 'stickers' | 'styles';
-type StudioDrag = { kind: StickerKind; x: number; y: number; startX: number; startY: number; id?: string };
+type StudioDrag = { kind: StickerKind; pointerId: number; x: number; y: number; startX: number; startY: number; id?: string };
 
 const SAMPLE_PRESET_SPOTS = [
   { x: 18, y: 24, rotate: -11 },
@@ -56,16 +56,17 @@ export function AlbumStudioModal({
   useEffect(() => {
     if (!drag) return;
     const onMove = (e: PointerEvent) => {
-      if (!dragRef.current) return;
+      if (!dragRef.current || e.pointerId !== dragRef.current.pointerId) return;
       const next = { ...dragRef.current, x: e.clientX, y: e.clientY };
       dragRef.current = next;
       setDrag(next);
     };
     const onUp = (e: PointerEvent) => {
       const cur = dragRef.current;
+      if (cur && e.pointerId !== cur.pointerId) return;        // ngón khác nhấc lên: không tính là thả sticker
       dragRef.current = null;
       setDrag(null);
-      if (!cur || !canvasRef.current) return;
+      if (!cur || !canvasRef.current || e.type === 'pointercancel') return;   // trình duyệt giành lại để cuộn danh sách: không dán gì
       const moved = Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY);
       const r = canvasRef.current.getBoundingClientRect();
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -288,7 +289,8 @@ export function AlbumStudioModal({
                       if ((e.target as HTMLElement).closest('button')) return;
                       e.preventDefault();
                       e.stopPropagation();
-                      const next: StudioDrag = { kind: stk.kind as StickerKind, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, id: stk.id };
+                      if (dragRef.current) return;
+                      const next: StudioDrag = { kind: stk.kind as StickerKind, pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, id: stk.id };
                       dragRef.current = next;
                       setDrag(next);
                     }}
@@ -439,7 +441,8 @@ export function AlbumStudioModal({
                         title={`Kéo hoặc bấm để dán "${st.label}" lên trang mẫu`}
                         onPointerDown={(e) => {
                           e.preventDefault();
-                          const next: StudioDrag = { kind: st.kind, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+                          if (dragRef.current) return;
+                          const next: StudioDrag = { kind: st.kind, pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
                           dragRef.current = next;
                           setDrag(next);
                         }}
