@@ -20,11 +20,13 @@ export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: (
     if (host.seen) play();
   }, [host]);
   const rules = host.overlay === 'help' || (!host.overlay && host.phase === 'rules');
+  /** Luật dài (Gấp thuyền...): thẻ dùng hết bề ngang trên điện thoại ngang để không phải cuộn (styles/mobile-games.css). */
+  const rulesLong = rules && (touch ? host.game.rules.touch_lines ?? host.game.rules.lines : host.game.rules.lines).join('').length > 180;
   const res = host.phase === 'result' ? host.result : undefined;
   /** Đang chơi: điện thoại ngang xếp bàn chơi bên trái, cột tên trò + nút bên phải (styles/mobile-games.css). Laptop không có luật nào cho lớp này. */
   const playing = host.phase === 'playing' && !host.overlay;
   return <div class="g-mg-backdrop">
-    <section class={`g-card g-mg-card ${playing ? 'is-playing ' : ''}${res ? `phase-result res-${res.result}` : ''}`} role="dialog" aria-modal="true" aria-label={host.game.title} data-testid="minigame">
+    <section class={`g-card g-mg-card ${playing ? 'is-playing ' : ''}${rulesLong ? 'has-long-rules ' : ''}${res ? `phase-result res-${res.result}` : ''}`} role="dialog" aria-modal="true" aria-label={host.game.title} data-testid="minigame">
       <div class="g-mg-head">
         <h2>{host.game.title}</h2>
         {host.game.kind && <span class="tag">{host.game.kind}</span>}
