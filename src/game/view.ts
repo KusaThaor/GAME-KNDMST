@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { createStage, onViewportChange, type Stage } from '../render/stage';
+import { FrameClock } from './frameClock';
 
 export interface GameView {
   stage: Stage;
@@ -22,8 +23,8 @@ export function createGameView(container: HTMLElement): GameView {
   const stage = createStage(container);
   const { renderer, outline } = stage;
   let scene: THREE.Scene | null = null, camera: THREE.PerspectiveCamera | null = null;
-  let raf = 0, fps = 0, frames = 0, acc = 0, last = performance.now(), elapsed = 0;
-  let renderPaused = false;
+  let raf = 0, fps = 0, frames = 0, acc = 0, elapsed = 0;
+  const clock = new FrameClock(performance.now());
 
   const fit = () => {
     if (!camera) return;
@@ -35,18 +36,17 @@ export function createGameView(container: HTMLElement): GameView {
   return {
     stage,
     setScene(s, c) { scene = s; camera = c; fit(); },
-    setRenderPaused(p) { renderPaused = p; if (!p) last = performance.now(); },
+    setRenderPaused(p) { clock.setPaused(p, performance.now()); },
     start(update) {
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
-        const raw = (now - last) / 1000; last = now;
-        const dt = Math.min(raw, 0.1); elapsed += dt;          // game chậm lại khi máy quá yếu, không nhảy cóc
-        if (!renderPaused) {
+        const { raw, dt } = clock.tick(now); elapsed += dt;
+        if (!clock.paused) {
           acc += raw; frames++;                                // FPS tính theo thời gian thật
           if (acc >= 0.5) { fps = Math.round(frames / acc); frames = 0; acc = 0; }
         }
         update(dt, elapsed);
-        if (!renderPaused && scene && camera) outline.render(scene, camera);
+        if (!clock.paused && scene && camera) outline.render(scene, camera);
       };
       raf = requestAnimationFrame(loop);
     },
@@ -66,7 +66,7 @@ export function createGameView(container: HTMLElement): GameView {
       renderer.setPixelRatio(prevRatio);
       renderer.setSize(prev.x, prev.y, false);
       c.aspect = prevAspect; c.updateProjectionMatrix();
-      if (!renderPaused && scene && camera) outline.render(scene, camera);
+      if (!clock.paused && scene && camera) outline.render(scene, camera);
       return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('không tạo được ảnh'))), 'image/jpeg', size.quality));
     },
     stats: () => ({ fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
