@@ -5,8 +5,9 @@
  * Bảng vẽ bằng canvas riêng (texture `chalkSmudge` của N-06 là đạo cụ 3D, chưa gộp).
  */
 import { createRng } from '../../../core/random';
-import { createHiDpiCanvas, MG_FONT, MG_INK } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, MG_FONT, MG_INK } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
+import { trackPointer } from '../shared/pointerDrag';
 import type { MinigameModule, MinigameResult } from '../types';
 
 export const WIPE = {
@@ -85,11 +86,13 @@ export default {
     const W = WIPE.width, H = WIPE.height;
     const wrap = document.createElement('div');
     wrap.style.cssText = `display:flex;flex-direction:column;gap:8px;align-items:center;user-select:none`;
-    const { canvas, ctx: g, toLocal } = createHiDpiCanvas(wrap, {
+    const stage = createHiDpiCanvas(createStageBox(wrap), {
       width: W, height: H, testId: 'mg-wipe-board', cursor: 'grab', inset: 8,
       css: 'margin:0;border:8px solid #8a5a36;border-radius:6px;background:#2f5d46',
     });
+    const g = stage.ctx;
     const bar = document.createElement('div');
+    bar.className = 'mg-status';
     bar.style.cssText = `font:800 16px ${MG_FONT}`;
     wrap.append(bar);
     el.append(wrap);
@@ -151,29 +154,23 @@ export default {
         }
       },
       onDraw: draw,
-      onPause() { down = false; space = false; keys.clear(); },
+      onPause() { pointer.release(); down = false; space = false; keys.clear(); },
       onDispose: () => wrap.remove(),
     });
 
-    const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || loop.paused) return;
-      e.preventDefault();
-      down = true;
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
-      rag = toLocal(e);
-      stroke(rag);
-    };
-    const onMove = (e: PointerEvent) => { const p = toLocal(e); if (down) stroke(p); else rag = p; };
-    const onUp = () => { down = false; };
+    const lift = () => { down = false; };
+    const pointer = trackPointer(loop, stage, {
+      down(p) { down = true; rag = p; stroke(p); },
+      move: stroke,
+      up: lift,
+      cancel: lift,
+      hover(p) { rag = p; },
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Space') { e.preventDefault(); if (!loop.paused) { space = true; stroke(rag); } }
       else if (e.code.startsWith('Arrow')) { e.preventDefault(); keys.add(e.code); }
     };
     const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'Space') space = false; keys.delete(e.code); };
-    loop.on(canvas, 'pointerdown', onDown);
-    loop.on(canvas, 'pointermove', onMove);
-    loop.on(canvas, 'pointerup', onUp);
-    loop.on(canvas, 'pointercancel', onUp);
     loop.on(window, 'keydown', onKey);
     loop.on(window, 'keyup', onKeyUp);
 

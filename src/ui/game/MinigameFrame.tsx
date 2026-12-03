@@ -1,6 +1,7 @@
 import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import type { MinigameHost } from '../../game/minigames/host';
 import { DeviceContext, Kbd } from './Kbd';
+import '../../styles/mobile-games.css';
 
 const labels = { win: 'THẮNG!', lose: 'THUA RỒI', draw: 'HÒA', complete: 'HOÀN THÀNH!', quit: 'ĐÃ BỎ QUA' };
 const subLabels = {
@@ -20,8 +21,10 @@ export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: (
   }, [host]);
   const rules = host.overlay === 'help' || (!host.overlay && host.phase === 'rules');
   const res = host.phase === 'result' ? host.result : undefined;
+  /** Đang chơi: điện thoại ngang xếp bàn chơi bên trái, cột tên trò + nút bên phải (styles/mobile-games.css). Laptop không có luật nào cho lớp này. */
+  const playing = host.phase === 'playing' && !host.overlay;
   return <div class="g-mg-backdrop">
-    <section class={`g-card g-mg-card ${res ? `phase-result res-${res.result}` : ''}`} role="dialog" aria-modal="true" aria-label={host.game.title} data-testid="minigame">
+    <section class={`g-card g-mg-card ${playing ? 'is-playing ' : ''}${res ? `phase-result res-${res.result}` : ''}`} role="dialog" aria-modal="true" aria-label={host.game.title} data-testid="minigame">
       <div class="g-mg-head">
         <h2>{host.game.title}</h2>
         {host.game.kind && <span class="tag">{host.game.kind}</span>}
@@ -30,7 +33,7 @@ export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: (
         {host.game.rules.image && <img src={host.game.rules.image} alt="" style={{ maxWidth: '100%' }} />}
         {(touch ? host.game.rules.touch_lines ?? host.game.rules.lines : host.game.rules.lines).map(line => <p key={line}>{line}</p>)}
       </div>}
-      <div ref={root} hidden={host.phase !== 'playing' || !!host.overlay} />
+      <div ref={root} class="g-mg-board" hidden={!playing} />
       {host.overlay ? <>
         <h3>{host.overlay === 'menu' ? 'Tạm dừng' : 'Luật chơi'}</h3>
         <div class="g-row">
@@ -43,7 +46,7 @@ export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: (
           <button onClick={() => host.quit()}>Bỏ qua</button>
           <button class="primary" data-act="minigame-done" onClick={play}>Bắt đầu</button>
         </div>}
-        {host.phase === 'playing' && <div class="g-row">
+        {host.phase === 'playing' && <div class="g-row g-mg-tools">
           <button aria-label="Luật chơi" onClick={() => host.toggleOverlay('help')}>?</button>
           <button onClick={() => host.quit()}>Bỏ qua</button>
           <button onClick={() => host.toggleOverlay('menu')}>Menu <Kbd>Esc</Kbd></button>

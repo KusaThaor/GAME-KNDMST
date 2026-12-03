@@ -5,7 +5,7 @@
  * cầu bay vào bụi cây (kịch bản Trang 1 bước 3) — trò diễn cảnh đó rồi mới báo kết quả.
  */
 import { VAULT_NPCS } from '../../../config/minigameVault';
-import { createHiDpiCanvas, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
 import type { MinigameModule, MinigameResult } from '../types';
 
@@ -138,7 +138,8 @@ export default {
     const npcMeta = VAULT_NPCS.find((n) => n.id === ctx.opponentId);
     const oppName = npcMeta ? npcMeta.name.split(' ')[0] : 'Đức';
     const diffLabel = ctx.difficulty === 'easy' ? 'Dễ' : ctx.difficulty === 'hard' ? 'Khó' : ctx.difficulty === 'normal' ? 'Thường' : null;
-    const { canvas, ctx: g } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-footbag', cursor: 'pointer' });
+    const box = createStageBox(el);
+    const { ctx: g } = createHiDpiCanvas(box, { width: W, height: H, testId: 'mg-footbag', cursor: 'pointer' });
     const logic = new FootbagLogic(0, cfg);
     let done = false, endAt = 0;
 
@@ -206,12 +207,13 @@ export default {
         }
       },
       onDraw: draw,
-      onDispose: () => canvas.remove(),
+      onDispose: () => box.remove(),
     });
 
     const hit = () => { if (!loop.paused && !done) logic.press(loop.now()); };
     loop.on(window, 'keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); hit(); } });
-    loop.on(canvas, 'pointerdown', e => { if (e.button === 0) { e.preventDefault(); hit(); } });
+    // Cả bàn chơi chứ không riêng khung vẽ: luật trên cảm ứng ghi "Chạm vào màn hình" (nút ?, Bỏ qua, Menu nằm ngoài `el`).
+    loop.on(el, 'pointerdown', e => { if (e.button === 0) { e.preventDefault(); hit(); } });
 
     return loop.instance;
   },

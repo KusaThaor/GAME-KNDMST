@@ -3,8 +3,9 @@
  * Giữ chuột trên gói mì, lắc qua lại tới khi thanh "Vụn" đầy → kéo gói gia vị thả vào bịch →
  * giữ chuột lắc bịch tới khi thanh "Đều vị" đầy. Sao: ≤ 6 giây 3 sao · ≤ 10 giây 2 sao · còn lại 1 sao. Không có thua.
  */
-import { createHiDpiCanvas, MG_INK, mgFont } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, MG_INK, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
+import { touchReach, trackPointer } from '../shared/pointerDrag';
 import type { MinigameModule, MinigameResult } from '../types';
 
 export const NOODLE = {
@@ -76,7 +77,9 @@ export default {
     'Xong trong 6 giây: 3 sao.',
   ] },
   mount(el, ctx) {
-    const { canvas, ctx: g, toLocal } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-noodle', cursor: 'grab' });
+    const box = createStageBox(el);
+    const stage = createHiDpiCanvas(box, { width: W, height: H, testId: 'mg-noodle', cursor: 'grab' });
+    const g = stage.ctx;
 
     const logic = new NoodleLogic();
     let finishing = false, doneElapsed: number | null = null;
@@ -150,38 +153,35 @@ export default {
         }
       },
       onDraw: draw,
-      onPause() {
-        holding = false; space = false;
-        if (dragging) { dragging = false; packet = { ...PACKET_HOME }; }
-      },
-      onDispose: () => canvas.remove(),
+      onPause() { pointer.release(); space = false; putBack(); },
+      onDispose: () => box.remove(),
     });
 
-    const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || loop.paused) return;
-      const p = toLocal(e);
-      if (logic.phase === 'season') {
-        if (dropAnim < 0 && Math.abs(p.x - packet.x) <= 30 && Math.abs(p.y - packet.y) <= 24) dragging = true;
-      } else if ((logic.phase === 'crush' && inside(p, PACK)) || (logic.phase === 'mix' && inside(p, BAG))) holding = true;
-      else return;
-      e.preventDefault();
-      lastX = p.x;
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
-    };
-    const onMove = (e: PointerEvent) => {
-      if (loop.paused) return;
-      const p = toLocal(e);
-      if (dragging) packet = p;
-      else if (holding) { shake(p.x - lastX); lastX = p.x; }
-    };
-    const onUp = () => {
-      if (dragging) {
-        dragging = false;
-        if (!loop.paused && inside(packet, BAG)) logic.drop(true);
-        else packet = { ...PACKET_HOME };
-      }
+    /** Bỏ dở: gói gia vị về chỗ cũ, không rơi vào bịch dù tay đang ở trên bịch. */
+    const putBack = () => {
       holding = false;
+      if (dragging) { dragging = false; packet = { ...PACKET_HOME }; }
     };
+    const pointer = trackPointer(loop, stage, {
+      down(p, e) {
+        if (logic.phase === 'season') {
+          const r = touchReach(stage, e);
+          if (dropAnim >= 0 || Math.abs(p.x - packet.x) > Math.max(30, r) || Math.abs(p.y - packet.y) > Math.max(24, r)) return false;
+          dragging = true;
+        } else if ((logic.phase === 'crush' && inside(p, PACK)) || (logic.phase === 'mix' && inside(p, BAG))) holding = true;
+        else return false;
+        lastX = p.x;
+      },
+      move(p) {
+        if (dragging) packet = p;
+        else if (holding) { shake(p.x - lastX); lastX = p.x; }
+      },
+      up() {
+        if (dragging && inside(packet, BAG)) { dragging = false; logic.drop(true); }
+        putBack();
+      },
+      cancel: putBack,
+    });
     const onKey = (e: KeyboardEvent) => {
       if (loop.paused) return;
       if (e.code === 'Space') { e.preventDefault(); space = true; }
@@ -193,10 +193,6 @@ export default {
       } else if (e.code === 'Enter' && logic.phase === 'season' && dropAnim < 0 && !dragging) { e.preventDefault(); dropAnim = 250; }
     };
     const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'Space') space = false; };
-    loop.on(canvas, 'pointerdown', onDown);
-    loop.on(canvas, 'pointermove', onMove);
-    loop.on(canvas, 'pointerup', onUp);
-    loop.on(canvas, 'pointercancel', onUp);
     loop.on(window, 'keydown', onKey);
     loop.on(window, 'keyup', onKeyUp);
 

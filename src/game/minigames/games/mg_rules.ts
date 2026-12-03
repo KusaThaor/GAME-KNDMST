@@ -97,7 +97,7 @@ export default {
         const by = l.by ?? 'Bạn';
         if (i < logic.turn) return `<li data-done="1"><b>Điều ${i + 1}:</b> ${esc(l.head)} ${esc(l.tail)}</li>`;
         if (i === logic.turn) return `<li style="background:#fff3c4;border-radius:6px;padding:0 6px"><b>Điều ${i + 1}:</b> ${esc(l.head)} <span style="display:inline-block;min-width:120px;border-bottom:2px dashed ${MG_INK}">&nbsp;</span>
-          <span style="font-size:13px;font-weight:800;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(58,44,38,.12)">${esc(by)}</span></li>`;
+          <span class="mg-rules-by" style="font-size:13px;font-weight:800;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(58,44,38,.12)">${esc(by)}</span></li>`;
         return `<li style="opacity:.35"><b>Điều ${i + 1}:</b> …</li>`;
       }).join('');
       const cards = logic.cards.map((c, slot) => {
@@ -109,12 +109,12 @@ export default {
       }).join('');
       root.innerHTML = `
         <style>@keyframes mgRulesShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}</style>
-        <div style="display:flex;border:2px solid ${MG_INK};border-radius:10px;overflow:hidden">
-          <div style="width:38px;background:#3d6fa8;color:#fff;font:800 14px ${MG_FONT};writing-mode:vertical-rl;text-align:center;padding:8px 0;letter-spacing:4px">${RULES.cover}</div>
+        <div class="mg-rules-book" style="display:flex;border:2px solid ${MG_INK};border-radius:10px;overflow:hidden">
+          <div class="mg-rules-cover" style="width:38px;background:#3d6fa8;color:#fff;font:800 14px ${MG_FONT};writing-mode:vertical-rl;text-align:center;padding:8px 0;letter-spacing:4px">${RULES.cover}</div>
           <ol style="list-style:none;margin:0;padding:10px 12px;flex:1;display:flex;flex-direction:column;gap:6px;font-size:16px;line-height:1.5;
             background:#fffaf0 repeating-linear-gradient(transparent 0 29px,#cfe0f0 29px 30px)">${lines}</ol>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cards}</div>`;
+        <div class="mg-rules-cards" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${cards}</div>`;
     };
 
     loop.on(root, 'click', e => {

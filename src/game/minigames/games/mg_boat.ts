@@ -7,8 +7,9 @@
  * Lời ước do bước `choice` của quest chọn trước đó; ảnh năm chiếc thuyền lúc vừa thả là bước `photo` riêng.
  */
 import { createRng } from '../../../core/random';
-import { createHiDpiCanvas, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, isPhoneLandscape, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
+import { trackPointer } from '../shared/pointerDrag';
 import type { MinigameModule, MinigameResult } from '../types';
 
 export type FoldId = 'sail' | 'roof' | 'double';
@@ -173,12 +174,15 @@ export default {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'display:flex;flex-direction:column;gap:10px;align-items:center;user-select:none';
     wrap.dataset.testid = 'mg-boat';
+    wrap.dataset.phase = 'fold';
     const folds = document.createElement('div');
+    folds.className = 'mg-boat-folds';
     folds.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;justify-content:center';
     wrap.append(folds);
-    const { canvas, ctx: g, toLocal } = createHiDpiCanvas(wrap, {
+    const stage = createHiDpiCanvas(createStageBox(wrap), {
       width: W, height: H, testId: 'mg-boat-canvas', cursor: 'pointer', css: 'display:none;margin:0',
     });
+    const { canvas, ctx: g } = stage;
     el.append(wrap);
 
     const ids = Object.keys(BOAT.folds) as FoldId[];
@@ -199,6 +203,7 @@ export default {
     const choose = (id: FoldId) => {
       if (loop.paused || !logic.chooseFold(id)) return;
       folds.style.display = 'none';
+      wrap.dataset.phase = 'race';
       canvas.style.display = 'block';
       loop.start();
     };
@@ -221,6 +226,7 @@ export default {
     };
 
     const draw = () => {
+      const phone = isPhoneLandscape(); // khung hiện ~0,8× trên màn thấp → tên bạn vẽ to hơn
       const t = loop.elapsed;
       g.fillStyle = '#d9d2c3'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#7fb3cf'; g.fillRect(GX - GHALF, 0, GHALF * 2, H);
@@ -260,7 +266,7 @@ export default {
         const y = TBOT - Math.min(1, k) * (TBOT - TTOP);
         const x = TX + 22 + i * 30;
         drawBoat(x, y, color, flipped ? Math.PI / 2 : 0, 0.55);
-        g.fillStyle = MG_INK; g.font = mgFont(11, 700); g.textAlign = 'center';
+        g.fillStyle = MG_INK; g.font = mgFont(phone ? 14 : 11, 700); g.textAlign = 'center';
         g.fillText(name, x, TBOT + 16 + (i % 2) * 12);
       };
       lane('Quân', race / BOAT.rivals.quan, '#cde8c4', 0);
@@ -310,7 +316,7 @@ export default {
       },
       onDraw: draw,
       // Đang nạp lực mà tạm dừng thì hủy lần nạp (không tự thả).
-      onPause() { charging = false; pointerSteer = null; keys.clear(); },
+      onPause() { pointer.release(); letGo(); keys.clear(); },
       onDispose: () => wrap.remove(),
     });
 
@@ -318,15 +324,17 @@ export default {
       const b = (e.target as HTMLElement).closest('button');
       if (b?.dataset.fold) choose(b.dataset.fold as FoldId);
     });
-    const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || loop.paused) return;
-      e.preventDefault();
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
-      if (logic.phase === 'launch' && !charging) { charging = true; chargeT = loop.elapsed; }
-      else if (logic.phase === 'race') pointerSteer = (toLocal(e).x - GX) / GHALF;
-    };
-    const onMove = (e: PointerEvent) => { if (pointerSteer !== null && !loop.paused) pointerSteer = (toLocal(e).x - GX) / GHALF; };
-    const onUp = () => { pointerSteer = null; release(); };
+    /** Bỏ dở: thôi nạp lực / thôi lái, KHÔNG phóng thuyền. */
+    const letGo = () => { charging = false; pointerSteer = null; };
+    const pointer = trackPointer(loop, stage, {
+      down(p) {
+        if (logic.phase === 'launch' && !charging) { charging = true; chargeT = loop.elapsed; }
+        else if (logic.phase === 'race') pointerSteer = (p.x - GX) / GHALF;
+      },
+      move(p) { if (pointerSteer !== null) pointerSteer = (p.x - GX) / GHALF; },
+      up() { pointerSteer = null; release(); },
+      cancel: letGo,
+    });
     const onKey = (e: KeyboardEvent) => {
       if (loop.paused) return;
       if (logic.phase === 'fold') {
@@ -343,10 +351,6 @@ export default {
       } else if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); keys.add(e.code); }
     };
     const onKeyUp = (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === 'Space') release(); };
-    loop.on(canvas, 'pointerdown', onDown);
-    loop.on(canvas, 'pointermove', onMove);
-    loop.on(canvas, 'pointerup', onUp);
-    loop.on(canvas, 'pointercancel', onUp);
     loop.on(window, 'keydown', onKey);
     loop.on(window, 'keyup', onKeyUp);
 
