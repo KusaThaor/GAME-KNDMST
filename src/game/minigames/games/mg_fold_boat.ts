@@ -5,8 +5,9 @@
  * Nhịp 3 (`write`): giữ chuột/chạm kéo tô (hoặc giữ Space) trên vùng cánh buồm để chữ điều ước hiện rõ nét mực (≥ 85% điểm hướng dẫn).
  * Lưu `wish` và `wish_text` vào `ctx.save`, hoàn thành với `{ result: 'complete', stars: 3 }`.
  */
-import { createHiDpiCanvas, MG_FONT, MG_INK, mgFont } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, isPhoneLandscape, MG_FONT, MG_INK, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
+import { trackPointer } from '../shared/pointerDrag';
 import type { MinigameModule, MinigameResult } from '../types';
 import { getTextDevice } from '../../../systems/dialogue';
 
@@ -281,20 +282,24 @@ export default {
 
     const wrap = document.createElement('div');
     wrap.style.cssText = 'position:relative;display:flex;flex-direction:column;gap:8px;align-items:center;user-select:none';
-    const { canvas, ctx: g, toLocal } = createHiDpiCanvas(wrap, {
+    const box = createStageBox(wrap);
+    const stage = createHiDpiCanvas(box, {
       width: W,
       height: H,
       testId: 'mg-fold-boat',
       cursor: 'pointer',
       css: 'margin:0;background:#eef3f6',
     });
+    const g = stage.ctx;
 
     const wishBox = document.createElement('div');
     wishBox.dataset.testid = 'mg-fold-boat-wishes';
+    wishBox.className = 'mg-wishes';
     wishBox.style.cssText = 'display:none;position:absolute;left:18px;right:18px;bottom:34px;flex-direction:column;gap:6px;background:rgba(255,250,238,0.95);border:2px solid ' + MG_INK + ';border-radius:10px;padding:8px 10px';
-    wrap.append(wishBox);
+    box.append(wishBox); // laptop: ô này `display: contents` nên bảng điều ước vẫn bám theo `wrap` như trước
 
     const statusBar = document.createElement('div');
+    statusBar.className = 'mg-status';
     statusBar.style.cssText = `font:700 14px ${MG_FONT};color:${MG_INK};text-align:center;min-height:20px`;
     wrap.append(statusBar);
     el.append(wrap);
@@ -309,7 +314,6 @@ export default {
     };
     renderWishButtons();
 
-    let pointerDown = false;
     let spaceHeld = false;
     let lastPt: { x: number; y: number } | null = null;
     let outroStarted = false;
@@ -501,11 +505,20 @@ export default {
 
         statusBar.textContent = getTextDevice() === 'touch' ? step.prompt : `${step.prompt} (hoặc bấm Space/Enter)`;
       } else if (logic.phase === 'wish') {
-        drawFinishedBoat(W / 2, 110, 0.72);
-        g.fillStyle = MG_INK;
-        g.font = mgFont(14);
         g.textAlign = 'center';
-        g.fillText(getTextDevice() === 'touch' ? 'Thuyền đã gấp xong! Chọn một điều ước:' : 'Thuyền đã gấp xong! Chọn một điều ước (phím 1–3):', W / 2, 152);
+        if (isPhoneLandscape()) {
+          // Điện thoại ngang: thuyền nửa trái, ba điều ước nửa phải (mobile-games.css) — xếp chồng thì bảng che mất thuyền và lời mời
+          drawFinishedBoat(W * 0.25, 190, 0.95);
+          g.fillStyle = MG_INK;
+          g.font = mgFont(16);
+          g.fillText('Thuyền đã gấp xong!', W * 0.25, 34);
+          g.fillText('Chọn một điều ước:', W * 0.25, 56);
+        } else {
+          drawFinishedBoat(W / 2, 110, 0.72);
+          g.fillStyle = MG_INK;
+          g.font = mgFont(14);
+          g.fillText(getTextDevice() === 'touch' ? 'Thuyền đã gấp xong! Chọn một điều ước:' : 'Thuyền đã gấp xong! Chọn một điều ước (phím 1–3):', W / 2, 152);
+        }
         statusBar.textContent = 'Chọn điều ước để ghi lên cánh buồm trắng';
       } else {
         const progress = logic.writeProgress;
@@ -514,7 +527,7 @@ export default {
 
         if (logic.phase === 'write') {
           g.fillStyle = MG_INK;
-          g.font = mgFont(13, 700);
+          g.font = mgFont(isPhoneLandscape() ? 16 : 13, 700);
           g.textAlign = 'center';
           g.fillText(getTextDevice() === 'touch' ? 'Chạm giữ và kéo tô lên cánh buồm' : 'Giữ chuột kéo tô lên cánh buồm (hoặc giữ Space)', W / 2, 24);
           const pct = Math.min(100, Math.round((progress / FOLD_BOAT.writeDoneRatio) * 100));
@@ -559,7 +572,7 @@ export default {
       },
       onDraw: draw,
       onPause() {
-        pointerDown = false;
+        pointer.release();
         spaceHeld = false;
         lastPt = null;
         foldTrail.length = 0;
@@ -580,7 +593,7 @@ export default {
         if (logic.swipeFold(prev.x, prev.y, pt.x, pt.y)) {
           foldTrail.length = 0;
           lastPt = null;
-          pointerDown = false;
+          pointer.release(); // xong một nếp: nhấc tay rồi vuốt nếp sau
           syncWishUi();
           return;
         }
@@ -592,27 +605,21 @@ export default {
       lastPt = pt;
     };
 
-    const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || loop.paused || logic.phase === 'wish' || logic.phase === 'done') return;
-      e.preventDefault();
-      pointerDown = true;
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
-      const pt = toLocal(e);
-      lastPt = pt;
-      foldTrail.length = 0;
-      handleStroke(pt);
-    };
-
-    const onMove = (e: PointerEvent) => {
-      if (!pointerDown || loop.paused) return;
-      handleStroke(toLocal(e));
-    };
-
-    const onUp = () => {
-      pointerDown = false;
+    const endStroke = () => {
       lastPt = null;
       foldTrail.length = 0;
     };
+    const pointer = trackPointer(loop, stage, {
+      down(pt) {
+        if (logic.phase === 'wish' || logic.phase === 'done') return false;
+        lastPt = pt;
+        foldTrail.length = 0;
+        handleStroke(pt);
+      },
+      move: handleStroke,
+      up: endStroke,
+      cancel: endStroke,
+    });
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (loop.paused) return;
@@ -642,10 +649,6 @@ export default {
       if (e.code === 'Space') spaceHeld = false;
     };
 
-    loop.on(canvas, 'pointerdown', onDown);
-    loop.on(canvas, 'pointermove', onMove);
-    loop.on(canvas, 'pointerup', onUp);
-    loop.on(canvas, 'pointercancel', onUp);
     loop.on(window, 'keydown', onKeyDown);
     loop.on(window, 'keyup', onKeyUp);
 

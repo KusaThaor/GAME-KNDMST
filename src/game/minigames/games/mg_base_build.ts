@@ -4,8 +4,9 @@
  * làm ghế cho năm đứa. Đặt đủ là xong, không có thua. Kiểu trang trí do bước `choice` ngay trước của quest chọn
  * (`m1.base_decor`), trò này không hỏi lại.
  */
-import { createHiDpiCanvas, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
+import { pickNearest, touchReach, trackPointer } from '../shared/pointerDrag';
 import type { MinigameModule, MinigameResult } from '../types';
 
 export type ItemType = 'table' | 'box';
@@ -71,7 +72,9 @@ export default {
     'Đặt đủ 6 món là xong.',
   ] },
   mount(el, ctx) {
-    const { canvas, ctx: g, toLocal } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-base-build', cursor: 'grab' });
+    const box = createStageBox(el);
+    const stage = createHiDpiCanvas(box, { width: W, height: H, testId: 'mg-base-build', cursor: 'grab' });
+    const g = stage.ctx;
 
     const logic = new BaseBuildLogic();
     const items = BASE_BUILD.items;
@@ -95,10 +98,7 @@ export default {
       settle(id);
     };
 
-    const hit = (p: { x: number; y: number }) => [...items].reverse().find(it => {
-      const q = pos.get(it.id)!, s = SIZE[it.type];
-      return Math.abs(p.x - q.x) <= s.w / 2 && Math.abs(p.y - q.y) <= s.h / 2;
-    });
+    const hit = (p: { x: number; y: number }, reach: number) => pickNearest(items, p, it => ({ ...pos.get(it.id)!, ...SIZE[it.type] }), reach);
 
     const drawItem = (type: ItemType, x: number, y: number, on: boolean) => {
       const s = SIZE[type];
@@ -134,36 +134,34 @@ export default {
     const loop = createMinigameLoop({
       onFinish: ctx.onFinish,
       onDraw: draw,
-      onPause() { if (drag) { const id = drag.id; drag = null; settle(id); } },
-      onDispose: () => canvas.remove(),
+      onPause() { pointer.release(); putBack(); },
+      onDispose: () => box.remove(),
     });
 
-    const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || loop.paused || logic.done) return;
-      const p = toLocal(e), it = hit(p);
-      if (!it) return;
-      e.preventDefault();
-      const q = pos.get(it.id)!;
-      drag = { id: it.id, dx: q.x - p.x, dy: q.y - p.y };
-      sel = items.indexOf(it);
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!drag || loop.paused) return;
-      const p = toLocal(e);
-      pos.set(drag.id, { x: p.x + drag.dx, y: p.y + drag.dy });
-    };
-    const onUp = () => {
-      if (!drag) return;
-      const id = drag.id, p = pos.get(id)!;
-      drag = null;
-      const near = BASE_BUILD.spots
-        .map(s => ({ s, d: Math.hypot(s.x - p.x, s.y - p.y) }))
-        .filter(o => o.d <= BASE_BUILD.snapPx)
-        .sort((a, b) => a.d - b.d)[0];
-      if (near) tryPlace(id, near.s.id);
-      else { logic.lift(id); settle(id); }
-    };
+    /** Bỏ dở lần kéo (tạm dừng, hệ thống cướp cử chỉ): món về đúng chỗ trước khi kéo, không đặt vào đâu cả. */
+    const putBack = () => { if (drag) { const id = drag.id; drag = null; settle(id); } };
+    const pointer = trackPointer(loop, stage, {
+      down(p, e) {
+        const it = logic.done ? undefined : hit(p, touchReach(stage, e));
+        if (!it) return false;
+        const q = pos.get(it.id)!;
+        drag = { id: it.id, dx: q.x - p.x, dy: q.y - p.y };
+        sel = items.indexOf(it);
+      },
+      move(p) { if (drag) pos.set(drag.id, { x: p.x + drag.dx, y: p.y + drag.dy }); },
+      up() {
+        if (!drag) return;
+        const id = drag.id, p = pos.get(id)!;
+        drag = null;
+        const near = BASE_BUILD.spots
+          .map(s => ({ s, d: Math.hypot(s.x - p.x, s.y - p.y) }))
+          .filter(o => o.d <= BASE_BUILD.snapPx)
+          .sort((a, b) => a.d - b.d)[0];
+        if (near) tryPlace(id, near.s.id);
+        else { logic.lift(id); settle(id); }
+      },
+      cancel: putBack,
+    });
     const onKey = (e: KeyboardEvent) => {
       if (loop.paused || logic.done || drag) return;
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
@@ -176,10 +174,6 @@ export default {
         if (next >= 0 && logic.placed.has(items[sel].id)) sel = next;
       }
     };
-    loop.on(canvas, 'pointerdown', onDown);
-    loop.on(canvas, 'pointermove', onMove);
-    loop.on(canvas, 'pointerup', onUp);
-    loop.on(canvas, 'pointercancel', onUp);
     loop.on(window, 'keydown', onKey);
 
     return loop.instance;

@@ -2,7 +2,7 @@
  * Thoại hướng dẫn điều khiển đầu cảnh: mỗi lần dạy một việc, đứng đó tới khi làm đúng (logic ở openingRunner.ts),
  * làm đúng thì khen rồi sang bước kế. Kèm hình phím/chuột (máy tính) hoặc ngón tay chỉ cách làm (cảm ứng).
  */
-import { TUTORIAL_SPEAKER, TUTORIAL_STEPS, TUTORIAL_STUCK_LABEL, type TutorialStepId } from '../../../config/opening';
+import { TUTORIAL_SPEAKER, TUTORIAL_STEPS, TUTORIAL_STUCK_LABEL, TUTORIAL_STUCK_LABEL_TOUCH, type TutorialStepId } from '../../../config/opening';
 import type { UiActions, UiState } from '../store';
 import { CameraIcon } from '../TouchControls';
 import { Kbd } from '../Kbd';
@@ -51,14 +51,31 @@ export function KeyHintCard({ keyHint, touch, a }: { keyHint: NonNullable<UiStat
           <p class="g-tut-text">{done ? `✓ ${def.praise}` : touch ? def.touch : def.keyboard}</p>
           {!done && !touch && <KeyArt step={step} />}
           {step !== 'photo' && <div class="g-tut-bar" data-testid="tutorial-progress" data-progress={progress}><i style={{ width: `${progress * 100}%` }} /></div>}
-          {canSkip && <button type="button" class="g-tut-skip" data-act="tutorial-skip" onClick={a.skipTutorial}>{TUTORIAL_STUCK_LABEL}</button>}
+          {canSkip && <button type="button" class="g-tut-skip" data-act="tutorial-skip" onClick={a.skipTutorial}>{touch ? TUTORIAL_STUCK_LABEL_TOUCH : TUTORIAL_STUCK_LABEL}</button>}
         </div>
       </div>
     </div>
   );
 }
 
-/** Ngón tay chỉ cách làm trên màn cảm ứng; không nhận chạm. */
+/** Nét vẽ của từng bước: [vệt chấm, mũi tên]. Mũi tên mảnh chỉ hướng — không phải hình tròn để khỏi tưởng là nút. */
+const POINTER_ART: Record<TutorialStepId, { box: string; trail: string; arrow: string }> = {
+  run: { box: '0 0 26 42', trail: 'M13 40 V10', arrow: 'M4 13 L13 4 L22 13' },
+  look: { box: '0 0 150 26', trail: 'M18 13 H132', arrow: 'M14 4 L5 13 L14 22 M136 4 L145 13 L136 22' },
+  photo: { box: '0 0 52 26', trail: 'M4 13 H40', arrow: 'M38 4 L47 13 L38 22' },
+};
+
+/** Hình chỉ cách làm trên màn cảm ứng (vệt vuốt / mũi tên); không nhận chạm, trình đọc màn hình bỏ qua. */
 export function TutorialPointer({ step }: { step: TutorialStepId }) {
-  return <div class={`g-tut-finger is-${step}`} data-testid="tutorial-finger" aria-hidden="true"><span /></div>;
+  const art = POINTER_ART[step];
+  return (
+    <div class={`g-tut-finger is-${step}`} data-testid="tutorial-finger" aria-hidden="true">
+      <svg viewBox={art.box}>
+        <path class="edge" d={art.arrow} />
+        <path class="edge trail" d={art.trail} />
+        <path class="core trail" d={art.trail} />
+        <path class="core" d={art.arrow} />
+      </svg>
+    </div>
+  );
 }

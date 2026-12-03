@@ -5,8 +5,9 @@
  * ngay sau lưng. Chiều cao lấy theo `src/actors/character/presets.ts` (lớp 6–7, `g6.height`). Không có thua.
  * Kiểu ảnh (nghiêm túc / tự nhiên / hài) do bước `choice` của quest chọn, trò này không hỏi lại.
  */
-import { createHiDpiCanvas, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, isPhoneLandscape, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
 import { createMinigameLoop } from '../shared/loopLifecycle';
+import { pickNearest, touchReach, trackPointer } from '../shared/pointerDrag';
 import type { MinigameModule, MinigameResult } from '../types';
 
 export const LINEUP = {
@@ -82,7 +83,9 @@ export default {
     'Không để ai bị che: người hàng trước không được cao hơn người đứng ngay sau lưng.',
   ] },
   mount(el, ctx) {
-    const { canvas, ctx: g, toLocal } = createHiDpiCanvas(el, { width: W, height: H, testId: 'mg-lineup', cursor: 'grab' });
+    const box = createStageBox(el);
+    const stage = createHiDpiCanvas(box, { width: W, height: H, testId: 'mg-lineup', cursor: 'grab' });
+    const g = stage.ctx;
 
     const logic = new LineupLogic();
     const people = LINEUP.people;
@@ -100,10 +103,11 @@ export default {
       else loop.cancelFinish();
     };
 
-    const hit = (p: { x: number; y: number }) => [...people].reverse().find(pp => {
+    /** Hình người: rộng 36, từ đỉnh đầu tới quá chân 6 px (người ở khay vẽ nhỏ một nửa). */
+    const hit = (p: { x: number; y: number }, reach: number) => pickNearest(people, p, pp => {
       const q = pos.get(pp.id)!, h = FIG * pp.height * (q.y >= TRAY_Y ? 0.5 : 1);
-      return Math.abs(p.x - q.x) <= 18 && p.y <= q.y + 6 && p.y >= q.y - h;
-    });
+      return { x: q.x, y: q.y + 3 - h / 2, w: 36, h: h + 6 };
+    }, reach);
 
     const figure = (p: typeof people[number], x: number, y: number, scale: number, on: boolean, bad: boolean) => {
       const h = FIG * p.height * scale, head = 13 * scale;
@@ -113,7 +117,7 @@ export default {
       g.beginPath(); g.roundRect(x - 14 * scale, y - h + head * 2, 28 * scale, h - head * 2, 8 * scale); g.fill(); g.stroke();
       g.fillStyle = '#f6dcc0';
       g.beginPath(); g.arc(x, y - h + head, head, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.fillStyle = MG_INK; g.font = mgFont(Math.round(12 * Math.max(scale, 0.9))); g.textAlign = 'center';
+      g.fillStyle = MG_INK; g.font = mgFont(isPhoneLandscape() ? 15 : Math.round(12 * Math.max(scale, 0.9))); g.textAlign = 'center';
       g.fillText(p.name, x, y + 14);
       if (bad) { g.fillStyle = MG_RED; g.font = mgFont(18); g.fillText('!', x + 18 * scale, y - h + 8); }
       g.restore();
@@ -154,36 +158,34 @@ export default {
     const loop = createMinigameLoop({
       onFinish: ctx.onFinish,
       onDraw: draw,
-      onPause() { if (drag) { drag = null; settleAll(); } },
-      onDispose: () => canvas.remove(),
+      onPause() { pointer.release(); putBack(); },
+      onDispose: () => box.remove(),
     });
 
-    const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || loop.paused || logic.done) return;
-      const p = toLocal(e), who = hit(p);
-      if (!who) return;
-      e.preventDefault();
-      const q = pos.get(who.id)!;
-      drag = { id: who.id, dx: q.x - p.x, dy: 0 };
-      sel = people.indexOf(who);
-      pos.set(who.id, { x: q.x, y: p.y });
-      try { canvas.setPointerCapture(e.pointerId); } catch { /* bỏ qua */ }
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!drag || loop.paused) return;
-      const p = toLocal(e);
-      pos.set(drag.id, { x: p.x + drag.dx, y: p.y });
-    };
-    const onUp = () => {
-      if (!drag) return;
-      const id = drag.id, p = pos.get(id)!;
-      drag = null;
-      const near = LINEUP.spots.map((s, i) => ({ i, d: Math.hypot(s.x - p.x, s.y - p.y) }))
-        .filter(o => o.d <= LINEUP.snapPx).sort((a, b) => a.d - b.d)[0];
-      if (near) logic.place(id, near.i);
-      else if (p.y > TRAY_Y - 70) logic.remove(id);
-      settleAll();
-    };
+    /** Bỏ dở lần kéo (tạm dừng, hệ thống cướp cử chỉ): ai về chỗ nấy, không xếp vào chỗ mới. */
+    const putBack = () => { if (drag) { drag = null; settleAll(); } };
+    const pointer = trackPointer(loop, stage, {
+      down(p, e) {
+        const who = logic.done ? undefined : hit(p, touchReach(stage, e));
+        if (!who) return false;
+        const q = pos.get(who.id)!;
+        drag = { id: who.id, dx: q.x - p.x, dy: 0 };
+        sel = people.indexOf(who);
+        pos.set(who.id, { x: q.x, y: p.y });
+      },
+      move(p) { if (drag) pos.set(drag.id, { x: p.x + drag.dx, y: p.y }); },
+      up() {
+        if (!drag) return;
+        const id = drag.id, p = pos.get(id)!;
+        drag = null;
+        const near = LINEUP.spots.map((s, i) => ({ i, d: Math.hypot(s.x - p.x, s.y - p.y) }))
+          .filter(o => o.d <= LINEUP.snapPx).sort((a, b) => a.d - b.d)[0];
+        if (near) logic.place(id, near.i);
+        else if (p.y > TRAY_Y - 70) logic.remove(id);
+        settleAll();
+      },
+      cancel: putBack,
+    });
     const onKey = (e: KeyboardEvent) => {
       if (loop.paused || logic.done || drag) return;
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') sel = (sel + (e.code === 'ArrowLeft' ? -1 : 1) + people.length) % people.length;
@@ -195,10 +197,6 @@ export default {
       } else return;
       e.preventDefault();
     };
-    loop.on(canvas, 'pointerdown', onDown);
-    loop.on(canvas, 'pointermove', onMove);
-    loop.on(canvas, 'pointerup', onUp);
-    loop.on(canvas, 'pointercancel', onUp);
     loop.on(window, 'keydown', onKey);
 
     return loop.instance;

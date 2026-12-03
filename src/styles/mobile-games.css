@@ -1,0 +1,88 @@
+/* ===== MOBILE V3 — TRÒ CHƠI NHỎ =====
+   Nạp ở MinigameFrame.tsx, SAU styles.css. Laptop chỉ đọc đúng một dòng `.mg-stage { display: contents }` (như không có ô bọc).
+
+   Điện thoại ngang: thẻ gần hết phần màn an toàn; bàn chơi bên trái cao hết thẻ, cột phải = tên trò + ?/Bỏ qua/Menu.
+   Canvas lớn theo cả hai chiều: rộng = min(bề rộng còn lại, chiều cao còn lại × tỉ lệ) bằng đơn vị cqw/cqh của `.mg-stage`.
+   KHÔNG dùng object-fit: trò chơi đổi tọa độ chạm theo getBoundingClientRect() của canvas. */
+.mg-stage { display: contents; }
+
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  /* --- Màn luật, ?, tạm dừng, kết quả: thẻ vừa nội dung, không phải cuộn --- */
+  .g-ui.g-ui .g-mg-card { width: max-content; min-width: min(400px, calc(100% - 16px - var(--sal) - var(--sar))); max-width: min(660px, calc(100% - 16px - var(--sal) - var(--sar))); padding: 10px 16px 12px; gap: 8px; }
+  .g-ui.g-ui .g-mg-head { padding-bottom: 5px; }
+  .g-ui.g-ui .g-mg-head h2 { font-size: 18px; line-height: 1.2; }
+  .g-ui.g-ui .g-mg-card h3 { margin: 0; }
+  .g-ui.g-ui .g-mg-rules { gap: 4px; }
+  .g-ui.g-ui .g-mg-rules p { font-size: 15px; line-height: 1.3; }
+  /* luật dài (> 180 chữ, như Gấp thuyền): dùng hết bề ngang thay vì xếp cao, để chữ x1,3 vẫn vừa màn thấp */
+  .g-ui.g-ui .g-mg-card.has-long-rules { max-width: calc(100% - 16px - var(--sal) - var(--sar)); padding-top: 6px; padding-bottom: 8px; gap: 6px; }
+  .g-ui.g-ui .has-long-rules .g-mg-rules { gap: 4px; }
+  .g-ui.g-ui .has-long-rules .g-mg-rules p { font-size: 14px; line-height: 1.22; }
+  .g-ui.g-ui .g-mg-card > .g-row > button { min-width: 92px; min-height: 44px; }
+  .g-ui.g-ui .g-mg-result { gap: 8px; padding: 0; }
+  .g-ui.g-ui .g-mg-stamp-wrap { min-height: 56px; }
+  .g-ui.g-ui .g-mg-stamp { padding: 4px 18px; font-size: 25px; line-height: 1.2; }
+  .g-ui.g-ui .g-mg-sub { font-size: 14px; line-height: 1.25; }
+  .g-ui.g-ui .g-mg-stat { padding: 3px 12px; }
+  .g-ui.g-ui .g-mg-actions { padding-top: 0; }
+
+  /* --- Đang chơi --- */
+  .g-ui.g-ui .g-mg-card.is-playing { display: grid; grid-template-columns: minmax(0, 1fr) 104px; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "board head" "board tools"; gap: 8px 10px; width: calc(100% - 16px - var(--sal) - var(--sar)); max-width: none; height: calc(100% - 12px - var(--sat) - var(--sab)); max-height: none; padding: 8px; overflow: hidden; }
+  .g-ui.g-ui .is-playing .g-mg-head { grid-area: head; display: block; padding: 2px 0 0; border: 0; overflow: hidden; }
+  .g-ui.g-ui .is-playing .g-mg-head h2 { font-size: 15px; line-height: 1.2; text-wrap: balance; }
+  .g-ui.g-ui .is-playing .g-mg-head .tag { display: none; }
+  .g-ui.g-ui .is-playing .g-mg-tools { grid-area: tools; flex-flow: column nowrap; gap: 8px; }
+  .g-ui.g-ui .is-playing .g-mg-tools button { width: 100%; min-width: 0; min-height: 44px; padding: 4px; font-size: 14px; line-height: 1.15; }
+
+  .g-ui.g-ui .g-mg-board:not([hidden]) { grid-area: board; display: flex; flex-direction: column; align-items: stretch; min-width: 0; min-height: 0; container-type: size; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* khối gốc của mọi trò chiếm trọn bàn chơi */
+  .g-ui.g-ui .g-mg-board > div { flex: 1 1 0; width: 100%; min-height: 0; justify-content: center; }
+  .g-ui.g-ui .g-mg-board .mg-stage { position: relative; display: grid; place-items: center; flex: 1 1 0; width: 100%; min-height: 0; container-type: size; touch-action: none; }
+  .mg-stage > canvas {
+    /* trình duyệt chưa có cqw/cqh (trước Chrome 105 / Safari 16): tính gần đúng theo màn */
+    width: min(calc(100vw - 160px), calc((100vh - 84px) * var(--mg-ar))) !important;
+    width: min(100cqw, calc(100cqh * var(--mg-ar))) !important;
+    max-width: none !important; margin: 0 !important;
+  }
+  .g-ui.g-ui .mg-status { flex: none; min-height: 0 !important; font-size: 14px !important; line-height: 1.25 !important; text-align: center; }
+  .g-ui.g-ui .g-mg-board > div:has(> .mg-status) { gap: 4px !important; }
+
+  /* Ô ăn quan: hai nút rải ngay dưới bàn, chia đôi bề ngang cho dễ bấm */
+  .g-ui.g-ui .g-mg-board .g-row { flex: none; flex-wrap: nowrap; justify-content: center; width: min(100%, 460px); gap: 12px; }
+  .g-ui.g-ui .g-mg-board .g-row button { flex: 1 1 0; min-height: 44px; padding: 4px 8px; font-size: 15px; white-space: nowrap; }
+
+  /* Đua thuyền: chọn kiểu gấp = ba thẻ lớn một hàng */
+  .g-ui.g-ui [data-testid="mg-boat"][data-phase="fold"] .mg-stage { display: none; }
+  .g-ui.g-ui .mg-boat-folds { flex-wrap: nowrap !important; align-items: stretch; gap: 12px !important; width: 100%; padding: 4px; }
+  .g-ui.g-ui .mg-boat-folds button { flex: 1 1 0; min-width: 0 !important; min-height: 112px; align-items: center; justify-content: center; gap: 6px !important; padding: 8px; font-size: 16px; line-height: 1.25; text-align: center; }
+  .g-ui.g-ui .mg-boat-folds button span { font-size: 14px !important; }
+
+  /* Gấp thuyền: ba điều ước nằm nửa phải khung vẽ (thuyền và lời mời vẽ ở nửa trái) */
+  .g-ui.g-ui .mg-stage > .mg-wishes { left: 50% !important; right: auto !important; top: 50%; bottom: auto !important; transform: translateY(-50%); width: calc(min(100cqw, calc(100cqh * 1.6552)) / 2 - 10px); max-height: calc(100% - 12px); gap: 8px !important; padding: 8px !important; }
+  .g-ui.g-ui .mg-wishes button { min-height: 48px; padding: 4px 10px !important; font-size: 15px !important; line-height: 1.2 !important; }
+
+  /* Giải mật lệnh: ký hiệu và chữ cái một hàng, cao theo màn */
+  .g-ui.g-ui [data-testid="mg-cipher"] { gap: 8px !important; }
+  .g-ui.g-ui .mg-cipher-paper { box-sizing: border-box; gap: 5px !important; padding: 8px !important; }
+  .g-ui.g-ui .mg-cipher-cells, .g-ui.g-ui .mg-cipher-letters { flex-wrap: nowrap !important; gap: 8px !important; }
+  .g-ui.g-ui .mg-cipher-cells button { width: clamp(50px, 11cqw, 68px) !important; padding: 3px 0 !important; gap: 1px !important; }
+  .g-ui.g-ui .mg-cipher-cells button > span { font-size: clamp(22px, 8.4cqh, 32px) !important; }
+  .g-ui.g-ui .mg-cipher-cells button > b { min-height: 1.2em !important; font-size: clamp(19px, 7.4cqh, 27px) !important; line-height: 1.2; }
+  .g-ui.g-ui .mg-cipher-letters button { width: clamp(50px, 11cqw, 68px) !important; height: clamp(46px, 18cqh, 62px) !important; padding: 0; font-size: clamp(21px, 8cqh, 28px) !important; }
+  .g-ui.g-ui .mg-cipher-legend { flex-wrap: nowrap !important; gap: 12px !important; font-size: 15px !important; line-height: 1.2; white-space: nowrap; }
+  .g-ui.g-ui .mg-cipher-solved { font-size: clamp(19px, 8cqh, 26px) !important; line-height: 1.1 !important; }
+  .g-ui.g-ui .mg-cipher-solved svg { width: 28px; height: 28px; }
+
+  /* Luật Căn cứ: sổ bên trái, năm mảnh câu xếp cột bên phải */
+  .g-ui.g-ui [data-testid="mg-rules"] { display: grid !important; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 10px !important; height: 100%; }
+  .g-ui.g-ui .mg-rules-book { min-height: 0; }
+  .g-ui.g-ui .mg-rules-cover { flex: none; width: 22px !important; padding: 0 !important; font-size: 12px !important; line-height: 22px !important; }
+  .g-ui.g-ui .mg-rules-book ol { min-width: 0; justify-content: space-evenly; gap: 3px !important; padding: 4px 8px !important; overflow-y: auto; font-size: clamp(12.5px, min(4.7cqh, 2.8cqw), 17px) !important; line-height: 1.22 !important; background-image: none !important; }
+  .g-ui.g-ui .mg-rules-book ol span { min-width: 64px !important; }
+  .g-ui.g-ui .mg-rules-book ol .mg-rules-by { min-width: 0 !important; margin-left: 2px !important; font-size: 12px !important; }
+  .g-ui.g-ui .mg-rules-cards { grid-template-columns: minmax(0, 1fr) !important; align-content: center; grid-auto-rows: minmax(44px, auto); gap: 8px !important; min-height: 0; }
+  .g-ui.g-ui .mg-rules-cards button { min-height: 44px; padding: 3px 10px; font-size: clamp(13px, min(4.6cqh, 2.9cqw), 16px) !important; line-height: 1.2 !important; }
+
+  /* Trò mẫu */
+  .g-ui.g-ui .g-mg-board > button { margin: auto; min-width: 180px; min-height: 72px; font-size: 18px; }
+}

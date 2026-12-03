@@ -3,7 +3,9 @@
  * Bàn 12 ô vòng tròn: 0..4 là 5 ô dân Player, 5 là Quan phải, 6..10 là 5 ô dân NPC, 11 là Quan trái.
  */
 import { VAULT_NPCS } from '../../../config/minigameVault';
-import { createHiDpiCanvas, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
+import { createHiDpiCanvas, createStageBox, isPhoneLandscape, MG_INK, MG_RED, mgFont } from '../shared/canvasStage';
+import { createMinigameLoop } from '../shared/loopLifecycle';
+import { pickNearest, touchReach } from '../shared/pointerDrag';
 import type { MinigameModule, MinigameResult } from '../types';
 
 export type OanQuanDifficulty = 'easy' | 'normal' | 'hard';
@@ -205,7 +207,8 @@ export default {
     wrap.style.gap = '8px';
     el.append(wrap);
 
-    const { canvas, ctx: g } = createHiDpiCanvas(wrap, { width: W, height: H, testId: 'mg-oan-quan', cursor: 'pointer' });
+    const stage = createHiDpiCanvas(createStageBox(wrap), { width: W, height: H, testId: 'mg-oan-quan', cursor: 'pointer' });
+    const { canvas, ctx: g } = stage;
 
     const dirRow = document.createElement('div');
     dirRow.className = 'g-row';
@@ -218,8 +221,6 @@ export default {
 
     const logic = new OanQuanLogic();
     let selectedCell: number | null = null;
-    let paused = false;
-    let disposed = false;
     let npcTimer: number | null = null;
 
     // Tọa độ tâm 12 ô trên canvas: 0..4 hàng dưới (trái->phải), 5 Quan phải, 6..10 hàng trên (phải->trái), 11 Quan trái
@@ -243,23 +244,25 @@ export default {
       g.fill();
       g.stroke();
 
+      // Điện thoại ngang: bàn hiện nhỏ hơn khung vẽ (~0,8×) nên chữ phải to hơn → dòng ghi chú xuống dải trống dưới bàn
+      const phone = isPhoneLandscape();
       // Header điểm số
       g.fillStyle = MG_INK;
-      g.font = mgFont(14, 700);
+      g.font = mgFont(phone ? 17 : 14, 700);
       g.textAlign = 'left';
       g.fillText(`Bạn: ${logic.scores.player} quân`, 18, 26);
       g.textAlign = 'center';
       g.fillStyle = npcMeta.color;
-      g.fillText(`Đấu ${npcMeta.name} (${DIFF_LABELS[diff]})`, W / 2, 26);
+      g.fillText(`Đấu ${npcMeta.name} (${DIFF_LABELS[diff]})`, W / 2, phone ? 48 : 26);
       g.textAlign = 'right';
       g.fillStyle = MG_INK;
       g.fillText(`${npcMeta.name}: ${logic.scores.npc} quân`, W - 18, 26);
 
       // Lượt & ghi chú
       g.textAlign = 'center';
-      g.font = mgFont(13, 600);
+      g.font = mgFont(phone ? 17 : 13, 600);
       g.fillStyle = logic.turn === 'player' ? '#2c6e49' : '#9c4221';
-      g.fillText(logic.lastNote, W / 2, 46);
+      g.fillText(logic.lastNote, W / 2, phone ? 271 : 46, W - 28);
 
       for (let i = 0; i < TOTAL_CELLS; i++) {
         const { x, y, r } = cellPos(i);
@@ -290,32 +293,33 @@ export default {
         g.fillText(String(count), x, y + r + 14 > H - 10 ? y + 5 : y + 5);
       }
 
-      btnLeft.disabled = paused || selectedCell === null || logic.turn !== 'player' || logic.state !== 'playing';
+      btnLeft.disabled = loop.paused || selectedCell === null || logic.turn !== 'player' || logic.state !== 'playing';
       btnRight.disabled = btnLeft.disabled;
     };
 
+    // Qua `loop` để hết giờ đúng lúc đang mở Menu / luật chơi thì kết quả được giữ lại và gửi khi quay lại (khung bỏ kết quả đến lúc tạm dừng).
+    const finishSoon = () => loop.scheduleFinish(550, () => logic.result());
+
     const scheduleNpc = () => {
-      if (disposed || paused || logic.state !== 'playing' || logic.turn !== 'npc') return;
-      npcTimer = window.setTimeout(() => {
+      if (loop.paused || npcTimer !== null || logic.state !== 'playing' || logic.turn !== 'npc') return;
+      npcTimer = loop.setTimeout(() => {
         npcTimer = null;
-        if (disposed || paused || logic.state !== 'playing' || logic.turn !== 'npc') return;
+        if (loop.paused || logic.state !== 'playing' || logic.turn !== 'npc') return;
         const mv = logic.chooseAiMove(diff);
         if (mv) logic.applyMove(mv.cell, mv.dir);
         draw();
-        if (logic.state !== 'playing') {
-          window.setTimeout(() => { if (!disposed) ctx.onFinish(logic.result()); }, 550);
-        }
+        if (logic.state !== 'playing') finishSoon();
       }, 550);
     };
 
     const doPlayerMove = (dir: OanQuanDir) => {
-      if (paused || disposed || logic.state !== 'playing' || logic.turn !== 'player' || selectedCell === null) return;
+      if (loop.paused || logic.state !== 'playing' || logic.turn !== 'player' || selectedCell === null) return;
       const res = logic.applyMove(selectedCell, dir);
       if (!res.ok) return;
       selectedCell = null;
       draw();
       if (logic.state !== 'playing') {
-        window.setTimeout(() => { if (!disposed) ctx.onFinish(logic.result()); }, 550);
+        finishSoon();
       } else {
         scheduleNpc();
       }
@@ -324,41 +328,33 @@ export default {
     btnLeft.onclick = () => doPlayerMove(-1);
     btnRight.onclick = () => doPlayerMove(1);
 
-    const onPointer = (e: PointerEvent) => {
-      if (paused || disposed || logic.state !== 'playing' || logic.turn !== 'player') return;
-      const rect = canvas.getBoundingClientRect();
-      const px = ((e.clientX - rect.left) / rect.width) * W;
-      const py = ((e.clientY - rect.top) / rect.height) * H;
-      for (let i = 0; i <= 4; i++) {
-        const p = cellPos(i);
-        if (Math.hypot(px - p.x, py - p.y) <= p.r + 4 && logic.board[i] > 0) {
-          selectedCell = i;
-          draw();
-          return;
-        }
-      }
-    };
-    canvas.addEventListener('pointerdown', onPointer);
+    const loop = createMinigameLoop({
+      onFinish: ctx.onFinish,
+      onPause() {
+        if (npcTimer !== null) { loop.clearTimeout(npcTimer); npcTimer = null; }
+        draw();
+      },
+      onResume() {
+        draw();
+        scheduleNpc();
+      },
+      onDispose: () => wrap.remove(),
+    });
+
+    loop.on(canvas, 'pointerdown', (e) => {
+      if (loop.paused || logic.state !== 'playing' || logic.turn !== 'player') return;
+      // Ô dân cách nhau 64 px, bán kính nhận 29; ngón tay rộng hơn thì lấy ô có quân gần nhất.
+      const open = [0, 1, 2, 3, 4].filter((i) => logic.board[i] > 0);
+      const p = stage.toLocal(e);
+      const exact = open.find((i) => { const c = cellPos(i); return Math.hypot(p.x - c.x, p.y - c.y) <= c.r + 4; });
+      const cell = exact ?? pickNearest(open, p, (i) => ({ ...cellPos(i), w: 0, h: 0 }), touchReach(stage, e));
+      if (cell === undefined) return;
+      selectedCell = cell;
+      draw();
+    });
 
     draw();
 
-    return {
-      pause() {
-        paused = true;
-        if (npcTimer !== null) { clearTimeout(npcTimer); npcTimer = null; }
-        draw();
-      },
-      resume() {
-        paused = false;
-        draw();
-        if (logic.turn === 'npc' && logic.state === 'playing') scheduleNpc();
-      },
-      dispose() {
-        disposed = true;
-        if (npcTimer !== null) clearTimeout(npcTimer);
-        canvas.removeEventListener('pointerdown', onPointer);
-        wrap.remove();
-      },
-    };
+    return loop.instance;
   },
 } satisfies MinigameModule;

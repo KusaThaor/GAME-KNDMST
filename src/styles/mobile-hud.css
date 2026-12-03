@@ -1,0 +1,61 @@
+/* ===== MOBILE V3 — HUD, THẺ HƯỚNG DẪN, BẢN ĐỒ, KHUNG NGẮM =====
+   Nạp ở HudBar.tsx, SAU styles.css. Laptop không đọc gì ở đây: mọi luật bó trong cảm ứng (pointer: coarse)
+   hoặc thuộc phần tử chỉ render trên cảm ứng (.g-tut-finger).
+   `.g-ui.g-ui` = nâng độ ưu tiên cho bằng các luật cũ dùng [data-device="touch"] mà không phụ thuộc cờ đó. */
+
+/* --- Hình chỉ cách làm (TutorialPointer): mũi tên/vệt vuốt mảnh, không tròn, không viền nút, không nhận chạm ---
+   run = vệt kéo lên trong nút tròn đi · look = vệt vuốt ngang giữa màn · photo = mũi tên chỉ vào nút Chụp */
+.g-tut-finger { position: absolute; z-index: 3; pointer-events: none; --tut-edge: rgba(58, 44, 38, .8); --tut-core: #ffd35c; }
+.g-tut-finger svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.g-tut-finger .edge { stroke: var(--tut-edge); stroke-width: 7; }
+.g-tut-finger .core { stroke: var(--tut-core); stroke-width: 3.5; }
+.g-tut-finger .core.trail { stroke-dasharray: 1 8; }
+.g-tut-finger.is-run { width: 26px; height: 42px; left: calc(71px + var(--sal)); bottom: calc(112px + var(--sab)); }
+.g-tut-finger.is-look { width: 150px; height: 26px; left: calc(62% - 75px); top: 58%; }
+.g-tut-finger.is-photo { width: 52px; height: 26px; right: calc(94px + var(--sar)); bottom: calc(151px + var(--sab)); }
+.g-tut-finger.is-run svg { animation: g-tut-hint-up 1.5s ease-in-out infinite; }
+.g-tut-finger.is-look svg { animation: g-tut-hint-side 1.8s ease-in-out infinite; }
+.g-tut-finger.is-photo svg { animation: g-tut-hint-point 1.1s ease-in-out infinite; }
+@keyframes g-tut-hint-up { 0% { transform: translateY(8px); opacity: 0; } 30%, 70% { opacity: 1; } 100% { transform: translateY(-4px); opacity: 0; } }
+@keyframes g-tut-hint-side { 0%, 100% { transform: translateX(-22px); } 50% { transform: translateX(22px); } }
+@keyframes g-tut-hint-point { 0%, 100% { transform: translateX(-8px); } 50% { transform: translateX(2px); } }
+/* ngón tay đã đặt lên nút tròn (nút nhảy theo tay) → hình chỉ đứng lại chỗ cũ là thừa */
+.g-ui:has(.g-stick.on) .g-tut-finger.is-run { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .g-tut-finger svg { animation: none !important; }
+}
+
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-tut-finger.is-look { top: 66%; }
+  .g-tut-finger.is-photo { right: calc(90px + var(--sar)); bottom: calc(113px + var(--sab)); }
+
+  /* --- Thẻ hướng dẫn đầu cảnh: góc trái, ngay dưới hàng nút ---
+     Hàng nút/mục tiêu hết ở 52 px; nhãn tên nhô lên 7 px nên thẻ bắt đầu từ 63. Rộng ≤ 44% màn để chừa nhân vật ở giữa.
+     Số bước nằm trên viền phải (như nhãn tên) cho chữ dùng trọn bề rộng: 2 dòng ở chữ thường, tối đa 3 dòng khi máy phóng chữ ×1,3. */
+  .g-ui.g-ui .g-key-hint { left: calc(8px + var(--sal)); top: calc(63px + var(--sat)); bottom: auto; transform: none; width: min(380px, calc(44% - var(--sal))); }
+  .g-ui.g-ui .g-tut-pop { position: relative; }
+  .g-ui.g-ui .g-tut-box { display: block; padding: 9px 9px 5px; border-width: 2px; border-radius: 12px; }
+  .g-ui.g-ui .g-tut-name { position: absolute; top: -7px; left: 10px; margin: 0; z-index: 1; padding: 0 8px; font-size: 11.5px; line-height: 14px; border-width: 1.5px; }
+  .g-ui.g-ui .g-tut-dots { position: absolute; top: -9px; right: 10px; height: 17px; gap: 3px; padding: 0 7px; border: 1.5px solid var(--ink); border-radius: 999px; background: #fffaee; font-size: 11.5px; line-height: 14px; }
+  .g-ui.g-ui .g-tut-text { font-size: 13px; line-height: 1.22; text-align: left; text-wrap: pretty; }
+  .g-ui.g-ui .g-tut-bar { height: 4px; margin-top: 3px; border-width: 1px; }
+  /* "Qua bước này" (chỉ hiện khi kẹt 30 giây): treo dưới góc phải thẻ, bên phải nút tròn đi; hình 30 px, vùng chạm 44 px */
+  .g-ui.g-ui .g-key-hint .g-tut-skip { position: absolute; top: calc(100% + 4px); right: 4px; min-height: 30px; height: 30px; padding: 0 12px; pointer-events: auto; background: rgba(255, 250, 238, .95); }
+  .g-ui.g-ui .g-key-hint .g-tut-skip::before { content: ""; position: absolute; inset: -9px -6px; }
+
+  /* chữ "Đi bộ · kéo ra mép để chạy": sang bên phải nút tròn (trước ở trên đầu nút, đụng thẻ hướng dẫn và bảng việc ở màn cao 300) */
+  .g-ui > .g-stick-zone .g-stick-gait { left: calc(100% + 8px); bottom: 50%; transform: none; }
+
+  /* --- Bản đồ nhỏ: tên khu nằm dưới vành bản đồ, sát mép phải, đủ chỗ cho cả tên (trước: trong hình tròn 72 px nên chỉ còn "Sân t…") --- */
+  .g-ui.g-ui .g-minimap { overflow: visible; }
+  .g-ui.g-ui .g-minimap-zone-badge { left: auto; right: -2px; bottom: -11px; transform: none; max-width: 136px; padding: 0 7px; font-size: 12px; line-height: 16px; letter-spacing: 0; background: rgba(30, 24, 20, .82); }
+
+  /* --- Bản đồ lớn: bản đồ cao hết thẻ bên trái; tên khu, chú thích, Đóng thành cột bên phải → không phải cuộn --- */
+  .g-ui.g-ui .g-card.g-fullmap { --map-rail: 148px; display: grid; grid-template-columns: auto minmax(0, var(--map-rail)); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "map title" "map legend" "map close"; gap: 8px 12px; width: max-content; padding: 8px; overflow: hidden; }
+  .g-ui.g-ui .g-fullmap header { display: contents; }
+  .g-ui.g-ui .g-fullmap-title { grid-area: title; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .g-ui.g-ui .g-fullmap-title h2 { font-size: 17px; line-height: 1.2; }
+  .g-ui.g-ui .g-fullmap header button { grid-area: close; min-height: 44px; }
+  .g-ui.g-ui .g-fullmap-legend { grid-area: legend; flex-flow: column nowrap; justify-content: center; gap: 6px; line-height: 1.2; }
+  .g-ui.g-ui .g-fullmap-canvas { grid-area: map; width: min(calc(100vw - 58px - var(--map-rail) - var(--sal) - var(--sar)), calc((100vh - 34px - var(--sat) - var(--sab)) * 1.44)); width: min(calc(100vw - 58px - var(--map-rail) - var(--sal) - var(--sar)), calc((100dvh - 34px - var(--sat) - var(--sab)) * 1.44)); }
+}

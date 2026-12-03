@@ -30,6 +30,8 @@ export const TUTORIAL_GOALS = { run_hold_s: 1.2, look_px: 240 };
 
 export const TUTORIAL_SPEAKER = 'Hướng dẫn';
 export const TUTORIAL_STUCK_LABEL = 'Không làm được? Qua bước này';
+/** Cảm ứng: thẻ hẹp, nút treo cạnh nút tròn đi nên chữ phải ngắn. */
+export const TUTORIAL_STUCK_LABEL_TOUCH = 'Qua bước này';
 
 export type TutorialStepId = 'run' | 'photo' | 'look';
 export const TUTORIAL_STEPS: { id: TutorialStepId; keyboard: string; touch: string; praise: string }[] = [

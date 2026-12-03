@@ -144,13 +144,13 @@ export default {
           ${l}${x ? `<span style="position:absolute;left:6px;right:6px;top:50%;height:3px;background:${MG_RED};transform:rotate(-20deg)"></span>` : ''}</button>`;
       }).join('');
       root.innerHTML = `
-        <div style="background:${PAPER};border:2px solid ${MG_INK};border-radius:12px;padding:12px 14px;width:100%;
+        <div class="mg-cipher-paper" style="background:${PAPER};border:2px solid ${MG_INK};border-radius:12px;padding:12px 14px;width:100%;
           background-image:repeating-linear-gradient(transparent 0 27px, #cfe0f0 27px 28px);display:flex;flex-direction:column;gap:10px;align-items:center">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${cells}</div>
-          ${logic.done ? `<div data-testid="mg-cipher-solved" style="display:flex;align-items:center;gap:8px;font:800 26px ${MG_FONT}">${CIPHER.message} ${shuttlecock}</div>` : ''}
-          <div style="font-size:16px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center">${legend}</div>
+          <div class="mg-cipher-cells" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${cells}</div>
+          ${logic.done ? `<div class="mg-cipher-solved" data-testid="mg-cipher-solved" style="display:flex;align-items:center;gap:8px;font:800 26px ${MG_FONT}">${CIPHER.message} ${shuttlecock}</div>` : ''}
+          <div class="mg-cipher-legend" style="font-size:16px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center">${legend}</div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${letters}</div>`;
+        <div class="mg-cipher-letters" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${letters}</div>`;
     };
 
     loop.on(root, 'click', e => {
