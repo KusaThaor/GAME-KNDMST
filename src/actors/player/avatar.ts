@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { CharacterAnimator, type Motion } from '../character/animate';
-import type { CharacterRig } from '../character/build';
+import type { CharacterRig, Expression } from '../character/build';
 
 export interface Avatar {
   /** Gốc của model: đặt ở chân nhân vật, mặt nhìn về +z khi rotation.y = 0. */
@@ -14,6 +14,8 @@ export interface Avatar {
   setMotion(motion: Motion, speed?: number): void;
   readonly motion: Motion;
   setProp?(propId: string | null): void;
+  /** Tùy chọn: khóa một biểu cảm (chụp ảnh); null = trả về mặt theo dáng. Model không có mặt chỉnh được thì bỏ qua. */
+  setExpression?(e: Expression | null): void;
   /**
    * Tùy chọn: nhận lại trạng thái của avatar cũ khi thay model giữa chừng (đổi trang phục) — dáng/nhịp animation
    * và đồ đang cầm. Adapter không hỗ trợ thì cảnh vẫn chạy, chỉ là animation bắt đầu lại từ đầu.
@@ -42,6 +44,7 @@ export function rigAvatar(rig: CharacterRig, seed = 0): Avatar {
       if (anim.motion !== motion) anim.setMotion(motion);
     },
     setProp(propId) { state.prop = propId; rig.setProp(propId); },
+    setExpression(e) { anim.setExpressionOverride(e); },
     adoptStateFrom(prev) {
       root.visible = prev.root.visible;
       const old = rigState.get(prev);

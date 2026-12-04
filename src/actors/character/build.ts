@@ -11,7 +11,7 @@ import { buildProps, setDynamicProp } from './props';
  * Nhân vật nhìn về hướng +Z, gốc tọa độ ở giữa hai bàn chân. Đơn vị ≈ mét.
  */
 
-export type Expression = 'neutral' | 'happy' | 'talk' | 'surprised';
+export type Expression = 'neutral' | 'happy' | 'talk' | 'surprised' | 'wink' | 'laugh' | 'shy' | 'cool' | 'pout';
 
 export interface CharacterRig {
   def: CharacterDef;
@@ -194,6 +194,15 @@ export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: bo
     onSphere(blush, R * 1.0, s * 0.62, -0.22, 0.004); blush.scale.set(k * 1.1, k * 0.75, 1); face.add(blush);
     cheeksAndBrows.push(blush);
   }
+  // nét chỉ hiện ở vài biểu cảm: má ửng đậm (ngại, dỗi) và mí mắt lim dim (điềm tĩnh)
+  const hotCheeks: THREE.Object3D[] = [], lids: THREE.Object3D[] = [];
+  const brows = cheeksAndBrows.filter((_, i) => i % 2 === 0);
+  const browBase = brows.map((b) => b.quaternion.clone());
+  for (const s of [-1, 1]) {
+    const hot = new THREE.Mesh(cached('blush', () => new THREE.CircleGeometry(0.048, 18)), flat('#f0706c', { transparent: true, opacity: 0.72 }));
+    onSphere(hot, R * 1.0, s * 0.68, -0.31, 0.007); hot.visible = false; face.add(hot); hotCheeks.push(hot);
+    const lid = mesh(rbox(0.118 * k, 0.024, 0.014, 0.008), eyeMat); onSphere(lid, R * 1.018, s * 0.34, 0.035); lid.visible = false; face.add(lid); lids.push(lid);
+  }
   // miệng
   const mouthMat = flat('#7a3a33');
   const smile = new THREE.Mesh(cached('mouth-smile', () => new THREE.TorusGeometry(0.034, 0.009, 6, 14, Math.PI)), mouthMat);
@@ -201,23 +210,44 @@ export function buildCharacter(id: CharacterId, grade: Grade, opts: { scarf?: bo
   const open = new THREE.Mesh(sphere(1, 14, 10), flat('#8c3b36'));
   onSphere(open, R * 0.985, 0, -0.33); open.scale.set(0.034 * k, 0.03 * k, 0.012); open.visible = false; face.add(open);
   const flatMouth = mesh(rbox(0.05 * k, 0.012, 0.01, 0.005), mouthMat); onSphere(flatMouth, R * 0.995, 0, -0.3); flatMouth.visible = false; face.add(flatMouth);
+  // miệng cười to (nửa hình tròn) và miệng mếu (cung úp) — cho "cười tít" và "dỗi"
+  const grin = new THREE.Mesh(cached('mouth-grin', () => new THREE.CircleGeometry(0.052, 18, Math.PI, Math.PI)), flat('#8c3b36'));
+  onSphere(grin, R * 1.0, 0, -0.27, 0.006); grin.scale.set(k, k, 1); grin.visible = false; face.add(grin);
+  const frown = new THREE.Mesh(cached('mouth-smile', () => new THREE.TorusGeometry(0.034, 0.009, 6, 14, Math.PI)), mouthMat);
+  onSphere(frown, R * 0.995, 0, -0.36); frown.scale.setScalar(0.72 * k); frown.visible = false; face.add(frown);
+  /** Mắt mở cao bao nhiêu phần (lim dim < 1) — chớp mắt nhân thêm vào, không đè mất. */
+  let lidOpen = 1;
 
   const rig: CharacterRig = {
     def, grade, look, root, hips, torso, head, legL, legR, armL: aL.g, armR: aR.g, handL: aL.hand, handR: aR.hand,
     handPropSlot,
     face,
-    faceFeatures: [...eyesOpen, ...eyesHappy, ...cheeksAndBrows, smile, open, flatMouth],
+    faceFeatures: [...eyesOpen, ...eyesHappy, ...cheeksAndBrows, ...hotCheeks, ...lids, smile, open, flatMouth, grin, frown],
     eyes: { open: eyesOpen, happy: eyesHappy }, mouth: { smile, open, flat: flatMouth }, dims: d,
     setExpression(e) {
-      const happyEyes = e === 'happy';
-      eyesOpen.forEach((o) => (o.visible = !happyEyes));
-      eyesHappy.forEach((o) => (o.visible = happyEyes));
-      smile.visible = e === 'happy' || e === 'neutral';
+      lidOpen = e === 'cool' ? 0.5 : 1;
+      eyesOpen.forEach((o, i) => {
+        const arc = e === 'happy' || e === 'laugh' || e === 'shy' || (e === 'wink' && i === 0);
+        o.visible = !arc;
+        o.scale.setScalar(e === 'surprised' ? 1.14 : 1);
+        o.scale.y *= lidOpen;
+        eyesHappy[i].visible = arc;
+        eyesHappy[i].scale.setScalar(e === 'shy' ? k * 0.8 : k);
+      });
+      lids.forEach((o) => (o.visible = e === 'cool'));
+      hotCheeks.forEach((o) => { o.visible = e === 'shy' || e === 'pout'; o.scale.set(k * (e === 'pout' ? 1.4 : 1.35), k * (e === 'pout' ? 1.15 : 0.9), 1); });
+      // lông mày: dương = đuôi nhướng lên (dỗi), âm = đầu mày nhướng (ngại)
+      const tilt = e === 'pout' ? 0.34 : e === 'shy' ? -0.2 : e === 'cool' ? 0.08 : e === 'surprised' || e === 'laugh' ? -0.07 : 0;
+      brows.forEach((b, i) => { b.quaternion.copy(browBase[i]); b.rotateZ((i === 0 ? -1 : 1) * tilt); });
+      smile.visible = e === 'happy' || e === 'neutral' || e === 'wink' || e === 'shy';
+      smile.scale.setScalar(e === 'wink' ? 1.18 : e === 'shy' ? 0.66 : 1);
       open.visible = e === 'talk' || e === 'surprised';
-      flatMouth.visible = false;
-      if (e === 'surprised') { open.scale.set(0.03 * k, 0.04 * k, 0.012); }
+      open.scale.set((e === 'surprised' ? 0.03 : 0.034) * k, (e === 'surprised' ? 0.04 : 0.03) * k, 0.012);
+      flatMouth.visible = e === 'cool';
+      grin.visible = e === 'laugh';
+      frown.visible = e === 'pout';
     },
-    setBlink(a) { for (const o of eyesOpen) o.scale.y = Math.max(0.08, 1 - a); },
+    setBlink(a) { for (const o of eyesOpen) o.scale.y = Math.max(0.08, lidOpen * o.scale.x * (1 - a)); },
     setMouthOpen(a) {
       if (!open.visible && a > 0.05) { open.visible = true; smile.visible = false; }
       open.scale.y = 0.03 * k * (0.25 + a);

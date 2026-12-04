@@ -1,4 +1,4 @@
-import type { CharacterRig } from './build';
+import type { CharacterRig, Expression } from './build';
 
 /**
  * Animation thủ tục (không cần file animation): đứng thở, chớp mắt, đi/chạy theo tốc độ,
@@ -18,6 +18,8 @@ export class CharacterAnimator {
   motion: Motion = 'idle';
   /** Tốc độ di chuyển thật (m/s) — dùng để bước chân khớp với quãng đường đi. */
   speed = 0;
+  /** Mặt người chơi tự chọn khi chụp ảnh; có thì đổi dáng không ghi đè. null = mặt đi theo dáng. */
+  expressionOverride: Expression | null = null;
   t: number;
   private phase = 0;
   private nextBlink: number;
@@ -43,9 +45,15 @@ export class CharacterAnimator {
       this.poseFade = 1;
     }
     this.motion = m;
-    this.rig.setExpression(expressionOf(m));
+    this.rig.setExpression(this.expressionOverride ?? expressionOf(m));
     if (m === 'walk' && this.speed === 0) this.speed = 3.2;
     if (m === 'run' && this.speed === 0) this.speed = 5.5;
+  }
+
+  setExpressionOverride(e: Expression | null) {
+    if (e === this.expressionOverride) return;
+    this.expressionOverride = e;
+    this.rig.setExpression(e ?? expressionOf(this.motion));
   }
 
   /**
@@ -62,7 +70,8 @@ export class CharacterAnimator {
     this.blend = o.blend;
     this.poseFade = o.poseFade;
     this.prevPose = { ...o.prevPose };
-    this.rig.setExpression(expressionOf(o.motion));
+    this.expressionOverride = o.expressionOverride;
+    this.rig.setExpression(o.expressionOverride ?? expressionOf(o.motion));
     this.apply();
   }
 
@@ -118,7 +127,7 @@ export class CharacterAnimator {
     switch (this.motion) {
       case 'talk':
         headX += Math.sin(t * 5) * 0.04;
-        r.setMouthOpen(0.5 + 0.5 * Math.sin(t * 16) * Math.sin(t * 5.3));
+        if (!this.expressionOverride) r.setMouthOpen(0.5 + 0.5 * Math.sin(t * 16) * Math.sin(t * 5.3));
         aRx = -0.35 + Math.sin(t * 3) * 0.12; aRz = -0.25;
         break;
       case 'pose_peace':     // một tay giơ chữ V (nghiêng đầu nhẹ, tay hướng nhẹ ra trước)
