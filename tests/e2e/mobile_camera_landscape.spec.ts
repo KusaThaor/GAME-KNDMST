@@ -74,6 +74,24 @@ function pipClashes(page: Page) {
   });
 }
 
+/** Nhãn bước: không đè nút nào, không đè khung ảnh, không ra ngoài màn (ẩn hẳn ở 800×300 thì bỏ qua). */
+function stepsClash(page: Page) {
+  return page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('[data-testid="cam-steps"]');
+    if (!el || getComputedStyle(el).display === 'none') return [];
+    const r = el.getBoundingClientRect();
+    const bad = r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? ['ra ngoài màn'] : [];
+    const frame = document.querySelector('[data-testid="cam-frame"]')?.getBoundingClientRect();
+    const others = [...document.querySelectorAll<HTMLElement>('[data-testid="viewfinder"] button, [data-testid="stick"], [data-testid="cam-pip"], [data-testid="cam-inframe"]')].map((e) => ({ n: e.dataset.act ?? e.dataset.testid ?? '?', r: e.getBoundingClientRect(), v: getComputedStyle(e).visibility }));
+    if (frame) others.push({ n: 'khung ngắm', r: frame, v: 'visible' });
+    for (const o of others) {
+      if (!o.r.width || o.v === 'hidden') continue;
+      if (Math.min(r.right, o.r.right) - Math.max(r.left, o.r.left) > 0.5 && Math.min(r.bottom, o.r.bottom) - Math.max(r.top, o.r.top) > 0.5) bad.push(`đè ${o.n}`);
+    }
+    return bad;
+  });
+}
+
 const frameBox = async (page: Page) => (await page.getByTestId('cam-frame').boundingBox())!;
 
 /** Khung nằm đúng giữa màn (khớp tâm ống kính), trọn trong màn, đúng tỉ lệ. Trả về phần diện tích màn. */
@@ -184,6 +202,8 @@ for (const vp of SIZES) {
     await shot('3-chan-may');
     await checkFrame(page, 4 / 3);
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    expect(await stepsClash(page)).toEqual([]);
+    await expect(page.locator('[data-act="cam-help"]')).toBeVisible();                          // "?" có ở cả bước canh góc
     await expect(page.getByTestId('stick')).toBeVisible();
     if (low) {
       expect(await page.getByTestId('stick').evaluate((e) => getComputedStyle(e).opacity)).toBe('0.6');
@@ -212,20 +232,40 @@ for (const vp of SIZES) {
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
     await press(page, 'cam-part-pose');
     await press(page, 'cam-tray-pose');
-    // đặt máy rồi mới có góc nhìn và nút xoay; đang đếm thì báo đã vào khung chưa
+    // Đặt máy: chưa đếm giờ, nhìn qua ống kính, thấy mình đã vào khung chưa; "?" vẫn có
     await press(page, 'cam-shutter');
     await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'stand');
+    await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
+    await expect(page.getByTestId('cam-frame')).toHaveCount(1);
+    await expect(page.getByTestId('cam-inframe')).toBeVisible();
+    await expect(page.locator('[data-act="cam-help"]')).toBeVisible();
+    await page.waitForTimeout(400);
+    await shot('3a-canh-minh');
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    expect(await stepsClash(page)).toEqual([]);
+    // Nhìn quanh rồi Chụp: đang đếm thì có ô Ống kính, "?" nhường chỗ; báo đã vào khung chưa
+    await press(page, 'cam-view');
+    await expect(page.getByTestId('cam-pip')).toBeVisible();
+    if (low) await expect(page.locator('[data-act="cam-help"]')).toBeHidden();
+    await press(page, 'cam-shutter');
+    await expect(page.getByTestId('cam-countdown')).toBeVisible();
     await expect(page.getByTestId('cam-inframe')).toBeVisible();
     await expect(page.getByTestId('cam-pip')).toBeVisible();
+    if (low) await expect(page.locator('[data-act="cam-help"]')).toBeHidden();                  // đang đếm: ẩn
     await page.waitForTimeout(300);
     await shot('3b-dang-dem');
     expect(await pipClashes(page)).toEqual([]);
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
-    await press(page, 'cam-shutter');
+    expect(await stepsClash(page)).toEqual([]);
+    await press(page, 'cam-shutter');                                                           // hủy đếm → về bước canh mình, nhìn qua ống kính
     await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
-    await expect(page.getByTestId('cam-frame')).toHaveCount(0);
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'stand');
+    await expect(page.getByTestId('cam-frame')).toHaveCount(1);
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
-    // đang đếm vẫn đổi dáng được: dải chọn mở ra không bị ô Ống kính đè
+    // nhìn quanh: đổi dáng khi có ô Ống kính, dải chọn mở ra không bị ô đè
+    await press(page, 'cam-view');
+    await expect(page.getByTestId('cam-frame')).toHaveCount(0);
     await press(page, 'cam-tray-pose');
     await page.waitForTimeout(250);
     await shot('3b-dai-dang-khi-co-o-ong-kinh');
@@ -324,7 +364,7 @@ test('đang mở máy mà đổi cỡ màn, lật máy có tai thỏ, đổi t�
   await page.setViewportSize({ width: 667, height: 375 });
   for (const insets of [{ left: 44, right: 0, bottom: 0 }, { left: 0, right: 44, bottom: 0 }, { left: 47, right: 47, bottom: 21 }]) {
     await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets } as never);
-    const side = Math.max(128 + insets.left, 104 + insets.right);
+    const side = Math.max(128 + insets.left, 124 + insets.right);       // 124 = PHONE_FRAME.right (cột phải rộng thêm chỗ cho nút "?")
     await expect.poll(async () => Math.round((await frameBox(page)).width), { message: JSON.stringify(insets) }).toBe(667 - 2 * side);
     await checkFrame(page, 4 / 3);
     await press(page, 'cam-mode-tripod');

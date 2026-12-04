@@ -1,10 +1,11 @@
 /**
  * Chụp cùng bạn, trọn luồng bằng đúng thao tác của người chơi: bạn đứng gần tạo dáng → chọn dáng/mặt cho bạn →
- * canh góc, chọn sẵn → đặt máy & hẹn giờ → TỰ CHẠY vào khung, đứng lại là tự vào thế → chụp → lưu. Có chụp ảnh màn hình từng bước để soi.
+ * canh góc, chọn sẵn → Đặt máy (không đếm giờ, thấy mình qua ống kính, đã vào thế) → Chụp → TỰ CHẠY về chỗ đã canh (chỉ giữ đi tới) → chụp → lưu. Có chụp ảnh màn hình từng bước để soi.
  * Cảm ứng là giả lập của Chrome — chưa thay cho điện thoại thật.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { expectCleanLayout } from './helpers/mobile';
 
 const OUT = 'shots/debug/photo-friends';
 mkdirSync(OUT, { recursive: true });
@@ -84,8 +85,24 @@ for (const device of [
     await press('cam-tray-timer');
     await page.waitForTimeout(600);
     await shot('4-canh-goc');
-    await press('cam-shutter');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'frame');
+    await expect(page.getByTestId('cam-steps').locator('[aria-current="step"]')).toContainText('Canh góc');
+    await press('cam-shutter');                                                   // Đặt máy: chưa đếm giờ
     await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'stand');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-view', 'lens');
+    await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
+    await expect(page.getByTestId('cam-steps').locator('[aria-current="step"]')).toContainText('Canh mình');
+    // nhân vật đã đứng sẵn trong khung, quay về máy và vào thế: thấy đúng tấm ảnh sẽ chụp
+    await expect(page.getByTestId('cam-inframe')).toHaveText('✓ Đã vào thế', { timeout: 20_000 });
+    await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await shot('5-canh-minh');
+    // Chụp: bắt đầu đếm, nhân vật ra cạnh máy, bạn tự chạy về
+    await press('cam-shutter');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'run');
+    await expect(page.getByTestId('cam-countdown')).toBeVisible();
+    await expect(page.getByTestId('cam-steps').locator('[aria-current="step"]')).toContainText(device.touch ? 'Chạy về' : 'Chụp & chạy về');
     await expect(page.getByTestId('cam-inframe')).toHaveText('Ngoài khung');
     // ô Ống kính có hình thật (không phải ô đen) và được vẽ thưa
     const pip = page.getByTestId('cam-pip').locator('canvas');
@@ -100,25 +117,40 @@ for (const device of [
     const size = await pip.evaluate((el) => ({ w: (el as HTMLCanvasElement).width, h: (el as HTMLCanvasElement).height }));
     expect(Math.max(size.w, size.h)).toBeLessThanOrEqual(360);
     await page.waitForTimeout(600);
-    await shot('5-vua-dat-may');
+    await shot('6-vua-bam-chup');
 
-    // ---- chạy vào khung: đi thẳng về phía máy đang ngắm ----
+    // ---- chạy về chỗ đã canh: chỉ giữ phím / cần đi TỚI (camera đã nhìn về chỗ canh) ----
     await walk(1);
-    await expect(page.getByTestId('cam-inframe')).toHaveText(/Đã vào (khung|thế)/, { timeout: 60_000 });
-    await page.waitForTimeout(250);
-    await stop(1);
-    // đứng lại là tự quay mặt về máy và vào thế — không phải bấm gì
     await expect(page.getByTestId('cam-inframe')).toHaveText('✓ Đã vào thế', { timeout: 60_000 });
+    await stop(1);
     await expect(page.locator('[data-act="cam-rotate"]')).toContainText('Xoay người');
     await page.waitForTimeout(600);
-    await shot('6-da-vao-the');
+    await shot('7-da-ve-cho-canh');
     await press('cam-view');
     await page.waitForTimeout(500);
-    await shot('7-qua-ong-kinh');
+    await shot('7b-qua-ong-kinh');
     // vẽ phần mềm chỉ vài khung/giây: 10 giây trong game có thể mất vài phút thật
     await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 240_000 });
     await page.waitForTimeout(400);
     await shot('8-anh-chup-duoc');
+    // năm nút phụ xếp cân: hàng trên 3, hàng dưới 2, giãn đều, chữ không bị cắt
+    const rows = await page.locator('.g-review-secondary button').evaluateAll((els) => {
+      const byTop = new Map<number, { x: number; w: number; clipped: boolean }[]>();
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        const list = byTop.get(Math.round(r.top / 4)) ?? [];
+        list.push({ x: r.left, w: r.width, clipped: [el, ...el.querySelectorAll('span')].some((e) => e.scrollWidth > e.clientWidth + 1) });
+        byTop.set(Math.round(r.top / 4), list);
+      }
+      return [...byTop.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list.sort((a, b) => a.x - b.x));
+    });
+    expect(rows.map((r) => r.length), 'năm nút phụ: 3 + 2').toEqual([3, 2]);
+    for (const row of rows) {
+      expect(Math.max(...row.map((b) => b.w)) - Math.min(...row.map((b) => b.w)), 'các nút cùng hàng rộng bằng nhau').toBeLessThanOrEqual(1);
+      expect(row.some((b) => b.clipped), 'chữ nút phụ không bị cắt').toBe(false);
+    }
+    expect(Math.abs(rows[0][0].x - rows[1][0].x) < 1.5 && Math.abs(rows[0][2].x + rows[0][2].w - (rows[1][1].x + rows[1][1].w)) < 1.5, 'hai hàng cùng mép trái và phải').toBe(true);
+    if (device.touch) await expectCleanLayout(page, 'xem ảnh 5 nút (điện thoại)', '[data-testid="photo-review"]');
     await press('cam-save');
     await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
     // "Đặt lại chân máy" ngay từ màn xem ảnh → về bước canh góc
@@ -128,11 +160,11 @@ for (const device of [
     await expect(page.getByTestId('cam-pip')).toHaveCount(0);
     // bảng Hướng dẫn mở đúng chế độ đang dùng, đổi tab được, đóng được
     await press('cam-help');
-    await expect(page.getByTestId('cam-help-panel')).toContainText('Đặt chân máy & Hẹn giờ');
+    await expect(page.getByTestId('cam-help-panel')).toContainText('Canh mình trong khung');
     await shot('9-huong-dan-chan-may');
     await press('cam-help-pov');
     await expect(page.getByTestId('cam-help-panel')).toContainText('Chụp nhanh');
-    await press('cam-help-close');
+    await press('cam-help-ok');
     await expect(page.getByTestId('cam-help-panel')).toHaveCount(0);
     await press('cam-close');
     await expect(page.getByTestId('viewfinder')).toHaveCount(0);

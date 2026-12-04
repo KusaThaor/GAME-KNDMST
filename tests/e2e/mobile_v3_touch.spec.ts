@@ -102,7 +102,11 @@ test('giữ nút tròn + bấm Chụp: mở khung ngắm, không tự chụp; ch
   await expect(page.getByTestId('cam-zoom')).not.toHaveText('1.0×');
   await tapSecond(page, cdp, f2, '[data-act="cam-zoom-out"]', 3);
   await expect(page.getByTestId('cam-zoom')).toHaveText('1.0×');                       // mỗi lần bấm đúng một nấc
-  await tapSecond(page, cdp, f2, '[data-act="cam-shutter"]', 4);
+  await tapSecond(page, cdp, f2, '[data-act="cam-shutter"]', 4);                       // Đặt máy: chưa đếm giờ
+  await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+  await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'stand');
+  await expect(page.locator('[data-act="cam-shutter"]')).not.toHaveClass(/is-counting/);
+  await tapSecond(page, cdp, f2, '[data-act="cam-shutter"]', 4);                       // Chụp: bắt đầu đếm
   await expect(page.locator('[data-act="cam-shutter"]')).toHaveClass(/is-counting/);
   await page.waitForTimeout(400);
   await expect(page.locator('[data-act="cam-shutter"]')).toHaveClass(/is-counting/);   // không bị bấm thêm lần nữa thành hủy

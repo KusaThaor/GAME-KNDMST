@@ -192,15 +192,20 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
   await page.locator('[data-testid="touch-camera"]').tap();
   await expect(page.getByTestId('viewfinder')).toBeVisible();
   const heights = [300, 310, 320, 340, 349, 350, 360, 375, 390, 399, 400, 430, 520].map((height) => ({ width: 844, height }));
-  // 'tripod' = đang canh góc; 'placed' = đã đặt máy (đặt rồi hủy đếm ngay)
-  for (const mode of ['pov', 'tripod', 'placed'] as const) {
+  // 'tripod' = bước 1 (canh góc); 'placed' = bước 2 (đã Đặt máy, canh mình qua ống kính, chưa đếm); 'follow' = đã đặt máy, đang nhìn quanh (có ô Ống kính, nút Vào thế)
+  for (const mode of ['pov', 'tripod', 'placed', 'follow'] as const) {
     if (mode === 'tripod') { await applyTextZoom(page, 1); await page.locator('[data-act="cam-mode-tripod"]').tap(); await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-mode', 'tripod'); }
     if (mode === 'placed') {
       await applyTextZoom(page, 1);
-      await page.locator('[data-act="cam-shutter"]').tap();
+      await page.locator('[data-act="cam-shutter"]').tap();                       // Đặt máy: không đếm giờ
       await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
-      await page.locator('[data-act="cam-shutter"]').tap();
+      await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'stand');
       await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
+    }
+    if (mode === 'follow') {
+      await applyTextZoom(page, 1);
+      await page.locator('[data-act="cam-view"]').tap();
+      await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-view', 'follow');
     }
     for (const vp of [...SIZES, ...heights]) for (const k of ZOOMS) {
       await page.setViewportSize(vp);
@@ -211,10 +216,11 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
       expect.soft(await cutLabels(page, '[data-testid="viewfinder"]'), `${where}: chữ bị cắt`).toEqual([]);
       await expectCleanLayout(page, where, '[data-testid="viewfinder"]');
       // từng hàng trong cột trái cách nhau, không đè
-      const col = await rects(page, ['.g-cam-close', '.g-cam-modes > .g-cam-seg', '.g-cam-rig > .g-cam-seg', '.g-cam-dock']);
+      const col = await rects(page, ['.g-cam-close', '.g-cam-modes > .g-cam-seg', '.g-cam-rig > .g-cam-seg', '.g-cam-steps', '.g-cam-dock']);
       for (let i = 1; i < col.length; i++) expect.soft(col[i].t - col[i - 1].b, `${where}: ${col[i - 1].n} → ${col[i].n}`).toBeGreaterThanOrEqual(2);
-      // đặt máy rồi thì "?" nhường chỗ cho Xoay người (điện thoại)
-      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(mode === 'placed' ? ['cam-view-current', 'cam-view', 'cam-rotate', 'cam-strike'] : ['cam-help'])]) {
+      // "?" (tròn vàng, cạnh ô trạng thái) có ở Cầm tay, bước 1 và bước 2; nhường chỗ cho ô Ống kính khi nhìn quanh
+      const placed = mode === 'placed' || mode === 'follow';
+      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(placed ? ['cam-view-current', 'cam-view', 'cam-rotate'] : []), ...(mode === 'follow' ? ['cam-strike'] : ['cam-help'])]) {
         const b = (await page.locator(`[data-act="${act}"]`).boundingBox())!;
         expect.soft(Math.min(b.width, b.height), `${where}: ${act} ≥ 44`).toBeGreaterThanOrEqual(43.5);
       }
@@ -229,9 +235,8 @@ test('khung ngắm đã đặt chân máy: dải chọn và bảng Hướng dẫ
   await page.locator('[data-testid="touch-camera"]').tap();
   await expect(page.getByTestId('viewfinder')).toBeVisible();
   await page.locator('[data-act="cam-mode-tripod"]').tap();
-  await page.locator('[data-act="cam-shutter"]').tap();
+  await page.locator('[data-act="cam-shutter"]').tap();                           // Đặt máy (không đếm giờ)
   await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
-  await page.locator('[data-act="cam-shutter"]').tap();
   await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
   // dải chọn mở ra ở chữ lớn: mọi lựa chọn nằm trong màn, không đụng cột phải
   for (const vp of SIZES) for (const tray of ['ratio', 'filter', 'pose', 'timer']) {
@@ -251,8 +256,7 @@ test('khung ngắm đã đặt chân máy: dải chọn và bảng Hướng dẫ
     await page.locator(`[data-act="cam-tray-${tray}"]`).tap();
     await expect(page.getByTestId('cam-tray')).toHaveCount(0);
   }
-  // (để cuối bài vì phải đổi về Cầm tay) bảng Hướng dẫn ở chữ lớn: nút Đóng ở đầu bảng, không nút nào bị cắt
-  await page.locator('[data-act="cam-mode-pov"]').tap();     // nút "?" chỉ có khi chưa đặt máy
+  // bảng Hướng dẫn ở chữ lớn (cả hai tab): nút Đóng ở đầu bảng, "Đã hiểu" luôn thấy và ≥ 44 px, không nút nào bị cắt
   for (const vp of SIZES) {
     await page.setViewportSize(vp);
     await applyTextZoom(page, 1);
@@ -260,8 +264,15 @@ test('khung ngắm đã đặt chân máy: dải chọn và bảng Hướng dẫ
     await applyTextZoom(page, BIG_TEXT);
     await page.waitForTimeout(150);
     await page.screenshot({ path: `${SHOTS}/vf-huong-dan-${vp.width}x${vp.height}-1.3.png` });
-    await expect.soft(page.locator('[data-act="cam-help-close"]'), `hướng dẫn ${vp.width}×${vp.height}`).toBeInViewport({ ratio: 1 });
-    await expectCleanLayout(page, `hướng dẫn ${vp.width}×${vp.height} ×1.3`, '[data-testid="cam-help-panel"]');
-    await page.locator('[data-act="cam-help-close"]').tap();
+    for (const tab of ['cam-help-tripod', 'cam-help-pov']) {
+      await page.locator(`[data-act="${tab}"]`).tap();
+      await page.waitForTimeout(100);
+      await expect.soft(page.locator('[data-act="cam-help-close"]'), `hướng dẫn ${vp.width}×${vp.height} ${tab}`).toBeInViewport({ ratio: 1 });
+      await expect.soft(page.locator('[data-act="cam-help-ok"]'), `Đã hiểu ${vp.width}×${vp.height} ${tab}`).toBeInViewport({ ratio: 1 });
+      const ok = (await page.locator('[data-act="cam-help-ok"]').boundingBox())!;
+      expect.soft(Math.min(ok.width, ok.height), `Đã hiểu ≥ 44 ${vp.width}×${vp.height}`).toBeGreaterThanOrEqual(43.5);
+      await expectCleanLayout(page, `hướng dẫn ${vp.width}×${vp.height} ${tab} ×1.3`, '[data-testid="cam-help-panel"]');
+    }
+    await page.locator('[data-act="cam-help-ok"]').tap();
   }
 });

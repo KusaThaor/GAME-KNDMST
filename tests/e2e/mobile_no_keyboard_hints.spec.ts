@@ -199,14 +199,19 @@ test.describe('cảm ứng 844×390', () => {
     // máy ảnh trong Ngày (phòng 2026 không có chân máy): bảng Hướng dẫn cả hai tab, rồi trạng thái đã đặt máy (nút "Vào thế" không kèm tên phím)
     await page.locator('[data-testid="touch-camera"]').tap();
     await page.locator('[data-act="cam-mode-tripod"]').tap();
+    await expect(page.getByTestId('cam-steps')).toBeVisible();
+    await scan(page, 'Máy ảnh: bước 1 canh góc (dải bước + lời nhắc)');
     await page.locator('[data-act="cam-help"]').tap();
     await scan(page, 'Hướng dẫn máy ảnh: chân máy');
     await page.locator('[data-act="cam-help-pov"]').tap();
     await scan(page, 'Hướng dẫn máy ảnh: cầm tay');
-    await page.locator('[data-act="cam-help-close"]').tap();
-    await page.locator('[data-act="cam-shutter"]').tap();
+    await page.locator('[data-act="cam-help-ok"]').tap();
+    await page.locator('[data-act="cam-shutter"]').tap();                                  // Đặt máy
+    await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+    await scan(page, 'Máy ảnh: bước 2 canh mình');
+    await page.locator('[data-act="cam-shutter"]').tap();                                  // Chụp: chạy về
     await expect(page.locator('[data-act="cam-strike"]')).toBeVisible();
-    await scan(page, 'Máy ảnh: đã đặt chân máy');
+    await scan(page, 'Máy ảnh: bước 3 chạy về (nút Vào thế không kèm tên phím)');
     expect(errors).toEqual([]);
   });
 

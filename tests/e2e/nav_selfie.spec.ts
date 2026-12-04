@@ -55,7 +55,7 @@ test.describe('navigation HUD, minimap, and camera capture', () => {
     await page.screenshot({ path: 'shots/debug/after-selfie.png' });
 
     // Also test Hub mode selfie button & capture (fresh save)
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('vky_camera_help_seen', '1'); });   // save mới, nhưng vẫn là trình duyệt đã xem hướng dẫn máy ảnh
     await page.goto('/?play=1');
     await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
     await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });

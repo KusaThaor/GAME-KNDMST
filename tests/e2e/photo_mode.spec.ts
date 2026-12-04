@@ -205,21 +205,34 @@ for (const device of DEVICES) {
     await shot('05-tripod-framing');
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
     expect(await coversFrame(page)).toEqual([]);
-    // bước 2: đặt máy & hẹn giờ → nhìn quanh, đếm ngược, chưa vào khung
+    // bước 2: Đặt máy → không đếm giờ, nhìn qua ống kính, nhân vật đã đứng trong khung
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'frame');
     await press('cam-shutter');
     await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'stand');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-view', 'lens');
+    await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
+    await expect(page.getByTestId('cam-frame')).toHaveCount(1);
+    await expect(page.getByTestId('cam-inframe')).toHaveText(/Đã vào (khung|thế)/, { timeout: 20_000 });
+    await page.waitForTimeout(600);
+    await shot('06-tripod-stand');
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    expect(await coversFrame(page)).toEqual([]);
+    // bước 3: Chụp → đếm ngược, nhân vật ra cạnh máy, nhìn quanh; chưa về tới chỗ nên "Ngoài khung"
+    await press('cam-shutter');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'run');
     await expect(page.getByTestId('cam-countdown')).toBeVisible();
     await expect(page.getByTestId('cam-frame')).toHaveCount(0);
     await expect(page.getByTestId('cam-inframe')).toHaveText('Ngoài khung');
     await page.waitForTimeout(900);
     await shot('06-tripod-follow');
-    await press('cam-shutter');                               // hủy đếm, máy vẫn đứng đó
+    await press('cam-shutter');                               // hủy đếm → về bước 2, nhân vật trở lại chỗ đã canh, máy vẫn đứng đó
     await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
-    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
-    await press('cam-view');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-step', 'stand');
+    await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-view', 'lens');
     await expect(page.getByTestId('cam-frame')).toHaveCount(1);
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
     expect(await coversFrame(page)).toEqual([]);
-    await press('cam-view');
     await press('cam-tray-timer');
     await press('cam-timer-3');
     await press('cam-tray-timer');
@@ -551,4 +564,50 @@ test('phòng 2026: chỉ chụp cầm tay, chân máy bị khóa, chụp và lư
   await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
   await page.locator('[data-act="cam-exit"]').click();
   expect(errors).toEqual([]);
+});
+
+/**
+ * Hướng dẫn máy ảnh tự hiện đúng một lần trên mỗi trình duyệt. Các ca khác đã được đặt sẵn khóa "đã xem" (playwright.config.ts: storageState);
+ * ca này mở với localStorage trống để kiểm lần đầu.
+ */
+test('lần đầu mở máy ảnh bảng Hướng dẫn tự hiện; đóng rồi mở lại (kể cả tải lại trang) thì không hiện nữa', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:5174' });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
+  const seen = () => page.evaluate(() => localStorage.getItem('vky_camera_help_seen'));
+  const panel = page.getByTestId('cam-help-panel');
+  await page.goto('/?play=1&day=d.g06.01');
+  await freeInDay(page);
+  expect(await seen()).toBeNull();
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  await expect(panel).toBeVisible();                                                  // tự hiện, không phải bấm "?"
+  await expect(page.locator('[data-act="cam-help-pov"]')).toHaveAttribute('aria-pressed', 'true');   // mở đúng chế độ đang dùng
+  await expect(page.locator('[data-act="cam-help-ok"]')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: `${OUT}/help-lan-dau.png` });
+  expect(await seen()).toBe('1');
+  await page.locator('[data-act="cam-help-ok"]').click();
+  await expect(panel).toHaveCount(0);
+  await page.locator('[data-act="cam-close"]').click();
+  await expect(page.getByTestId('viewfinder')).toHaveCount(0);
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(panel).toHaveCount(0);                                                 // lần hai: không tự mở
+  await page.locator('[data-act="cam-help"]').click();                                // nút "? Hướng dẫn" vẫn mở được
+  await expect(panel).toBeVisible();
+  await page.locator('[data-act="cam-help-close"]').click();
+  await page.locator('[data-act="cam-close"]').click();
+  // tải lại trang: cờ còn đó nên vẫn không tự mở
+  await page.reload();
+  await freeInDay(page);
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(panel).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await context.close();
 });
