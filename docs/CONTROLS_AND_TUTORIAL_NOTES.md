@@ -48,30 +48,32 @@ Nút tròn và nút E chỉ hiện khi người chơi đang dùng cảm ứng (m
 **Dòng hướng dẫn đang hiện:**
 > Kéo nút tròn để đi · Kéo màn hình để xoay · Chụm 2 ngón để phóng
 
-## 2b. Máy ảnh tự do (01/12, nhánh `feature/camera-album-revamp`, chờ chủ dự án chơi thử)
+## 2b. Máy ảnh tự do (01/12, nhánh `feature/camera-album-revamp`; luồng Chân máy 3 bước cập nhật 04/12 ở `feature/photo-tripod-expressions`, chờ chủ dự án chơi thử)
 
 | Nút | Việc |
 |---|---|
 | ✕ | Đóng máy |
 | Thanh giữa (pin · tỉ lệ · zoom) | Bấm để về zoom 1.0× |
-| Cầm tay / Chân máy | Cầm tay: góc nhìn thứ nhất, ẩn nhân vật. Chân máy (04/12): bước 1 canh góc (kéo, zoom, đi lại; chưa đặt máy); bước 2 bấm nút đỏ **Đặt chân máy & Hẹn giờ** → máy đứng đúng góc đó, nhân vật đứng cạnh máy và **tự chạy vào khung**. Đã đặt thì nút Chân máy thành **↺ Đặt lại** (phòng 2026 chỉ có cầm tay) |
-| Qua ống kính / Nhìn quanh, Xoay người | Chỉ khi đã đặt máy. Đang đếm giờ mặc định "Nhìn quanh": thấy chân máy, đèn nháy, vòng sáng chỗ nên đứng và ô **Ống kính**. Quay lệch máy quá 30° thì nút xoay thành **Quay mặt lại** (một chạm) |
-| Ô Ống kính | Chỉ khi đã đặt máy và đang "Nhìn quanh": hình thật từ chân máy ở góc màn, đúng tỉ lệ và màu đã chọn, có lưới và nhãn **Ngoài khung / Đã vào khung / Đã vào thế**. Vẽ tối đa 15 lần/giây (cảm ứng 10) và tối đa một lần mỗi 3 khung, không có viền nét, cạnh dài ≤ 360 px (`tripod.pip`) |
-| Vào thế | Đang đếm mà dừng lại trong khung 0,25 giây, hoặc còn 0,8 giây: nhân vật tự quay về máy và vào dáng đã chọn (`tripod.snap`). Nút **✨ Vào thế** (máy tính thêm `Space`) làm ngay. Bước đi tiếp là thôi dáng |
-| ? | Bảng Hướng dẫn hai chế độ; mở bảng thì hủy hẹn giờ |
+| Cầm tay / Chân máy | Cầm tay: góc nhìn thứ nhất, ẩn nhân vật (**ảnh chụp từ mắt nhân vật nên mình không có trong ảnh**; muốn có mình thì dùng Chân máy). Chân máy (04/12, luồng 3 bước): **1 Canh góc** (kéo, zoom, chọn khung/màu; chưa thấy mình) → nút đỏ **Đặt máy** (không đếm giờ) → **2 Canh mình trong khung**: nhân vật đứng sẵn trong khung, quay về máy, góc **Qua ống kính** nên thấy đúng tấm ảnh sẽ chụp; đi lại, đổi dáng/mặt/giờ thấy ngay; đứng lại là vào thế → nút đỏ **Chụp** (có `5s` trong nút) → **3 Chụp & chạy về**: máy nhớ chỗ đứng, nhân vật ra cạnh máy, vòng sáng ở chỗ đã canh, bạn tự chạy về (chỉ giữ đi tới là tới nơi); nút thành **Hủy hẹn giờ** (hủy → về bước 2). Chụp khi đang ở ngoài khung thì chỉ đếm giờ tại chỗ (chụp bạn bè). Đã đặt máy thì nút Chân máy thành **↺ Đặt lại** (phòng 2026 chỉ có cầm tay) |
+| Dải bước (chỉ chân máy) | `1 Canh góc › 2 Canh mình trong khung › 3 Chụp & chạy về`, bước hiện tại sáng và không tự mờ (`data-testid="cam-steps"`, `aria-current="step"`). Laptop: giữa thanh trên và khung ảnh (dưới 1100 px rộng dùng nhãn ngắn). Điện thoại ngang: chỉ nhãn ngắn của bước hiện tại (`2/3 Canh mình`) trong cột trái; **ẩn** ở màn cao ≤ 319 px (800×300, không đủ chỗ) và ở 400–411 px khi đã đặt máy |
+| Lời nhắc (`cam-hint`) | Đổi theo bước, nói việc kế tiếp: bước 1 "Kéo … canh góc. Ưng rồi thì bấm Đặt máy.", bước 2 "Đi lại để chọn chỗ đứng, chọn dáng và mặt. Ưng rồi thì bấm Chụp.", bước 3 "Chạy về vòng sáng trước khi hết giờ". Điện thoại ngang không hiện lời nhắc (đã có nhãn bước). Chữ ở `PHOTO_TEXT` |
+| Qua ống kính / Nhìn quanh, Xoay người | Chỉ khi đã đặt máy. Bước 3 mặc định "Nhìn quanh": thấy chân máy, đèn nháy, vòng sáng chỗ nên đứng và ô **Ống kính**. Quay lệch máy quá 30° thì nút xoay thành **Quay mặt lại** (một chạm) |
+| Ô Ống kính | Chỉ khi đã đặt máy và đang "Nhìn quanh": hình thật từ chân máy ở góc màn, đúng tỉ lệ và màu đã chọn, có lưới và nhãn **Ngoài khung / Đã vào khung / Đã vào thế**. Nhãn này cũng hiện ngay trên ảnh ở bước 2 (qua ống kính). Vẽ tối đa 15 lần/giây (cảm ứng 10) và tối đa một lần mỗi 3 khung, không có viền nét, cạnh dài ≤ 360 px (`tripod.pip`) |
+| Vào thế | Bước 2: đứng lại trong khung 0,25 giây là vào thế. Bước 3: tới gần chỗ đã canh thì dính (đúng chỗ, hướng, dáng; `tripod.snap`). Nút **✨ Vào thế** (máy tính thêm `Space`) làm ngay. Bước đi tiếp là thôi dáng |
+| ? Hướng dẫn | Bảng Hướng dẫn hai chế độ (mở theo chế độ đang dùng), có nút lớn **Đã hiểu** (luôn thấy, ≥ 44 px, chỉ phần chữ cuộn). **Lần đầu mở máy trên mỗi trình duyệt bảng tự hiện** (cả phòng 2026), ghi cờ `vky_camera_help_seen` trong localStorage (`src/game/photoHelpSeen.ts`; bị chặn lưu thì lần sau hiện lại). Mở bảng thì hủy hẹn giờ và nhân vật về chỗ đã canh. Laptop: pill "? Hướng dẫn". Điện thoại ngang: nút tròn vàng 44 px cạnh ô trạng thái, hiện ở Cầm tay/bước 1/bước 2, ẩn khi đang đếm hoặc khi đang "Nhìn quanh" (nhường chỗ ô Ống kính). e2e đặt sẵn cờ này qua `use.storageState` trong `playwright.config.ts` |
 | Khung / Màu / Tạo dáng / Hẹn giờ | Dock dưới đáy; mỗi lúc mở một dải chọn, bấm ra ngoài hoặc bấm chụp thì đóng. Hẹn giờ (3/5/10 giây) chỉ ở chân máy |
 | Tạo dáng | **Mình / Bạn bè** × **Dáng / Mặt**. Mặt: Theo dáng, Cười, Nháy mắt, Cười tít, Ngại, Điềm tĩnh, Dỗi, Ngạc nhiên; đã chọn thì đổi dáng không ghi đè; đóng máy thì về Theo dáng. Cầm tay chỉ có phần Bạn bè (khi có bạn đứng gần) |
-| Nút tròn hai vòng | Chụp; đang đếm giờ thì bấm lần nữa để hủy |
+| Nút tròn hai vòng | Cầm tay: Chụp. Chân máy: **Đặt máy** → **Chụp** (5s) → **Hủy hẹn giờ** |
 | ＋ / － | Zoom (lăn chuột, chụm 2 ngón cũng được) |
 | Đi lại | Cảm ứng: nút tròn ảo góc dưới trái. Máy tính: WASD (không hiện nút tròn); kéo chuột để ngắm |
 | 📔 số ô | Sang tab ảnh tự chụp trong Album |
 
 - Đang cầm máy thì thanh "Tự do di chuyển · Đi tiếp" bị ẩn và lệnh đi tiếp bị chặn; đóng máy thì hiện lại.
-- Chân máy: nhân vật không bước vào gần chân máy quá 1,1 m (`tripod.min_radius`); camera cách tâm đầu dưới 0,95 m thì tạm ẩn nhân vật.
+- Chân máy: đi lại tự do trong 8 m quanh máy (vùng đệm 1,1 m đã bỏ 04/12; `min_radius` chỉ còn dùng khi chọn chỗ đứng); camera cách tâm đầu dưới 0,95 m thì tạm ẩn nhân vật.
 - Bạn đứng gần: trong 6 m quanh máy, cùng tầng (`friends.radius`). Mặc định **Hưởng ứng** (mỗi người một dáng, quay về máy); có thể chọn một dáng chung hoặc **Để nguyên**. Bạn đang ngồi vẫn ngồi. Đóng máy hoặc cốt truyện cần diễn viên thì trả lại ngay. NPC nền không tạo dáng.
 - Camera bám theo bị tường che: giữ tối thiểu 1,05 m, thiếu chỗ thì nâng camera lên cao (`CAMERA_SAFE` trong `src/config/camera.ts`).
 
-Sau khi chụp: Lưu vào Album, Tải xuống (`.jpg`), Chia sẻ (Web Share → chép vào clipboard → nhắc tải xuống), Chụp tiếp (đang dùng chân máy: **Chụp lại**, máy đứng nguyên, và **Đặt lại chân máy**), Thoát.
+Sau khi chụp: Lưu vào Album, Tải xuống (`.jpg`), Chia sẻ (Web Share → chép vào clipboard → nhắc tải xuống), Chụp tiếp (đang dùng chân máy: **Chụp lại** → về bước 2 ở chỗ cũ, máy đứng nguyên, và **Đặt lại chân máy** → về bước 1; năm nút phụ xếp 3 + 2 giãn đều), Thoát.
 Bộ nhớ: 10 ô; +5 khi lần đầu làm xong hết bảng "Việc nhỏ trước giờ tan trường"; +5 đổi "Thẻ Nhớ Mở Rộng" (150 Xu, ví minh họa). Số liệu và chữ ở `src/config/photoMode.ts`.
 Ảnh chỉ nằm trên máy người chơi (IndexedDB); xóa tiến trình thì mất.
 
