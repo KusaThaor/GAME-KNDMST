@@ -2452,15 +2452,27 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-cam-tile > i { font-style: normal; font-size: 15px; line-height: 17px; }
 /* chân máy: nút đỏ lúc canh góc ghi "Đặt máy"; đã vào khung hay chưa; đếm ngược lúc nhìn quanh dời lên trên để thấy mình */
 .g-cam-shutter > i em { display: block; font: 800 11px/1.15 Nunito, sans-serif; text-align: center; white-space: nowrap; }
-.g-cam-shutter.is-placing > i span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.g-cam-shutter.is-placing > i span, .g-cam-shutter.has-label > i span { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .g-ui .g-cam-pill.is-away { background: var(--cam-gold); color: #2c1f14; border-color: var(--cam-gold); }
-.g-cam-inframe { position: absolute; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: rgba(120, 62, 20, .88); color: #fff7e6; font-size: 13px; font-weight: 800; white-space: nowrap; pointer-events: none; }
+.g-cam-inframe { position: absolute; left: 50%; top: calc(84px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: rgba(120, 62, 20, .88); color: #fff7e6; font-size: 13px; font-weight: 800; white-space: nowrap; pointer-events: none; }
 .g-cam-inframe.is-ok { background: rgba(46, 110, 66, .9); }
 .g-cam[data-view="follow"] .g-cam-countdown { top: 26%; font-size: clamp(56px, 14vmin, 110px); pointer-events: none; }
 .g-cam-toast { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 12px; background: rgba(255, 250, 238, .95); font-weight: 800; text-align: center; }
 
-/* nút "?" · ô Ống kính (hình thật từ chân máy) · nút Vào thế */
-.g-ui .g-cam .g-cam-help-btn { position: absolute; z-index: 1; left: calc(60px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--cam-glass); color: var(--cam-ink); border: 1px solid var(--cam-line); font-size: 19px; font-weight: 800; }
+/* nút "? Hướng dẫn" · ô Ống kính (hình thật từ chân máy) · nút Vào thế */
+.g-ui .g-cam .g-cam-help-btn { position: absolute; z-index: 1; left: calc(60px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 16px 0 7px; border-radius: 999px; background: var(--cam-glass); color: var(--cam-ink); border: 1px solid var(--cam-line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+.g-cam-help-btn > i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--cam-gold); color: #2c1f14; font-style: normal; font-size: 17px; font-weight: 800; }
+/* dải bước của Chân máy: nằm giữa thanh trên và khung ảnh (khung cách mép trên 76 px), không tự mờ */
+.g-cam-steps { position: absolute; left: 50%; top: calc(54px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; height: 21px; margin: 0; padding: 0 2px; list-style: none; border-radius: 999px; background: var(--cam-glass); border: 1px solid var(--cam-line); color: rgba(255, 247, 230, .66); font: 800 12px/1 Nunito, sans-serif; white-space: nowrap; pointer-events: none; }
+.g-cam-steps li { position: relative; display: flex; align-items: center; gap: 5px; height: 19px; margin-left: 16px; padding: 0 9px; border-radius: 999px; }
+.g-cam-steps li:first-child { margin-left: 0; }
+.g-cam-steps li + li::before { content: '›'; position: absolute; left: -12px; top: 50%; transform: translateY(-52%); font-size: 15px; font-weight: 700; color: rgba(255, 247, 230, .5); }
+.g-cam-steps li.is-done { color: rgba(255, 247, 230, .8); }
+.g-cam-steps li.is-now { background: var(--cam-gold); color: #2c1f14; }
+.g-cam-steps b { font-weight: 800; }
+.g-cam-steps b small { display: none; font: inherit; }
+.g-cam-step-short { display: none; }
+@media (max-width: 1099px) { .g-cam-step-long { display: none; } .g-cam-step-short { display: inline; } }
 .g-cam-pip { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: calc(62px + env(safe-area-inset-top)); width: min(300px, 24vw); overflow: hidden; border: 2px solid #fffdf6; border-radius: 10px; background: #1a130e; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); pointer-events: none; }
 .g-cam-pip > canvas, .g-cam-pip > i { position: absolute; inset: 0; width: 100%; height: 100%; }
 .g-cam-pip > b { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: 6px; background: var(--cam-glass); color: var(--cam-ink); font-size: 12px; }
@@ -2475,6 +2487,8 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui .g-cam .g-cam-help-card header button.on { background: var(--cam-gold); }
 .g-ui .g-cam .g-cam-help-card header .g-cam-help-x { margin-left: auto; width: 44px; padding: 0; }
 .g-cam-help-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 10px 16px 14px; text-align: left; font-size: 14px; line-height: 1.45; }
+.g-cam-help-card footer { flex: none; padding: 8px; border-top: 1.5px solid rgba(58, 44, 38, .25); }
+.g-ui .g-cam .g-cam-help-card .g-cam-help-ok { width: 100%; min-height: 48px; border-radius: 14px; border: 2px solid var(--ink); background: var(--cam-gold); color: #2c1f14; font-size: 16px; font-weight: 800; box-shadow: 0 3px 0 rgba(58, 44, 38, .35); }
 .g-cam-help-body h2 { margin: 0 0 4px; font: 800 17px Nunito, sans-serif; }
 .g-cam-help-body p { margin: 0 0 8px; }
 .g-cam-help-body ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
@@ -2493,14 +2507,15 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 }
 /* ĐIỆN THOẠI NGANG: không hàng trên, không dock đáy — mọi nút nằm trong hai cột hẹp, khung ngắm cao gần hết màn.
    Cột trái 112 px: ✕ (chân máy: cạnh đó là Xoay người) · Cầm tay / Chân máy xếp HAI HÀNG · Qua ống kính|Nhìn quanh một hàng · dock ở đáy.
-   Cột phải 88 px: trạng thái · ＋ · Chụp giữa cạnh phải · － · Album.
+   Cột phải 88 px: trạng thái (64 px, nút "?" nằm ngay bên trái) · ＋ · Chụp giữa cạnh phải · － · Album.
    Lề 8 px mỗi phía + hai bề rộng này = PHONE_FRAME (config/photoMode.ts): đổi một chỗ phải đổi cả hai. */
 @media (orientation: landscape) and (max-height: 520px) {
   .g-cam { --cam-l: calc(8px + env(safe-area-inset-left)); --cam-r: calc(8px + env(safe-area-inset-right)); --cam-t: calc(8px + env(safe-area-inset-top)); --cam-b: calc(8px + env(safe-area-inset-bottom)); }
   .g-cam-top { display: contents; }
   .g-ui .g-cam-top button { position: absolute; z-index: 1; }
   .g-ui .g-cam-top .g-cam-close { left: var(--cam-l); top: var(--cam-t); }
-  .g-ui .g-cam-top .g-cam-status { right: var(--cam-r); top: var(--cam-t); display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; gap: 3px 9px; width: 88px; height: 44px; padding: 0; border-radius: 14px; font-size: 12px; line-height: 1; }
+  .g-ui .g-cam-top .g-cam-status { right: var(--cam-r); top: var(--cam-t); display: grid; grid-template-columns: auto; justify-content: center; align-content: center; gap: 3px; width: 64px; height: 44px; padding: 0; border-radius: 14px; font-size: 12px; line-height: 1; }
+  .g-cam-battery { display: none; }
   .g-cam-status b { order: 1; font-size: 13px; }
   .g-cam-status > span:not(.g-cam-battery) { order: 2; grid-column: 1 / -1; text-align: center; }
   .g-ui .g-cam-top .g-cam-album { right: var(--cam-r); bottom: var(--cam-b); width: 88px; height: 44px; padding: 0; font-size: 13px; letter-spacing: -.2px; }
@@ -2543,10 +2558,23 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-cam[data-tray] .g-stick, .g-cam[data-tray] .g-cam-strike { visibility: hidden; }
   .g-cam-inframe { top: var(--cam-t); }
   .g-cam-tray.is-pose { flex-wrap: nowrap; }
-  /* "?" cạnh ✕ (khung ảnh chiếm hết phần giữa); đặt máy rồi thì chỗ đó là của Xoay người nên "?" ẩn.
+  /* bảng Hướng dẫn: chân bảng gọn lại để phần chữ còn nhiều chỗ; "Đã hiểu" vẫn ≥ 44 px */
+  .g-cam-help-card footer { padding: 5px 8px; }
+  .g-ui .g-cam .g-cam-help-card .g-cam-help-ok { min-height: 44px; font-size: 15px; }
+  /* "?" tròn vàng nằm bên trái ô trạng thái (cột trái đã kín); ô Ống kính chiếm chỗ đó lúc nhìn quanh, và lúc đếm giờ thì ẩn.
      Ô Ống kính và Vào thế chỉ có lúc nhìn quanh: sát cột phải, tránh nút tròn bên trái */
-  .g-ui .g-cam .g-cam-help-btn { left: calc(var(--cam-l) + 52px); top: var(--cam-t); }
-  .g-ui .g-cam[data-placed] .g-cam-help-btn { display: none; }
+  .g-ui .g-cam .g-cam-help-btn { left: auto; right: calc(var(--cam-r) + 64px + 6px); top: var(--cam-t); width: 44px; padding: 0; justify-content: center; background: var(--cam-gold); border-color: #fffdf6; }
+  .g-cam-help-btn > i { width: auto; height: auto; background: none; font-size: 21px; line-height: 1; }
+  .g-cam-help-btn > span { display: none; }
+  .g-ui .g-cam[data-counting] .g-cam-help-btn, .g-ui .g-cam[data-placed][data-view="follow"] .g-cam-help-btn { display: none; }
+  /* dải bước: chỉ nhãn ngắn của bước hiện tại, nằm trong cột trái ngay dưới hàng chế độ (đặt máy rồi thì dưới hàng góc nhìn) */
+  .g-cam-steps { left: var(--cam-l); top: calc(var(--cam-t) + 50px + 88px + 6px); transform: none; width: 112px; height: 18px; padding: 0; border: 0; background: none; }
+  .g-cam[data-placed] .g-cam-steps { top: calc(var(--cam-t) + 50px + 88px + 6px + 44px + 6px); }
+  .g-cam-steps li:not(.is-now) { display: none; }
+  .g-cam-steps li.is-now { width: 100%; height: 18px; margin: 0; padding: 0 4px; gap: 4px; justify-content: center; font-size: 12px; }
+  .g-cam-steps b small { display: inline; }
+  .g-cam-step-long { display: none; }
+  .g-cam-step-short { display: inline; }
   .g-cam-pip { right: calc(var(--cam-r) + 96px); top: var(--cam-t); width: clamp(150px, 26vw, 220px); }
   .g-cam[data-tray] .g-cam-pip { width: 112px; }
   .g-cam[data-tray] .g-cam-pip > b { display: none; }
@@ -2571,6 +2599,12 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-cam-modes { top: calc(47px + var(--cam-t)); gap: 4px; }
   .g-ui .g-cam-pill { top: -47px; }
   .g-cam-hint.is-message:not(.is-note) { top: -43px; }
+  /* không đủ chỗ giữa hàng góc nhìn và dock cho nhãn bước (còn ~13 px) → ẩn ở cỡ này */
+  .g-cam-steps { display: none; }
+}
+/* 400–411 px: dock một cột (178 px) bắt đầu ngay dưới hàng góc nhìn, không còn khe cho nhãn bước (chỉ khi đã đặt máy) → ẩn ở cỡ này */
+@media (orientation: landscape) and (min-height: 400px) and (max-height: 411px) {
+  .g-cam[data-placed] .g-cam-steps { display: none; }
 }
 /* Màn dọc rộng (máy tính bảng): dock và nút chụp cao hơn một chút cho vừa ngón cái */
 @media (orientation: portrait) and (min-width: 700px) {
@@ -2595,6 +2629,10 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-review-secondary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .g-ui .g-review-secondary button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; padding: 6px 2px; border-radius: 12px; border: 1.5px solid rgba(58, 44, 38, .4); background: #fff7e2; font-size: 11.5px; line-height: 1.15; }
 .g-review-secondary i { font-style: normal; font-size: 17px; line-height: 1; }
+/* năm nút phụ (đã đặt chân máy): hàng trên ba nút, hàng dưới hai nút, giãn đều — không rớt lẻ một nút */
+.g-review-secondary.is-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.g-review-secondary.is-five > :nth-child(-n+3) { grid-column: span 2; }
+.g-review-secondary.is-five > :nth-child(n+4) { grid-column: span 3; }
 .g-free-pick { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; max-height: 24vh; overflow-y: auto; }
 .g-free-pick li { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .g-free-pick img, .g-free-pick-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff; border: 1.5px solid var(--ink); border-radius: 6px; }
@@ -2611,6 +2649,8 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-review-panel h2 { font-size: 16px; }
   .g-review-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-ui .g-review-secondary button { flex-direction: row; gap: 6px; min-height: 46px; font-size: 12px; }
+  /* năm nút trong cột hẹp: hình trên chữ để ba nút một hàng vẫn đọc được */
+  .g-ui .g-review-secondary.is-five button { flex-direction: column; gap: 2px; min-height: 46px; padding: 4px 2px; line-height: 1.1; }
   .g-ui .g-review-panel .g-review-save { min-height: 46px; font-size: 14.5px; }
 }
 /* Màn dọc thấp (vd. 360×640): thu ảnh để cả cụm nút vừa một màn hình */

@@ -39,7 +39,7 @@ export function PhotoReviewModal({ s, a }: { s: UiState; a: UiActions }) {
           <button type="button" class="primary g-review-save" data-act="cam-save" disabled={review.saved || review.saving || review.full} onClick={a.cameraSave}>
             {review.saved ? `✓ ${T.saved}` : `${book} ${T.save}`}
           </button>
-          <div class="g-review-secondary">
+          <div class={`g-review-secondary ${cam.placed ? 'is-five' : ''}`}>
             {secondary('cam-download', '⬇', T.download_short, a.cameraDownload)}
             {secondary('cam-share', '↗', T.share, a.cameraShare)}
             {secondary('cam-retake', '📷', cam.placed ? T.retake_tripod : T.retake, a.cameraRetake)}

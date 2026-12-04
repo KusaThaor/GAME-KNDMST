@@ -77,6 +77,8 @@ export const PHOTO_MODE_CONFIG = {
   pitch_max_deg: 65,
   default_timer: 5 as PhotoTimer,
   jpeg_quality: 0.9,
+  /** Khóa localStorage nhớ đã tự mở bảng Hướng dẫn máy ảnh cho trình duyệt này (chỉ tự mở một lần). */
+  help_seen_key: 'vky_camera_help_seen',
   tripod: {
     /** Chỗ nên đứng trước ống kính (vòng sáng dưới đất); thử lần lượt các khoảng cách (m). */
     step_out: [3.5, 3, 2.5, 2],
@@ -116,12 +118,13 @@ export const PHOTO_MODE_CONFIG = {
 /**
  * Điện thoại ngang (màn cao ≤ 520 px — cùng mốc với `@media (orientation: landscape) and (max-height: 520px)` của `.g-cam-*`):
  * không có hàng trên/dưới, mọi nút dồn vào hai cột hẹp nên khung ngắm cao gần hết màn. Số px phải khớp styles.css:
- * cột trái = 8 lề + 112 nút + 8 hở, cột phải = 8 lề + 88 nút + 8 hở.
+ * cột trái = 8 lề + 112 nút + 8 hở; cột phải = 8 lề + ô trạng thái 64 + 6 + nút "?" 44 + 2 hở = 124 (nút "?" nằm ngay trái ô trạng thái; các nút còn lại ở cột phải rộng 88).
+ * Khung ở giữa màn nên mỗi bên chừa max(left + tai thỏ trái, right + tai thỏ phải): chỉ khi tai thỏ bên phải lớn hơn bên trái thì `right` mới quyết định.
  */
 export const PHONE_FRAME = {
   max_height: 520,
   left: 128,
-  right: 104,
+  right: 124,
   y: 12,
   /** Màn cực thấp (vd. 800×300 còn thanh trình duyệt): lề trên dưới 12 thì khung 4:3 chỉ được 42% màn → thu còn 6. */
   tiny_height: 310,
@@ -194,13 +197,19 @@ export const PHOTO_TEXT = {
   panel_pose: 'Tạo dáng',
   panel_timer: 'Hẹn giờ',
   hint_pov: 'Kéo màn hình để ngắm · dùng nút tròn để đi',
-  hint_tripod_setup: 'Kéo màn hình để canh góc, rồi bấm nút đỏ để đặt máy và hẹn giờ',
-  hint_tripod: 'Chạy vào vòng sáng rồi đứng lại: nhân vật tự quay về máy và tạo dáng',
   hint_pov_keys: 'Kéo chuột để ngắm · WASD để đi',
-  hint_tripod_setup_keys: 'Kéo chuột để canh góc, rồi bấm nút đỏ để đặt máy và hẹn giờ',
-  hint_tripod_keys: 'Chạy vào vòng sáng bằng WASD rồi đứng lại · Space để vào thế ngay',
-  place_and_time: 'Đặt chân máy & Hẹn giờ',
-  place_short: 'Đặt máy',
+  // lời nhắc theo từng bước Chân máy: nói việc cần làm kế tiếp
+  hint_frame: 'Kéo màn hình để canh góc. Ưng rồi thì bấm Đặt máy.',
+  hint_frame_keys: 'Kéo chuột để canh góc. Ưng rồi thì bấm Đặt máy.',
+  hint_stand: 'Đi lại để chọn chỗ đứng, chọn dáng và mặt. Ưng rồi thì bấm Chụp.',
+  hint_stand_keys: 'Đi lại bằng WASD để chọn chỗ đứng, chọn dáng và mặt. Ưng rồi thì bấm Chụp.',
+  hint_counting: 'Đứng yên, máy sắp chụp. Muốn canh lại thì bấm Hủy hẹn giờ.',
+  hint_run: 'Chạy về vòng sáng trước khi hết giờ',
+  hint_run_keys: 'Chạy về vòng sáng bằng WASD trước khi hết giờ',
+  place: 'Đặt máy',
+  steps_label: 'Các bước chụp bằng chân máy',
+  help_ok: 'Đã hiểu',
+  help_open: 'Hướng dẫn',
   replace_short: 'Đặt lại',
   face_camera: 'Quay mặt lại',
   in_frame: '✓ Đã vào khung',
@@ -277,28 +286,37 @@ export const PHOTO_TEXT = {
   next_page: 'Trang sau',
 };
 
+/** Dải bước của chế độ Chân máy (chữ PROPOSED). `short` dùng trên màn hẹp (điện thoại ngang, laptop dưới 1100 px). */
+export type PhotoStepId = 'frame' | 'stand' | 'run';
+export const PHOTO_STEPS: readonly { id: PhotoStepId; label: string; short: string }[] = [
+  { id: 'frame', label: 'Canh góc', short: 'Canh góc' },
+  { id: 'stand', label: 'Canh mình trong khung', short: 'Canh mình' },
+  { id: 'run', label: 'Chụp & chạy về', short: 'Chạy về' },
+];
+
 /** Bảng "?" trong máy ảnh (chữ PROPOSED). `key` chỉ hiện trên máy tính. */
 export interface PhotoHelpStep { title: string; text: string; key?: { code: string; text: string } }
 export const PHOTO_HELP: Record<PhotoShootMode, { tab: string; title: string; intro: string; steps: readonly PhotoHelpStep[] }> = {
   pov: {
     tab: 'Cầm tay',
     title: 'Chụp nhanh (Cầm tay)',
-    intro: 'Chụp ngay khoảnh khắc trước mắt, tại chỗ. Ảnh chụp từ mắt nhân vật nên bạn không nằm trong ảnh; muốn có mình thì dùng Chân máy.',
+    intro: 'Chụp ngay cảnh trước mắt. Ảnh chụp từ mắt nhân vật nên mình không có trong ảnh. Muốn có mình trong ảnh thì dùng Chân máy.',
     steps: [
       { title: 'Mở máy.', text: 'Bấm nút Máy ảnh trên màn hình rồi chọn Cầm tay.', key: { code: 'C', text: 'mở / đóng nhanh' } },
       { title: 'Ngắm.', text: 'Kéo để xoay, ＋ và － để phóng to, thu nhỏ.' },
       { title: 'Bạn đứng gần.', text: 'Bấm Tạo dáng để chọn dáng và mặt cho bạn.' },
-      { title: 'Chụp.', text: 'Bấm nút đỏ, rồi Lưu vào Album. Không phải đặt máy hay chờ đếm.' },
+      { title: 'Chụp.', text: 'Bấm nút đỏ, xem ảnh rồi Lưu vào Album. Không phải đặt máy hay chờ đếm.' },
     ],
   },
   tripod: {
     tab: 'Chân máy',
-    title: 'Chân máy & Hẹn giờ',
-    intro: 'Đặt máy cố định để lấy toàn cảnh hoặc chụp chung với bạn, rồi tự chạy vào khung hình. Phòng 2026 chỉ chụp cầm tay.',
+    title: 'Chân máy: có mình trong ảnh',
+    intro: 'Đặt máy ở một chỗ, canh xem mình đứng đâu, rồi chạy về đúng chỗ đó khi máy đếm giờ. Phòng 2026 chỉ chụp cầm tay.',
     steps: [
-      { title: '1. Canh góc và chọn sẵn.', text: 'Kéo để canh khung. Chọn Hẹn giờ 3, 5 hoặc 10 giây. Bấm Tạo dáng chọn dáng và mặt cho mình, và cho bạn đứng gần.' },
-      { title: '2. Đặt máy và chạy vào.', text: 'Bấm Đặt chân máy & Hẹn giờ, nhìn ô Ống kính ở góc màn hình và chạy vào vòng sáng. Đứng lại trong khung (hoặc bấm Vào thế) là nhân vật tự quay về máy và tạo đúng dáng đã chọn.', key: { code: 'Space', text: 'vào thế ngay' } },
-      { title: '3. Chụp và xem lại.', text: 'Hết giờ máy tự chụp. Chọn Lưu vào Album, Chụp lại (máy vẫn đứng đó) hoặc Đặt lại chân máy để canh góc khác.' },
+      { title: '1. Canh góc.', text: 'Kéo để xoay máy, ＋ và － để phóng to, thu nhỏ. Chọn Khung và Màu. Ưng góc rồi thì bấm Đặt máy.' },
+      { title: '2. Canh mình trong khung.', text: 'Nhân vật đứng sẵn trước máy, bạn thấy đúng tấm ảnh sẽ chụp. Đi lại để chọn chỗ đứng. Bấm Tạo dáng để chọn dáng và mặt, bấm Hẹn giờ để chọn 3, 5 hoặc 10 giây. Ưng rồi thì bấm Chụp.', key: { code: 'Space', text: 'vào thế ngay' } },
+      { title: '3. Chụp và chạy về.', text: 'Bấm Chụp, máy bắt đầu đếm giờ. Nhân vật ra đứng cạnh máy, bạn chạy về vòng sáng trước khi hết giờ. Tới gần là nhân vật tự vào đúng chỗ, đúng dáng. Ô Ống kính ở góc màn hình cho bạn thấy máy đang thấy gì. Không kịp thì máy vẫn chụp.' },
+      { title: 'Xem lại ảnh.', text: 'Lưu vào Album, hoặc Chụp lại (về bước 2, máy vẫn đứng đó), hoặc Đặt lại chân máy (về bước 1).' },
     ],
   },
 };

@@ -209,7 +209,7 @@ describe('khung ngắm theo cỡ màn', () => {
       const f = frameAt({ width: 667, height: 375, ...notch });
       const side = (667 - f.width) / 2;
       expect(side).toBeGreaterThanOrEqual(128 + (notch.safeLeft ?? 0) - 0.5);
-      expect(side).toBeGreaterThanOrEqual(104 + (notch.safeRight ?? 0) - 0.5);
+      expect(side).toBeGreaterThanOrEqual(124 + (notch.safeRight ?? 0) - 0.5);
     }
   });
 

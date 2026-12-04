@@ -1,4 +1,4 @@
-/** Bảng "?" của máy ảnh: giải thích hai chế độ. Chữ ở config/photoMode.ts; phím chỉ hiện trên máy tính. */
+/** Bảng "?" của máy ảnh: giải thích hai chế độ. Lần đầu mở máy thì tự hiện (game.ts + photoHelpSeen.ts); nút "Đã hiểu" ở chân bảng luôn thấy, chỉ phần chữ cuộn. Chữ ở config/photoMode.ts; phím chỉ hiện trên máy tính. */
 import { useState } from 'preact/hooks';
 import { PHOTO_HELP, PHOTO_TEXT as T, type PhotoShootMode } from '../../../config/photoMode';
 import { Kbd } from '../Kbd';
@@ -27,6 +27,9 @@ export function CameraHelp({ mode, touch, onClose }: { mode: PhotoShootMode; tou
             ))}
           </ul>
         </div>
+        <footer>
+          <button type="button" class="g-cam-help-ok" data-act="cam-help-ok" onClick={onClose}>{T.help_ok}</button>
+        </footer>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import { ALBUM_CONFIG } from '../config/album';
 import { HUB_CONFIG } from '../config/hub';
 import { SELFIE_FRAME } from '../config/photo';
 import { PHOTO_MODE_CONFIG, PHOTO_SLOTS_CONFIG, PHOTO_TEXT } from '../config/photoMode';
+import { autoOpenPhotoHelp } from './photoHelpSeen';
 import { MEMORY_RECALL_BY_DAY, MEMORY_RECALL_CONFIG, resolveMemoryRecall, type MemoryRecallDef } from '../config/memoryRecall';
 import { isShopDemoEnabled } from '../config/shopDemo';
 import { isVaultEnabled } from '../config/minigameVault';
@@ -236,6 +237,12 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     hz: () => (input.device === 'touch' ? PHOTO_MODE_CONFIG.tripod.pip.hz_touch : PHOTO_MODE_CONFIG.tripod.pip.hz),
     minFrames: PHOTO_MODE_CONFIG.tripod.pip.min_frames,
   });
+  /** Mở máy ảnh; lần đầu trên trình duyệt này thì bảng Hướng dẫn tự hiện (đúng một lần, kể cả phòng 2026). */
+  const openCamera = () => {
+    const wasOpen = photoMode.active();
+    photoMode.open();
+    if (!wasOpen && photoMode.active()) autoOpenPhotoHelp(() => photoMode.setHelp(true));
+  };
   attachPhotoSlotRewards(bus, photoStorage, save, (added) => {
     // chờ một nhịp để không đè lời báo của bảng việc nhỏ
     window.setTimeout(() => dayCtrl.toast(PHOTO_TEXT.slots_rewarded.replace('{n}', String(added)), 4200), 1500);
@@ -387,7 +394,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (s.mode !== 'day' || s.fade.on || s.profile || s.consentAsk || s.a2hsCard || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
       ui.set({ mapOpen: !s.mapOpen });
     },
-    cameraOpen: () => photoMode.open(),
+    cameraOpen: openCamera,
     cameraClose: () => photoMode.close(),
     cameraMode: (mode) => photoMode.setMode(mode),
     cameraView: (v) => photoMode.setView(v),
@@ -493,7 +500,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       return true;
     }
     if (code === 'Space' || code === 'Enter') return continueKey();
-    if (isControl('film_camera', code)) { photoMode.open(); return true; }
+    if (isControl('film_camera', code)) { openCamera(); return true; }
     if (isControl('map', code) && s.mode === 'day') { actions.toggleMap(); return true; }
     if (isControl('interact', code)) interact();
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && s.choice && !s.panel) { const o = s.choice.options[Number(code.slice(-1)) - 1]; if (o) actions.choose(o.id); }

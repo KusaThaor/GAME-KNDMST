@@ -1,10 +1,11 @@
 /**
  * ViewfinderHUD: khung ngắm kiểu máy compact + các cụm điều khiển.
  *  - Thanh trên: đóng · thanh trạng thái (pin, tỉ lệ, zoom — bấm để về 1.0×) · ô Album.
- *  - Cụm chế độ: Cầm tay / Chân máy. Chân máy có hai bước: canh góc (nút đỏ = "Đặt máy & hẹn giờ"), rồi đã đặt
+ *  - Cụm chế độ: Cầm tay / Chân máy. Chân máy: canh góc (nút đỏ = "Đặt máy", không đếm), rồi đã đặt
  *    (nút Chân máy thành "Đặt lại", thêm Qua ống kính / Nhìn quanh, Xoay người và Vào thế).
  *    Đang "Nhìn quanh" thì có ô Ống kính: hình thật từ chân máy (game/tripodPip.ts vẽ vào canvas này).
- *  - Nút "?" mở bảng Hướng dẫn hai chế độ (CameraHelp).
+ *  - Chân máy có dải bước 1 Canh góc › 2 Canh mình › 3 Chụp & chạy về (`cam.step`), lời nhắc đổi theo bước.
+ *  - Nút "? Hướng dẫn" mở bảng Hướng dẫn hai chế độ (CameraHelp); lần đầu mở máy thì bảng tự hiện (game.ts).
  *  - Ô "Tạo dáng": dáng và mặt của mình, và của bạn đứng gần (cầm tay chỉ có phần của bạn).
  *  - Điện thoại ngang: không có thanh trên; mọi nút chia vào hai cột hai bên khung (styles.css), nút tròn chỉ hiện ở chân máy.
  *  - Dock thông số: mỗi lúc chỉ mở một dải chọn; bấm ra ngoài hoặc bấm chụp thì tự đóng.
@@ -12,7 +13,7 @@
  * Chỉ đọc `UiState.camera` và gọi `UiActions`. Pin là hình trang trí. Bố cục theo màn hình nằm ở styles.css.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { PHOTO_FACES, PHOTO_FILTERS, PHOTO_FRIEND_POSES, PHOTO_POSES, PHOTO_RATIOS, PHOTO_TEXT as T, PHOTO_TIMERS } from '../../../config/photoMode';
+import { PHOTO_FACES, PHOTO_FILTERS, PHOTO_FRIEND_POSES, PHOTO_POSES, PHOTO_RATIOS, PHOTO_STEPS, PHOTO_TEXT as T, PHOTO_TIMERS } from '../../../config/photoMode';
 import { SELFIE_FRAME } from '../../../config/photo';
 import { cssFilter, tintOf } from '../../../systems/photoFraming';
 import type { CameraView, UiActions, UiState } from '../store';
@@ -49,6 +50,21 @@ function FrameBadge({ cam, extra }: { cam: CameraView; extra: string }) {
     <div class={`g-cam-inframe ${extra} ${cam.inFrame ? 'is-ok' : ''}`} data-testid="cam-inframe" role="status">
       {!cam.inFrame ? T.out_of_frame : cam.posed ? T.posed_in_frame : T.in_frame}
     </div>
+  );
+}
+
+/** Dải bước của Chân máy: bước hiện tại sáng, không tự mờ. Màn hẹp chỉ hiện nhãn ngắn của bước hiện tại (styles.css). */
+function Steps({ step }: { step: NonNullable<CameraView['step']> }) {
+  const at = PHOTO_STEPS.findIndex((x) => x.id === step);
+  return (
+    <ol class="g-cam-steps" data-testid="cam-steps" aria-label={T.steps_label}>
+      {PHOTO_STEPS.map((x, i) => (
+        <li key={x.id} class={i === at ? 'is-now' : i < at ? 'is-done' : ''} aria-current={i === at ? 'step' : undefined}>
+          <b>{i + 1}<small>/{PHOTO_STEPS.length}</small></b>
+          <span class="g-cam-step-long">{x.label}</span><span class="g-cam-step-short">{x.short}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -94,11 +110,10 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
   const ratio = PHOTO_RATIOS.find((r) => r.id === cam.ratio)!;
   const filter = PHOTO_FILTERS.find((f) => f.id === cam.filter)!;
   const pose = PHOTO_POSES.find((p) => p.id === cam.pose)!;
-  const face = PHOTO_FACES.find((f) => f.id === cam.face)!;
   const dock: { id: Tray; label: string; value: string; icon: preact.JSX.Element }[] = [
     { id: 'ratio', label: T.panel_ratio, value: ratio.label, icon: <i class={`g-cam-ico-ratio ${ratio.polaroid ? 'is-polaroid' : ''}`} style={{ aspectRatio: String(ratio.aspect) }} /> },
     { id: 'filter', label: T.panel_filter, value: filter.label, icon: <i class="g-cam-swatch" style={{ filter: cssFilter(filter.ops) }} /> },
-    ...(posing ? [{ id: 'pose' as const, label: T.panel_pose, value: tripod ? pose.label : T.who_friends, icon: <i class="g-cam-ico">{!tripod ? '🎉' : cam.face === 'auto' ? pose.icon : face.icon}</i> }] : []),
+    ...(posing ? [{ id: 'pose' as const, label: T.panel_pose, value: tripod ? pose.label : T.who_friends, icon: <i class="g-cam-ico">{tripod ? pose.icon : '🎉'}</i> }] : []),
     ...(tripod ? [{ id: 'timer' as const, label: T.panel_timer, value: `${cam.timer} giây`, icon: <i class="g-cam-ico">⏱</i> }] : []),
   ];
   const chip = (act: string, on: boolean, label: string, pick: () => void, swatch?: string) => (
@@ -111,9 +126,13 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
   const viewButton = (view: 'lens' | 'follow', label: string) => (
     <button type="button" class={cam.view === view ? 'on' : ''} aria-pressed={cam.view === view} data-act={cam.view === view ? 'cam-view-current' : 'cam-view'} onClick={() => a.cameraView(view)}>{label}</button>
   );
+  const pick = (touchText: string, keysText: string) => (touch ? touchText : keysText);
   const hint = cam.message ?? (!cam.tripodAvailable ? T.tripod_unavailable
-    : framing ? (touch ? T.hint_tripod_setup : T.hint_tripod_setup_keys)
-    : tripod ? (touch ? T.hint_tripod : T.hint_tripod_keys) : touch ? T.hint_pov : T.hint_pov_keys);
+    : cam.step === 'frame' ? pick(T.hint_frame, T.hint_frame_keys)
+    : cam.step === 'run' ? pick(T.hint_run, T.hint_run_keys)
+    : cam.step === 'stand' ? (counting ? T.hint_counting : pick(T.hint_stand, T.hint_stand_keys))
+    : pick(T.hint_pov, T.hint_pov_keys));
+  const shutterLabel = counting ? T.cancel_timer : framing ? T.place : T.shutter;
   /** Một ô chọn dáng/mặt: hình trên, chữ dưới (hẹp, để cả bốn cột vừa màn điện thoại ngang). */
   const tile = (act: string, on: boolean, icon: string, label: string, pick: () => void) => (
     <button type="button" key={act} class={`g-cam-chip g-cam-tile ${on ? 'on' : ''}`} data-act={act} aria-pressed={on} onClick={pick}>
@@ -149,7 +168,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
   );
 
   return (
-    <div class="g-cam" data-testid="viewfinder" data-mode={cam.mode} data-view={cam.view} data-tray={shown ?? undefined} data-placed={cam.placed || undefined}>
+    <div class="g-cam" data-testid="viewfinder" data-mode={cam.mode} data-view={cam.view} data-tray={shown ?? undefined} data-placed={cam.placed || undefined} data-step={cam.step ?? undefined} data-counting={counting || undefined}>
       {cam.view === 'lens' && <Frame cam={cam} />}
 
       {!cam.review && (
@@ -182,10 +201,12 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
               </div>
             )}
             {/* key đổi → hiệu ứng chạy lại: lời nhắc thường tự mờ sau vài giây, lời báo lỗi thì ở lại */}
-            <p key={`${cam.mode}|${cam.message ?? ''}|${touch}`} class={`g-cam-hint ${cam.message || !cam.tripodAvailable ? 'is-message' : ''} ${cam.message ? '' : 'is-note'}`} role="status" data-testid="cam-hint">{hint}</p>
+            <p key={`${cam.mode}|${cam.step ?? ''}|${counting}|${cam.message ?? ''}|${touch}`} class={`g-cam-hint ${cam.message || !cam.tripodAvailable ? 'is-message' : ''} ${cam.message ? '' : 'is-note'}`} role="status" data-testid="cam-hint">{hint}</p>
           </div>
 
-          <button type="button" class="g-cam-help-btn" data-act="cam-help" aria-label={T.help} title={T.help} aria-haspopup="dialog" onClick={() => { setTray(null); a.cameraHelp(true); }}>?</button>
+          {cam.step && <Steps step={cam.step} />}
+
+          <button type="button" class="g-cam-help-btn" data-act="cam-help" aria-label={T.help} title={T.help} aria-haspopup="dialog" onClick={() => { setTray(null); a.cameraHelp(true); }}><i aria-hidden="true">?</i><span>{T.help_open}</span></button>
 
           {cam.placed && cam.view === 'follow' && <Pip cam={cam} a={a} />}
           {cam.placed && cam.view === 'follow' && (     /* qua ống kính thì cả màn là ảnh, không đặt nút lên */
@@ -214,10 +235,11 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
           </div>
 
           <div class="g-cam-shoot">
-            <button type="button" class={`g-cam-shutter ${counting ? 'is-counting' : ''} ${framing ? 'is-placing' : ''}`} data-act="cam-shutter" disabled={cam.busy} aria-label={counting ? T.cancel_timer : framing ? T.place_and_time : T.shutter} {...touchPress(() => { setTray(null); a.cameraShutter(); })}>
-              <i><span>{counting ? '■' : framing ? <><em>{T.place_short}</em>{cam.timer}s</> : tripod ? `${cam.timer}s` : ''}</span></i>
+            <button type="button" class={`g-cam-shutter ${counting ? 'is-counting' : ''} ${framing ? 'is-placing' : ''} ${tripod && !counting ? 'has-label' : ''}`} data-act="cam-shutter" disabled={cam.busy} aria-label={shutterLabel} {...touchPress(() => { setTray(null); a.cameraShutter(); })}>
+              <i><span>{counting ? '■' : framing ? <em>{T.place}</em> : tripod ? <><em>{T.shutter}</em>{cam.timer}s</> : ''}</span></i>
             </button>
-            <small>{counting ? T.cancel_timer : framing ? T.place_and_time : T.shutter}</small>
+            {/* chân máy: chữ đã nằm trong nút (đặt máy / Chụp 5s); dòng dưới nút chỉ cho cầm tay và lúc hủy hẹn giờ */}
+            {(counting || !tripod) && <small>{shutterLabel}</small>}
           </div>
 
           <div class="g-cam-zoom">
@@ -226,8 +248,8 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
           </div>
 
           {counting && <div class="g-cam-countdown" data-testid="cam-countdown" aria-live="assertive">{cam.countdown}</div>}
-          {/* nhìn qua ống kính: cả màn là khung ảnh, chỉ cần nhãn lúc đang đếm */}
-          {counting && cam.view === 'lens' && <FrameBadge cam={cam} extra="" />}
+          {/* nhìn qua ống kính: cả màn là khung ảnh, nên nhãn Trong/Ngoài khung nằm ngay trên ảnh (lúc canh mình và lúc đang đếm) */}
+          {cam.view === 'lens' && (counting || cam.step === 'stand') && <FrameBadge cam={cam} extra="" />}
           {cam.help && <CameraHelp mode={cam.mode} touch={touch} onClose={() => a.cameraHelp(false)} />}
         </>
       )}
