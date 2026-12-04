@@ -1,13 +1,14 @@
 /**
- * Cấu hình Tiệm Ký Ức & Hệ thống Tiền tệ kép (Xu Kỷ Niệm / Ngọc Thanh Xuân).
+ * Cấu hình Tiệm Ký Ức & Hệ thống Tiền tệ kép (Xu Kỷ Niệm / Tem Thanh Xuân).
  *
  * - Thiết kế theo chuẩn game (tham khảo cấu trúc tiền tệ 2 lớp & nạp kim cương hồng/tím của NSTT):
- *   + Vật phẩm trong tiệm chỉ niêm yết bằng Xu Kỷ Niệm hoặc Ngọc Thanh Xuân (không ghi tiền VNĐ trực tiếp lên thẻ đồ).
- *   + Khi người chơi thiếu Xu hoặc Ngọc (hoặc bấm nút + trên ví) mới mở màn hình Nạp Ngọc / Đổi Xu với các gói quy đổi.
+ *   + Vật phẩm trong tiệm chỉ niêm yết bằng Xu Kỷ Niệm hoặc Tem Thanh Xuân (không ghi tiền VNĐ trực tiếp lên thẻ đồ).
+ *   + Khi người chơi thiếu Xu hoặc Tem (hoặc bấm nút + trên ví) mới mở màn hình Nạp Tem / Đổi Xu với các gói quy đổi.
  * - Mặc định BẬT ở bản `test` / Preview (`enabled_in_test = true`), TẮT ở bản `production` (`enabled_in_production = false`).
  */
 import type { ShopItemArtKind } from '../ui/game/panels/shopIcons';
 import { PHOTO_SLOTS_CONFIG } from './photoMode';
+import { formatVnd, PRICE_PACKS, type PackId } from '../../shared/packs';
 
 export type ShopNavId = 'store' | 'blindbox' | 'utility' | 'stories' | 'topup' | 'upcoming';
 export type ShopCurrencyType = 'coin' | 'stamp' | 'free';
@@ -53,12 +54,12 @@ export const SHOP_DEMO_CONFIG = {
   enabled_in_test: true,
   enabled_in_production: true,   // chủ dự án bật cho bản đo 29/11 (chỉ trưng bày, không thanh toán thật)
   url_param: 'shopdemo',
-  /** Ví minh họa: đủ mua đồ phổ thông bằng Xu / 1 số món Ngọc nhỏ, nhưng thiếu Ngọc cho đồ cao cấp để hiện luồng Nạp Ngọc. */
+  /** Ví minh họa: đủ mua đồ phổ thông bằng Xu / 1 số món Tem nhỏ, nhưng thiếu Tem cho đồ cao cấp để hiện luồng Nạp Tem. */
   demo_wallet: {
     coin: 450,
     coin_label: 'Xu Kỷ Niệm',
     stamp: 50,
-    stamp_label: 'Ngọc Thanh Xuân',
+    stamp_label: 'Tem Thanh Xuân',
   },
   ui: {
     panel_title: 'Tiệm Ký Ức',
@@ -68,8 +69,8 @@ export const SHOP_DEMO_CONFIG = {
   },
   shortage_notice: {
     title_coin: 'Chưa đủ Xu Kỷ Niệm',
-    title_stamp: 'Chưa đủ Ngọc Thanh Xuân',
-    cta_topup_stamp: 'Nạp Ngọc Thanh Xuân',
+    title_stamp: 'Chưa đủ Tem Thanh Xuân',
+    cta_topup_stamp: 'Nạp Tem Thanh Xuân',
     cta_topup_coin: 'Đổi Xu / Nhận thêm Xu',
     cta_later: 'Để sau',
   },
@@ -86,7 +87,7 @@ export const SHOP_NAV_TABS: readonly ShopNavTab[] = [
   { id: 'blindbox', label: 'Túi Mù' },
   { id: 'utility', label: 'Tiện ích' },
   { id: 'stories', label: 'Ngoại truyện' },
-  { id: 'topup', label: 'Nạp Ngọc' },
+  { id: 'topup', label: 'Nạp Tem' },
   { id: 'upcoming', label: 'Sắp ra mắt' },
 ];
 
@@ -114,7 +115,7 @@ export const SHOP_SECTION_HEADERS: Record<'decor' | 'cosmetic' | 'utility' | 'st
 };
 
 export const SHOP_DEMO_ITEMS: readonly ShopStoreItem[] = [
-  // 1. Trang trí không gian (giá Ngọc cao hơn ví 50 → bấm vào hiện thiếu Ngọc & gợi ý nạp)
+  // 1. Trang trí không gian (giá Tem cao hơn ví 50 → bấm vào hiện thiếu Tem & gợi ý nạp)
   {
     id: 'dec_01',
     section: 'decor',
@@ -174,7 +175,7 @@ export const SHOP_DEMO_ITEMS: readonly ShopStoreItem[] = [
     actionLabel: 'Mở trang phục',
   },
 
-  // 3. Tiện ích Gameplay (đủ Xu/Ngọc trong ví demo → bấm vào hiện "Tính năng đang cập nhật")
+  // 3. Tiện ích Gameplay (đủ Xu/Tem trong ví demo → bấm vào hiện "Tính năng đang cập nhật")
   // Riêng thẻ nhớ ảnh dùng được thật: trừ Xu trong ví minh họa, tăng ô "Khoảnh khắc tự do" (config/photoMode.ts).
   {
     id: PHOTO_SLOTS_CONFIG.shop_item.id,
@@ -233,7 +234,7 @@ export const SHOP_DEMO_ITEMS: readonly ShopStoreItem[] = [
     actionLabel: 'Mua đồ ăn vặt',
   },
 
-  // 4. Ngoại truyện (thiếu Ngọc → bấm vào gợi ý Nạp Ngọc)
+  // 4. Ngoại truyện (thiếu Tem → bấm vào gợi ý Nạp Tem)
   {
     id: 'str_01',
     section: 'stories',
@@ -292,50 +293,31 @@ export const BLIND_BOX_CONFIG = {
   previewTags: ['Bi ve mắt mèo', 'Thẻ 12 cung 2015', 'Sticker meme', 'Thước kẻ dẻo', 'Vòng tay phát sáng', 'Kẹo C trái tim'],
 };
 
-/** Màn hình Nạp Ngọc & Vé (tham khảo mô hình Kim Cương Hồng/Tím & Thẻ Đặc Quyền trong game NSTT). */
-export const TOPUP_PACKS: readonly TopUpPack[] = [
-  {
-    id: 'tp_60',
-    title: 'Túi Ngọc Nhỏ',
-    stampAmount: 60,
-    bonusLabel: 'Tặng +60 lần đầu (x2)',
-    priceVnd: '19.000đ',
-    badge: 'x2 Lần đầu',
-  },
-  {
-    id: 'tp_180',
-    title: 'Hộp Ngọc Thanh Xuân',
-    stampAmount: 180,
-    bonusLabel: 'Tặng thêm +30 Ngọc',
-    priceVnd: '49.000đ',
-    badge: 'Phổ biến',
-  },
-  {
-    id: 'tp_380',
-    title: 'Rương Kỷ Niệm',
-    stampAmount: 380,
-    bonusLabel: 'Tặng thêm +80 Ngọc',
-    priceVnd: '99.000đ',
-  },
-  {
-    id: 'tp_980',
-    title: 'Kho Báu Tuổi Học Trò',
-    stampAmount: 980,
-    bonusLabel: 'Tặng thêm +260 Ngọc',
-    priceVnd: '239.000đ',
-    badge: 'Giá trị nhất',
-  },
-  {
-    id: 'tp_pass',
-    title: 'Vé Mở Chương Toàn Phần',
-    stampAmount: 150,
-    bonusLabel: 'Mở khóa toàn bộ các mốc sau + nhận ngay 150 Ngọc',
-    priceVnd: '79.000đ',
-    badge: 'Đặc quyền',
-    isPass: true,
+/**
+ * Màn hình Nạp Tem & Vé. Mã (P1..P5), tên và giá lấy từ shared/packs.ts (cùng nguồn với server và Google Sheet);
+ * ở đây chỉ thêm số Tem chơi nhận, nhãn và mô tả. KHÔNG đổi mã hay giá trong kỳ đo.
+ */
+const PACK_EXTRA: Record<PackId, Pick<TopUpPack, 'stampAmount' | 'bonusLabel' | 'badge' | 'isPass' | 'description'>> = {
+  P1: { stampAmount: 60, bonusLabel: 'Tặng +60 lần đầu (x2)', badge: 'x2 Lần đầu' },
+  P2: { stampAmount: 180, bonusLabel: 'Tặng thêm +30 Tem', badge: 'Phổ biến' },
+  P3: {
+    stampAmount: 150, bonusLabel: 'Mở khóa toàn bộ các mốc sau + nhận ngay 150 Tem', badge: 'Đặc quyền', isPass: true,
     description: 'Mở khóa trọn bộ các chương ký ức tương lai ngay khi phát hành.',
   },
-];
+  P4: { stampAmount: 380, bonusLabel: 'Tặng thêm +80 Tem' },
+  P5: { stampAmount: 980, bonusLabel: 'Tặng thêm +260 Tem', badge: 'Giá trị nhất' },
+};
+export const TOPUP_PACKS: readonly TopUpPack[] = PRICE_PACKS.map((p) => ({
+  id: p.id, title: p.title, priceVnd: formatVnd(p.price_vnd), ...PACK_EXTRA[p.id],
+}));
+
+/** Nhãn của luồng chọn gói (Việc 4). Hộp thoại sau chọn dùng thêm PRICE_DISCLAIMER. */
+export const PACK_FLOW = {
+  pay_label: 'Chọn thanh toán gói này',
+  done_badge: 'Đã ghi nhận lựa chọn',
+  got_badge: 'Đã nhận',
+  done_note: 'Đây là bản thử nghiệm: không có khoản tiền nào bị trừ. Tem chơi đã được cộng vào ví để bạn dùng thử.',
+} as const;
 
 export const COIN_EXCHANGE_PACKS: readonly ExchangePack[] = [
   { id: 'ex_100', title: '100 Xu Kỷ Niệm', coinAmount: 100, costStamp: 10 },

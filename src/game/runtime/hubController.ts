@@ -7,6 +7,7 @@ import { HUB_CONFIG } from '../../config/hub';
 import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
 import { getVaultStats, isMinigameUnlocked, MINIGAME_VAULT_ITEMS } from '../../config/minigameVault';
 import { HUB_ARTIFACT_DESCRIPTIONS, HUB_ARTIFACT_LOCKED_LINES, HUB_BOX_HINTS, HUB_BOX_LINES, HUB_DECOR } from '../../config/hubRoom';
+import { readIdentity } from '../../account/identity';
 import type { ContentIndex } from '../../content/indexContent';
 import type { AlbumEntry, DialogueLine } from '../../content/types';
 import type { EventBus } from '../../core/eventBus';
@@ -27,8 +28,16 @@ import type { GameView } from '../view';
 import type { PhotoRunner } from './photoRunner';
 import type { PresentationQueue } from './presentationQueue';
 
-/** Cờ trong bản lưu: đã gửi Form phản hồi (ở màn kết hoặc khi bấm Thoát) → không hiện form lần nữa. */
+/** Cờ CŨ (file lưu trước kỳ đo): đã gửi Form phản hồi ở đâu đó. Vẫn đọc được, không còn ghi. */
 export const FEEDBACK_SENT_FLAG = 'hub.feedback_sent';
+/** Hai cờ tách riêng: gửi khi thoát giữa chừng KHÔNG chặn khảo sát sau màn 4 (hỏi lại đúng một lần). */
+export const FEEDBACK_EXIT_FLAG = 'hub.feedback_exit_sent';
+export const FEEDBACK_END_FLAG = 'hub.feedback_end_sent';
+/** Đã gửi hoặc bỏ qua bảng nhận tin ở ô lưu này. */
+export const CONTACT_DONE_FLAG = 'hub.contact_done';
+/** Phiếu 'demo_end' đã gửi? Cờ cũ chỉ tính khi màn kết đã hiện (cờ cũ không phân biệt nơi gửi). */
+export const endFeedbackSent = (save: SaveState): boolean => !!save.flags[FEEDBACK_END_FLAG] || (!!save.flags[FEEDBACK_SENT_FLAG] && !!save.flags['hub.demo_end_seen']);
+export const exitFeedbackSent = (save: SaveState): boolean => !!save.flags[FEEDBACK_EXIT_FLAG] || !!save.flags[FEEDBACK_SENT_FLAG];
 import { albumView, boxView, phoneView, rulebookView } from './uiAdapters';
 
 export interface HubControllerDeps {
@@ -243,6 +252,17 @@ export function createHubController(deps: HubControllerDeps) {
     }
   }
 
+  /** Sau màn kết: bảng nhận tin (chỉ người có tài khoản, một lần mỗi ô lưu) → khảo sát (nếu chưa gửi phiếu demo_end). */
+  function showDemoEndForms() {
+    if (readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG]) { ui.set({ contact: true }); return; }
+    showEndFeedback();
+  }
+  function showEndFeedback() {
+    if (endFeedbackSent(save)) return;
+    ui.set({ feedback: 'demo_end' });
+    bus.emit('feedback_shown', { placement: 'demo_end' });
+  }
+
   /** Việc ở Hub sau mỗi thay đổi: trình diễn bước đang chờ → chạy Present-day Event → màn kết bản thử (nếu tới). */
   async function hubSettle(): Promise<void> {
     if (engine.context?.kind !== 'hub') return;
@@ -264,10 +284,11 @@ export function createHubController(deps: HubControllerDeps) {
       if (!(await queue.playLines(idx.pack.hub.demo_end_lines)) || ep !== queue.getEpoch()) return;
       save.flags['hub.demo_end_seen'] = true;
       bus.emit('save_requested', { reason: 'demo_end_seen' });
-      if (!save.flags[FEEDBACK_SENT_FLAG]) {                 // đã gửi form lúc bấm Thoát trước đó → không hỏi lại
-        ui.set({ feedback: 'demo_end' });
-        bus.emit('feedback_shown', { placement: 'demo_end' });
-      }
+      showDemoEndForms();
+    } else if (save.public_demo_done && readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG] && !ui.get().contact && !ui.get().feedback) {
+      // Tải lại trang lúc bảng nhận tin đang mở (chưa gửi, chưa bỏ qua): lần vào phòng sau hiện lại.
+      ui.set({ panel: null });
+      showDemoEndForms();
     }
   }
 
@@ -749,6 +770,7 @@ export function createHubController(deps: HubControllerDeps) {
     outfitSet,
     unlockCosmetic,
     topupWallet,
+    showEndFeedback,
     resetCosmeticsDemo,
     playVaultMinigame,
     claimDailyQuest,
