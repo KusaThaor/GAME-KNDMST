@@ -35,7 +35,8 @@ import { DECOR_SETS, DEFAULT_DECOR, DEFAULT_LIGHTING, LIGHTING_PRESETS, assetDec
 import { loadWorld, World, WORLD_EXTRAS, WorldLoadError } from '../../world/world';
 import { disposeScene } from '../view';
 import { PHOTO_MODE_CONFIG, type PhotoFaceId, type PhotoFriendPoseId } from '../../config/photoMode';
-import { findAsideSpot, findStepOut, headTooClose, keepWithin, type Anchor, type Vec3 } from '../../systems/photoRig';
+import { bodyInFrame, headTooClose, keepWithin, type Anchor, type Vec3 } from '../../systems/photoRig';
+import { chooseRunSpot, findStandSpot } from '../../systems/photoRun';
 import { friendExpression, friendMotion, isFriendNear } from '../../systems/photoFriends';
 import { createTripod, type Tripod } from '../../world/props/tripod';
 
@@ -117,10 +118,21 @@ export interface DayScene {
   /** Máy ảnh tự do đang điều khiển camera/dáng đứng. null = trả mọi thứ về như trước. */
   setPhotoRig(rig: PhotoRig | null): void;
   /**
-   * Chân máy sắp đặt ngay chỗ đang đứng: cho người chơi sang đứng cạnh máy, quay vào phía khung hình.
-   * Trả chỗ nên đứng trước ống kính; null = không đủ chỗ (không dời ai cả).
+   * Chân máy sắp đặt ngay chỗ đang đứng (ống kính ở `lens`, nhìn theo yaw/pitch): đưa người chơi ra đứng trước ống kính,
+   * trong ảnh 4:3 ở fov mặc định, quay mặt về máy. false = không có chỗ đứng nào (không dời ai cả).
    */
-  photoStepAside(yaw: number): Vec3 | null;
+  photoStepOut(lens: Vec3, yaw: number, pitch: number): boolean;
+  /**
+   * Bấm Chụp: nhớ chỗ đứng + hướng mặt hiện tại, đưa người chơi ra cạnh máy (chỗ có đường về ngắn nhất, không chắn ống kính).
+   * Trả chỗ đã nhớ để đặt vòng sáng; null = không tìm được chỗ nào, không dời ai.
+   */
+  photoStartRun(lens: Vec3, yaw: number, pitch: number): Vec3 | null;
+  /** Còn cách chỗ đã nhớ bao xa trên mặt đất (m); null = chưa nhớ chỗ nào. */
+  photoSpotDistance(): number | null;
+  /** Đưa người chơi về đúng vị trí và hướng mặt đã nhớ. */
+  photoReturnToSpot(): void;
+  /** Bỏ chỗ đã nhớ (gỡ máy, thoát chế độ chụp). Không dời ai. */
+  photoForgetSpot(): void;
   /** Camera bám theo ra sau lưng người chơi, nhìn theo hướng ống kính. */
   photoLookAlong(yaw: number): void;
   /** Vòng sáng chỗ nên đứng khi đang đếm giờ; không lọt vào ảnh chụp bằng chân máy. */
@@ -374,6 +386,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   photoMark.add(new THREE.Mesh(new THREE.CircleGeometry(0.4, 36), flat('#fff3b0', { transparent: true, opacity: 0.35 })));
   let photoMarkAt = false, photoMarkWanted = false;
   let photoPushing = false;
+  /** Chỗ đã canh (vị trí + hướng mặt) khi bấm Chụp, để nhân vật chạy về. */
+  let photoSpot: { x: number; y: number; z: number; facing: number } | null = null;
   /** Bạn đang tạo dáng cùng: nhớ dáng và hướng cũ để trả lại. */
   const posingFriends = new Map<string, { motion: Motion; facing: number }>();
   let friendsNear = 0;
@@ -649,6 +663,11 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const EYE = 0.9;
   /** Đoạn thẳng ngang tầm ngực từ người chơi tới (x, z) không bị tường che. */
   const clearFromPlayer = (x: number, y: number, z: number) => world.segmentHit([ctl.x, ctl.y + EYE, ctl.z], [x, y + EYE, z], 0.15) === null;
+  /** Người chơi đứng ở (x, z) (sàn quanh độ cao y0) có nằm trong ảnh của ống kính `lens` ở fov mặc định, tỉ lệ 4:3 không. */
+  const photoBodyInFrame = (lens: Vec3, yaw: number, pitch: number, x: number, z: number, y0: number) => {
+    const g = world.ground(x, z, y0);
+    return g !== null && bodyInFrame(lens, yaw, pitch, PHOTO_MODE_CONFIG.fov, 4 / 3, [x, g, z], player.height);
+  };
   /**
    * Chỗ đứng trống cách người chơi khoảng `radius` mét, cùng mặt sàn, không bị che. Ưu tiên phía camera đang đứng
    * (sau lưng người chơi theo góc nhìn) để nhân vật chạy vào khung hình từ phía sau.
@@ -805,25 +824,55 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (rig) applyRigVisibility();                        // trước lúc chụp: máy chụp đúng thứ đang thấy
       else if (leaving) player.root.visible = rigVisibleBefore;
     },
-    photoStepAside(yaw) {
-      const free = (x: number, z: number) => {
-        const g = world.ground(x, z, ctl.y);
-        if (g === null || Math.abs(g - ctl.y) > 0.3) return false;
-        const r = resolveForActor('player', x, z, g);
-        return Math.hypot(r.x - x, r.z - z) <= 0.15 && clearFromPlayer(x, g, z);
-      };
-      const here = { x: ctl.x, z: ctl.z };
-      // phải có cả chỗ đứng trong khung lẫn chỗ đứng cạnh máy thì mới đặt
-      const mark = findStepOut(here, yaw, PHOTO_MODE_CONFIG.tripod.step_out, free, PHOTO_MODE_CONFIG.tripod.min_radius);
-      const aside = mark && findAsideSpot(here, yaw, PHOTO_MODE_CONFIG.tripod.aside, free);
-      if (!mark || !aside) return null;
-      const at: Vec3 = [mark.x, world.ground(mark.x, mark.z, ctl.y) ?? ctl.y, mark.z];
-      ctl.teleport(aside.x, aside.z, Math.atan2(-Math.sin(yaw), -Math.cos(yaw)), world.ground(aside.x, aside.z, ctl.y) ?? ctl.y);
+    photoStepOut(lens, yaw, pitch) {
+      const y0 = ctl.y, T = PHOTO_MODE_CONFIG.tripod;
+      const spot = findStandSpot({ x: ctl.x, z: ctl.z }, yaw, {
+        distances: T.step_out, turns_deg: T.step_out_turn_deg, minDistance: T.min_radius,
+        isFree: (x, z) => {
+          const g = world.ground(x, z, y0);
+          if (g === null || Math.abs(g - y0) > 0.3) return false;
+          const r = resolveForActor('player', x, z, g);
+          return Math.hypot(r.x - x, r.z - z) <= 0.15 && clearFromPlayer(x, g, z);
+        },
+        inFrame: (x, z) => photoBodyInFrame(lens, yaw, pitch, x, z, y0),
+      });
+      if (!spot) return false;
+      ctl.teleport(spot.x, spot.z, Math.atan2(lens[0] - spot.x, lens[2] - spot.z), y0);   // quay mặt về ống kính
       forcedMotion = null;                                   // đang ngồi ghế mà sang chỗ khác thì đứng dậy
       sync();
       handle(tracker.arrive(ctl.x, ctl.z));
-      return at;
+      return true;
     },
+    photoStartRun(lens, yaw, pitch) {
+      const y0 = ctl.y, T = PHOTO_MODE_CONFIG.tripod;
+      const stand = { x: ctl.x, z: ctl.z };
+      const spot = chooseRunSpot(stand, { x: lens[0], z: lens[2] }, yaw, {
+        aside: T.aside, walkRadius: T.walk_radius, margin: T.run.margin, cell: T.run.cell,
+        fallbackFromStand: T.run.fallback_from_stand, fallbackFromTripod: T.run.fallback_from_tripod,
+        isFree: (x, z) => {
+          const g = world.ground(x, z, y0);
+          if (g === null || Math.abs(g - y0) > 0.3) return false;
+          const r = resolveForActor('player', x, z, g);
+          return Math.hypot(r.x - x, r.z - z) <= 0.15;
+        },
+        inFrame: (x, z) => photoBodyInFrame(lens, yaw, pitch, x, z, y0),
+      });
+      if (!spot) return null;
+      photoSpot = { x: ctl.x, y: ctl.y, z: ctl.z, facing: ctl.facing };
+      ctl.teleport(spot.x, spot.z, Math.atan2(stand.x - spot.x, stand.z - spot.z), y0);   // quay về phía chỗ đứng: chạy về luôn
+      forcedMotion = null;
+      sync();
+      handle(tracker.arrive(ctl.x, ctl.z));
+      return [photoSpot.x, photoSpot.y, photoSpot.z];
+    },
+    photoSpotDistance: () => (photoSpot ? Math.hypot(ctl.x - photoSpot.x, ctl.z - photoSpot.z) : null),
+    photoReturnToSpot() {
+      if (!photoSpot) return;
+      ctl.teleport(photoSpot.x, photoSpot.z, photoSpot.facing, photoSpot.y);
+      sync();
+      handle(tracker.arrive(ctl.x, ctl.z));
+    },
+    photoForgetSpot() { photoSpot = null; },
     photoLookAlong(yaw) { cam.snapBehind(Math.atan2(-Math.sin(yaw), -Math.cos(yaw)), ctl); },
     setPhotoMark(at) {
       photoMarkAt = !!at;

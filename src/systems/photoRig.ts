@@ -67,6 +67,11 @@ export function pointInFrame(eye: Vec3, yaw: number, pitch: number, fov: number,
   return Math.abs(up) <= half && Math.abs(right) <= half * aspect;
 }
 
+/** Đầu và ngực cùng nằm trong ảnh thì coi là đã vào khung (chân bị cắt là chuyện bình thường). `feet` = chỗ chân. */
+export function bodyInFrame(eye: Vec3, yaw: number, pitch: number, fov: number, aspect: number, feet: Vec3, height: number): boolean {
+  return [HEAD_CENTER, 0.5].every((k) => pointInFrame(eye, yaw, pitch, fov, aspect, [feet[0], feet[1] + height * k, feet[2]]));
+}
+
 /** Chỗ trống xa nhất (theo thứ tự `distances`) ngay trước ống kính; không bao giờ gần hơn `minDistance`. */
 export function findStepOut(from: { x: number; z: number }, yaw: number, distances: readonly number[], isFree: (x: number, z: number) => boolean, minDistance = 0): { x: number; z: number } | null {
   for (const d of distances) {

@@ -30,7 +30,9 @@ import { CONTENT, contentConfig } from '../../src/content/pack';
 import type { MemoryDay } from '../../src/content/types';
 import { PHOTO_MODE_CONFIG as CFG } from '../../src/config/photoMode';
 import { buildDayScene, type DayScene, type PhotoRig } from '../../src/game/scenes/dayScene';
-import { pointInFrame } from '../../src/systems/photoRig';
+import { createDayPhotoStage, createHubPhotoStage } from '../../src/game/runtime/photoStages';
+import type { HubScene } from '../../src/game/scenes/hubScene';
+import { bodyInFrame, type Vec3 } from '../../src/systems/photoRig';
 import { readAsset } from '../../scripts/world-cli';
 
 const idx = indexContent(CONTENT, contentConfig('test'));
@@ -103,36 +105,107 @@ describe('bạn đứng gần tạo dáng khi mở máy ảnh', () => {
   }, 30_000);
 });
 
+const ringsAt = (s: DayScene, at: Vec3) => s.scene.children.filter((o) => (o as unknown as { geometry?: { type: string } }).geometry?.type === 'RingGeometry' && o.visible && Math.hypot(o.position.x - at[0], o.position.z - at[2]) < 0.01).length;
+const PITCH = 0.08;
+
 describe('đặt chân máy trong cảnh', () => {
-  it('người chơi bước sang cạnh máy, chỗ nên đứng nằm trước ống kính và trong khung', async () => {
+  it('đặt máy: nhân vật vào trong khung, cách ống kính đúng bước đã định, quay mặt về máy; ống kính vẫn là mắt cũ', async () => {
     const s = await build();
-    const yaw = s.photoStart().yaw;
+    const stage = createDayPhotoStage(s, 'd.g06.01');
+    const { yaw } = stage.enter();
     const from = s.playerPosition.clone();
-    const mark = s.photoStepAside(yaw)!;
-    expect(mark).not.toBeNull();
-    const moved = Math.hypot(s.playerPosition.x - from.x, s.playerPosition.z - from.z);
-    expect(moved).toBeGreaterThanOrEqual(CFG.tripod.min_radius);
-    expect(moved).toBeLessThan(2);
-    const eye: [number, number, number] = [from.x, from.y + s.playerHeight * 0.9, from.z];
-    const chest = s.playerHeight * 0.5;
-    expect(pointInFrame(eye, yaw, 0.08, CFG.fov, 4 / 3, [mark[0], mark[1] + chest, mark[2]])).toBe(true);
-    expect(pointInFrame(eye, yaw, 0.08, CFG.fov, 4 / 3, [s.playerPosition.x, s.playerPosition.y + chest, s.playerPosition.z])).toBe(false);
+    const placed = stage.placeTripod(yaw, PITCH)!;
+    expect(placed).not.toBeNull();
+    expect(placed.lens[0]).toBeCloseTo(from.x, 6);
+    expect(placed.lens[2]).toBeCloseTo(from.z, 6);
+    const p = s.playerPosition;
+    const away = Math.hypot(p.x - from.x, p.z - from.z);
+    expect(away).toBeGreaterThanOrEqual(Math.min(...CFG.tripod.step_out) - 1e-6);
+    expect(away).toBeLessThanOrEqual(Math.max(...CFG.tripod.step_out) + 1e-6);
+    expect(bodyInFrame(placed.lens, yaw, PITCH, CFG.fov, 4 / 3, [p.x, p.y, p.z], s.playerHeight)).toBe(true);
+    expect(Math.abs(stage.facingOff())).toBeLessThan(0.02);        // đã quay mặt về ống kính
+    s.setPhotoRig(null);
   }, 30_000);
 
-  it('vòng sáng chỗ đứng chỉ hiện khi đang đếm, và ẩn đúng lúc bấm máy', async () => {
+  it('thử mọi hướng ngắm trong lớp: có chỗ thì luôn trong khung và nhìn về máy', async () => {
     const s = await build();
-    const mark = s.photoStepAside(s.photoStart().yaw)!;
-    const rings = () => s.scene.children.filter((o) => (o as unknown as { geometry?: { type: string } }).geometry?.type === 'RingGeometry' && o.visible && Math.hypot(o.position.x - mark[0], o.position.z - mark[2]) < 0.01).length;
+    const stage = createDayPhotoStage(s, 'd.g06.01');
+    const { yaw: base } = stage.enter();
+    let placedAny = 0;
+    for (let k = 0; k < 8; k++) {
+      const yaw = base + (k * Math.PI) / 4;
+      const placed = stage.placeTripod(yaw, PITCH);
+      if (!placed) continue;
+      placedAny++;
+      const p = s.playerPosition;
+      expect(bodyInFrame(placed.lens, yaw, PITCH, CFG.fov, 4 / 3, [p.x, p.y, p.z], s.playerHeight), `hướng ${k}`).toBe(true);
+      expect(Math.abs(stage.facingOff())).toBeLessThan(0.02);
+      stage.removeTripod();
+      s.teleport(placed.lens[0], placed.lens[2]);
+    }
+    expect(placedAny).toBeGreaterThanOrEqual(1);
+  }, 30_000);
+
+  it('startRun: vòng sáng nằm đúng chỗ đã canh, nhân vật ra cạnh máy; returnToSpot trả đúng vị trí và hướng mặt (kể cả đã xoay người)', async () => {
+    const s = await build();
+    const stage = createDayPhotoStage(s, 'd.g06.01');
+    const { yaw } = stage.enter();
+    const lens = stage.placeTripod(yaw, PITCH)!.lens;
+    stage.rotatePlayer(0.7);                                        // người chơi đã bấm xoay người
+    const at = s.playerPosition.clone(), facing = s.navState().facing;
+    expect(stage.spotDistance()).toBeNull();
+    expect(stage.startRun()).toBe(true);
+    const mark: Vec3 = [at.x, at.y, at.z];
+    stage.setFrameMark(true);
+    expect(ringsAt(s, [mark[0], mark[1], mark[2]])).toBe(1);        // vòng sáng đúng chỗ đứng
+    const now = s.playerPosition;
+    const dist = Math.hypot(now.x - at.x, now.z - at.z);
+    expect(dist).toBeGreaterThanOrEqual(CFG.tripod.run.fallback_from_stand);
+    expect(stage.spotDistance()).toBeCloseTo(dist, 6);
+    expect(Math.hypot(now.x - lens[0], now.z - lens[2])).toBeLessThan(2.5);            // đang ở cạnh máy
+    stage.returnToSpot();
+    expect(s.playerPosition.x).toBeCloseTo(at.x, 6);
+    expect(s.playerPosition.z).toBeCloseTo(at.z, 6);
+    expect(s.playerPosition.y).toBeCloseTo(at.y, 6);
+    expect(angle(s.navState().facing, facing)).toBeLessThan(1e-6);
+    expect(stage.spotDistance()).toBeCloseTo(0, 6);
+    stage.removeTripod();                                            // dọn: vòng sáng tắt, chỗ nhớ bỏ
+    expect(ringsAt(s, mark)).toBe(0);
+    expect(stage.spotDistance()).toBeNull();
+  }, 30_000);
+
+  it('startRun khi chưa đặt máy: false, không dời ai', async () => {
+    const s = await build();
+    const stage = createDayPhotoStage(s, 'd.g06.01');
+    stage.enter();
+    const from = s.playerPosition.clone();
+    expect(stage.startRun()).toBe(false);
+    expect(s.playerPosition.distanceTo(from)).toBe(0);
+  }, 30_000);
+
+  it('phòng 2026 (không có chân máy): placeTripod null, startRun false, không có chỗ nhớ, returnToSpot không làm gì', () => {
+    const stage = createHubPhotoStage({ scene: {}, camera: { fov: 50 } } as unknown as HubScene, () => undefined);
+    expect(stage.tripodAvailable).toBe(false);
+    expect(stage.placeTripod(0, 0)).toBeNull();
+    expect(stage.startRun()).toBe(false);
+    expect(stage.spotDistance()).toBeNull();
+    expect(() => stage.returnToSpot()).not.toThrow();
+  });
+
+  it('vòng sáng chỗ đứng chỉ hiện khi đang chạy về (được bật), và ẩn đúng lúc bấm máy', async () => {
+    const s = await build();
+    const p = s.playerPosition;
+    const mark: Vec3 = [p.x + 1, p.y, p.z];
     s.setPhotoMark(mark);
-    expect(rings()).toBe(0);
+    expect(ringsAt(s, mark)).toBe(0);
     s.setPhotoMarkVisible(true);
-    expect(rings()).toBe(1);
+    expect(ringsAt(s, mark)).toBe(1);
     s.setTripodVisible(false);
-    expect(rings()).toBe(0);
+    expect(ringsAt(s, mark)).toBe(0);
     s.setTripodVisible(true);
-    expect(rings()).toBe(1);
+    expect(ringsAt(s, mark)).toBe(1);
     s.setPhotoMark(null);
-    expect(rings()).toBe(0);
+    expect(ringsAt(s, mark)).toBe(0);
   }, 30_000);
 });
 
@@ -157,12 +230,13 @@ describe('giữ yên và ô ống kính', () => {
 
   it('vẽ qua ống kính: không chân máy, không vòng đứng, thấy người chơi; vẽ xong trả lại y nguyên', async () => {
     const s = await build();
-    const yaw = s.photoStart().yaw;
-    const eye = s.playerPosition.clone();
-    const mark = s.photoStepAside(yaw)!;
+    const stage = createDayPhotoStage(s, 'd.g06.01');
+    const { yaw } = stage.enter();
     const before = new Set(s.scene.children);
-    s.setTripod({ x: eye.x, y: eye.y + 1.2, z: eye.z, yaw });
-    const tripod = s.scene.children.find((o) => !before.has(o))!;
+    const eye = stage.placeTripod(yaw, PITCH)!.lens;                  // nhân vật đã bước ra đứng trước ống kính
+    const tripod = s.scene.children.find((o) => !before.has(o) && o.type === 'Group')!;
+    const p = s.playerPosition;
+    const mark: Vec3 = [p.x, p.y, p.z];
     s.setPhotoMark(mark);
     s.setPhotoMarkVisible(true);
     s.setPhotoRig({ ...rig(s), view: 'follow', hidePlayer: false, hold: false });
@@ -170,7 +244,7 @@ describe('giữ yên và ô ống kính', () => {
     const ring = s.scene.children.find((o) => (o as unknown as { geometry?: { type: string } }).geometry?.type === 'RingGeometry' && Math.hypot(o.position.x - mark[0], o.position.z - mark[2]) < 0.01)!;
     player.visible = false;                                           // camera bám theo đang lọt sát đầu nên tạm ẩn
     const lens = new THREE.PerspectiveCamera(50);
-    lens.position.set(eye.x, eye.y + 1.2, eye.z);
+    lens.position.set(...eye);
     let seen: boolean[] = [];
     s.asPhotographed(lens, () => { seen = [tripod.visible, ring.visible, player.visible]; });
     expect(seen).toEqual([false, false, true]);

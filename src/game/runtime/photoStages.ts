@@ -9,6 +9,8 @@ import type { PhotoStage } from './photoModeController';
 export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
   let eyeHeight = 1.2;
   let aim: { eye: Vec3; yaw: number; pitch: number } = { eye: [0, 1.2, 0], yaw: 0, pitch: 0 };
+  /** Đã dựng chân máy chưa (startRun chỉ có nghĩa khi đã đặt). */
+  let placed = false;
   const playerEye = (): Vec3 => {
     const p = day.playerPosition;
     return [p.x, p.y + eyeHeight, p.z];
@@ -26,6 +28,8 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
     },
     exit() {
       day.setPhotoRig(null);
+      placed = false;
+      day.photoForgetSpot();
       day.setTripod(null);
       day.setPhotoMark(null);
       day.setGizmosVisible(true);
@@ -52,14 +56,23 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
       c.updateMatrixWorld(true);
       return c;
     },
-    placeTripod(yaw) {
-      const at = playerEye();                               // chép lại trước khi nhân vật bước sang bên
-      const mark = day.photoStepAside(yaw);
-      if (!mark) return null;
+    placeTripod(yaw, pitch) {
+      const at = playerEye();                               // mắt người chơi trước khi bước ra = vị trí ống kính
+      if (!day.photoStepOut(at, yaw, pitch)) return null;
       day.setTripod({ x: at[0], y: at[1], z: at[2], yaw });
-      day.setPhotoMark(mark);
+      placed = true;
+      aim = { eye: at, yaw, pitch };                        // lens() và facingOff() dùng ngay, trước khi `update` kịp chạy
       return { lens: at };
     },
+    startRun() {
+      if (!placed) return false;
+      const spot = day.photoStartRun(aim.eye, aim.yaw, aim.pitch);
+      if (!spot) return false;
+      day.setPhotoMark(spot);
+      return true;
+    },
+    spotDistance: () => day.photoSpotDistance(),
+    returnToSpot: () => day.photoReturnToSpot(),
     lookIntoFrame: (yaw) => day.photoLookAlong(yaw),
     setFrameMark: (on) => day.setPhotoMarkVisible(on),
     playerBody() {
@@ -75,7 +88,7 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
     friendCount: () => day.photoFriendCount(),
     pushing: () => day.photoPushing(),
     asPhotographed: (camera, draw) => day.asPhotographed(camera, draw),
-    removeTripod: () => { day.setTripod(null); day.setPhotoMark(null); },
+    removeTripod: () => { placed = false; day.photoForgetSpot(); day.setTripod(null); day.setPhotoMark(null); },
     rotatePlayer: (r) => day.rotatePlayer(r),
     setTripodLed: (on) => day.setTripodLed(on),
     setTripodVisible: (v) => day.setTripodVisible(v),
@@ -112,6 +125,9 @@ export function createHubPhotoStage(hub: HubScene, setBoxHint: (visible: boolean
       return c;
     },
     placeTripod: () => null,
+    startRun: () => false,
+    spotDistance: () => null,
+    returnToSpot: () => undefined,
     lookIntoFrame: () => undefined,
     setFrameMark: () => undefined,
     playerBody: () => ({ position: [0, 0, 0], height: 1.4 }),

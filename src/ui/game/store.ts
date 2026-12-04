@@ -118,6 +118,11 @@ export interface CameraView {
   tripodAvailable: boolean;
   ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer;
   face: PhotoFaceId; friendPose: PhotoFriendPoseId; friendFace: PhotoFaceId;
+  /**
+   * Bước của chế độ Chân máy: 'frame' = canh góc (chưa đặt máy); 'stand' = canh mình trong khung (qua ống kính, chưa/đang đếm tại chỗ);
+   * 'run' = đã bấm Chụp, nhân vật ra cạnh máy và đang chạy về chỗ đã canh. null = cầm tay hoặc phòng 2026.
+   */
+  step: 'frame' | 'stand' | 'run' | null;
   /** Chân máy đã đặt xuống chưa (chưa = đang canh góc). */
   placed: boolean;
   /** Chỉ khi đã đặt máy: nhân vật có đang nằm trong khung không. */

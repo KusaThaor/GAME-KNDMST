@@ -14,7 +14,7 @@ import {
 import type { Expression } from '../../actors/character/build';
 import type { BakeOptions } from '../../render/photoProcess';
 import { cssFilter, fitFrame, liveFov } from '../../systems/photoFraming';
-import { pointInFrame, type Vec3 } from '../../systems/photoRig';
+import { bodyInFrame, type Vec3 } from '../../systems/photoRig';
 import type { PhotoStorageManager } from '../../systems/photoStorage';
 import type { CameraView, UiState, UiStore } from '../../ui/game/store';
 import { photoFileName, type ShareResult } from '../photoExport';
@@ -48,8 +48,20 @@ export interface PhotoStage {
   update(frame: StageFrame): void;
   /** Camera dùng để CHỤP, với góc nhìn của bức ảnh. */
   lens(fov: number): THREE.PerspectiveCamera;
-  /** Đặt chân máy ngay chỗ đang ngắm; nhân vật đứng cạnh máy để tự chạy vào khung. null = không đủ chỗ. */
-  placeTripod(yaw: number): { lens: Vec3 } | null;
+  /**
+   * Đặt chân máy ngay chỗ đang ngắm (ống kính = mắt người chơi) và đưa nhân vật ra đứng trước ống kính, trong khung, quay mặt về máy.
+   * null = không có chỗ đứng nào (không dời ai).
+   */
+  placeTripod(yaw: number, pitch: number): { lens: Vec3 } | null;
+  /**
+   * Bấm Chụp: nhớ chỗ đứng + hướng mặt hiện tại, đặt vòng sáng ở đó và đưa nhân vật ra cạnh máy (chỗ luôn có đường về).
+   * false = không tìm được chỗ, không dời ai.
+   */
+  startRun(): boolean;
+  /** Còn cách chỗ đã nhớ bao xa (m); null = chưa nhớ chỗ nào. */
+  spotDistance(): number | null;
+  /** Về đúng vị trí và hướng mặt đã nhớ. */
+  returnToSpot(): void;
   /** Đưa camera bám theo ra sau lưng nhân vật, nhìn về phía khung hình (gọi sau khi đã nhả ống kính). */
   lookIntoFrame(yaw: number): void;
   /** Vòng sáng dưới đất chỗ nên đứng. */
@@ -130,6 +142,8 @@ interface Session {
   tripod: Vec3 | null;
   countdown: number | null;
   inFrame: boolean | null;
+  /** Đã bấm Chụp và đưa nhân vật ra cạnh máy: đang chạy về chỗ đã canh (bước 'run'). */
+  running: boolean;
   /** Đang đứng ở thế đã chọn (đã quay về máy). Bước đi là thôi. */
   posed: boolean;
   /** `release` = giữ yên tới khi người chơi thả nút đi; `shot` = giữ yên tới lúc chụp. */
@@ -180,9 +194,8 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   /** Đầu và ngực cùng nằm trong ảnh thì coi là đã vào khung (chân bị cắt là chuyện bình thường). */
   function standsInFrame(s: Session): boolean {
     if (!s.tripod) return false;
-    const { position: [x, y, z], height } = s.stage.playerBody();
-    const aspect = ratioOf().aspect;
-    return [0.8, 0.5].every((k) => pointInFrame(s.tripod!, s.yaw, s.pitch, s.fov, aspect, [x, y + height * k, z]));
+    const { position, height } = s.stage.playerBody();
+    return bodyInFrame(s.tripod, s.yaw, s.pitch, s.fov, ratioOf().aspect, position, height);
   }
 
   function publish() {
@@ -191,6 +204,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     const view: CameraView = {
       mode: s.mode, view: s.view, tripodAvailable: s.stage.tripodAvailable,
       ...options,
+      step: s.mode !== 'tripod' ? null : !s.tripod ? 'frame' : s.running ? 'run' : 'stand',
       placed: !!s.tripod, inFrame: s.inFrame, posed: s.posed, facingAway: facingAway(s), friends: s.stage.friendCount(), help: s.help,
       countdown: s.countdown === null ? null : Math.max(1, Math.ceil(s.countdown)),
       zoom: Math.tan(rad(CFG.fov) / 2) / Math.tan(rad(s.fov) / 2),
@@ -235,7 +249,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     const aim = stage.enter();
     session = {
       stage, mode: 'pov', view: 'lens', yaw: aim.yaw, pitch: aim.pitch, fov: CFG.fov,
-      tripod: null, countdown: null, inFrame: null, posed: false, hold: null, still: 0, viewBeforeShot: 'lens', help: false, pip: null,
+      tripod: null, countdown: null, inFrame: null, running: false, posed: false, hold: null, still: 0, viewBeforeShot: 'lens', help: false, pip: null,
       shooting: false, review: null, message: null, frame: { width: 1, height: 1 },
     };
     session.frame = frameSize();
@@ -254,7 +268,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       face: s.tripod && options.face !== 'auto' ? options.face : null,
       friends: { pose: options.friendPose, face: options.friendFace },
     });
-    s.stage.setFrameMark(s.countdown !== null);
+    s.stage.setFrameMark(s.running && s.countdown !== null);   // vòng sáng chỉ khi đang chạy về
     s.inFrame = s.tripod ? standsInFrame(s) : null;
   }
 
@@ -264,16 +278,33 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     s.posed = true;
   }
 
-  /** Mỗi khung hình khi đã đặt máy: bước đi thì thôi dáng; đang đếm mà tới chỗ (hoặc sắp hết giờ) thì tự vào thế. */
+  /**
+   * Đang chạy về chỗ đã canh mà tới gần thì dính: về đúng chỗ, đúng hướng mặt đã nhớ, vào thế.
+   * ≤ near: dù còn bấm đi (giữ yên tới khi thả); ≤ mid và đã dừng; còn ≤ late_s giây và ≤ far.
+   */
+  function snapToSpot(s: Session, pushing: boolean, late: boolean): boolean {
+    const d = s.stage.spotDistance(), k = CFG.tripod.snap;
+    if (d === null || !(d <= k.near || (d <= k.mid && s.still >= k.settle_s) || (late && d <= k.far))) return false;
+    s.stage.returnToSpot();
+    s.posed = true;
+    if (pushing) s.hold = 'release';
+    return true;
+  }
+
+  /**
+   * Mỗi khung hình khi đã đặt máy: bước đi thì thôi dáng; đứng lại trong khung (hoặc sắp hết giờ) thì tự vào thế;
+   * đang chạy về thì tới gần chỗ đã canh là dính.
+   */
   function autoPose(s: Session, dt: number) {
     if (!s.tripod || s.review) return;
     const pushing = s.stage.pushing();
     if (s.hold === 'release' && !pushing) s.hold = null;
     if (pushing && !s.hold) s.posed = false;
     s.still = pushing ? 0 : s.still + dt;
-    if (s.countdown === null) return;
+    const counting = s.countdown !== null;
+    const late = counting && s.countdown! <= CFG.tripod.snap.late_s;
+    if (!s.posed && s.running && counting && snapToSpot(s, pushing, late)) { if (late && standsInFrame(s)) s.hold = 'shot'; return; }
     const inside = standsInFrame(s);
-    const late = s.countdown <= CFG.tripod.snap.late_s;
     if (!s.posed && ((inside && s.still >= CFG.tripod.snap.settle_s) || (late && (inside || !pushing)))) strike(s);
     // sắp chụp và đang đứng đúng chỗ: không để ngón còn giữ nút tròn kéo ra khỏi thế
     if (late && s.posed && inside) s.hold = 'shot';
@@ -284,6 +315,16 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     s.countdown = null;
     if (s.hold === 'shot') s.hold = null;
     s.stage.setTripodLed(false);
+  }
+
+  /** Đang chạy về mà hủy (hủy đếm, mở Hướng dẫn, chụp lại): nhân vật về chỗ đã canh, đã vào thế, nhìn qua ống kính. Không chạy thì không đụng gì. */
+  function backToSpot(s: Session) {
+    if (!s.running) return;
+    s.running = false;
+    s.stage.returnToSpot();
+    s.posed = true; s.hold = null; s.still = 0;
+    s.view = 'lens';
+    applyPreview();
   }
 
   async function capture(s: Session) {
@@ -389,6 +430,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       if (mode === 'tripod' && !s.stage.tripodAvailable) { s.message = PHOTO_TEXT.tripod_unavailable; publish(); return; }
       s.stage.removeTripod();
       s.tripod = null;
+      s.running = false;
       s.posed = false; s.hold = null; s.pip = null;
       s.mode = mode;
       s.view = 'lens';
@@ -457,7 +499,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     setHelp(open: boolean) {
       const s = session;
       if (!s || s.shooting || s.help === open) return;
-      if (open) stopCountdown(s);                              // không chụp lén sau lưng bảng Hướng dẫn
+      if (open) { stopCountdown(s); backToSpot(s); }            // không chụp lén sau lưng bảng Hướng dẫn
       s.help = open;
       update(s);
       publish();
@@ -471,6 +513,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       stopCountdown(s);
       s.message = null;
       s.tripod = null;
+      s.running = false;
       s.posed = false; s.hold = null; s.pip = null;
       s.view = 'lens';
       s.stage.removeTripod();
@@ -479,22 +522,35 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       publish();
     },
 
+    /**
+     * Nút đỏ: cầm tay = chụp ngay. Chân máy: 'frame' → đặt máy (chưa đếm); 'stand' → đếm giờ (trong khung thì ra cạnh máy và chạy về);
+     * đang đếm → hủy.
+     */
     shutter() {
       const s = session;
       if (!s || s.review || s.shooting || s.help) return;
-      if (s.countdown !== null) { stopCountdown(s); update(s); publish(); return; }
+      if (s.countdown !== null) { stopCountdown(s); backToSpot(s); update(s); publish(); return; }
       if (s.mode !== 'tripod') { void capture(s); return; }
       s.message = null;
       if (!s.tripod) {
-        const placed = s.stage.placeTripod(s.yaw);
+        const placed = s.stage.placeTripod(s.yaw, s.pitch);
         if (!placed) { s.message = PHOTO_TEXT.tripod_no_room; publish(); return; }
         s.tripod = placed.lens;
-        s.posed = false; s.pip = null;
-        s.view = 'follow';                                      // nhìn thấy mình để chạy vào khung
+        s.running = false; s.pip = null; s.hold = null; s.still = 0;
+        s.posed = true;                                         // đã đứng sẵn trước ống kính, quay mặt về máy: vào thế luôn
+        s.view = 'lens';                                        // thấy đúng ảnh sẽ chụp
+        applyPreview();
+        update(s);
+        publish();
+        return;
+      }
+      if (standsInFrame(s) && s.stage.startRun()) {
+        s.running = true; s.posed = false; s.hold = null; s.pip = null;
+        s.view = 'follow';                                      // nhìn thấy mình để chạy về
         applyPreview();
         update(s);                                              // nhả ống kính trước, rồi mới xoay được camera bám theo
         s.stage.lookIntoFrame(s.yaw);
-      }
+      }                                                         // ngoài khung hoặc không có chỗ xuất phát: đếm tại chỗ
       s.countdown = options.timer;
       s.still = 0;
       deps.sfx('sfx_tick');
@@ -542,7 +598,8 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       const s = session;
       if (!s?.review) return;
       dropReview();
-      if (s.tripod && s.view !== s.viewBeforeShot) { s.view = s.viewBeforeShot; applyPreview(); update(s); }
+      if (s.running) { backToSpot(s); update(s); }              // chụp lại: về đúng chỗ đã canh
+      else if (s.tripod && s.view !== s.viewBeforeShot) { s.view = s.viewBeforeShot; applyPreview(); update(s); }
       publish();
     },
   };

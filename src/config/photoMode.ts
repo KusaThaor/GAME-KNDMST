@@ -80,7 +80,9 @@ export const PHOTO_MODE_CONFIG = {
   tripod: {
     /** Chỗ nên đứng trước ống kính (vòng sáng dưới đất); thử lần lượt các khoảng cách (m). */
     step_out: [3.5, 3, 2.5, 2],
-    /** Vừa đặt máy xong, người chơi đứng cạnh máy rồi tự chạy vào: thử lần lượt (góc lệch khỏi hướng ống kính, khoảng cách). */
+    /** Chính giữa vướng thì thử lệch trái/phải các góc nhỏ này (độ so với hướng ống kính); chỗ đứng vẫn phải nằm trong ảnh 4:3 ở fov mặc định. */
+    step_out_turn_deg: [0, 8, -8, 16, -16, 24, -24],
+    /** Lúc bấm Chụp, nhân vật ra đứng cạnh máy rồi tự chạy về chỗ đã canh: ứng viên (góc lệch khỏi hướng ống kính, khoảng cách), chọn chỗ có đường về ngắn nhất. */
     aside: [
       { turn_deg: 90, dist: 1.25 }, { turn_deg: -90, dist: 1.25 }, { turn_deg: 120, dist: 1.5 }, { turn_deg: -120, dist: 1.5 },
       { turn_deg: 135, dist: 1.65 }, { turn_deg: -135, dist: 1.65 }, { turn_deg: 180, dist: 1.3 },
@@ -92,8 +94,14 @@ export const PHOTO_MODE_CONFIG = {
     rotate_deg: 45,
     /** Quay lệch máy quá chừng này (độ) thì nút xoay thành "Quay mặt lại": một chạm là nhìn thẳng vào máy. */
     face_off_deg: 30,
-    /** Tự vào thế khi đang đếm: dừng lại trong khung đủ `settle_s` giây; còn `late_s` giây thì không chờ dừng nữa. */
-    snap: { settle_s: 0.25, late_s: 0.8 },
+    /** Tìm đường từ chỗ đứng ra cạnh máy: ô lưới `cell` (m); dự phòng = ô tới được gần máy nhất, cách chỗ đứng ≥ `fallback_from_stand` và cách máy ≥ `fallback_from_tripod` (m). */
+    run: { cell: 0.2, margin: 0.6, fallback_from_stand: 1, fallback_from_tripod: 0.6 },
+    /**
+     * Tự vào thế khi đứng lại trong khung đủ `settle_s` giây; đang đếm mà còn `late_s` giây thì không chờ dừng nữa.
+     * Chạy về chỗ đã canh thì dính (đúng chỗ, đúng hướng, vào thế) khi cách ≤ `near` m dù còn bấm đi;
+     * ≤ `mid` m và đã dừng `settle_s`; hoặc còn ≤ `late_s` giây và cách ≤ `far` m.
+     */
+    snap: { settle_s: 0.25, late_s: 0.8, near: 0.35, mid: 0.6, far: 1.2 },
     /** Ô nhìn từ ống kính lúc đang chạy: vẽ tối đa bấy nhiêu lần/giây và tối đa một lần mỗi `min_frames` khung; cạnh dài ≤ `max_px` điểm ảnh. */
     pip: { hz: 15, hz_touch: 10, min_frames: 3, max_px: 360 },
   },
