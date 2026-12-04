@@ -24,9 +24,9 @@ describe('cờ "đã xem hướng dẫn máy ảnh"', () => {
   it('lần đầu tự mở đúng một lần, những lần sau không mở', () => {
     vi.stubGlobal('localStorage', fakeStorage());
     const open = vi.fn();
-    expect(autoOpenPhotoHelp(open)).toBe(true);
-    expect(autoOpenPhotoHelp(open)).toBe(false);
-    expect(autoOpenPhotoHelp(open)).toBe(false);
+    expect(autoOpenPhotoHelp(open, true)).toBe(true);
+    expect(autoOpenPhotoHelp(open, true)).toBe(false);
+    expect(autoOpenPhotoHelp(open, true)).toBe(false);
     expect(open).toHaveBeenCalledTimes(1);
   });
 
@@ -35,7 +35,7 @@ describe('cờ "đã xem hướng dẫn máy ảnh"', () => {
     st.data.set(KEY, '1');
     vi.stubGlobal('localStorage', st);
     const open = vi.fn();
-    expect(autoOpenPhotoHelp(open)).toBe(false);
+    expect(autoOpenPhotoHelp(open, true)).toBe(false);
     expect(open).not.toHaveBeenCalled();
   });
 
@@ -45,8 +45,18 @@ describe('cờ "đã xem hướng dẫn máy ảnh"', () => {
     expect(photoHelpSeen()).toBe(false);
     expect(() => photoHelpRemember()).not.toThrow();
     const open = vi.fn();
-    expect(autoOpenPhotoHelp(open)).toBe(true);
+    expect(autoOpenPhotoHelp(open, true)).toBe(true);
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('đang tạm ẩn Hướng dẫn: không tự mở và không ghi cờ (bật lại thì người chơi vẫn được xem lần đầu)', () => {
+    const st = fakeStorage();
+    vi.stubGlobal('localStorage', st);
+    const open = vi.fn();
+    expect(PHOTO_MODE_CONFIG.help_enabled).toBe(false);
+    expect(autoOpenPhotoHelp(open)).toBe(false);
+    expect(open).not.toHaveBeenCalled();
+    expect(st.data.has(KEY)).toBe(false);
   });
 
   it('không có localStorage nào cả: cũng không văng', () => {

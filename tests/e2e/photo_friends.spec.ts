@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { expectCleanLayout } from './helpers/mobile';
+import { PHOTO_MODE_CONFIG } from '../../src/config/photoMode';
 
 const OUT = 'shots/debug/photo-friends';
 mkdirSync(OUT, { recursive: true });
@@ -158,14 +159,18 @@ for (const device of [
     await expect(page.getByTestId('photo-review')).toHaveCount(0);
     await expect(page.locator('[data-act="cam-mode-tripod"]')).not.toHaveAttribute('data-state', 'placed');
     await expect(page.getByTestId('cam-pip')).toHaveCount(0);
-    // bảng Hướng dẫn mở đúng chế độ đang dùng, đổi tab được, đóng được
-    await press('cam-help');
-    await expect(page.getByTestId('cam-help-panel')).toContainText('Canh mình trong khung');
-    await shot('9-huong-dan-chan-may');
-    await press('cam-help-pov');
-    await expect(page.getByTestId('cam-help-panel')).toContainText('Chụp nhanh');
-    await press('cam-help-ok');
-    await expect(page.getByTestId('cam-help-panel')).toHaveCount(0);
+    if (PHOTO_MODE_CONFIG.help_enabled) {
+      // bảng Hướng dẫn mở đúng chế độ đang dùng, đổi tab được, đóng được
+      await press('cam-help');
+      await expect(page.getByTestId('cam-help-panel')).toContainText('Canh mình trong khung');
+      await shot('9-huong-dan-chan-may');
+      await press('cam-help-pov');
+      await expect(page.getByTestId('cam-help-panel')).toContainText('Chụp nhanh');
+      await press('cam-help-ok');
+      await expect(page.getByTestId('cam-help-panel')).toHaveCount(0);
+    } else {
+      await expect(page.locator('[data-act="cam-help"]')).toHaveCount(0);   // đang tạm ẩn Hướng dẫn
+    }
     await press('cam-close');
     await expect(page.getByTestId('viewfinder')).toHaveCount(0);
     await page.waitForTimeout(900);

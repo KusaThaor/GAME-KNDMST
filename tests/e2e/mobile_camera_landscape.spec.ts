@@ -6,6 +6,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { PHOTO_MODE_CONFIG } from '../../src/config/photoMode';
 
 const OUT = 'shots/debug/photo';
 mkdirSync(OUT, { recursive: true });
@@ -203,7 +204,8 @@ for (const vp of SIZES) {
     await checkFrame(page, 4 / 3);
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
     expect(await stepsClash(page)).toEqual([]);
-    await expect(page.locator('[data-act="cam-help"]')).toBeVisible();                          // "?" có ở cả bước canh góc
+    const helpCount = PHOTO_MODE_CONFIG.help_enabled ? 1 : 0;                                   // đang tạm ẩn Hướng dẫn thì không có "?"
+    await expect(page.locator('[data-act="cam-help"]')).toHaveCount(helpCount);                 // "?" có ở cả bước canh góc
     await expect(page.getByTestId('stick')).toBeVisible();
     if (low) {
       expect(await page.getByTestId('stick').evaluate((e) => getComputedStyle(e).opacity)).toBe('0.6');
@@ -217,12 +219,14 @@ for (const vp of SIZES) {
     await checkTray('pose');
     await checkTray('timer');
     // bảng Hướng dẫn: Đóng thấy ngay, không phải cuộn; mọi nút bấm được
-    await press(page, 'cam-help');
-    await page.waitForTimeout(250);
-    await shot('3-huong-dan');
-    await expect(page.locator('[data-act="cam-help-close"]')).toBeInViewport({ ratio: 1 });
-    expect(await badButtons(page, '[data-testid="cam-help-panel"]')).toEqual([]);
-    await press(page, 'cam-help-close');
+    if (PHOTO_MODE_CONFIG.help_enabled) {
+      await press(page, 'cam-help');
+      await page.waitForTimeout(250);
+      await shot('3-huong-dan');
+      await expect(page.locator('[data-act="cam-help-close"]')).toBeInViewport({ ratio: 1 });
+      expect(await badButtons(page, '[data-testid="cam-help-panel"]')).toEqual([]);
+      await press(page, 'cam-help-close');
+    }
     // ô "Tạo dáng" phần Mặt: đủ tám mặt, không phải cuộn
     await press(page, 'cam-tray-pose');
     await press(page, 'cam-part-face');
@@ -239,7 +243,7 @@ for (const vp of SIZES) {
     await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
     await expect(page.getByTestId('cam-frame')).toHaveCount(1);
     await expect(page.getByTestId('cam-inframe')).toBeVisible();
-    await expect(page.locator('[data-act="cam-help"]')).toBeVisible();
+    await expect(page.locator('[data-act="cam-help"]')).toHaveCount(helpCount);
     await page.waitForTimeout(400);
     await shot('3a-canh-minh');
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);

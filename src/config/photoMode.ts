@@ -79,6 +79,8 @@ export const PHOTO_MODE_CONFIG = {
   jpeg_quality: 0.9,
   /** Khóa localStorage nhớ đã tự mở bảng Hướng dẫn máy ảnh cho trình duyệt này (chỉ tự mở một lần). */
   help_seen_key: 'vky_camera_help_seen',
+  /** TẠM ẨN (05/12, chủ dự án yêu cầu): false = không có nút "? Hướng dẫn" và bảng không tự mở, ở cả Cầm tay lẫn Chân máy. Đổi lại true là có lại nguyên như cũ. */
+  help_enabled: false as boolean,
   tripod: {
     /** Chỗ nên đứng trước ống kính (vòng sáng dưới đất); thử lần lượt các khoảng cách (m). */
     step_out: [3.5, 3, 2.5, 2],

@@ -13,7 +13,7 @@
  * Chỉ đọc `UiState.camera` và gọi `UiActions`. Pin là hình trang trí. Bố cục theo màn hình nằm ở styles.css.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { PHOTO_FACES, PHOTO_FILTERS, PHOTO_FRIEND_POSES, PHOTO_POSES, PHOTO_RATIOS, PHOTO_STEPS, PHOTO_TEXT as T, PHOTO_TIMERS } from '../../../config/photoMode';
+import { PHOTO_FACES, PHOTO_FILTERS, PHOTO_FRIEND_POSES, PHOTO_MODE_CONFIG, PHOTO_POSES, PHOTO_RATIOS, PHOTO_STEPS, PHOTO_TEXT as T, PHOTO_TIMERS } from '../../../config/photoMode';
 import { SELFIE_FRAME } from '../../../config/photo';
 import { cssFilter, tintOf } from '../../../systems/photoFraming';
 import type { CameraView, UiActions, UiState } from '../store';
@@ -206,7 +206,9 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
 
           {cam.step && <Steps step={cam.step} />}
 
-          <button type="button" class="g-cam-help-btn" data-act="cam-help" aria-label={T.help} title={T.help} aria-haspopup="dialog" onClick={() => { setTray(null); a.cameraHelp(true); }}><i aria-hidden="true">?</i><span>{T.help_open}</span></button>
+          {PHOTO_MODE_CONFIG.help_enabled && (
+            <button type="button" class="g-cam-help-btn" data-act="cam-help" aria-label={T.help} title={T.help} aria-haspopup="dialog" onClick={() => { setTray(null); a.cameraHelp(true); }}><i aria-hidden="true">?</i><span>{T.help_open}</span></button>
+          )}
 
           {cam.placed && cam.view === 'follow' && <Pip cam={cam} a={a} />}
           {cam.placed && cam.view === 'follow' && (     /* qua ống kính thì cả màn là ảnh, không đặt nút lên */

@@ -5,6 +5,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { PHOTO_MODE_CONFIG } from '../../src/config/photoMode';
 
 const OUT = 'shots/debug/photo';
 mkdirSync(OUT, { recursive: true });
@@ -571,6 +572,7 @@ test('phòng 2026: chỉ chụp cầm tay, chân máy bị khóa, chụp và lư
  * ca này mở với localStorage trống để kiểm lần đầu.
  */
 test('lần đầu mở máy ảnh bảng Hướng dẫn tự hiện; đóng rồi mở lại (kể cả tải lại trang) thì không hiện nữa', async ({ browser }) => {
+  test.skip(!PHOTO_MODE_CONFIG.help_enabled, 'Hướng dẫn máy ảnh đang tạm ẩn');
   test.setTimeout(240_000);
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:5174' });
   const page = await context.newPage();
@@ -608,6 +610,32 @@ test('lần đầu mở máy ảnh bảng Hướng dẫn tự hiện; đóng r�
   await expect(page.getByTestId('viewfinder')).toBeVisible();
   await page.waitForTimeout(600);
   await expect(panel).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('đang tạm ẩn Hướng dẫn: lần đầu mở máy ảnh không tự hiện bảng, cả hai chế độ không có nút "?"', async ({ browser }) => {
+  test.skip(PHOTO_MODE_CONFIG.help_enabled, 'Hướng dẫn máy ảnh đang bật');
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:5174' });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
+  await page.goto('/?play=1&day=d.g06.01');
+  await freeInDay(page);
+  await page.locator('[data-act="camera-open"]').first().click();
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  await page.waitForTimeout(600);
+  const noHelp = async () => {
+    await expect(page.getByTestId('cam-help-panel')).toHaveCount(0);
+    await expect(page.locator('[data-act="cam-help"]')).toHaveCount(0);
+  };
+  await noHelp();                                                                     // Cầm tay
+  await page.locator('[data-act="cam-mode-tripod"]').click();
+  await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-mode', 'tripod');
+  await noHelp();                                                                     // Chân máy
+  expect(await page.evaluate(() => localStorage.getItem('vky_camera_help_seen'))).toBeNull();
   expect(errors).toEqual([]);
   await context.close();
 });

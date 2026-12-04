@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { applyTextZoom, BIG_TEXT, expectCleanLayout, openGame, PHONE_SIZES, untilFree } from './helpers/mobile';
+import { PHOTO_MODE_CONFIG } from '../../src/config/photoMode';
 
 const SHOTS = 'shots/mobile-v3-hud';
 mkdirSync(SHOTS, { recursive: true });
@@ -220,7 +221,7 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
       for (let i = 1; i < col.length; i++) expect.soft(col[i].t - col[i - 1].b, `${where}: ${col[i - 1].n} → ${col[i].n}`).toBeGreaterThanOrEqual(2);
       // "?" (tròn vàng, cạnh ô trạng thái) có ở Cầm tay, bước 1 và bước 2; nhường chỗ cho ô Ống kính khi nhìn quanh
       const placed = mode === 'placed' || mode === 'follow';
-      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(placed ? ['cam-view-current', 'cam-view', 'cam-rotate'] : []), ...(mode === 'follow' ? ['cam-strike'] : ['cam-help'])]) {
+      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(placed ? ['cam-view-current', 'cam-view', 'cam-rotate'] : []), ...(mode === 'follow' ? ['cam-strike'] : PHOTO_MODE_CONFIG.help_enabled ? ['cam-help'] : [])]) {
         const b = (await page.locator(`[data-act="${act}"]`).boundingBox())!;
         expect.soft(Math.min(b.width, b.height), `${where}: ${act} ≥ 44`).toBeGreaterThanOrEqual(43.5);
       }
@@ -257,7 +258,7 @@ test('khung ngắm đã đặt chân máy: dải chọn và bảng Hướng dẫ
     await expect(page.getByTestId('cam-tray')).toHaveCount(0);
   }
   // bảng Hướng dẫn ở chữ lớn (cả hai tab): nút Đóng ở đầu bảng, "Đã hiểu" luôn thấy và ≥ 44 px, không nút nào bị cắt
-  for (const vp of SIZES) {
+  if (PHOTO_MODE_CONFIG.help_enabled) for (const vp of SIZES) {
     await page.setViewportSize(vp);
     await applyTextZoom(page, 1);
     await page.locator('[data-act="cam-help"]').tap();

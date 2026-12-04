@@ -6,6 +6,7 @@
  * `window.__game` chỉ để đặt tình huống và đọc trạng thái.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { PHOTO_MODE_CONFIG } from '../../src/config/photoMode';
 
 const KEY_HINT = /\b(WASD|Shift|Space|Esc|Enter)\b|phím|nhấn E|\[E\]/i;
 
@@ -201,11 +202,13 @@ test.describe('cảm ứng 844×390', () => {
     await page.locator('[data-act="cam-mode-tripod"]').tap();
     await expect(page.getByTestId('cam-steps')).toBeVisible();
     await scan(page, 'Máy ảnh: bước 1 canh góc (dải bước + lời nhắc)');
-    await page.locator('[data-act="cam-help"]').tap();
-    await scan(page, 'Hướng dẫn máy ảnh: chân máy');
-    await page.locator('[data-act="cam-help-pov"]').tap();
-    await scan(page, 'Hướng dẫn máy ảnh: cầm tay');
-    await page.locator('[data-act="cam-help-ok"]').tap();
+    if (PHOTO_MODE_CONFIG.help_enabled) {
+      await page.locator('[data-act="cam-help"]').tap();
+      await scan(page, 'Hướng dẫn máy ảnh: chân máy');
+      await page.locator('[data-act="cam-help-pov"]').tap();
+      await scan(page, 'Hướng dẫn máy ảnh: cầm tay');
+      await page.locator('[data-act="cam-help-ok"]').tap();
+    }
     await page.locator('[data-act="cam-shutter"]').tap();                                  // Đặt máy
     await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
     await scan(page, 'Máy ảnh: bước 2 canh mình');

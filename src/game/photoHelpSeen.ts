@@ -11,10 +11,10 @@ export function photoHelpRemember(): void {
 
 /**
  * Lần đầu mở máy trên trình duyệt này: gọi `open()` (mở bảng Hướng dẫn) rồi ghi cờ ngay, nên không bao giờ tự mở lần hai.
- * Trả về true nếu vừa tự mở.
+ * Trả về true nếu vừa tự mở. Đang tạm ẩn Hướng dẫn thì không mở và không ghi cờ.
  */
-export function autoOpenPhotoHelp(open: () => void): boolean {
-  if (photoHelpSeen()) return false;
+export function autoOpenPhotoHelp(open: () => void, enabled = PHOTO_MODE_CONFIG.help_enabled): boolean {
+  if (!enabled || photoHelpSeen()) return false;
   open();
   photoHelpRemember();
   return true;
