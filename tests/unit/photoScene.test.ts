@@ -1,6 +1,7 @@
 /**
  * Máy ảnh trong cảnh Ngày thật (bản đồ map_thcs): bạn đứng gần tạo dáng rồi được trả lại nguyên trạng; đặt chân máy.
  */
+import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // Mock tối thiểu cho Node.js khi buildDayScene dựng sky/dressing/backdrop/bong bóng có dùng canvas 2D (như trang1Staging.test.ts).
@@ -44,7 +45,7 @@ const duc = (s: DayScene) => s.actorPose('NPC_A')!;
 const standByDuc = (s: DayScene) => s.teleport(duc(s).x, duc(s).z + 2);
 const rig = (s: DayScene, friends: PhotoRig['friends'] = { pose: 'wave', face: 'auto' }): PhotoRig => {
   const p = s.playerPosition;
-  return { view: 'lens', pose: { position: [p.x, p.y + 1.2, p.z], look_at: [p.x, p.y + 1.2, p.z - 1], fov: 50 }, moveYaw: 0, hidePlayer: true, motion: null, face: null, friends, anchor: null };
+  return { view: 'lens', pose: { position: [p.x, p.y + 1.2, p.z], look_at: [p.x, p.y + 1.2, p.z - 1], fov: 50 }, moveYaw: 0, hidePlayer: true, motion: null, face: null, friends, anchor: null, hold: false };
 };
 /** Đang vẫy tay = có một cánh tay giơ quá vai (xoay hơn 2 rad). Chạy vài khung để dáng chuyển xong. */
 const waving = (s: DayScene) => {
@@ -132,5 +133,47 @@ describe('đặt chân máy trong cảnh', () => {
     expect(rings()).toBe(1);
     s.setPhotoMark(null);
     expect(rings()).toBe(0);
+  }, 30_000);
+});
+
+describe('giữ yên và ô ống kính', () => {
+  const FORWARD = { forward: 1, strafe: 0, run: false };
+  const step = (s: DayScene, move: typeof FORWARD | null) => { for (let i = 0; i < 10; i++) s.update(1 / 30, i / 30, { move, look: null }); };
+
+  it('đang giữ thế thì bấm đi cũng đứng yên, nhưng game vẫn biết người chơi đang bấm', async () => {
+    const s = await build();
+    const yaw = s.photoStart().yaw;
+    s.setPhotoRig({ ...rig(s), view: 'follow', hold: true });
+    const from = s.playerPosition.clone();
+    step(s, FORWARD);
+    expect(s.playerPosition.distanceTo(from)).toBeLessThan(1e-6);
+    expect(s.photoPushing()).toBe(true);
+    step(s, null);
+    expect(s.photoPushing()).toBe(false);
+    s.setPhotoRig({ ...rig(s), view: 'lens', moveYaw: yaw, hold: false });
+    step(s, FORWARD);
+    expect(s.playerPosition.distanceTo(from)).toBeGreaterThan(0.3);
+  }, 30_000);
+
+  it('vẽ qua ống kính: không chân máy, không vòng đứng, thấy người chơi; vẽ xong trả lại y nguyên', async () => {
+    const s = await build();
+    const yaw = s.photoStart().yaw;
+    const eye = s.playerPosition.clone();
+    const mark = s.photoStepAside(yaw)!;
+    const before = new Set(s.scene.children);
+    s.setTripod({ x: eye.x, y: eye.y + 1.2, z: eye.z, yaw });
+    const tripod = s.scene.children.find((o) => !before.has(o))!;
+    s.setPhotoMark(mark);
+    s.setPhotoMarkVisible(true);
+    s.setPhotoRig({ ...rig(s), view: 'follow', hidePlayer: false, hold: false });
+    const player = s.scene.children.find((o) => o.position === s.playerPosition)!;
+    const ring = s.scene.children.find((o) => (o as unknown as { geometry?: { type: string } }).geometry?.type === 'RingGeometry' && Math.hypot(o.position.x - mark[0], o.position.z - mark[2]) < 0.01)!;
+    player.visible = false;                                           // camera bám theo đang lọt sát đầu nên tạm ẩn
+    const lens = new THREE.PerspectiveCamera(50);
+    lens.position.set(eye.x, eye.y + 1.2, eye.z);
+    let seen: boolean[] = [];
+    s.asPhotographed(lens, () => { seen = [tripod.visible, ring.visible, player.visible]; });
+    expect(seen).toEqual([false, false, true]);
+    expect([tripod.visible, ring.visible, player.visible]).toEqual([true, true, false]);
   }, 30_000);
 });

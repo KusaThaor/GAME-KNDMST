@@ -1,6 +1,6 @@
 /**
  * Chụp cùng bạn, trọn luồng bằng đúng thao tác của người chơi: bạn đứng gần tạo dáng → chọn dáng/mặt cho bạn →
- * canh góc → đặt máy & hẹn giờ → TỰ CHẠY vào khung → quay mặt lại → chụp → lưu. Có chụp ảnh màn hình từng bước để soi.
+ * canh góc, chọn sẵn → đặt máy & hẹn giờ → TỰ CHẠY vào khung, đứng lại là tự vào thế → chụp → lưu. Có chụp ảnh màn hình từng bước để soi.
  * Cảm ứng là giả lập của Chrome — chưa thay cho điện thoại thật.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -86,20 +86,32 @@ for (const device of [
     await shot('4-canh-goc');
     await press('cam-shutter');
     await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
-    await expect(page.getByTestId('cam-inframe')).toHaveText('Chưa vào khung');
+    await expect(page.getByTestId('cam-inframe')).toHaveText('Ngoài khung');
+    // ô Ống kính có hình thật (không phải ô đen) và được vẽ thưa
+    const pip = page.getByTestId('cam-pip').locator('canvas');
+    await expect.poll(() => pip.evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      if (!c.width) return 0;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set<number>();
+      for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4));
+      return seen.size;
+    }), { timeout: 60_000 }).toBeGreaterThan(8);
+    const size = await pip.evaluate((el) => ({ w: (el as HTMLCanvasElement).width, h: (el as HTMLCanvasElement).height }));
+    expect(Math.max(size.w, size.h)).toBeLessThanOrEqual(360);
     await page.waitForTimeout(600);
     await shot('5-vua-dat-may');
 
     // ---- chạy vào khung: đi thẳng về phía máy đang ngắm ----
     await walk(1);
-    await expect(page.getByTestId('cam-inframe')).toHaveText('✓ Đã vào khung', { timeout: 60_000 });
+    await expect(page.getByTestId('cam-inframe')).toHaveText(/Đã vào (khung|thế)/, { timeout: 60_000 });
     await page.waitForTimeout(250);
     await stop(1);
-    await shot('6-da-vao-khung');
-    // đang quay lưng → một chạm là quay mặt lại
-    await expect(page.locator('[data-act="cam-rotate"]')).toContainText('Quay mặt lại');
-    await press('cam-rotate');
+    // đứng lại là tự quay mặt về máy và vào thế — không phải bấm gì
+    await expect(page.getByTestId('cam-inframe')).toHaveText('✓ Đã vào thế', { timeout: 60_000 });
     await expect(page.locator('[data-act="cam-rotate"]')).toContainText('Xoay người');
+    await page.waitForTimeout(600);
+    await shot('6-da-vao-the');
     await press('cam-view');
     await page.waitForTimeout(500);
     await shot('7-qua-ong-kinh');
@@ -109,10 +121,23 @@ for (const device of [
     await shot('8-anh-chup-duoc');
     await press('cam-save');
     await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
-    await press('cam-exit');
+    // "Đặt lại chân máy" ngay từ màn xem ảnh → về bước canh góc
+    await press('cam-replace');
+    await expect(page.getByTestId('photo-review')).toHaveCount(0);
+    await expect(page.locator('[data-act="cam-mode-tripod"]')).not.toHaveAttribute('data-state', 'placed');
+    await expect(page.getByTestId('cam-pip')).toHaveCount(0);
+    // bảng Hướng dẫn mở đúng chế độ đang dùng, đổi tab được, đóng được
+    await press('cam-help');
+    await expect(page.getByTestId('cam-help-panel')).toContainText('Đặt chân máy & Hẹn giờ');
+    await shot('9-huong-dan-chan-may');
+    await press('cam-help-pov');
+    await expect(page.getByTestId('cam-help-panel')).toContainText('Chụp nhanh');
+    await press('cam-help-close');
+    await expect(page.getByTestId('cam-help-panel')).toHaveCount(0);
+    await press('cam-close');
     await expect(page.getByTestId('viewfinder')).toHaveCount(0);
     await page.waitForTimeout(900);
-    await shot('9-dong-may');
+    await shot('10-dong-may');
     expect(errors).toEqual([]);
     await context.close();
   });

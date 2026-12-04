@@ -42,8 +42,9 @@ export function PhotoReviewModal({ s, a }: { s: UiState; a: UiActions }) {
           <div class="g-review-secondary">
             {secondary('cam-download', '⬇', T.download_short, a.cameraDownload)}
             {secondary('cam-share', '↗', T.share, a.cameraShare)}
-            {secondary('cam-retake', '📷', T.retake, a.cameraRetake)}
+            {secondary('cam-retake', '📷', cam.placed ? T.retake_tripod : T.retake, a.cameraRetake)}
             {secondary('cam-exit', '✕', T.exit, a.cameraClose)}
+            {cam.placed && secondary('cam-replace', '📐', T.replace_long, a.cameraReplace)}
           </div>
         </div>
       </div>

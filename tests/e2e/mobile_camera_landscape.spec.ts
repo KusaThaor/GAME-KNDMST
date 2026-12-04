@@ -51,12 +51,27 @@ function badButtons(page: Page, scope: string, scrollers = '') {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit || !b.contains(hit)) bad.push(`${name}: bị che bởi ${(hit as HTMLElement | null)?.outerHTML.slice(0, 70) ?? 'null'}`);
       // dải chọn bật lên được đè mép khung, mọi nút khác thì không
-      if (frame && b.closest('.g-cam') && !tray?.contains(b) && over(r, frame)) bad.push(`${name}: đè khung ngắm`);
+      // bảng Hướng dẫn là hộp thoại che cả màn nên được phủ lên khung
+      if (frame && b.closest('.g-cam') && !tray?.contains(b) && !b.closest('.g-cam-help') && over(r, frame)) bad.push(`${name}: đè khung ngắm`);
     }
     list.forEach((x, i) => list.slice(i + 1).forEach((y) => { if (over(x.r, y.r)) bad.push(`${x.name} đè ${y.name}`); }));
     for (const [el, transform] of tilted) el.style.transform = transform;
     return bad;
   }, { sel: scope, skip: scrollers });
+}
+
+/** Ô Ống kính chỉ để nhìn: không được đè lên nút, nút tròn hay dải chọn nào. */
+function pipClashes(page: Page) {
+  return page.evaluate(() => {
+    const pip = document.querySelector('[data-testid="cam-pip"]')!.getBoundingClientRect();
+    const bad = pip.left < 0 || pip.top < 0 || pip.right > innerWidth || pip.bottom > innerHeight ? ['ra ngoài màn'] : [];
+    for (const el of document.querySelectorAll<HTMLElement>('[data-testid="viewfinder"] button, [data-testid="stick"], [data-testid="cam-tray"]')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
+      if (Math.min(r.right, pip.right) - Math.max(r.left, pip.left) > 0.5 && Math.min(r.bottom, pip.bottom) - Math.max(r.top, pip.top) > 0.5) bad.push(el.dataset.act ?? el.dataset.testid ?? el.className);
+    }
+    return bad;
+  });
 }
 
 const frameBox = async (page: Page) => (await page.getByTestId('cam-frame').boundingBox())!;
@@ -181,6 +196,13 @@ for (const vp of SIZES) {
     }
     await checkTray('pose');
     await checkTray('timer');
+    // bảng Hướng dẫn: Đóng thấy ngay, không phải cuộn; mọi nút bấm được
+    await press(page, 'cam-help');
+    await page.waitForTimeout(250);
+    await shot('3-huong-dan');
+    await expect(page.locator('[data-act="cam-help-close"]')).toBeInViewport({ ratio: 1 });
+    expect(await badButtons(page, '[data-testid="cam-help-panel"]')).toEqual([]);
+    await press(page, 'cam-help-close');
     // ô "Tạo dáng" phần Mặt: đủ tám mặt, không phải cuộn
     await press(page, 'cam-tray-pose');
     await press(page, 'cam-part-face');
@@ -194,12 +216,21 @@ for (const vp of SIZES) {
     await press(page, 'cam-shutter');
     await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
     await expect(page.getByTestId('cam-inframe')).toBeVisible();
+    await expect(page.getByTestId('cam-pip')).toBeVisible();
     await page.waitForTimeout(300);
     await shot('3b-dang-dem');
+    expect(await pipClashes(page)).toEqual([]);
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
     await press(page, 'cam-shutter');
     await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
     await expect(page.getByTestId('cam-frame')).toHaveCount(0);
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    // đang đếm vẫn đổi dáng được: dải chọn mở ra không bị ô Ống kính đè
+    await press(page, 'cam-tray-pose');
+    await page.waitForTimeout(250);
+    await shot('3b-dai-dang-khi-co-o-ong-kinh');
+    expect(await pipClashes(page)).toEqual([]);
+    await press(page, 'cam-tray-pose');
     await press(page, 'cam-view');
     await expect(page.getByTestId('cam-frame')).toHaveCount(1);
     await shot('3c-da-dat-may');

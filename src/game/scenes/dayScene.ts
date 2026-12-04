@@ -82,6 +82,8 @@ export interface PhotoRig {
   face: Expression | null;
   friends: { pose: PhotoFriendPoseId; face: PhotoFaceId };
   anchor: Anchor | null;
+  /** Đứng yên dù người chơi đang bấm đi (đã vào thế). */
+  hold: boolean;
 }
 
 export interface DayScene {
@@ -127,6 +129,10 @@ export interface DayScene {
   readonly playerHeight: number;
   /** Số bạn đứng gần đang tạo dáng cùng. */
   photoFriendCount(): number;
+  /** Người chơi đang bấm đi (kể cả khi đang bị giữ yên). */
+  photoPushing(): boolean;
+  /** Gọi `draw` khi cảnh đúng như lúc máy `lens` bấm: không chân máy, không vòng đứng, người chơi hiện nếu không sát ống kính. */
+  asPhotographed(lens: THREE.Camera, draw: () => void): void;
   /** Xoay người chơi một góc (rad). */
   rotatePlayer(delta: number): void;
   /** Dựng / gỡ chân máy; `y` là độ cao ống kính (tọa độ thế giới). */
@@ -364,7 +370,10 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   // vòng sáng chỗ nên đứng khi chân máy đang đếm giờ (không nằm trong `gizmos` — chế độ chụp ẩn cả nhóm đó)
   const photoMark = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.52, 36), flat('#ffe27a', { transparent: true, opacity: 0.9 }));
   photoMark.rotation.x = -Math.PI / 2; photoMark.visible = false; scene.add(photoMark);
+  // vệt sáng mờ giữa vòng: nhìn từ góc bám theo vẫn thấy "đứng vào đây"
+  photoMark.add(new THREE.Mesh(new THREE.CircleGeometry(0.4, 36), flat('#fff3b0', { transparent: true, opacity: 0.35 })));
   let photoMarkAt = false, photoMarkWanted = false;
+  let photoPushing = false;
   /** Bạn đang tạo dáng cùng: nhớ dáng và hướng cũ để trả lại. */
   const posingFriends = new Map<string, { motion: Motion; facing: number }>();
   let friendsNear = 0;
@@ -704,7 +713,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         // Đang ngồi mà người chơi bấm đi → đứng dậy.
         if (forcedMotion === 'sit' && c.move && (c.move.forward || c.move.strafe)) forcedMotion = null;
         const from = { x: ctl.x, y: ctl.y, z: ctl.z };
-        ctl.update(dt, c.move, photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw);
+        photoPushing = !!c.move && !!(c.move.forward || c.move.strafe);
+        ctl.update(dt, photoRig?.hold ? null : c.move, photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw);
         if (photoRig?.anchor) {
           const kept = keepWithin(from, { x: ctl.x, z: ctl.z }, photoRig.anchor);
           if (kept.x !== ctl.x || kept.z !== ctl.z) {
@@ -822,6 +832,21 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     setPhotoMarkVisible(visible) { photoMarkWanted = visible; photoMark.visible = visible && photoMarkAt; },
     get playerHeight() { return player.height; },
     photoFriendCount: () => friendsNear,
+    photoPushing: () => photoPushing,
+    asPhotographed(lens, draw) {
+      const p = player.root.position, e = lens.position;
+      const shown = player.root.visible, rigged = tripod?.root.visible ?? false, marked = photoMark.visible;
+      player.root.visible = rigVisibleBefore && !headTooClose([e.x, e.y, e.z], [p.x, p.y, p.z], player.height, PHOTO_MODE_CONFIG.clip.head_distance);
+      if (tripod) tripod.root.visible = false;
+      photoMark.visible = false;
+      try {
+        draw();
+      } finally {
+        player.root.visible = shown;
+        if (tripod) tripod.root.visible = rigged;
+        photoMark.visible = marked;
+      }
+    },
     rotatePlayer(delta) { ctl.facing += delta; sync(); },
     setTripod(at) {
       tripod?.dispose();

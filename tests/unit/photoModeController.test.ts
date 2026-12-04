@@ -31,6 +31,7 @@ function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: num
   const body = { position: [9, 0, 9] as [number, number, number], height: 1.35 };
   const facingOff = { value: 0 };
   const friends = { value: 0 };
+  const stick = { on: false };
   const stage: PhotoStage = {
     scene,
     dayId: 'd.g07.01',
@@ -45,6 +46,8 @@ function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: num
     playerBody: () => body,
     facingOff: () => facingOff.value,
     friendCount: () => friends.value,
+    pushing: () => stick.on,
+    asPhotographed: (_camera, draw) => { log.push('asPhotographed'); draw(); },
     removeTripod: () => log.push('removeTripod'),
     rotatePlayer: (r) => log.push(`rotate:${r.toFixed(2)}`),
     setTripodLed: () => undefined,
@@ -74,7 +77,7 @@ function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: num
   });
   const run = (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.25) ctl.frame(0.25, NO_LOOK); };
   return {
-    ctl, ui, storage, gallery, photos, frames, log, body, facingOff, friends, capture, share, download, onShot, onToggle, preview, viewport, revoked, run,
+    ctl, ui, storage, gallery, photos, frames, log, body, facingOff, friends, stick, capture, share, download, onShot, onToggle, preview, viewport, revoked, run,
     cam: () => ui.get().camera!,
     setLocked: (v: boolean) => { locked = v; },
     dropStage: () => { current = null; },
@@ -239,7 +242,7 @@ describe('chân máy: canh góc → đặt máy & hẹn giờ → chạy vào kh
     s.ctl.shutter();
     s.ctl.frame(0.016, NO_LOOK);
     expect(s.cam()).toMatchObject({ placed: true, view: 'follow', countdown: 3 });
-    expect(s.frames.at(-1)).toMatchObject({ tripod: [1, 1.2, 2], yaw: aimed.yaw, pitch: aimed.pitch, motion: 'sit_ground' });
+    expect(s.frames.at(-1)).toMatchObject({ tripod: [1, 1.2, 2], yaw: aimed.yaw, pitch: aimed.pitch, motion: null });   // còn đứng cạnh máy: chưa vào thế
     expect(s.log).toEqual(expect.arrayContaining(['place', 'lookIntoFrame', 'mark:true']));
     expect(s.log.indexOf('place')).toBeLessThan(s.log.indexOf('lookIntoFrame'));
   });
@@ -326,10 +329,182 @@ describe('chân máy: canh góc → đặt máy & hẹn giờ → chạy vào kh
   });
 });
 
+describe('chạy vào khung là tự vào thế', () => {
+  /** Đặt máy (hẹn `timer` giây) với dáng đã chọn sẵn; nhân vật đang đứng ngoài khung. */
+  const placed = (timer: 3 | 5 | 10 = 10) => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod');
+    s.ctl.setOption({ timer, pose: 'peace' });
+    s.facingOff.value = 2.5;
+    s.ctl.shutter();
+    const step = (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.1) s.ctl.frame(0.1, NO_LOOK); };
+    const yaw = s.frames.at(-1)!.yaw;
+    const enterFrame = () => { s.body.position = [1 - Math.sin(yaw) * 3, 0, 2 - Math.cos(yaw) * 3]; };
+    const leaveFrame = () => { s.body.position = [9, 0, 9]; };
+    const rotations = () => s.log.filter((l) => l.startsWith('rotate'));
+    return { ...s, step, enterFrame, leaveFrame, rotations, motion: () => s.frames.at(-1)!.motion, hold: () => s.frames.at(-1)!.hold };
+  };
+
+  it('đứng lại trong khung một nhịp: quay mặt về máy và vào đúng dáng đã chọn sẵn, chỉ quay một lần', () => {
+    const s = placed();
+    s.stick.on = true; s.enterFrame(); s.step(1);
+    expect(s.motion()).toBeNull();                                    // còn đang chạy
+    expect(s.rotations()).toEqual([]);
+    s.stick.on = false; s.step(0.1);
+    expect(s.motion()).toBeNull();                                    // mới dừng, chưa đủ một nhịp
+    s.step(0.4);
+    expect(s.motion()).toBe('pose_peace');
+    expect(s.cam().posed).toBe(true);
+    expect(s.rotations()).toEqual(['rotate:2.50']);
+    s.step(1);
+    expect(s.rotations()).toHaveLength(1);                            // sau đó tự do "Xoay người", không bị kéo lại
+    expect(s.hold()).toBe(false);                                     // còn nhiều giờ: vẫn đi chỗ khác được
+  });
+
+  it('đứng ngoài khung thì không tự vào thế; đã vào thế mà đi tiếp thì thôi dáng, dừng lại lại vào', () => {
+    const s = placed();
+    s.step(1);
+    expect(s.motion()).toBeNull();
+    s.enterFrame(); s.step(0.5);
+    expect(s.motion()).toBe('pose_peace');
+    s.stick.on = true; s.step(0.2);
+    expect(s.motion()).toBeNull();
+    expect(s.cam().posed).toBe(false);
+    s.stick.on = false; s.step(0.5);
+    expect(s.motion()).toBe('pose_peace');
+    expect(s.rotations()).toHaveLength(2);
+  });
+
+  it('sắp hết giờ mà vẫn đang chạy trong khung: vào thế ngay và giữ nguyên tới lúc chụp', async () => {
+    const s = placed(3);
+    s.stick.on = true; s.step(1.5);
+    s.enterFrame(); s.step(0.3);
+    expect(s.cam().posed).toBe(false);                                // còn hơn 0,8 giây: cứ chạy
+    s.step(0.6);
+    expect(s.cam().posed).toBe(true);
+    expect(s.motion()).toBe('pose_peace');
+    expect(s.hold()).toBe(true);                                      // nút tròn còn giữ cũng không kéo ra khỏi thế
+    s.step(1);
+    await flush();
+    expect(s.capture).toHaveBeenCalledTimes(1);
+    expect(s.hold()).toBe(false);
+  });
+
+  it('sắp hết giờ, đứng yên ở ngoài khung: vẫn quay về máy vào dáng nhưng không khóa chân', () => {
+    const s = placed(3);
+    s.step(2.5);
+    expect(s.cam().posed).toBe(true);
+    expect(s.hold()).toBe(false);
+    s.stick.on = true; s.step(0.1);
+    expect(s.cam().posed).toBe(false);                                // còn kịp chạy vào
+  });
+
+  it('nút "Vào thế": dùng được bất cứ lúc nào đã đặt máy; đang giữ nút tròn thì đứng yên tới khi thả', () => {
+    const s = placed();
+    s.stick.on = true; s.step(0.2);
+    s.ctl.strikePose();
+    expect(s.rotations()).toEqual(['rotate:2.50']);
+    expect(s.motion()).toBe('pose_peace');
+    expect(s.hold()).toBe(true);
+    s.step(0.5);
+    expect(s.cam().posed).toBe(true);                                 // vẫn đang giữ: chưa nhả thế
+    s.stick.on = false; s.step(0.1);
+    expect(s.hold()).toBe(false);
+    s.stick.on = true; s.step(0.1);                                   // bấm đi lại: đi bình thường
+    expect(s.cam().posed).toBe(false);
+  });
+
+  it('"Vào thế" không làm gì khi chưa đặt máy hoặc đang xem lại ảnh', async () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.strikePose(); s.ctl.setMode('tripod'); s.ctl.strikePose();
+    expect(s.log.some((l) => l.startsWith('rotate'))).toBe(false);
+    s.ctl.setMode('pov'); s.ctl.shutter(); await flush();
+    s.ctl.strikePose();
+    expect(s.log.some((l) => l.startsWith('rotate'))).toBe(false);
+  });
+
+  it('chụp xong "Chụp lại": máy đứng nguyên, trở về đúng góc nhìn lúc nãy, nhân vật vẫn giữ thế', async () => {
+    const s = placed(3);
+    s.enterFrame(); s.step(3.2);
+    await flush();
+    expect(s.cam().view).toBe('lens');
+    s.ctl.retake();
+    expect(s.cam()).toMatchObject({ view: 'follow', placed: true, posed: true, review: null });
+    expect(s.log.filter((l) => l === 'place')).toHaveLength(1);
+  });
+
+  it('từ màn xem lại bấm "Đặt lại chân máy": bỏ ảnh tạm, về bước canh góc', async () => {
+    const s = placed(3);
+    s.step(3.2); await flush();
+    s.ctl.replaceTripod();
+    expect(s.cam()).toMatchObject({ review: null, placed: false, posed: false, view: 'lens' });
+    expect(s.revoked).toHaveLength(1);
+  });
+});
+
+describe('ô ống kính khi đang chạy vào khung', () => {
+  it('chỉ có khi đã đặt máy và đang "Nhìn quanh": đúng góc ảnh, đúng tỉ lệ, vẽ như lúc chụp', () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod');
+    expect(s.ctl.pipShot()).toBeNull();                               // đang canh góc: cả màn đã là ống kính
+    s.ctl.setOption({ ratio: '1:1' });
+    s.ctl.zoom(1);
+    s.ctl.shutter();
+    const shot = s.ctl.pipShot()!;
+    expect(shot.scene).toBeDefined();
+    expect(shot.camera.aspect).toBeCloseTo(1);
+    expect(shot.camera.fov).toBeCloseTo(PHOTO_MODE_CONFIG.fov - PHOTO_MODE_CONFIG.zoom_step_deg);
+    let drawn = 0;
+    shot.around(() => drawn++);
+    expect(drawn).toBe(1);
+    expect(s.log).toContain('asPhotographed');
+    expect(s.ctl.pipShot()!.camera).toBe(shot.camera);                // gọi liên tục không tạo máy ảnh mới
+    s.ctl.setView('lens');
+    expect(s.ctl.pipShot()).toBeNull();
+  });
+
+  it('kéo đổi góc qua ống kính rồi về "Nhìn quanh": ô nhỏ theo góc mới, không giữ góc cũ', () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter();
+    const old = s.ctl.pipShot()!.camera;
+    s.ctl.setView('lens');
+    s.ctl.frame(0.016, { dx: 120, dy: 0, zoom: 0 });
+    s.ctl.setView('follow');
+    expect(s.ctl.pipShot()!.camera).not.toBe(old);
+  });
+
+  it('trong khung hay ngoài khung được báo suốt lúc máy đang đặt, kể cả khi đã hủy hẹn giờ', () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter(); s.ctl.shutter();
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam()).toMatchObject({ countdown: null, inFrame: false });
+  });
+});
+
+describe('bảng Hướng dẫn máy ảnh', () => {
+  it('mở thì hủy hẹn giờ, không chụp, không ngắm; Esc đóng bảng trước, máy vẫn mở', async () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter();
+    s.ctl.setHelp(true);
+    expect(s.cam()).toMatchObject({ help: true, countdown: null });
+    expect(s.ctl.pipShot()).toBeNull();
+    const yaw = s.frames.at(-1)!.yaw;
+    s.ctl.shutter();
+    s.run(12); await flush();
+    s.ctl.frame(0.016, { dx: 200, dy: 0, zoom: 0 });
+    expect(s.capture).not.toHaveBeenCalled();
+    expect(s.frames.at(-1)!.yaw).toBe(yaw);
+    s.ctl.back();
+    expect(s.ctl.active()).toBe(true);
+    expect(s.cam().help).toBe(false);
+  });
+});
+
 describe('biểu cảm và bạn đứng gần', () => {
   it('mặt tự chọn đi vào cảnh; đổi dáng không đụng tới; đóng máy rồi mở lại thì về "theo dáng"', () => {
     const s = setup();
     s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter(); s.ctl.shutter();
+    s.ctl.strikePose();
     s.ctl.setOption({ face: 'wink' });
     s.ctl.setOption({ pose: 'think' });
     expect(s.frames.at(-1)).toMatchObject({ face: 'wink', motion: 'think' });

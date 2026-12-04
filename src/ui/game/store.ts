@@ -120,8 +120,12 @@ export interface CameraView {
   face: PhotoFaceId; friendPose: PhotoFriendPoseId; friendFace: PhotoFaceId;
   /** Chân máy đã đặt xuống chưa (chưa = đang canh góc). */
   placed: boolean;
-  /** Chỉ có lúc đang đếm giờ: nhân vật đã vào khung chưa. */
+  /** Chỉ khi đã đặt máy: nhân vật có đang nằm trong khung không. */
   inFrame: boolean | null;
+  /** Đang đứng ở thế đã chọn (đã quay về máy). */
+  posed: boolean;
+  /** Bảng Hướng dẫn máy ảnh đang mở. */
+  help: boolean;
   /** Đang quay lưng/nghiêng so với máy. */
   facingAway: boolean;
   /** Số bạn đứng gần đang tạo dáng cùng được. */
@@ -340,6 +344,11 @@ export interface UiActions {
   cameraOption(patch: Partial<{ ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer; face: PhotoFaceId; friendPose: PhotoFriendPoseId; friendFace: PhotoFaceId }>): void;
   /** "Đặt lại máy": gỡ chân máy để canh góc khác. */
   cameraReplace(): void;
+  /** "Vào thế": quay về máy và tạo dáng ngay. */
+  cameraStrike(): void;
+  cameraHelp(open: boolean): void;
+  /** Giao diện đưa cho game khung vẽ của ô ống kính (null = ô đã gỡ). */
+  cameraPip(canvas: HTMLCanvasElement | null): void;
   cameraZoom(direction: 1 | -1): void;
   cameraRotate(): void;
   cameraShutter(): void;

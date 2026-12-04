@@ -19,14 +19,19 @@ export interface GameView {
   dispose(): void;
   /** Chụp ảnh từ một máy ảnh ảo trong cảnh (không dính HUD) → JPEG. */
   capture(scene: THREE.Scene, camera: THREE.PerspectiveCamera, size: { width: number; height: number; quality: number }): Promise<Blob>;
-  stats(): { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number; programs: number; frame: number };
+  stats(): { fps: number; drawCalls: number; triangles: number; geometries: number; textures: number; programs: number; frame: number; pipDraws: number };
+  /**
+   * Vẽ cảnh qua `camera` vào khung 2D `target`, cạnh dài không quá `maxPx` điểm ảnh. Mượn một góc của canvas chính
+   * (không mở thêm WebGL context, không dựng lại bóng đổ), nên phải gọi trước lúc vẽ cảnh chính trong cùng khung.
+   */
+  renderInset(scene: THREE.Scene, camera: THREE.PerspectiveCamera, target: HTMLCanvasElement, maxPx: number): void;
 }
 
 export function createGameView(container: HTMLElement): GameView {
   const stage = createStage(container);
   const { renderer, outline } = stage;
   let scene: THREE.Scene | null = null, camera: THREE.PerspectiveCamera | null = null;
-  let raf = 0, fps = 0, frames = 0, acc = 0, elapsed = 0;
+  let raf = 0, fps = 0, frames = 0, acc = 0, elapsed = 0, pipDraws = 0;
   const clock = new FrameClock(performance.now());
 
   const fit = () => {
@@ -81,7 +86,34 @@ export function createGameView(container: HTMLElement): GameView {
       renderNow();                                             // đổi cỡ ở trên đã xóa trắng canvas → trả lại hình, kể cả khi đang ngừng vẽ
       return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('không tạo được ảnh'))), 'image/jpeg', size.quality));
     },
-    stats: () => ({ fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, frame: renderer.info.render.frame }),
+    renderInset(s, c, target, maxPx) {
+      if (clock.paused) return;                                // cảnh đang ngừng vẽ: sẽ không có hình chính đè lên góc mượn
+      const cssW = target.clientWidth, cssH = target.clientHeight;
+      if (!cssW || !cssH) return;
+      const ratio = renderer.getPixelRatio();
+      const scale = Math.min(1, maxPx / (Math.max(cssW, cssH) * ratio));
+      const vw = Math.floor(cssW * scale), vh = Math.floor(cssH * scale);     // cỡ theo px CSS, đúng đơn vị của setViewport
+      const w = Math.floor(vw * ratio), h = Math.floor(vh * ratio);
+      if (w < 1 || h < 1) return;
+      const full = renderer.getSize(new THREE.Vector2());
+      const shadows = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;                   // dùng lại bóng của khung trước
+      renderer.setViewport(0, 0, vw, vh);
+      renderer.setScissor(0, 0, vw, vh);
+      renderer.setScissorTest(true);
+      try {
+        renderer.render(s, c);                                 // bỏ lượt viền nét: nó nhân đôi số lệnh vẽ, ô nhỏ gần như không thấy
+        if (target.width !== w || target.height !== h) { target.width = w; target.height = h; }
+        // gốc viewport WebGL ở góc DƯỚI trái, còn canvas 2D tính từ trên xuống
+        target.getContext('2d')!.drawImage(renderer.domElement, 0, renderer.domElement.height - h, w, h, 0, 0, w, h);
+        pipDraws++;
+      } finally {
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, full.x, full.y);
+        renderer.shadowMap.autoUpdate = shadows;
+      }
+    },
+    stats: () => ({ pipDraws, fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs?.length ?? 0, frame: renderer.info.render.frame }),
   };
 }
 

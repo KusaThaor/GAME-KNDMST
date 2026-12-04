@@ -7,7 +7,7 @@ import { DRAFT_QUESTS, GAME_CONFIG } from '../config/game';
 import { ALBUM_CONFIG } from '../config/album';
 import { HUB_CONFIG } from '../config/hub';
 import { SELFIE_FRAME } from '../config/photo';
-import { PHOTO_SLOTS_CONFIG, PHOTO_TEXT } from '../config/photoMode';
+import { PHOTO_MODE_CONFIG, PHOTO_SLOTS_CONFIG, PHOTO_TEXT } from '../config/photoMode';
 import { MEMORY_RECALL_BY_DAY, MEMORY_RECALL_CONFIG, resolveMemoryRecall, type MemoryRecallDef } from '../config/memoryRecall';
 import { isShopDemoEnabled } from '../config/shopDemo';
 import { isVaultEnabled } from '../config/minigameVault';
@@ -51,7 +51,8 @@ import { bakePhoto } from '../render/photoProcess';
 import { attachPhotoSlotRewards, PhotoStorageManager } from '../systems/photoStorage';
 import { downloadBlob, photoFileName, sharePhoto } from './photoExport';
 import { createFreePhotoGallery } from './runtime/freePhotoGallery';
-import { createPhotoModeController, type PhotoModeController, type PhotoStage } from './runtime/photoModeController';
+import { createPhotoModeController, type PhotoModeController, type PhotoStage, type PipShot } from './runtime/photoModeController';
+import { createTripodPip } from './tripodPip';
 import { createDayPhotoStage, createHubPhotoStage } from './runtime/photoStages';
 import { a2hsApplicable, a2hsDismissed, a2hsRememberDismissed } from './a2hs';
 import { offerInAppCard } from './inApp';
@@ -229,6 +230,12 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       return polaroidCaption(SELFIE_FRAME.caption, year ? `${year.start_year}–${year.end_year}` : '2026');
     },
   });
+  const pip = createTripodPip<PipShot>({
+    shot: () => photoMode.pipShot(),
+    draw: (shot, canvas) => shot.around(() => view.renderInset(shot.scene, shot.camera, canvas, PHOTO_MODE_CONFIG.tripod.pip.max_px)),
+    hz: () => (input.device === 'touch' ? PHOTO_MODE_CONFIG.tripod.pip.hz_touch : PHOTO_MODE_CONFIG.tripod.pip.hz),
+    minFrames: PHOTO_MODE_CONFIG.tripod.pip.min_frames,
+  });
   attachPhotoSlotRewards(bus, photoStorage, save, (added) => {
     // chờ một nhịp để không đè lời báo của bảng việc nhỏ
     window.setTimeout(() => dayCtrl.toast(PHOTO_TEXT.slots_rewarded.replace('{n}', String(added)), 4200), 1500);
@@ -396,6 +403,9 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     freeNoteRemove: (pageId, id) => gallery.removeNote(pageId, id),
     cameraRotate: () => photoMode.rotatePlayer(),
     cameraReplace: () => photoMode.replaceTripod(),
+    cameraStrike: () => photoMode.strikePose(),
+    cameraHelp: (open) => photoMode.setHelp(open),
+    cameraPip: (canvas) => pip.setCanvas(canvas),
     cameraShutter: () => photoMode.shutter(),
     cameraSave: () => { void photoMode.save(); },
     cameraDownload: () => photoMode.download(),
@@ -479,6 +489,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     if (photoMode.active()) {
       if (isControl('menu', code)) photoMode.back();
       else if (isControl('film_camera', code)) photoMode.close();
+      else if (isControl('pose_now', code)) photoMode.strikePose();
       return true;
     }
     if (code === 'Space' || code === 'Enter') return continueKey();
@@ -523,6 +534,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     if (ui.get().minigame) { photoMode.close(); return; }
     dayCtrl.tick(dt, t, moveIntent);
     hubCtrl.tick(dt, t, moveIntent);
+    pip.tick(dt);                                            // sau khi cảnh đã đi một bước, trước khi vẽ hình chính
   });
   const shopDemo = isShopDemoEnabled(__APP_ENV__, location.search);
   ui.set({

@@ -2459,6 +2459,26 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-cam[data-view="follow"] .g-cam-countdown { top: 26%; font-size: clamp(56px, 14vmin, 110px); pointer-events: none; }
 .g-cam-toast { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 12px; background: rgba(255, 250, 238, .95); font-weight: 800; text-align: center; }
 
+/* nút "?" · ô Ống kính (hình thật từ chân máy) · nút Vào thế */
+.g-ui .g-cam .g-cam-help-btn { position: absolute; z-index: 1; left: calc(60px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top)); width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--cam-glass); color: var(--cam-ink); border: 1px solid var(--cam-line); font-size: 19px; font-weight: 800; }
+.g-cam-pip { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: calc(62px + env(safe-area-inset-top)); width: min(300px, 24vw); overflow: hidden; border: 2px solid #fffdf6; border-radius: 10px; background: #1a130e; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); pointer-events: none; }
+.g-cam-pip > canvas, .g-cam-pip > i { position: absolute; inset: 0; width: 100%; height: 100%; }
+.g-cam-pip > b { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: 6px; background: var(--cam-glass); color: var(--cam-ink); font-size: 12px; }
+.g-cam-inframe.is-in-pip { top: auto; bottom: 4px; padding: 2px 9px; font-size: 12px; }
+.g-ui .g-cam .g-cam-strike { position: absolute; z-index: 1; right: calc(128px + env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 7px; white-space: nowrap; border-radius: 999px; background: var(--cam-gold); color: #2c1f14; border: 2px solid #fffdf6; font-size: 14px; font-weight: 800; }
+.g-ui .g-cam .g-cam-strike.is-posed { background: var(--cam-glass); color: var(--cam-ink); border-color: var(--cam-line); }
+/* bảng Hướng dẫn: nút Đóng luôn ở đầu bảng, chỉ phần chữ cuộn */
+.g-cam-help { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); background: rgba(18, 11, 8, .72); pointer-events: auto; }
+.g-cam-help-card { display: flex; flex-direction: column; width: min(560px, 100%); max-height: 100%; overflow: hidden; border: 3px solid var(--ink); border-radius: 18px; background: #fffaee; color: var(--ink); }
+.g-cam-help-card header { display: flex; gap: 8px; padding: 8px; border-bottom: 1.5px solid rgba(58, 44, 38, .25); }
+.g-ui .g-cam .g-cam-help-card header button { padding: 0 14px; border-radius: 12px; border: 1.5px solid rgba(58, 44, 38, .4); background: #fff7e2; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.g-ui .g-cam .g-cam-help-card header button.on { background: var(--cam-gold); }
+.g-ui .g-cam .g-cam-help-card header .g-cam-help-x { margin-left: auto; width: 44px; padding: 0; }
+.g-cam-help-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 10px 16px 14px; text-align: left; font-size: 14px; line-height: 1.45; }
+.g-cam-help-body h2 { margin: 0 0 4px; font: 800 17px Nunito, sans-serif; }
+.g-cam-help-body p { margin: 0 0 8px; }
+.g-cam-help-body ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
 /* Màn NGANG (máy tính, máy tính bảng, điện thoại xoay ngang): chế độ ở cột trái, nút chụp + zoom cột phải, dock đáy giữa. */
 @media (orientation: landscape) {
   .g-cam-modes { left: calc(8px + env(safe-area-inset-left)); transform: none; align-items: flex-start; width: 156px; }
@@ -2469,6 +2489,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-cam-shoot { left: auto; right: calc(20px + env(safe-area-inset-right)); top: 50%; bottom: auto; transform: translateY(-50%); }
   .g-cam-zoom { right: calc(38px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
   .g-cam-options { bottom: calc(6px + env(safe-area-inset-bottom)); max-width: calc(100% - 300px); }
+  .g-cam-shoot small { max-width: 112px; white-space: normal; line-height: 1.2; text-align: center; }
 }
 /* ĐIỆN THOẠI NGANG: không hàng trên, không dock đáy — mọi nút nằm trong hai cột hẹp, khung ngắm cao gần hết màn.
    Cột trái 112 px: ✕ (chân máy: cạnh đó là Xoay người) · Cầm tay / Chân máy xếp HAI HÀNG · Qua ống kính|Nhìn quanh một hàng · dock ở đáy.
@@ -2519,9 +2540,18 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-cam .g-stick-zone { left: calc(8px + 112px + 8px + env(safe-area-inset-left)); max-width: 190px; }
   .g-cam .g-stick { left: 12px; bottom: 12px; opacity: .6; }
   .g-cam[data-mode="pov"] .g-stick-zone { display: none; }
-  .g-cam[data-tray] .g-stick { visibility: hidden; }
+  .g-cam[data-tray] .g-stick, .g-cam[data-tray] .g-cam-strike { visibility: hidden; }
   .g-cam-inframe { top: var(--cam-t); }
   .g-cam-tray.is-pose { flex-wrap: nowrap; }
+  /* "?" cạnh ✕ (khung ảnh chiếm hết phần giữa); đặt máy rồi thì chỗ đó là của Xoay người nên "?" ẩn.
+     Ô Ống kính và Vào thế chỉ có lúc nhìn quanh: sát cột phải, tránh nút tròn bên trái */
+  .g-ui .g-cam .g-cam-help-btn { left: calc(var(--cam-l) + 52px); top: var(--cam-t); }
+  .g-ui .g-cam[data-placed] .g-cam-help-btn { display: none; }
+  .g-cam-pip { right: calc(var(--cam-r) + 96px); top: var(--cam-t); width: clamp(150px, 26vw, 220px); }
+  .g-cam[data-tray] .g-cam-pip { width: 112px; }
+  .g-cam[data-tray] .g-cam-pip > b { display: none; }
+  .g-cam-inframe.is-in-pip { top: auto; }
+  .g-ui .g-cam .g-cam-strike { right: calc(var(--cam-r) + 96px); top: auto; bottom: var(--cam-b); transform: none; height: 44px; }
 }
 /* máy hẹp: năm màu / sáu dáng không vừa một hàng → xếp đều ba cột, dải hẹp lại, che ít khung hơn */
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {

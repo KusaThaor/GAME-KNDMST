@@ -116,6 +116,8 @@ export const CONTROLS = {
   journal: ['KeyJ', 'Tab'],
   map: ['KeyM'],
   film_camera: ['KeyC'],
+  /** Chỉ lúc chân máy đã đặt: quay về máy và tạo dáng ngay (nút "Vào thế" trên màn hình làm y hệt). */
+  pose_now: ['Space'],
   menu: ['Escape'],
 } as const;
 export type ControlAction = keyof typeof CONTROLS;

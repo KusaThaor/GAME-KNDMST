@@ -196,6 +196,17 @@ test.describe('cảm ứng 844×390', () => {
     await page.waitForTimeout(600);
     await scan(page, 'Menu (Ngày)');
     await page.locator('[data-act="resume"]').tap();
+    // máy ảnh trong Ngày (phòng 2026 không có chân máy): bảng Hướng dẫn cả hai tab, rồi trạng thái đã đặt máy (nút "Vào thế" không kèm tên phím)
+    await page.locator('[data-testid="touch-camera"]').tap();
+    await page.locator('[data-act="cam-mode-tripod"]').tap();
+    await page.locator('[data-act="cam-help"]').tap();
+    await scan(page, 'Hướng dẫn máy ảnh: chân máy');
+    await page.locator('[data-act="cam-help-pov"]').tap();
+    await scan(page, 'Hướng dẫn máy ảnh: cầm tay');
+    await page.locator('[data-act="cam-help-close"]').tap();
+    await page.locator('[data-act="cam-shutter"]').tap();
+    await expect(page.locator('[data-act="cam-strike"]')).toBeVisible();
+    await scan(page, 'Máy ảnh: đã đặt chân máy');
     expect(errors).toEqual([]);
   });
 

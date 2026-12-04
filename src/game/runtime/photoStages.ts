@@ -41,6 +41,7 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
         motion: f.motion,
         face: f.face,
         friends: f.friends,
+        hold: f.hold,
         anchor: f.tripod ? { x: f.tripod[0], z: f.tripod[2], radius: CFG.tripod.walk_radius, min_radius: CFG.tripod.min_radius } : null,
       });
     },
@@ -72,6 +73,8 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
       return Math.atan2(Math.sin(off), Math.cos(off));
     },
     friendCount: () => day.photoFriendCount(),
+    pushing: () => day.photoPushing(),
+    asPhotographed: (camera, draw) => day.asPhotographed(camera, draw),
     removeTripod: () => { day.setTripod(null); day.setPhotoMark(null); },
     rotatePlayer: (r) => day.rotatePlayer(r),
     setTripodLed: (on) => day.setTripodLed(on),
@@ -114,6 +117,8 @@ export function createHubPhotoStage(hub: HubScene, setBoxHint: (visible: boolean
     playerBody: () => ({ position: [0, 0, 0], height: 1.4 }),
     facingOff: () => 0,
     friendCount: () => 0,
+    pushing: () => false,
+    asPhotographed: (_camera, draw) => draw(),
     removeTripod: () => undefined,
     rotatePlayer: () => undefined,
     setTripodLed: () => undefined,

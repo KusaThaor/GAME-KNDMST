@@ -210,7 +210,7 @@ for (const device of DEVICES) {
     await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
     await expect(page.getByTestId('cam-countdown')).toBeVisible();
     await expect(page.getByTestId('cam-frame')).toHaveCount(0);
-    await expect(page.getByTestId('cam-inframe')).toHaveText('Chưa vào khung');
+    await expect(page.getByTestId('cam-inframe')).toHaveText('Ngoài khung');
     await page.waitForTimeout(900);
     await shot('06-tripod-follow');
     await press('cam-shutter');                               // hủy đếm, máy vẫn đứng đó

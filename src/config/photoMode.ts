@@ -92,6 +92,10 @@ export const PHOTO_MODE_CONFIG = {
     rotate_deg: 45,
     /** Quay lệch máy quá chừng này (độ) thì nút xoay thành "Quay mặt lại": một chạm là nhìn thẳng vào máy. */
     face_off_deg: 30,
+    /** Tự vào thế khi đang đếm: dừng lại trong khung đủ `settle_s` giây; còn `late_s` giây thì không chờ dừng nữa. */
+    snap: { settle_s: 0.25, late_s: 0.8 },
+    /** Ô nhìn từ ống kính lúc đang chạy: vẽ tối đa bấy nhiêu lần/giây và tối đa một lần mỗi `min_frames` khung; cạnh dài ≤ `max_px` điểm ảnh. */
+    pip: { hz: 15, hz_touch: 10, min_frames: 3, max_px: 360 },
   },
   /** Bạn đứng trong bán kính này (m) quanh máy thì tạo dáng cùng. */
   friends: { radius: 6 },
@@ -183,16 +187,23 @@ export const PHOTO_TEXT = {
   panel_timer: 'Hẹn giờ',
   hint_pov: 'Kéo màn hình để ngắm · dùng nút tròn để đi',
   hint_tripod_setup: 'Kéo màn hình để canh góc, rồi bấm nút đỏ để đặt máy và hẹn giờ',
-  hint_tripod: 'Chạy vào vòng sáng, quay mặt lại máy trước khi hết giờ',
+  hint_tripod: 'Chạy vào vòng sáng rồi đứng lại: nhân vật tự quay về máy và tạo dáng',
   hint_pov_keys: 'Kéo chuột để ngắm · WASD để đi',
   hint_tripod_setup_keys: 'Kéo chuột để canh góc, rồi bấm nút đỏ để đặt máy và hẹn giờ',
-  hint_tripod_keys: 'Chạy vào vòng sáng bằng WASD, quay mặt lại máy trước khi hết giờ',
-  place_and_time: 'Đặt máy & hẹn giờ',
+  hint_tripod_keys: 'Chạy vào vòng sáng bằng WASD rồi đứng lại · Space để vào thế ngay',
+  place_and_time: 'Đặt chân máy & Hẹn giờ',
   place_short: 'Đặt máy',
   replace_short: 'Đặt lại',
   face_camera: 'Quay mặt lại',
   in_frame: '✓ Đã vào khung',
-  out_of_frame: 'Chưa vào khung',
+  out_of_frame: 'Ngoài khung',
+  posed_in_frame: '✓ Đã vào thế',
+  strike: 'Vào thế',
+  pip_title: 'Ống kính',
+  help: 'Hướng dẫn máy ảnh',
+  help_close: 'Đóng hướng dẫn',
+  retake_tripod: 'Chụp lại',
+  replace_long: 'Đặt lại chân máy',
   who_me: 'Mình',
   who_friends: 'Bạn bè',
   part_pose: 'Dáng',
@@ -256,4 +267,30 @@ export const PHOTO_TEXT = {
   export_preview: 'Bản sẽ gửi đi',
   prev_page: 'Trang trước',
   next_page: 'Trang sau',
+};
+
+/** Bảng "?" trong máy ảnh (chữ PROPOSED). `key` chỉ hiện trên máy tính. */
+export interface PhotoHelpStep { title: string; text: string; key?: { code: string; text: string } }
+export const PHOTO_HELP: Record<PhotoShootMode, { tab: string; title: string; intro: string; steps: readonly PhotoHelpStep[] }> = {
+  pov: {
+    tab: 'Cầm tay',
+    title: 'Chụp nhanh (Cầm tay)',
+    intro: 'Chụp ngay khoảnh khắc trước mắt, tại chỗ. Ảnh chụp từ mắt nhân vật nên bạn không nằm trong ảnh; muốn có mình thì dùng Chân máy.',
+    steps: [
+      { title: 'Mở máy.', text: 'Bấm nút Máy ảnh trên màn hình rồi chọn Cầm tay.', key: { code: 'C', text: 'mở / đóng nhanh' } },
+      { title: 'Ngắm.', text: 'Kéo để xoay, ＋ và － để phóng to, thu nhỏ.' },
+      { title: 'Bạn đứng gần.', text: 'Bấm Tạo dáng để chọn dáng và mặt cho bạn.' },
+      { title: 'Chụp.', text: 'Bấm nút đỏ, rồi Lưu vào Album. Không phải đặt máy hay chờ đếm.' },
+    ],
+  },
+  tripod: {
+    tab: 'Chân máy',
+    title: 'Chân máy & Hẹn giờ',
+    intro: 'Đặt máy cố định để lấy toàn cảnh hoặc chụp chung với bạn, rồi tự chạy vào khung hình. Phòng 2026 chỉ chụp cầm tay.',
+    steps: [
+      { title: '1. Canh góc và chọn sẵn.', text: 'Kéo để canh khung. Chọn Hẹn giờ 3, 5 hoặc 10 giây. Bấm Tạo dáng chọn dáng và mặt cho mình, và cho bạn đứng gần.' },
+      { title: '2. Đặt máy và chạy vào.', text: 'Bấm Đặt chân máy & Hẹn giờ, nhìn ô Ống kính ở góc màn hình và chạy vào vòng sáng. Đứng lại trong khung (hoặc bấm Vào thế) là nhân vật tự quay về máy và tạo đúng dáng đã chọn.', key: { code: 'Space', text: 'vào thế ngay' } },
+      { title: '3. Chụp và xem lại.', text: 'Hết giờ máy tự chụp. Chọn Lưu vào Album, Chụp lại (máy vẫn đứng đó) hoặc Đặt lại chân máy để canh góc khác.' },
+    ],
+  },
 };
