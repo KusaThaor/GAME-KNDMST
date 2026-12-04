@@ -8,7 +8,7 @@ import type { OutfitStyle, RoomDecorStyle } from '../../config/cosmetics';
 import type { TutorialStepId } from '../../config/opening';
 
 import type { DailyQuestRecord, FreePageNote, MinigameDifficulty } from '../../core/save';
-import type { FreeFrameId, FreeNoteStyleId, PhotoFilterId, PhotoPoseId, PhotoRatioId, PhotoShootMode, PhotoTimer } from '../../config/photoMode';
+import type { FreeFrameId, FreeNoteStyleId, PhotoFaceId, PhotoFilterId, PhotoFriendPoseId, PhotoPoseId, PhotoRatioId, PhotoShootMode, PhotoTimer } from '../../config/photoMode';
 import type { NotePatch, PhotoDecorPatch } from '../../systems/photoStorage';
 
 export interface VaultGameView {
@@ -117,6 +117,15 @@ export interface CameraView {
   view: 'lens' | 'follow';
   tripodAvailable: boolean;
   ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer;
+  face: PhotoFaceId; friendPose: PhotoFriendPoseId; friendFace: PhotoFaceId;
+  /** Chân máy đã đặt xuống chưa (chưa = đang canh góc). */
+  placed: boolean;
+  /** Chỉ có lúc đang đếm giờ: nhân vật đã vào khung chưa. */
+  inFrame: boolean | null;
+  /** Đang quay lưng/nghiêng so với máy. */
+  facingAway: boolean;
+  /** Số bạn đứng gần đang tạo dáng cùng được. */
+  friends: number;
   /** Giây còn lại (làm tròn lên); null = không đếm ngược. */
   countdown: number | null;
   zoom: number; canZoomIn: boolean; canZoomOut: boolean;
@@ -328,7 +337,9 @@ export interface UiActions {
   freeNoteAdd(pageId: string): string | null;
   freeNoteUpdate(pageId: string, noteId: string, patch: NotePatch): void;
   freeNoteRemove(pageId: string, noteId: string): void;
-  cameraOption(patch: Partial<{ ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer }>): void;
+  cameraOption(patch: Partial<{ ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer; face: PhotoFaceId; friendPose: PhotoFriendPoseId; friendFace: PhotoFaceId }>): void;
+  /** "Đặt lại máy": gỡ chân máy để canh góc khác. */
+  cameraReplace(): void;
   cameraZoom(direction: 1 | -1): void;
   cameraRotate(): void;
   cameraShutter(): void;

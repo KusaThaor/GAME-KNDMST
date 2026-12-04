@@ -192,8 +192,16 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
   await page.locator('[data-testid="touch-camera"]').tap();
   await expect(page.getByTestId('viewfinder')).toBeVisible();
   const heights = [300, 310, 320, 340, 349, 350, 360, 375, 390, 399, 400, 430, 520].map((height) => ({ width: 844, height }));
-  for (const mode of ['pov', 'tripod'] as const) {
+  // 'tripod' = đang canh góc; 'placed' = đã đặt máy (đặt rồi hủy đếm ngay)
+  for (const mode of ['pov', 'tripod', 'placed'] as const) {
     if (mode === 'tripod') { await applyTextZoom(page, 1); await page.locator('[data-act="cam-mode-tripod"]').tap(); await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-mode', 'tripod'); }
+    if (mode === 'placed') {
+      await applyTextZoom(page, 1);
+      await page.locator('[data-act="cam-shutter"]').tap();
+      await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+      await page.locator('[data-act="cam-shutter"]').tap();
+      await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
+    }
     for (const vp of [...SIZES, ...heights]) for (const k of ZOOMS) {
       await page.setViewportSize(vp);
       await applyTextZoom(page, k);
@@ -205,7 +213,7 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
       // từng hàng trong cột trái cách nhau, không đè
       const col = await rects(page, ['.g-cam-close', '.g-cam-modes > .g-cam-seg', '.g-cam-rig > .g-cam-seg', '.g-cam-dock']);
       for (let i = 1; i < col.length; i++) expect.soft(col[i].t - col[i - 1].b, `${where}: ${col[i - 1].n} → ${col[i].n}`).toBeGreaterThanOrEqual(2);
-      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(mode === 'tripod' ? ['cam-view-current', 'cam-view', 'cam-rotate'] : [])]) {
+      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(mode === 'placed' ? ['cam-view-current', 'cam-view', 'cam-rotate'] : [])]) {
         const b = (await page.locator(`[data-act="${act}"]`).boundingBox())!;
         expect.soft(Math.min(b.width, b.height), `${where}: ${act} ≥ 44`).toBeGreaterThanOrEqual(43.5);
       }
@@ -219,6 +227,13 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
     await applyTextZoom(page, BIG_TEXT);
     await page.waitForTimeout(150);
     await expectCleanLayout(page, `dải ${tray} ${vp.width}×${vp.height} ×1.3`, '[data-testid="viewfinder"]');
+    if (tray === 'pose') {
+      await page.locator('[data-act="cam-part-face"]').tap();
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: `${SHOTS}/vf-dai-mat-${vp.width}x${vp.height}-1.3.png` });
+      await expectCleanLayout(page, `dải mặt ${vp.width}×${vp.height} ×1.3`, '[data-testid="viewfinder"]');
+      await page.locator('[data-act="cam-part-pose"]').tap();
+    }
     await page.locator(`[data-act="cam-tray-${tray}"]`).tap();
     await expect(page.getByTestId('cam-tray')).toHaveCount(0);
   }

@@ -395,6 +395,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     freeNoteUpdate: (pageId, id, patch) => gallery.updateNote(pageId, id, patch),
     freeNoteRemove: (pageId, id) => gallery.removeNote(pageId, id),
     cameraRotate: () => photoMode.rotatePlayer(),
+    cameraReplace: () => photoMode.replaceTripod(),
     cameraShutter: () => photoMode.shutter(),
     cameraSave: () => { void photoMode.save(); },
     cameraDownload: () => photoMode.download(),

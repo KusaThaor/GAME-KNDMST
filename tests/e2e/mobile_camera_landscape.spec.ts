@@ -124,7 +124,7 @@ async function newPhone(open: (o: object) => Promise<BrowserContext>, viewport: 
 const TRAYS = {
   ratio: ['cam-ratio-4:3', 'cam-ratio-1:1', 'cam-ratio-16:9', 'cam-ratio-polaroid'],
   filter: ['cam-filter-standard', 'cam-filter-film', 'cam-filter-warm', 'cam-filter-bw', 'cam-filter-cool'],
-  pose: ['cam-pose-stand', 'cam-pose-peace', 'cam-pose-wave', 'cam-pose-sit', 'cam-pose-think', 'cam-pose-cool'],
+  pose: ['cam-part-pose', 'cam-part-face', 'cam-pose-stand', 'cam-pose-peace', 'cam-pose-wave', 'cam-pose-sit', 'cam-pose-think', 'cam-pose-cool'],
   timer: ['cam-timer-3', 'cam-timer-5', 'cam-timer-10'],
 };
 
@@ -181,10 +181,29 @@ for (const vp of SIZES) {
     }
     await checkTray('pose');
     await checkTray('timer');
-    await press(page, 'cam-view');
+    // ô "Tạo dáng" phần Mặt: đủ tám mặt, không phải cuộn
+    await press(page, 'cam-tray-pose');
+    await press(page, 'cam-part-face');
+    await page.waitForTimeout(250);
+    await shot('2-dai-chon-mat');
+    for (const id of ['auto', 'happy', 'wink', 'laugh', 'shy', 'cool', 'pout', 'surprised']) await expect(page.locator(`[data-act="cam-face-${id}"]`)).toBeInViewport({ ratio: 1 });
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    await press(page, 'cam-part-pose');
+    await press(page, 'cam-tray-pose');
+    // đặt máy rồi mới có góc nhìn và nút xoay; đang đếm thì báo đã vào khung chưa
+    await press(page, 'cam-shutter');
+    await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+    await expect(page.getByTestId('cam-inframe')).toBeVisible();
+    await page.waitForTimeout(300);
+    await shot('3b-dang-dem');
+    await press(page, 'cam-shutter');
+    await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
     await expect(page.getByTestId('cam-frame')).toHaveCount(0);
     expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
     await press(page, 'cam-view');
+    await expect(page.getByTestId('cam-frame')).toHaveCount(1);
+    await shot('3c-da-dat-may');
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
     await press(page, 'cam-mode-pov');
 
     // ---- chụp → xem lại → lưu ----

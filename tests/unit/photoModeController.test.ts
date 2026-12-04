@@ -28,6 +28,9 @@ function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: num
   const frames: StageFrame[] = [];
   const log: string[] = [];
   const scene = new THREE.Scene();
+  const body = { position: [9, 0, 9] as [number, number, number], height: 1.35 };
+  const facingOff = { value: 0 };
+  const friends = { value: 0 };
   const stage: PhotoStage = {
     scene,
     dayId: 'd.g07.01',
@@ -36,7 +39,12 @@ function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: num
     exit: () => log.push('exit'),
     update: (f) => frames.push(f),
     lens: (fov) => new THREE.PerspectiveCamera(fov),
-    placeTripod: () => (opts.room === false ? null : { lens: [1, 1.2, 2], pitch: 0.17 }),
+    placeTripod: () => (opts.room === false ? null : (log.push('place'), { lens: [1, 1.2, 2] })),
+    lookIntoFrame: () => log.push('lookIntoFrame'),
+    setFrameMark: (on) => log.push(`mark:${on}`),
+    playerBody: () => body,
+    facingOff: () => facingOff.value,
+    friendCount: () => friends.value,
     removeTripod: () => log.push('removeTripod'),
     rotatePlayer: (r) => log.push(`rotate:${r.toFixed(2)}`),
     setTripodLed: () => undefined,
@@ -66,7 +74,7 @@ function setup(opts: { tripod?: boolean; room?: boolean; viewport?: { width: num
   });
   const run = (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.25) ctl.frame(0.25, NO_LOOK); };
   return {
-    ctl, ui, storage, gallery, photos, frames, log, capture, share, download, onShot, onToggle, preview, viewport, revoked, run,
+    ctl, ui, storage, gallery, photos, frames, log, body, facingOff, friends, capture, share, download, onShot, onToggle, preview, viewport, revoked, run,
     cam: () => ui.get().camera!,
     setLocked: (v: boolean) => { locked = v; },
     dropStage: () => { current = null; },
@@ -209,24 +217,37 @@ describe('khung ngắm theo cỡ màn', () => {
   });
 });
 
-describe('chân máy và hẹn giờ', () => {
-  it('đặt được chân máy; không có chỗ thì ở lại cầm tay kèm lời nhắc', () => {
-    const ok = setup();
-    ok.ctl.open(); ok.ctl.setMode('tripod'); ok.ctl.setOption({ pose: 'sit' }); ok.ctl.frame(0.016, NO_LOOK);
-    expect(ok.cam()).toMatchObject({ mode: 'tripod', view: 'lens' });
-    expect(ok.frames.at(-1)).toMatchObject({ mode: 'tripod', tripod: [1, 1.2, 2], motion: 'sit_ground' });
+describe('chân máy: canh góc → đặt máy & hẹn giờ → chạy vào khung', () => {
+  const tripod = (opts: Parameters<typeof setup>[0] = {}) => { const s = setup(opts); s.ctl.open(); s.ctl.setMode('tripod'); return s; };
 
-    const no = setup({ room: false });
-    no.ctl.open(); no.ctl.setMode('tripod');
-    expect(no.cam()).toMatchObject({ mode: 'pov', message: PHOTO_TEXT.tripod_no_room });
+  it('chọn Chân máy mới chỉ là canh góc: chưa đặt máy, chưa đưa ai đi đâu, vẫn kéo để ngắm và zoom được', () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.zoom(1); s.ctl.setMode('tripod');
+    s.ctl.frame(0.016, { dx: 100, dy: 0, zoom: 0 });
+    expect(s.cam()).toMatchObject({ mode: 'tripod', placed: false, view: 'lens', countdown: null });
+    expect(s.cam().zoom).toBeGreaterThan(1);                           // giữ nguyên góc đang canh
+    expect(s.frames.at(-1)).toMatchObject({ mode: 'tripod', tripod: null, motion: null, face: null });
+    expect(s.frames.at(-1)!.yaw).toBeLessThan(0.3);
+    expect(s.log).not.toContain('place');
   });
 
-  it('đặt chân máy: tự chĩa vào người và trả zoom về 1× để thấy cả người', () => {
-    const s = setup();
-    s.ctl.open(); s.ctl.zoom(1); s.ctl.zoom(1);
-    s.ctl.setMode('tripod');
-    expect(s.cam().zoom).toBeCloseTo(1);
-    expect(s.frames.at(-1)!.pitch).toBeCloseTo(0.17);
+  it('bấm nút chụp lần đầu: đặt máy đúng góc đã canh, chuyển sang nhìn quanh và đếm giờ ngay', () => {
+    const s = tripod();
+    s.ctl.setOption({ timer: 3, pose: 'sit' });
+    s.ctl.frame(0.016, { dx: 100, dy: 0, zoom: 0 });
+    const aimed = s.frames.at(-1)!;
+    s.ctl.shutter();
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam()).toMatchObject({ placed: true, view: 'follow', countdown: 3 });
+    expect(s.frames.at(-1)).toMatchObject({ tripod: [1, 1.2, 2], yaw: aimed.yaw, pitch: aimed.pitch, motion: 'sit_ground' });
+    expect(s.log).toEqual(expect.arrayContaining(['place', 'lookIntoFrame', 'mark:true']));
+    expect(s.log.indexOf('place')).toBeLessThan(s.log.indexOf('lookIntoFrame'));
+  });
+
+  it('không có chỗ đứng cạnh máy hay trước ống kính: báo, ở lại bước canh góc, không đếm', () => {
+    const s = tripod({ room: false });
+    s.ctl.shutter();
+    expect(s.cam()).toMatchObject({ placed: false, countdown: null, message: PHOTO_TEXT.tripod_no_room });
   });
 
   it('phòng 2026 (không hỗ trợ chân máy) giữ chế độ cầm tay', () => {
@@ -235,9 +256,9 @@ describe('chân máy và hẹn giờ', () => {
     expect(s.cam()).toMatchObject({ mode: 'pov', tripodAvailable: false });
   });
 
-  it('hẹn 3 giây: đếm 3 → 2 → 1 rồi chụp đúng một lần', async () => {
-    const s = setup();
-    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.setOption({ timer: 3 });
+  it('hẹn 3 giây: đếm 3 → 2 → 1 rồi chụp đúng một lần, vòng đứng không dính vào ảnh', async () => {
+    const s = tripod();
+    s.ctl.setOption({ timer: 3 });
     s.ctl.shutter();
     expect(s.cam().countdown).toBe(3);
     s.run(1.25);
@@ -248,24 +269,95 @@ describe('chân máy và hẹn giờ', () => {
     expect(s.capture).toHaveBeenCalledTimes(1);
     expect(s.onShot).toHaveBeenCalledTimes(1);
     expect(s.cam().review).not.toBeNull();
+    expect(s.cam().view).toBe('lens');
     expect(s.log.indexOf('tripodVisible:false')).toBeLessThan(s.log.indexOf('tripodVisible:true'));
+    expect(s.log.filter((l) => l.startsWith('mark:')).at(-1)).toBe('mark:false');
   });
 
-  it('bấm lại nút chụp khi đang đếm = hủy hẹn giờ', async () => {
-    const s = setup();
-    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter(); s.ctl.shutter();
-    expect(s.cam().countdown).toBeNull();
+  it('đang đếm: báo đã vào khung hay chưa theo chỗ nhân vật đứng', () => {
+    const s = tripod();
+    expect(s.cam().inFrame).toBeNull();
+    s.ctl.shutter();
+    s.body.position = [9, 0, 2];                                      // còn đứng ngoài
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam().inFrame).toBe(false);
+    const yaw = s.frames.at(-1)!.yaw;
+    s.body.position = [1 - Math.sin(yaw) * 3, 0, 2 - Math.cos(yaw) * 3];   // chạy vào trước ống kính
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam().inFrame).toBe(true);
+  });
+
+  it('bấm lại nút chụp khi đang đếm = hủy hẹn giờ, máy vẫn đứng đó; bấm nữa thì đếm lại, không đặt lại máy', async () => {
+    const s = tripod();
+    s.ctl.shutter(); s.ctl.shutter();
+    expect(s.cam()).toMatchObject({ countdown: null, placed: true });
     s.run(12); await flush();
     expect(s.capture).not.toHaveBeenCalled();
+    s.ctl.shutter();
+    expect(s.cam().countdown).toBe(5);
+    expect(s.log.filter((l) => l === 'place')).toHaveLength(1);
+  });
+
+  it('"Đặt lại máy": hủy đếm, gỡ chân máy, quay về bước canh góc', async () => {
+    const s = tripod();
+    s.ctl.shutter();
+    s.ctl.replaceTripod();
+    expect(s.cam()).toMatchObject({ mode: 'tripod', placed: false, countdown: null, view: 'lens' });
+    expect(s.log).toContain('removeTripod');
+    s.run(12); await flush();
+    expect(s.capture).not.toHaveBeenCalled();
+  });
+
+  it('xoay người: đang quay lưng thì quay mặt về máy trước, đã nhìn máy rồi thì xoay tiếp 45°', () => {
+    const s = tripod();
+    s.ctl.rotatePlayer();                                             // chưa đặt máy: không có gì để quay về
+    expect(s.log.some((l) => l.startsWith('rotate'))).toBe(false);
+    s.ctl.shutter();
+    s.facingOff.value = 2.5;
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam().facingAway).toBe(true);
+    s.ctl.rotatePlayer();
+    expect(s.log.filter((l) => l.startsWith('rotate')).at(-1)).toBe('rotate:2.50');
+    s.facingOff.value = 0.1;
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam().facingAway).toBe(false);
+    s.ctl.rotatePlayer();
+    expect(s.log.filter((l) => l.startsWith('rotate')).at(-1)).toBe('rotate:0.79');
+  });
+});
+
+describe('biểu cảm và bạn đứng gần', () => {
+  it('mặt tự chọn đi vào cảnh; đổi dáng không đụng tới; đóng máy rồi mở lại thì về "theo dáng"', () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter(); s.ctl.shutter();
+    s.ctl.setOption({ face: 'wink' });
+    s.ctl.setOption({ pose: 'think' });
+    expect(s.frames.at(-1)).toMatchObject({ face: 'wink', motion: 'think' });
+    expect(s.cam().face).toBe('wink');
+    s.ctl.setOption({ face: 'auto' });
+    expect(s.frames.at(-1)!.face).toBeNull();
+    s.ctl.setOption({ face: 'pout', friendPose: 'wave', friendFace: 'laugh' });
+    s.ctl.close(); s.ctl.open();
+    expect(s.cam()).toMatchObject({ face: 'auto', friendPose: 'auto', friendFace: 'auto' });
+  });
+
+  it('bạn đứng gần: mặc định hưởng ứng cả khi cầm tay; chọn dáng và mặt riêng cho bạn', () => {
+    const s = setup();
+    s.friends.value = 2;
+    s.ctl.open();
+    expect(s.frames.at(-1)!.friends).toEqual({ pose: 'auto', face: 'auto' });
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam().friends).toBe(2);
+    s.ctl.setOption({ friendPose: 'cool', friendFace: 'shy' });
+    expect(s.frames.at(-1)!.friends).toEqual({ pose: 'cool', face: 'shy' });
+    expect(s.cam()).toMatchObject({ friendPose: 'cool', friendFace: 'shy' });
   });
 });
 
 describe('góc "Nhìn quanh" của chân máy', () => {
   it('kéo/lăn lúc nhìn quanh là xoay camera nhìn, KHÔNG được xê dịch ống kính trên chân máy', () => {
     const s = setup();
-    s.ctl.open(); s.ctl.setMode('tripod');
-    expect(s.ctl.lookGoesToScene()).toBe(false);
-    s.ctl.setView('follow');
+    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter(); s.ctl.shutter();
     expect(s.ctl.lookGoesToScene()).toBe(true);
     const before = { ...s.frames.at(-1)! }, zoom = s.cam().zoom;
     s.ctl.frame(0.016, { dx: 300, dy: 200, zoom: 3 });

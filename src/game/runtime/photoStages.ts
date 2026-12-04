@@ -27,6 +27,7 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
     exit() {
       day.setPhotoRig(null);
       day.setTripod(null);
+      day.setPhotoMark(null);
       day.setGizmosVisible(true);
     },
     update(f) {
@@ -36,8 +37,10 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
         view: f.view,
         pose: { position: eye, look_at: lookTarget(eye, f.yaw, f.pitch), fov: f.liveFov },
         moveYaw: f.yaw,
-        hidePlayer: f.mode === 'pov',
+        hidePlayer: !f.tripod,                           // cầm tay, hoặc chân máy còn đang canh góc
         motion: f.motion,
+        face: f.face,
+        friends: f.friends,
         anchor: f.tripod ? { x: f.tripod[0], z: f.tripod[2], radius: CFG.tripod.walk_radius, min_radius: CFG.tripod.min_radius } : null,
       });
     },
@@ -49,13 +52,27 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
       return c;
     },
     placeTripod(yaw) {
-      const at = playerEye();                               // chép lại trước khi nhân vật bước ra
-      if (!day.photoStepOut(yaw, CFG.tripod.step_out)) return null;
+      const at = playerEye();                               // chép lại trước khi nhân vật bước sang bên
+      const mark = day.photoStepAside(yaw);
+      if (!mark) return null;
       day.setTripod({ x: at[0], y: at[1], z: at[2], yaw });
-      const away = Math.hypot(day.playerPosition.x - at[0], day.playerPosition.z - at[2]);
-      return { lens: at, pitch: Math.atan2(eyeHeight * CFG.tripod.aim_drop, away) };
+      day.setPhotoMark(mark);
+      return { lens: at };
     },
-    removeTripod: () => day.setTripod(null),
+    lookIntoFrame: (yaw) => day.photoLookAlong(yaw),
+    setFrameMark: (on) => day.setPhotoMarkVisible(on),
+    playerBody() {
+      const p = day.playerPosition;
+      return { position: [p.x, p.y, p.z], height: day.playerHeight };
+    },
+    facingOff() {
+      const nav = day.navState(), p = day.playerPosition;
+      const [x, , z] = aim.eye;
+      const off = Math.atan2(x - p.x, z - p.z) - nav.facing;
+      return Math.atan2(Math.sin(off), Math.cos(off));
+    },
+    friendCount: () => day.photoFriendCount(),
+    removeTripod: () => { day.setTripod(null); day.setPhotoMark(null); },
     rotatePlayer: (r) => day.rotatePlayer(r),
     setTripodLed: (on) => day.setTripodLed(on),
     setTripodVisible: (v) => day.setTripodVisible(v),
@@ -92,6 +109,11 @@ export function createHubPhotoStage(hub: HubScene, setBoxHint: (visible: boolean
       return c;
     },
     placeTripod: () => null,
+    lookIntoFrame: () => undefined,
+    setFrameMark: () => undefined,
+    playerBody: () => ({ position: [0, 0, 0], height: 1.4 }),
+    facingOff: () => 0,
+    friendCount: () => 0,
     removeTripod: () => undefined,
     rotatePlayer: () => undefined,
     setTripodLed: () => undefined,

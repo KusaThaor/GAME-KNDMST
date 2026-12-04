@@ -192,20 +192,37 @@ for (const device of DEVICES) {
     // ---- chân máy + hẹn giờ + tư thế ----
     await press('cam-mode-tripod');
     await expect(page.getByTestId('viewfinder')).toHaveAttribute('data-mode', 'tripod');
+    // bước 1: canh góc — chưa đặt máy nên chưa có "Qua ống kính / Nhìn quanh"
+    await expect(page.locator('[data-act="cam-view"]')).toHaveCount(0);
     await press('cam-tray-pose');
     await press('cam-pose-sit');
+    await press('cam-part-face');
+    await press('cam-face-wink');
+    await press('cam-tray-timer');
+    await press('cam-timer-10');
+    await press('cam-tray-timer');
+    await page.waitForTimeout(600);
+    await shot('05-tripod-framing');
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    expect(await coversFrame(page)).toEqual([]);
+    // bước 2: đặt máy & hẹn giờ → nhìn quanh, đếm ngược, chưa vào khung
+    await press('cam-shutter');
+    await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+    await expect(page.getByTestId('cam-countdown')).toBeVisible();
+    await expect(page.getByTestId('cam-frame')).toHaveCount(0);
+    await expect(page.getByTestId('cam-inframe')).toHaveText('Chưa vào khung');
+    await page.waitForTimeout(900);
+    await shot('06-tripod-follow');
+    await press('cam-shutter');                               // hủy đếm, máy vẫn đứng đó
+    await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
+    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
+    await press('cam-view');
+    await expect(page.getByTestId('cam-frame')).toHaveCount(1);
+    expect(await coversFrame(page)).toEqual([]);
+    await press('cam-view');
     await press('cam-tray-timer');
     await press('cam-timer-3');
     await press('cam-tray-timer');
-    await page.waitForTimeout(600);
-    await shot('05-tripod-lens');
-    expect(await badButtons(page, '[data-testid="viewfinder"]')).toEqual([]);
-    expect(await coversFrame(page)).toEqual([]);
-    await press('cam-view');
-    await expect(page.getByTestId('cam-frame')).toHaveCount(0);
-    await page.waitForTimeout(900);
-    await shot('06-tripod-follow');
-    await press('cam-view');
     await press('cam-shutter');
     await expect(page.getByTestId('cam-countdown')).toBeVisible();
     await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 60_000 });

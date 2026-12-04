@@ -3,6 +3,7 @@
  * Số liệu chủ dự án duyệt 01/12. Chữ giao diện mới là PROPOSED, gom hết ở đây để sửa một chỗ.
  */
 import type { Motion } from '../actors/character/animate';
+import type { Expression } from '../actors/character/build';
 
 export type PhotoShootMode = 'pov' | 'tripod';
 export type PhotoRatioId = '4:3' | '1:1' | '16:9' | 'polaroid';
@@ -40,6 +41,27 @@ export const PHOTO_POSES: readonly { id: PhotoPoseId; label: string; icon: strin
   { id: 'cool', label: 'Ngầu', icon: '😎', motion: 'cool' },
 ];
 
+/** Biểu cảm chọn được khi chụp; 'auto' = mặt đi theo dáng. Nhãn PROPOSED. */
+export type PhotoFaceId = 'auto' | Extract<Expression, 'happy' | 'wink' | 'laugh' | 'shy' | 'cool' | 'pout' | 'surprised'>;
+export const PHOTO_FACES: readonly { id: PhotoFaceId; label: string; icon: string }[] = [
+  { id: 'auto', label: 'Theo dáng', icon: '🎭' },
+  { id: 'happy', label: 'Cười', icon: '😊' },
+  { id: 'wink', label: 'Nháy mắt', icon: '😉' },
+  { id: 'laugh', label: 'Cười tít', icon: '😆' },
+  { id: 'shy', label: 'Ngại', icon: '🥰' },
+  { id: 'cool', label: 'Điềm tĩnh', icon: '😌' },
+  { id: 'pout', label: 'Dỗi', icon: '😤' },
+  { id: 'surprised', label: 'Ngạc nhiên', icon: '😮' },
+];
+
+/** Dáng cho bạn đứng gần: 'auto' = mỗi người tự hưởng ứng một kiểu, 'keep' = để nguyên. */
+export type PhotoFriendPoseId = 'auto' | 'keep' | PhotoPoseId;
+export const PHOTO_FRIEND_POSES: readonly { id: PhotoFriendPoseId; label: string; icon: string }[] = [
+  { id: 'auto', label: 'Hưởng ứng', icon: '🎉' },
+  { id: 'keep', label: 'Để nguyên', icon: '➖' },
+  ...PHOTO_POSES,
+];
+
 export const PHOTO_TIMERS = [3, 5, 10] as const;
 export type PhotoTimer = (typeof PHOTO_TIMERS)[number];
 
@@ -56,16 +78,23 @@ export const PHOTO_MODE_CONFIG = {
   default_timer: 5 as PhotoTimer,
   jpeg_quality: 0.9,
   tripod: {
-    /** Nhân vật được đưa ra trước ống kính; thử lần lượt các khoảng cách (m). */
+    /** Chỗ nên đứng trước ống kính (vòng sáng dưới đất); thử lần lượt các khoảng cách (m). */
     step_out: [3.5, 3, 2.5, 2],
-    /** Máy chúc xuống để tâm khung rơi vào giữa người: thấp hơn ống kính bấy nhiêu phần chiều cao mắt. */
-    aim_drop: 0.42,
+    /** Vừa đặt máy xong, người chơi đứng cạnh máy rồi tự chạy vào: thử lần lượt (góc lệch khỏi hướng ống kính, khoảng cách). */
+    aside: [
+      { turn_deg: 90, dist: 1.25 }, { turn_deg: -90, dist: 1.25 }, { turn_deg: 120, dist: 1.5 }, { turn_deg: -120, dist: 1.5 },
+      { turn_deg: 135, dist: 1.65 }, { turn_deg: -135, dist: 1.65 }, { turn_deg: 180, dist: 1.3 },
+    ],
     /** Đi lại quanh chân máy không quá bấy nhiêu mét. */
     walk_radius: 8,
     /** Vùng đệm: nhân vật không bước vào gần chân máy hơn mức này (đầu chibi to, gần hơn là choán hết khung). */
     min_radius: 1.1,
     rotate_deg: 45,
+    /** Quay lệch máy quá chừng này (độ) thì nút xoay thành "Quay mặt lại": một chạm là nhìn thẳng vào máy. */
+    face_off_deg: 30,
   },
+  /** Bạn đứng trong bán kính này (m) quanh máy thì tạo dáng cùng. */
+  friends: { radius: 6 },
   clip: {
     /** Camera cách TÂM ĐẦU dưới mức này (m) thì tạm ẩn nhân vật — tóc dài nhất ~0,55 m + góc mặt cắt gần ~0,2 m. */
     head_distance: 0.95,
@@ -150,12 +179,24 @@ export const PHOTO_TEXT = {
   zoom_out: 'Thu nhỏ',
   panel_ratio: 'Khung',
   panel_filter: 'Màu',
-  panel_pose: 'Tư thế',
+  panel_pose: 'Tạo dáng',
   panel_timer: 'Hẹn giờ',
   hint_pov: 'Kéo màn hình để ngắm · dùng nút tròn để đi',
-  hint_tripod: 'Dùng nút tròn đi vào khung, chọn tư thế rồi bấm Chụp',
+  hint_tripod_setup: 'Kéo màn hình để canh góc, rồi bấm nút đỏ để đặt máy và hẹn giờ',
+  hint_tripod: 'Chạy vào vòng sáng, quay mặt lại máy trước khi hết giờ',
   hint_pov_keys: 'Kéo chuột để ngắm · WASD để đi',
-  hint_tripod_keys: 'Đi vào khung bằng WASD, chọn tư thế rồi bấm Chụp',
+  hint_tripod_setup_keys: 'Kéo chuột để canh góc, rồi bấm nút đỏ để đặt máy và hẹn giờ',
+  hint_tripod_keys: 'Chạy vào vòng sáng bằng WASD, quay mặt lại máy trước khi hết giờ',
+  place_and_time: 'Đặt máy & hẹn giờ',
+  place_short: 'Đặt máy',
+  replace_short: 'Đặt lại',
+  face_camera: 'Quay mặt lại',
+  in_frame: '✓ Đã vào khung',
+  out_of_frame: 'Chưa vào khung',
+  who_me: 'Mình',
+  who_friends: 'Bạn bè',
+  part_pose: 'Dáng',
+  part_face: 'Mặt',
   zoom_reset: 'Đặt lại zoom 1×',
   open_album: 'Mở ảnh trong Album',
   download_short: 'Tải xuống',

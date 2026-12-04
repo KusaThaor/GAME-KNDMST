@@ -9,11 +9,12 @@ import { LOOK_SENSITIVITY } from '../../config/camera';
 import { SELFIE_FRAME } from '../../config/photo';
 import {
   PHONE_FRAME, PHOTO_FILTERS, PHOTO_MODE_CONFIG as CFG, PHOTO_POSES, PHOTO_RATIOS, PHOTO_TEXT,
-  type PhotoFilterId, type PhotoPoseId, type PhotoRatioId, type PhotoShootMode, type PhotoTimer,
+  type PhotoFaceId, type PhotoFilterId, type PhotoFriendPoseId, type PhotoPoseId, type PhotoRatioId, type PhotoShootMode,
 } from '../../config/photoMode';
+import type { Expression } from '../../actors/character/build';
 import type { BakeOptions } from '../../render/photoProcess';
 import { cssFilter, fitFrame, liveFov } from '../../systems/photoFraming';
-import type { Vec3 } from '../../systems/photoRig';
+import { pointInFrame, type Vec3 } from '../../systems/photoRig';
 import type { PhotoStorageManager } from '../../systems/photoStorage';
 import type { CameraView, UiState, UiStore } from '../../ui/game/store';
 import { photoFileName, type ShareResult } from '../photoExport';
@@ -29,6 +30,10 @@ export interface StageFrame {
   /** Góc nhìn dọc của camera đang hiện (đã mở rộng theo khung ngắm). */
   liveFov: number;
   motion: Motion | null;
+  /** Mặt người chơi tự chọn; null = đi theo dáng. */
+  face: Expression | null;
+  /** Bạn đứng gần tạo dáng thế nào. */
+  friends: { pose: PhotoFriendPoseId; face: PhotoFaceId };
 }
 
 export interface PhotoStage {
@@ -41,8 +46,18 @@ export interface PhotoStage {
   update(frame: StageFrame): void;
   /** Camera dùng để CHỤP, với góc nhìn của bức ảnh. */
   lens(fov: number): THREE.PerspectiveCamera;
-  /** Đặt chân máy ngay chỗ đang ngắm và đưa nhân vật ra trước ống kính; trả cả góc chúc để thấy trọn người. null = không đủ chỗ. */
-  placeTripod(yaw: number): { lens: Vec3; pitch: number } | null;
+  /** Đặt chân máy ngay chỗ đang ngắm; nhân vật đứng cạnh máy để tự chạy vào khung. null = không đủ chỗ. */
+  placeTripod(yaw: number): { lens: Vec3 } | null;
+  /** Đưa camera bám theo ra sau lưng nhân vật, nhìn về phía khung hình (gọi sau khi đã nhả ống kính). */
+  lookIntoFrame(yaw: number): void;
+  /** Vòng sáng dưới đất chỗ nên đứng. */
+  setFrameMark(on: boolean): void;
+  /** Chỗ chân và chiều cao nhân vật, để biết đã vào khung chưa. */
+  playerBody(): { position: Vec3; height: number };
+  /** Góc (rad) cần xoay để nhân vật nhìn thẳng vào chân máy. */
+  facingOff(): number;
+  /** Số bạn đứng gần đang tạo dáng cùng được. */
+  friendCount(): number;
   removeTripod(): void;
   rotatePlayer(radians: number): void;
   setTripodLed(on: boolean): void;
@@ -105,6 +120,7 @@ interface Session {
   yaw: number; pitch: number; fov: number;
   tripod: Vec3 | null;
   countdown: number | null;
+  inFrame: boolean | null;
   shooting: boolean;
   review: Review | null;
   message: string | null;
@@ -115,7 +131,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   const { ui, storage, gallery } = deps;
   let session: Session | null = null;
   /** Lựa chọn khung/màu/tư thế/giờ được giữ giữa các lần mở trong phiên chơi. */
-  const options = { ratio: '4:3' as PhotoRatioId, filter: 'standard' as PhotoFilterId, pose: 'stand' as PhotoPoseId, timer: CFG.default_timer };
+  const options = { ratio: '4:3' as PhotoRatioId, filter: 'standard' as PhotoFilterId, pose: 'stand' as PhotoPoseId, timer: CFG.default_timer, face: 'auto' as PhotoFaceId, friendPose: 'auto' as PhotoFriendPoseId, friendFace: 'auto' as PhotoFaceId };
   let published = '';
 
   const ratioOf = () => PHOTO_RATIOS.find((r) => r.id === options.ratio) ?? PHOTO_RATIOS[0];
@@ -139,12 +155,23 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     deps.preview(session.view === 'lens' && f ? cssFilter(f.ops) : 'none');
   }
 
+  const facingAway = (s: Session) => !!s.tripod && Math.abs(s.stage.facingOff()) > rad(CFG.tripod.face_off_deg);
+
+  /** Đầu và ngực cùng nằm trong ảnh thì coi là đã vào khung (chân bị cắt là chuyện bình thường). */
+  function standsInFrame(s: Session): boolean {
+    if (!s.tripod) return false;
+    const { position: [x, y, z], height } = s.stage.playerBody();
+    const aspect = ratioOf().aspect;
+    return [0.8, 0.5].every((k) => pointInFrame(s.tripod!, s.yaw, s.pitch, s.fov, aspect, [x, y + height * k, z]));
+  }
+
   function publish() {
     const s = session;
     if (!s) return;
     const view: CameraView = {
       mode: s.mode, view: s.view, tripodAvailable: s.stage.tripodAvailable,
       ...options,
+      placed: !!s.tripod, inFrame: s.inFrame, facingAway: facingAway(s), friends: s.stage.friendCount(),
       countdown: s.countdown === null ? null : Math.max(1, Math.ceil(s.countdown)),
       zoom: Math.tan(rad(CFG.fov) / 2) / Math.tan(rad(s.fov) / 2),
       canZoomIn: s.fov > CFG.min_fov + 0.01, canZoomOut: s.fov < CFG.max_fov - 0.01,
@@ -175,6 +202,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     deps.preview('none');
     s.stage.removeTripod();
     s.stage.exit();
+    Object.assign(options, { face: 'auto', friendPose: 'auto', friendFace: 'auto' });   // mặt và dáng của bạn chỉ giữ trong một lần mở máy
     ui.set({ camera: null });
     deps.onToggle(false);
   }
@@ -187,7 +215,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     const aim = stage.enter();
     session = {
       stage, mode: 'pov', view: 'lens', yaw: aim.yaw, pitch: aim.pitch, fov: CFG.fov,
-      tripod: null, countdown: null, shooting: false, review: null, message: null, frame: { width: 1, height: 1 },
+      tripod: null, countdown: null, inFrame: null, shooting: false, review: null, message: null, frame: { width: 1, height: 1 },
     };
     session.frame = frameSize();
     applyPreview();
@@ -200,8 +228,12 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     s.stage.update({
       mode: s.mode, view: s.view, yaw: s.yaw, pitch: s.pitch, tripod: s.tripod,
       liveFov: liveFov(s.fov, deps.viewport().height, s.frame.height),
-      motion: s.mode === 'tripod' ? pose?.motion ?? null : null,
+      motion: s.tripod ? pose?.motion ?? null : null,
+      face: s.tripod && options.face !== 'auto' ? options.face : null,
+      friends: { pose: options.friendPose, face: options.friendFace },
     });
+    s.stage.setFrameMark(s.countdown !== null);
+    s.inFrame = s.countdown === null ? null : standsInFrame(s);
   }
 
   async function capture(s: Session) {
@@ -267,6 +299,8 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
         s.stage.setTripodLed((s.countdown * (s.countdown < 1.5 ? 6 : 2)) % 1 > 0.5);
         if (s.countdown <= 0) {
           s.countdown = null;
+          s.view = 'lens';                                      // đang nhìn quanh thì về ống kính để thấy đúng tấm vừa chụp
+          applyPreview();
           s.stage.setTripodLed(true);
           update(s);
           void capture(s).finally(() => s.stage.setTripodLed(false));
@@ -283,15 +317,10 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       if (!s || s.review || s.shooting || s.mode === mode) return;
       s.countdown = null;
       s.message = null;
-      if (mode === 'tripod') {
-        if (!s.stage.tripodAvailable) { s.message = PHOTO_TEXT.tripod_unavailable; publish(); return; }
-        const placed = s.stage.placeTripod(s.yaw);
-        if (!placed) { s.message = PHOTO_TEXT.tripod_no_room; publish(); return; }
-        s.tripod = placed.lens; s.pitch = placed.pitch; s.fov = CFG.fov;
-      } else {
-        s.stage.removeTripod();
-        s.tripod = null;
-      }
+      // chọn Chân máy mới chỉ là canh góc — máy được đặt khi bấm nút chụp (xem `shutter`)
+      if (mode === 'tripod' && !s.stage.tripodAvailable) { s.message = PHOTO_TEXT.tripod_unavailable; publish(); return; }
+      s.stage.removeTripod();
+      s.tripod = null;
       s.mode = mode;
       s.view = 'lens';
       applyPreview();
@@ -301,14 +330,14 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
 
     setView(view: 'lens' | 'follow') {
       const s = session;
-      if (!s || s.mode !== 'tripod') return;
+      if (!s || !s.tripod) return;
       s.view = view;
       applyPreview();
       update(s);
       publish();
     },
 
-    setOption(patch: Partial<{ ratio: PhotoRatioId; filter: PhotoFilterId; pose: PhotoPoseId; timer: PhotoTimer }>) {
+    setOption(patch: Partial<typeof options>) {
       const s = session;
       if (!s || s.review) return;
       Object.assign(options, patch);
@@ -337,16 +366,49 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       publish();
     },
 
+    /** Đang quay lưng/nghiêng so với máy → quay mặt lại; đã nhìn máy → xoay tiếp một nấc để tạo dáng. */
     rotatePlayer() {
-      if (session?.mode === 'tripod' && !session.review) session.stage.rotatePlayer(rad(CFG.tripod.rotate_deg));
+      const s = session;
+      if (!s?.tripod || s.review) return;
+      s.stage.rotatePlayer(facingAway(s) ? s.stage.facingOff() : rad(CFG.tripod.rotate_deg));
+      update(s);
+      publish();
+    },
+
+    /** "Đặt lại máy": gỡ chân máy, quay về bước canh góc. */
+    replaceTripod() {
+      const s = session;
+      if (!s?.tripod || s.review || s.shooting) return;
+      s.countdown = null;
+      s.message = null;
+      s.tripod = null;
+      s.view = 'lens';
+      s.stage.setTripodLed(false);
+      s.stage.removeTripod();
+      applyPreview();
+      update(s);
+      publish();
     },
 
     shutter() {
       const s = session;
       if (!s || s.review || s.shooting) return;
-      if (s.countdown !== null) { s.countdown = null; s.stage.setTripodLed(false); publish(); return; }
-      if (s.mode === 'tripod') { s.countdown = options.timer; s.message = null; deps.sfx('sfx_tick'); publish(); return; }
-      void capture(s);
+      if (s.countdown !== null) { s.countdown = null; s.stage.setTripodLed(false); update(s); publish(); return; }
+      if (s.mode !== 'tripod') { void capture(s); return; }
+      s.message = null;
+      if (!s.tripod) {
+        const placed = s.stage.placeTripod(s.yaw);
+        if (!placed) { s.message = PHOTO_TEXT.tripod_no_room; publish(); return; }
+        s.tripod = placed.lens;
+        s.view = 'follow';                                      // nhìn thấy mình để chạy vào khung
+        applyPreview();
+        update(s);                                              // nhả ống kính trước, rồi mới xoay được camera bám theo
+        s.stage.lookIntoFrame(s.yaw);
+      }
+      s.countdown = options.timer;
+      deps.sfx('sfx_tick');
+      update(s);
+      publish();
     },
 
     async save(): Promise<void> {

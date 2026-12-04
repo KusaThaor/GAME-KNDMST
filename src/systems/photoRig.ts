@@ -45,6 +45,28 @@ export function headTooClose(camera: Vec3, feet: Vec3, height: number, min: numb
   return Math.hypot(camera[0] - feet[0], camera[1] - (feet[1] + height * HEAD_CENTER), camera[2] - feet[2]) < min;
 }
 
+/** Chỗ trống đầu tiên cạnh chân máy; `turn_deg` là góc lệch khỏi hướng ống kính (dương = sang phải). */
+export function findAsideSpot(from: { x: number; z: number }, yaw: number, candidates: readonly { turn_deg: number; dist: number }[], isFree: (x: number, z: number) => boolean): { x: number; z: number } | null {
+  for (const c of candidates) {
+    const a = yaw - (c.turn_deg * Math.PI) / 180;
+    const x = from.x - Math.sin(a) * c.dist, z = from.z - Math.cos(a) * c.dist;
+    if (isFree(x, z)) return { x, z };
+  }
+  return null;
+}
+
+/** Điểm `p` có nằm trong khung ảnh của máy đặt ở `eye` không (`fov` = góc nhìn dọc của bức ảnh, độ). Không xét bị che. */
+export function pointInFrame(eye: Vec3, yaw: number, pitch: number, fov: number, aspect: number, p: Vec3): boolean {
+  const dx = p[0] - eye[0], dy = p[1] - eye[1], dz = p[2] - eye[2];
+  const flat = -Math.sin(yaw) * dx - Math.cos(yaw) * dz;                    // đi tới theo mặt đất
+  const depth = flat * Math.cos(pitch) - dy * Math.sin(pitch);
+  if (depth <= 0.1) return false;
+  const up = flat * Math.sin(pitch) + dy * Math.cos(pitch);
+  const right = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
+  const half = depth * Math.tan((fov * Math.PI) / 360);
+  return Math.abs(up) <= half && Math.abs(right) <= half * aspect;
+}
+
 /** Chỗ trống xa nhất (theo thứ tự `distances`) ngay trước ống kính; không bao giờ gần hơn `minDistance`. */
 export function findStepOut(from: { x: number; z: number }, yaw: number, distances: readonly number[], isFree: (x: number, z: number) => boolean, minDistance = 0): { x: number; z: number } | null {
   for (const d of distances) {
