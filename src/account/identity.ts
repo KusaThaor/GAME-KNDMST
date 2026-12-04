@@ -16,7 +16,12 @@ export function readIdentity(): Identity | null {
   return null;
 }
 
+/** Đổi cách chơi (khách ↔ tài khoản, đổi tài khoản) thì bỏ mã tạm của lần chơi, để số đếm của hai cách không dính vào nhau. */
+const sameIdentity = (a: Identity | null, b: Identity | null) => a?.mode === b?.mode && saveSuffix(a) === saveSuffix(b)
+  && (a?.mode === 'account' && a.research) === (b?.mode === 'account' && b.research);
+
 export function writeIdentity(id: Identity | null): void {
+  if (!sameIdentity(readIdentity(), id)) { try { sessionStorage.removeItem('vku.tmp'); } catch { /* bị chặn */ } }
   try {
     if (id) localStorage.setItem(IDENTITY_KEY, JSON.stringify(id));
     else localStorage.removeItem(IDENTITY_KEY);
