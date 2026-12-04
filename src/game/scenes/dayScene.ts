@@ -718,7 +718,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         if (photoRig?.anchor) {
           const kept = keepWithin(from, { x: ctl.x, z: ctl.z }, photoRig.anchor);
           if (kept.x !== ctl.x || kept.z !== ctl.z) {
-            // điểm trượt quanh vùng đệm có thể rơi vào tường/bậc → không đứng được thì ở lại chỗ cũ
+            // Không có vùng đệm quanh máy nữa (xem photoStages): chỉ còn chặn ở mép bán kính đi lại → ở lại chỗ cũ.
+            // Nếu anchor có min_radius thì điểm trượt có thể rơi vào tường/bậc → không đứng được cũng ở lại chỗ cũ.
             const g = world.ground(kept.x, kept.z, from.y);
             const r = g === null ? null : resolveForActor('player', kept.x, kept.z, g);
             const ok = g !== null && r !== null && g - from.y <= move.max_step_up && Math.hypot(r.x - kept.x, r.z - kept.z) <= 0.05;

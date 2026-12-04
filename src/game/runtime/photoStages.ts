@@ -42,7 +42,7 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
         face: f.face,
         friends: f.friends,
         hold: f.hold,
-        anchor: f.tripod ? { x: f.tripod[0], z: f.tripod[2], radius: CFG.tripod.walk_radius, min_radius: CFG.tripod.min_radius } : null,
+        anchor: f.tripod ? { x: f.tripod[0], z: f.tripod[2], radius: CFG.tripod.walk_radius } : null,   // không vùng đệm: lối giữa hai dãy bàn chỉ rộng 0,76 m, chặn là kẹt; đầu quá gần đã có headTooClose
       });
     },
     lens(fov) {

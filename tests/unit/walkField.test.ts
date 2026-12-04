@@ -28,7 +28,7 @@ describe('walkField', () => {
     const wall = (x: number, z: number) => !(Math.abs(x - 2) < 0.15 && z > -2 && z < 2);
     const f = walkField({ x: 0, z: 0 }, { radius: 8, cell: 0.2, isFree: wall });
     expect(f.distance(4, 0)!).toBeGreaterThan(5.5);                      // phải vòng qua đầu tường (z = ±2)
-    const sealed = (x: number, z: number) => !(Math.abs(x - 2) < 0.15);
+    const sealed = (x: number) => !(Math.abs(x - 2) < 0.15);
     const g = walkField({ x: 0, z: 0 }, { radius: 8, cell: 0.2, isFree: sealed });
     expect(g.distance(4, 0)).toBeNull();
   });
