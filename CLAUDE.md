@@ -11,7 +11,8 @@ Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự �
 | 3 | `docs/handoff/DEMO_AUDIT.md` | Kiểm toán 21/11: ma trận tiến độ, luồng demo, asset, lỗi chặn, chỗ lệch GDD |
 | 4 | `docs/gdd/` | **Nguồn chân lý** về thiết kế. Code lệch GDD thì GDD thắng |
 | 5 | `WORKSPACE.md` | Bản đồ nhánh Git |
-| 6 | `docs/MOBILE_GUIDELINES.md` | **Quy chuẩn điện thoại** — bắt buộc khi đụng UI / 3D / âm thanh / tải asset |
+| 6 | `docs/MEASUREMENT_MVP.md` | **Kỳ đo 06–15/12**: tài khoản, đồng ý dữ liệu, định nghĩa từng số. Bắt buộc khi đụng `api/`, `shared/`, landing, Tiệm |
+| 7 | `docs/MOBILE_GUIDELINES.md` | **Quy chuẩn điện thoại** — bắt buộc khi đụng UI / 3D / âm thanh / tải asset |
 
 ## 2. Nhánh (ảnh chụp 22/11/2026)
 | Nhánh | Commit | Vai trò |
@@ -28,8 +29,11 @@ Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự �
 3. **Chiều cao nhân vật:** lớp 6–7 **1,30–1,40 m**, lớp 8–9 **1,55–1,65 m**.
 4. **Năm học canon:** lớp 6–7 = 2014–2016, lớp 8–9 = 2016–2018, phòng Hub = 2026. ("Mốc 1/Mốc 2" chỉ là tên mốc, không phải năm.)
 5. **Nhãn nội dung:** chữ hiện có trong code của 4 Trang Mốc 1 được chủ dự án chấp nhận là bản chính thức — `HUMAN_CANON` nghĩa là "chủ dự án đã duyệt", không còn nghĩa "người viết". Side/Daily do AI nghĩ giữ `AI_PROPOSED` + `[PLACEHOLDER]` và bị tắt ở production.
+6. **(05/12) Kỳ đo MVP:** tiền trong Tiệm gọi là **"Tem"**, giá và tên 5 gói theo Sheet, mã P1–P5 cố định *(thay "Ngọc" 29/11 — SUPERSEDED)*. Đồng ý dữ liệu hỏi ở landing lúc tạo tài khoản, không hỏi trong game. Người không đồng ý vẫn được **đếm ẩn danh** *(thay "từ chối thì không gửi gì" — SUPERSEDED)*.
 
 ## 4. Quy tắc bắt buộc
+- **Trong kỳ đo 06–15/12 chỉ sửa lỗi:** không đổi định nghĩa số, tên bước, mã khu vực, mã gói, giá. Đổi chữ ở `src/config/consent.ts` thì phải đổi `CONSENT_VERSION`. Mỗi lần lên production ghi `docs/RELEASE_LOG.md`.
+- Không đưa tên đăng nhập, mật khẩu, tên nhân vật, Email, Zalo, IP vào event, số đếm hay log. Chỉ server đọc/ghi Firestore. Import trong `api/`, `shared/` phải có đuôi `.js`.
 - Không `push --force`, không gộp vào `main`, không checkout làm mất thay đổi cục bộ của người khác. Máy chủ dự án đang ở `feature/asset-workshop`: dùng `git worktree`, không đổi nhánh trong thư mục đó.
 - Không tự viết cốt truyện/thoại thật. Nội dung chưa duyệt ghi `[PLACEHOLDER]` + nhãn `AI_PROPOSED`, và **không** khai trong bản `production` của `src/content/release.ts` (validator chặn).
 - Điều chưa chốt để trong file cấu hình (`src/config/`, `src/content/cast.ts`, `release.ts`, `chapters.ts`), không viết cứng.
@@ -51,7 +55,7 @@ npm run dev                           # rồi mở /?play=1
 ```
 
 ## 6. Trạng thái một dòng (27/11; bổ sung 29/11)
-29/11: R-D6, UX-1, ánh sáng mới, bảng việc nhỏ, gợi ý Sổ tay, khung Polaroid **đã gộp `feat/sprint-0412` (PR #24)**. Chủ dự án bật ở production: Góc khám phá, bảng việc nhỏ, Tiệm Ký Ức (trưng bày, không thanh toán thật); tiền tệ đổi chữ "Tem" → "Ngọc" (khớp icon kim cương). Xem `docs/handoff/AUDIT_VKU_2026-11-29.md`.
+29/11: R-D6, UX-1, ánh sáng mới, bảng việc nhỏ, gợi ý Sổ tay, khung Polaroid **đã gộp `feat/sprint-0412` (PR #24)**. Chủ dự án bật ở production: Góc khám phá, bảng việc nhỏ, Tiệm Ký Ức (trưng bày, không thanh toán thật); tiền tệ đổi chữ "Tem" → "Ngọc" (đã đổi lại thành "Tem" ngày 05/12, xem mục 3.6). Xem `docs/handoff/AUDIT_VKU_2026-11-29.md`.
 
 Mốc 1 (Phòng 2026 → Trang 1–4 → Album → `AloNhau` → kết) **chơi xuyên suốt với thoại đã duyệt, minigame thật, Form phản hồi khi Thoát**; Preview `dev` chạy, ghi Firestore thật được. **Còn lại trước 05/12:** R-D6, chơi tay QA-1 + FPS laptop thật, lên Production khi chủ dự án duyệt. Chi tiết: `docs/handoff/SPRINT_TASKS_2026-11-26.md`.
 

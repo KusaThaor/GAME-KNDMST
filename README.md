@@ -98,17 +98,18 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 GCLOUD_PROJECT=demo-htx npm run test:e2e 
 | | Nhánh `dev` → Vercel Preview | Nhánh `main` → Vercel Production |
 |---|---|---|
 | `environment` trong dữ liệu | `test` (server tự gắn) | `production` |
-| Nội dung chơi được | Gói nội dung giả (`release.ts` → `test`) | Để trống cho tới khi có nội dung được duyệt |
+| Nội dung chơi được | 4 Trang Mốc 1 + Side/Daily thử | 4 Trang Mốc 1, Side/Daily do AI nghĩ bị tắt |
 | Trang thử, `?bot=`, `?day=`, `?cast=` | Có | Bị loại khỏi bản build |
 
-- Trình duyệt gửi event theo lô (~60 giây/lần) tới `POST /api/collect`; function kiểm tra rồi ghi **một document cho mỗi lô** vào collection `event_batches`. Gửi lại cùng lô không bị ghi trùng.
-- Người chơi được hỏi đồng ý trước; từ chối vẫn chơi được, không gửi gì và không ghi ID xuống máy.
+- `/` là landing. Người chơi tạo tài khoản, đăng nhập hoặc chọn chơi thử; chưa chọn mà mở `/?play=1` thì về landing. Bot kiểm thử (Playwright) vào thẳng như khách, thêm `&gate=1` để ép hiện landing.
+- **Ba loại người:** có tài khoản và đồng ý nghiên cứu (event thô + số đếm gắn mã tài khoản) · có tài khoản nhưng từ chối (chỉ số đếm, mã tạm của lần chơi) · chơi thử (như trên, đếm riêng). Chi tiết, định nghĩa từng số: [docs/MEASUREMENT_MVP.md](docs/MEASUREMENT_MVP.md).
+- Trình duyệt gửi số đếm theo lô (120 giây/lần, và ngay khi có bước mới) tới `POST /api/collect`. Gửi lại cùng lô không bị cộng trùng.
 - Hoàn thành bản thử (`public_demo_completed`) được ghi **trước** khi form phản hồi hiện ra.
 - Firestore Rules chặn mọi đọc/ghi trực tiếp từ trình duyệt (`firestore.rules`). Chỉ function (khóa phía server) ghi được.
-- Không gửi tên người chơi, email, IP, nội dung tin nhắn hay ghi chú. Tên chỉ lưu trong trình duyệt. `GET /api/health` cho biết cấu hình Firebase đã đọc được chưa (không lộ khóa).
+- Event và số đếm không chứa tên đăng nhập, tên nhân vật, Email, Zalo, IP, nội dung tin nhắn hay ghi chú. Tên chỉ lưu trong trình duyệt. `GET /api/health` cho biết cấu hình Firebase đã đọc được chưa (không lộ khóa).
 
 ## Biến môi trường (nhập trong Vercel, không commit)
-Xem `.env.example`. `FIREBASE_SERVICE_ACCOUNT` = nội dung file khóa tài khoản dịch vụ Firebase (JSON).
+Xem `.env.example` và [docs/HUONG_DAN_MO_BAN_DO.md](docs/HUONG_DAN_MO_BAN_DO.md). `FIREBASE_SERVICE_ACCOUNT` = nội dung file khóa tài khoản dịch vụ Firebase (JSON).
 
 ## Cấu trúc
 ```
@@ -126,6 +127,7 @@ src/lab/                trang thử + công cụ test của game (gameTools.ts) 
 tools/blender/          script dựng asset bằng Blender + sổ asset
 public/assets/          file GLB đã xuất
 shared/events.ts        định nghĩa + kiểm tra event (dùng chung client/server)
-api/                    Vercel Functions: collect, health
+src/landing, src/account  trang giới thiệu, đăng ký/đăng nhập, cách chơi trên máy này
+api/                    Vercel Functions (7/12 của gói Hobby): auth, collect, contact, feedback, go, health, stats; logic ở api/_lib
 tests/unit, tests/e2e   kiểm thử (unit, Firestore Emulator, bot Playwright)
 ```
