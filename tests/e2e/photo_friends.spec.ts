@@ -207,7 +207,8 @@ test('ô Ống kính không để lại hình sót: màn chính được xóa tr
   await expect(page.getByTestId('cam-pip')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   await page.evaluate(() => { (window as unknown as { __glog: unknown[][] }).__glog = []; });
-  await page.waitForTimeout(2500);
+  // vẽ phần mềm chỉ vài khung/giây: chờ đủ số lần chép chứ không chờ theo đồng hồ
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __glog: unknown[][] }).__glog.filter((e) => e[0] === 'drawImage').length), { timeout: 60_000 }).toBeGreaterThanOrEqual(4);
   const log = await page.evaluate(() => { const w = window as unknown as { __glog: unknown[][] | null }; const l = w.__glog; w.__glog = null; return l!; });
   const COLOR = 16384, DEPTH = 256;
   const copies = log.map((e, i) => (e[0] === 'drawImage' ? i : -1)).filter((i) => i >= 0);
