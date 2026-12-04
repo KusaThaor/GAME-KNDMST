@@ -54,8 +54,11 @@ Nút tròn và nút E chỉ hiện khi người chơi đang dùng cảm ứng (m
 |---|---|
 | ✕ | Đóng máy |
 | Thanh giữa (pin · tỉ lệ · zoom) | Bấm để về zoom 1.0× |
-| Cầm tay / Chân máy | Cầm tay: góc nhìn thứ nhất, ẩn nhân vật. Chân máy (04/12): bước 1 canh góc (kéo, zoom, đi lại; chưa đặt máy); bước 2 bấm nút đỏ **Đặt máy & hẹn giờ** → máy đứng đúng góc đó, nhân vật đứng cạnh máy và **tự chạy vào khung**. Đã đặt thì nút Chân máy thành **↺ Đặt lại** (phòng 2026 chỉ có cầm tay) |
-| Qua ống kính / Nhìn quanh, Xoay người | Chỉ khi đã đặt máy. Đang đếm giờ mặc định "Nhìn quanh": thấy chân máy, đèn nháy, vòng sáng chỗ nên đứng và dòng **Đã vào khung / Chưa vào khung**. Quay lệch máy quá 30° thì nút xoay thành **Quay mặt lại** (một chạm) |
+| Cầm tay / Chân máy | Cầm tay: góc nhìn thứ nhất, ẩn nhân vật. Chân máy (04/12): bước 1 canh góc (kéo, zoom, đi lại; chưa đặt máy); bước 2 bấm nút đỏ **Đặt chân máy & Hẹn giờ** → máy đứng đúng góc đó, nhân vật đứng cạnh máy và **tự chạy vào khung**. Đã đặt thì nút Chân máy thành **↺ Đặt lại** (phòng 2026 chỉ có cầm tay) |
+| Qua ống kính / Nhìn quanh, Xoay người | Chỉ khi đã đặt máy. Đang đếm giờ mặc định "Nhìn quanh": thấy chân máy, đèn nháy, vòng sáng chỗ nên đứng và ô **Ống kính**. Quay lệch máy quá 30° thì nút xoay thành **Quay mặt lại** (một chạm) |
+| Ô Ống kính | Chỉ khi đã đặt máy và đang "Nhìn quanh": hình thật từ chân máy ở góc màn, đúng tỉ lệ và màu đã chọn, có lưới và nhãn **Ngoài khung / Đã vào khung / Đã vào thế**. Vẽ tối đa 15 lần/giây (cảm ứng 10) và tối đa một lần mỗi 3 khung, không có viền nét, cạnh dài ≤ 360 px (`tripod.pip`) |
+| Vào thế | Đang đếm mà dừng lại trong khung 0,25 giây, hoặc còn 0,8 giây: nhân vật tự quay về máy và vào dáng đã chọn (`tripod.snap`). Nút **✨ Vào thế** (máy tính thêm `Space`) làm ngay. Bước đi tiếp là thôi dáng |
+| ? | Bảng Hướng dẫn hai chế độ; mở bảng thì hủy hẹn giờ |
 | Khung / Màu / Tạo dáng / Hẹn giờ | Dock dưới đáy; mỗi lúc mở một dải chọn, bấm ra ngoài hoặc bấm chụp thì đóng. Hẹn giờ (3/5/10 giây) chỉ ở chân máy |
 | Tạo dáng | **Mình / Bạn bè** × **Dáng / Mặt**. Mặt: Theo dáng, Cười, Nháy mắt, Cười tít, Ngại, Điềm tĩnh, Dỗi, Ngạc nhiên; đã chọn thì đổi dáng không ghi đè; đóng máy thì về Theo dáng. Cầm tay chỉ có phần Bạn bè (khi có bạn đứng gần) |
 | Nút tròn hai vòng | Chụp; đang đếm giờ thì bấm lần nữa để hủy |
@@ -68,7 +71,7 @@ Nút tròn và nút E chỉ hiện khi người chơi đang dùng cảm ứng (m
 - Bạn đứng gần: trong 6 m quanh máy, cùng tầng (`friends.radius`). Mặc định **Hưởng ứng** (mỗi người một dáng, quay về máy); có thể chọn một dáng chung hoặc **Để nguyên**. Bạn đang ngồi vẫn ngồi. Đóng máy hoặc cốt truyện cần diễn viên thì trả lại ngay. NPC nền không tạo dáng.
 - Camera bám theo bị tường che: giữ tối thiểu 1,05 m, thiếu chỗ thì nâng camera lên cao (`CAMERA_SAFE` trong `src/config/camera.ts`).
 
-Sau khi chụp: Lưu vào Album, Tải xuống (`.jpg`), Chia sẻ (Web Share → chép vào clipboard → nhắc tải xuống), Chụp tiếp, Thoát.
+Sau khi chụp: Lưu vào Album, Tải xuống (`.jpg`), Chia sẻ (Web Share → chép vào clipboard → nhắc tải xuống), Chụp tiếp (đang dùng chân máy: **Chụp lại**, máy đứng nguyên, và **Đặt lại chân máy**), Thoát.
 Bộ nhớ: 10 ô; +5 khi lần đầu làm xong hết bảng "Việc nhỏ trước giờ tan trường"; +5 đổi "Thẻ Nhớ Mở Rộng" (150 Xu, ví minh họa). Số liệu và chữ ở `src/config/photoMode.ts`.
 Ảnh chỉ nằm trên máy người chơi (IndexedDB); xóa tiến trình thì mất.
 
