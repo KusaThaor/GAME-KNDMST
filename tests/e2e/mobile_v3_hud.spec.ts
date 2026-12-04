@@ -213,12 +213,26 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
       // từng hàng trong cột trái cách nhau, không đè
       const col = await rects(page, ['.g-cam-close', '.g-cam-modes > .g-cam-seg', '.g-cam-rig > .g-cam-seg', '.g-cam-dock']);
       for (let i = 1; i < col.length; i++) expect.soft(col[i].t - col[i - 1].b, `${where}: ${col[i - 1].n} → ${col[i].n}`).toBeGreaterThanOrEqual(2);
-      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(mode === 'placed' ? ['cam-view-current', 'cam-view', 'cam-rotate'] : [])]) {
+      // đặt máy rồi thì "?" nhường chỗ cho Xoay người (điện thoại)
+      for (const act of ['cam-mode-pov', 'cam-mode-tripod', ...(mode === 'placed' ? ['cam-view-current', 'cam-view', 'cam-rotate', 'cam-strike'] : ['cam-help'])]) {
         const b = (await page.locator(`[data-act="${act}"]`).boundingBox())!;
         expect.soft(Math.min(b.width, b.height), `${where}: ${act} ≥ 44`).toBeGreaterThanOrEqual(43.5);
       }
     }
   }
+});
+
+test('khung ngắm đã đặt chân máy: dải chọn và bảng Hướng dẫn ở chữ ×1,3 nằm gọn trong màn', async ({ page }) => {
+  test.setTimeout(480_000);
+  await openGame(page, '&day=d.g06.01');
+  await untilFree(page, 'day');
+  await page.locator('[data-testid="touch-camera"]').tap();
+  await expect(page.getByTestId('viewfinder')).toBeVisible();
+  await page.locator('[data-act="cam-mode-tripod"]').tap();
+  await page.locator('[data-act="cam-shutter"]').tap();
+  await expect(page.locator('[data-act="cam-mode-tripod"]')).toHaveAttribute('data-state', 'placed');
+  await page.locator('[data-act="cam-shutter"]').tap();
+  await expect(page.getByTestId('cam-countdown')).toHaveCount(0);
   // dải chọn mở ra ở chữ lớn: mọi lựa chọn nằm trong màn, không đụng cột phải
   for (const vp of SIZES) for (const tray of ['ratio', 'filter', 'pose', 'timer']) {
     await page.setViewportSize(vp);
@@ -236,5 +250,18 @@ test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không 
     }
     await page.locator(`[data-act="cam-tray-${tray}"]`).tap();
     await expect(page.getByTestId('cam-tray')).toHaveCount(0);
+  }
+  // (để cuối bài vì phải đổi về Cầm tay) bảng Hướng dẫn ở chữ lớn: nút Đóng ở đầu bảng, không nút nào bị cắt
+  await page.locator('[data-act="cam-mode-pov"]').tap();     // nút "?" chỉ có khi chưa đặt máy
+  for (const vp of SIZES) {
+    await page.setViewportSize(vp);
+    await applyTextZoom(page, 1);
+    await page.locator('[data-act="cam-help"]').tap();
+    await applyTextZoom(page, BIG_TEXT);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${SHOTS}/vf-huong-dan-${vp.width}x${vp.height}-1.3.png` });
+    await expect.soft(page.locator('[data-act="cam-help-close"]'), `hướng dẫn ${vp.width}×${vp.height}`).toBeInViewport({ ratio: 1 });
+    await expectCleanLayout(page, `hướng dẫn ${vp.width}×${vp.height} ×1.3`, '[data-testid="cam-help-panel"]');
+    await page.locator('[data-act="cam-help-close"]').tap();
   }
 });
