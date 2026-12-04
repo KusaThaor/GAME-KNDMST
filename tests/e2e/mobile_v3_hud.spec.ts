@@ -186,7 +186,7 @@ test('HUD trong Ngày và Phòng 2026: tên khu, ví, bản đồ lớn, bảng 
 });
 
 test('khung ngắm: chữ các nút chế độ hiện trọn, hai cột không đè nhau ở mọi chiều cao 300–520', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);                                 // ba trạng thái máy × mọi cỡ màn: máy vẽ phần mềm mất ~5 phút
   await openGame(page, '&day=d.g06.01');
   await untilFree(page, 'day');
   await page.locator('[data-testid="touch-camera"]').tap();
