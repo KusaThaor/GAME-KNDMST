@@ -174,6 +174,22 @@ describe('đặt chân máy trong cảnh', () => {
     expect(stage.spotDistance()).toBeNull();
   }, 30_000);
 
+  it('bấm Chụp xong chỉ cần giữ phím tới là chạy trúng vòng sáng: camera nhìn về chỗ đã canh, không lướt qua bên cạnh', async () => {
+    const s = await build();
+    const stage = createDayPhotoStage(s, 'd.g06.01');
+    const { yaw } = stage.enter();
+    const lens = stage.placeTripod(yaw, PITCH)!.lens;
+    expect(stage.startRun()).toBe(true);
+    stage.update({ mode: 'tripod', view: 'follow', yaw, pitch: PITCH, tripod: lens, liveFov: 50, motion: null, face: null, friends: { pose: 'keep', face: 'auto' }, hold: false });
+    stage.lookAtSpot();
+    let closest = Infinity;
+    for (let i = 0; i < 60; i++) {
+      s.update(1 / 30, i / 30, { move: { forward: 1, strafe: 0, run: true }, look: null });
+      closest = Math.min(closest, stage.spotDistance()!);
+    }
+    expect(closest).toBeLessThanOrEqual(CFG.tripod.snap.near);
+  }, 30_000);
+
   it('startRun khi chưa đặt máy: false, không dời ai', async () => {
     const s = await build();
     const stage = createDayPhotoStage(s, 'd.g06.01');

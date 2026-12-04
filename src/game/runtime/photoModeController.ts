@@ -62,8 +62,8 @@ export interface PhotoStage {
   spotDistance(): number | null;
   /** Về đúng vị trí và hướng mặt đã nhớ. */
   returnToSpot(): void;
-  /** Đưa camera bám theo ra sau lưng nhân vật, nhìn về phía khung hình (gọi sau khi đã nhả ống kính). */
-  lookIntoFrame(yaw: number): void;
+  /** Đưa camera bám theo ra sau lưng nhân vật, nhìn thẳng về chỗ đã canh: chỉ cần bấm tới là chạy về (gọi sau khi đã nhả ống kính). */
+  lookAtSpot(): void;
   /** Vòng sáng dưới đất chỗ nên đứng. */
   setFrameMark(on: boolean): void;
   /** Chỗ chân và chiều cao nhân vật, để biết đã vào khung chưa. */
@@ -351,6 +351,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     } catch {
       if (session !== s) return;
       s.message = PHOTO_TEXT.capture_error;
+      if (s.running) { backToSpot(s); update(s); }
       deps.onShot(false);                                    // người chơi đã làm đúng thao tác — không giữ họ ở bước hướng dẫn
     } finally {
       s.shooting = false;
@@ -549,7 +550,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
         s.view = 'follow';                                      // nhìn thấy mình để chạy về
         applyPreview();
         update(s);                                              // nhả ống kính trước, rồi mới xoay được camera bám theo
-        s.stage.lookIntoFrame(s.yaw);
+        s.stage.lookAtSpot();
       }                                                         // ngoài khung hoặc không có chỗ xuất phát: đếm tại chỗ
       s.countdown = options.timer;
       s.still = 0;

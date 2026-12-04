@@ -133,8 +133,8 @@ export interface DayScene {
   photoReturnToSpot(): void;
   /** Bỏ chỗ đã nhớ (gỡ máy, thoát chế độ chụp). Không dời ai. */
   photoForgetSpot(): void;
-  /** Camera bám theo ra sau lưng người chơi, nhìn theo hướng ống kính. */
-  photoLookAlong(yaw: number): void;
+  /** Camera bám theo ra sau lưng người chơi, nhìn về chỗ đã nhớ (bấm tới là chạy thẳng về đó). */
+  photoLookAtSpot(): void;
   /** Vòng sáng chỗ nên đứng khi đang đếm giờ; không lọt vào ảnh chụp bằng chân máy. */
   setPhotoMark(at: Vec3 | null): void;
   setPhotoMarkVisible(visible: boolean): void;
@@ -873,7 +873,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       handle(tracker.arrive(ctl.x, ctl.z));
     },
     photoForgetSpot() { photoSpot = null; },
-    photoLookAlong(yaw) { cam.snapBehind(Math.atan2(-Math.sin(yaw), -Math.cos(yaw)), ctl); },
+    photoLookAtSpot() { if (photoSpot) cam.snapBehind(Math.atan2(photoSpot.x - ctl.x, photoSpot.z - ctl.z), ctl); },
     setPhotoMark(at) {
       photoMarkAt = !!at;
       if (at) photoMark.position.set(at[0], at[1] + 0.035, at[2]);

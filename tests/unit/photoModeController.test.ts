@@ -65,7 +65,7 @@ function setup(opts: { tripod?: boolean; room?: boolean; run?: boolean; viewport
       const yaw = frames.at(-1)?.yaw ?? 0.3;
       body.position = [lensAt[0] - Math.sin(yaw) * 3, 0, lensAt[2] - Math.cos(yaw) * 3];   // về đúng chỗ đã canh, trong khung
     },
-    lookIntoFrame: () => log.push('lookIntoFrame'),
+    lookAtSpot: () => log.push('lookAtSpot'),
     setFrameMark: (on) => log.push(`mark:${on}`),
     playerBody: () => body,
     facingOff: () => facingOff.value,
@@ -279,7 +279,7 @@ describe('chân máy: canh góc → đặt máy → canh mình → chụp & ch�
     expect(s.frames.at(-1)).toMatchObject({ tripod: [1, 1.2, 2], yaw: aimed.yaw, pitch: aimed.pitch, motion: 'sit_ground' });
     expect(s.log).toContain('place');
     expect(s.log).not.toContain('startRun');
-    expect(s.log).not.toContain('lookIntoFrame');
+    expect(s.log).not.toContain('lookAtSpot');
     expect(s.log.filter((l) => l.startsWith('mark:')).at(-1)).not.toBe('mark:true');   // chưa có vòng sáng
     expect(s.capture).not.toHaveBeenCalled();
   });
@@ -322,8 +322,8 @@ describe('chân máy: canh góc → đặt máy → canh mình → chụp & ch�
     s.ctl.shutter();
     s.ctl.frame(0.016, NO_LOOK);
     expect(s.cam()).toMatchObject({ step: 'run', view: 'follow', countdown: 3, posed: false });
-    expect(s.log).toEqual(expect.arrayContaining(['startRun', 'lookIntoFrame', 'mark:true']));
-    expect(s.log.indexOf('startRun')).toBeLessThan(s.log.indexOf('lookIntoFrame'));
+    expect(s.log).toEqual(expect.arrayContaining(['startRun', 'lookAtSpot', 'mark:true']));
+    expect(s.log.indexOf('startRun')).toBeLessThan(s.log.indexOf('lookAtSpot'));
     expect(s.log.filter((l) => l === 'place')).toHaveLength(1);        // không đặt lại máy
   });
 
@@ -336,7 +336,7 @@ describe('chân máy: canh góc → đặt máy → canh mình → chụp & ch�
     s.ctl.shutter();
     expect(s.cam()).toMatchObject({ step: 'stand', view: 'lens', countdown: 5 });
     expect(s.log).not.toContain('startRun');
-    expect(s.log).not.toContain('lookIntoFrame');
+    expect(s.log).not.toContain('lookAtSpot');
     expect(s.log.filter((l) => l.startsWith('mark:')).at(-1)).not.toBe('mark:true');
   });
 
@@ -344,7 +344,7 @@ describe('chân máy: canh góc → đặt máy → canh mình → chụp & ch�
     const s = tripod({ run: false });
     s.ctl.shutter(); s.ctl.shutter();
     expect(s.cam()).toMatchObject({ step: 'stand', view: 'lens', countdown: 5, inFrame: true });
-    expect(s.log).not.toContain('lookIntoFrame');
+    expect(s.log).not.toContain('lookAtSpot');
   });
 
   it('hẹn 3 giây: đếm 3 → 2 → 1 rồi chụp đúng một lần, vòng đứng không dính vào ảnh', async () => {
@@ -879,6 +879,16 @@ describe('sau khi chụp', () => {
     s.capture.mockRejectedValueOnce(new Error('gl'));
     s.ctl.open(); s.ctl.shutter(); await flush();
     expect(s.cam()).toMatchObject({ review: null, message: PHOTO_TEXT.capture_error, busy: false });
+  });
+
+  it('lỗi chụp sau khi đã chạy về: báo lỗi và trở lại bước canh mình ở đúng chỗ cũ, không kẹt ở bước chạy', async () => {
+    const s = setup();
+    s.ctl.open(); s.ctl.setMode('tripod'); s.ctl.shutter(); s.ctl.setOption({ timer: 3 }); s.ctl.shutter();
+    expect(s.cam()).toMatchObject({ step: 'run' });
+    s.capture.mockRejectedValueOnce(new Error('gl'));
+    for (let i = 0; i < 40; i++) s.ctl.frame(0.1, NO_LOOK);
+    await flush();
+    expect(s.cam()).toMatchObject({ step: 'stand', view: 'lens', countdown: null, message: PHOTO_TEXT.capture_error, inFrame: true, posed: true });
   });
 });
 

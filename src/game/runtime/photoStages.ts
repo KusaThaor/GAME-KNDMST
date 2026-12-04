@@ -73,7 +73,7 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
     },
     spotDistance: () => day.photoSpotDistance(),
     returnToSpot: () => day.photoReturnToSpot(),
-    lookIntoFrame: (yaw) => day.photoLookAlong(yaw),
+    lookAtSpot: () => day.photoLookAtSpot(),
     setFrameMark: (on) => day.setPhotoMarkVisible(on),
     playerBody() {
       const p = day.playerPosition;
@@ -128,7 +128,7 @@ export function createHubPhotoStage(hub: HubScene, setBoxHint: (visible: boolean
     startRun: () => false,
     spotDistance: () => null,
     returnToSpot: () => undefined,
-    lookIntoFrame: () => undefined,
+    lookAtSpot: () => undefined,
     setFrameMark: () => undefined,
     playerBody: () => ({ position: [0, 0, 0], height: 1.4 }),
     facingOff: () => 0,
