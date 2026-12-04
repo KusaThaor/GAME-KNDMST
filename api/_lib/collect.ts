@@ -1,13 +1,11 @@
 import { LIMITS, validateBatch, type AppEnvironment, type CollectBatch } from '../../shared/events.js';
+import { applyTally } from './people.js';
+import { isQuotaError, isTeamMachine, json, originAllowed, readJson, readSession, sessionSecret, type Deps } from './http.js';
 
-/** Nơi lưu lô event. Bản thật dùng Firestore; unit test dùng bản giả trong bộ nhớ. */
-export interface BatchStore {
-  /** Tạo document theo batch_id. Trả 'duplicate' nếu đã có (client gửi lại). */
-  createBatch(batchId: string, doc: StoredBatch): Promise<'created' | 'duplicate'>;
-}
-
+/** Document `event_batches` — CHỈ người research mới có. */
 export interface StoredBatch {
   batch_id: string;
+  aid: string;                        // lấy từ cookie đã ký, không phải do trình duyệt khai
   environment: AppEnvironment;        // do SERVER quyết định, client không tự khai được
   build_version: string;              // client báo
   server_build: string;               // mã commit của function đang chạy
@@ -19,72 +17,58 @@ export interface StoredBatch {
   events: CollectBatch['events'];
 }
 
-export interface CollectDeps {
-  store: () => BatchStore;            // khởi tạo lười để lỗi cấu hình trả 503 rõ ràng
-  environment: AppEnvironment;
-  serverBuild: string;
-  now?: () => number;
-}
+export interface CollectDeps extends Deps { serverBuild: string }
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
-
-/** Chặn gửi từ trang khác. Ở production bắt buộc có Origin trùng host. */
-function originAllowed(req: Request, env: AppEnvironment): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return env === 'test';                // curl/bot thử chỉ được phép ở môi trường test
-  try {
-    const o = new URL(origin);
-    const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? new URL(req.url).host;
-    if (o.host === host) return true;
-    return env === 'test' && (o.hostname === 'localhost' || o.hostname === '127.0.0.1');
-  } catch { return false; }
-}
-
+/**
+ * POST /api/collect: một transaction đọc `people`, bỏ nếu trùng batch_id, cộng số, ghi;
+ * nếu là người research (cookie ký + chưa rút đồng ý) thì ghi thêm event_batches.
+ * Người account/guest: event thô bị bỏ, chỉ cộng số đếm vào document theo `tmp`.
+ */
 export function makeCollectHandler(deps: CollectDeps) {
   const now = deps.now ?? Date.now;
   return async function POST(req: Request): Promise<Response> {
     if (!originAllowed(req, deps.environment)) return json(403, { ok: false, error: 'origin_not_allowed' });
+    const body = await readJson(req, LIMITS.maxBodyBytes);
+    if (!body.ok) return json(body.status, { ok: false, error: body.status === 413 ? 'body_too_large' : 'bad_json' });
 
-    const len = Number(req.headers.get('content-length') ?? '0');
-    if (len > LIMITS.maxBodyBytes) return json(413, { ok: false, error: 'body_too_large' });
-    let text: string;
-    try { text = await req.text(); } catch { return json(400, { ok: false, error: 'unreadable_body' }); }
-    if (text.length > LIMITS.maxBodyBytes) return json(413, { ok: false, error: 'body_too_large' });
-
-    let body: unknown;
-    try { body = JSON.parse(text); } catch { return json(400, { ok: false, error: 'bad_json' }); }
-
-    const v = validateBatch(body);
+    const v = validateBatch(body.value);
     if (!v.ok || !v.batch) return json(400, { ok: false, error: v.error, dropped: v.dropped.slice(0, 20) });
-
     const b = v.batch;
-    const doc: StoredBatch = {
-      batch_id: b.batch_id,
-      environment: deps.environment,
-      build_version: b.build_version,
-      server_build: deps.serverBuild,
-      release_stage: b.release_stage,
-      server_received_ms: now(),
-      first_client_time: b.events.map((e) => e.client_time).sort()[0],
-      event_count: b.events.length,
-      dropped_count: v.dropped.length,
-      events: b.events,
-    };
+    const t = now();
 
-    let store: BatchStore;
+    // Danh tính chỉ lấy từ cookie ký. `who` của trình duyệt chỉ cho biết có đăng nhập hay không.
+    const who = b.tally?.who ?? 'account';
+    const secret = (deps.secret ?? sessionSecret)();
+    const session = secret ? readSession(req, secret, t) : null;
+    if (who === 'account' && !session) return secret ? json(401, { ok: false, error: 'session_required' }) : json(503, { ok: false, error: 'unavailable' });
+    const research = who === 'account' && !!session?.res;
+    const internal = !!secret && (!!session?.int || isTeamMachine(req, secret, t));
+    const tmp = b.tally?.tmp ?? null;
+
+    let store;
     try { store = deps.store(); } catch (err) {
       console.error('[collect] store not configured', (err as Error).message);
       return json(503, { ok: false, error: 'storage_not_configured' });
     }
     try {
-      const r = await store.createBatch(b.batch_id, doc);
-      return json(200, { ok: true, duplicate: r === 'duplicate', accepted: b.events.length, dropped: v.dropped });
+      const out = await store.updatePerson({ aid: research ? session!.aid : null, tmp, who }, (prev, kind) => {
+        if (kind !== 'research' && !b.tally) return null;
+        const doc = applyTally(prev, b.tally, { kind, internal, batchId: b.batch_id, now: t, environment: deps.environment });
+        if (!doc) return null;
+        const keep = kind === 'research' && b.events.length > 0;
+        const stored: StoredBatch = {
+          batch_id: b.batch_id, aid: session?.aid ?? '', environment: deps.environment, build_version: b.build_version,
+          server_build: deps.serverBuild, release_stage: b.release_stage, server_received_ms: t,
+          first_client_time: b.events.map((e) => e.client_time).sort()[0] ?? '', event_count: b.events.length,
+          dropped_count: v.dropped.length, events: b.events,
+        };
+        return { doc, writes: keep ? [{ col: 'event_batches', id: b.batch_id, data: stored as unknown as Record<string, unknown> }] : [] };
+      });
+      return json(200, { ok: true, duplicate: out.status === 'duplicate', accepted: out.status === 'applied' && out.kind === 'research' ? b.events.length : 0, dropped: v.dropped });
     } catch (err) {
-      const msg = (err as Error).message ?? '';
-      console.error('[collect] write failed', msg);
+      console.error('[collect] write failed', (err as Error).message);
       // Hết hạn mức miễn phí trong ngày (gói Spark) → client giữ lại và gửi lại sau.
-      if (/RESOURCE_EXHAUSTED|quota/i.test(msg)) return json(429, { ok: false, error: 'quota_exhausted' });
+      if (isQuotaError(err)) return json(429, { ok: false, error: 'quota_exhausted' });
       return json(502, { ok: false, error: 'write_failed' });
     }
   };

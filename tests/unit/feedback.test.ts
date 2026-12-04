@@ -1,62 +1,81 @@
-import { describe, expect, it, vi } from 'vitest';
-import { cleanComment, makeFeedbackHandler, type FeedbackDocument } from '../../api/feedback';
-import { COLLECTIONS, createFeedback, getDb } from '../../api/_lib/firestore';
+import { describe, expect, it } from 'vitest';
+import { cleanComment } from '../../api/feedback';
+import { makeFeedbackHandler, validateAnswers } from '../../api/_lib/feedback';
+import { signToken } from '../../api/_lib/http';
+import { memoryStore } from '../../api/_lib/memory';
+import { SURVEY } from '../../src/config/survey';
 
-const payload = {
-  attempt_id: crypto.randomUUID(), nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01',
-  recommend: false, comment: 'Liên hệ bạn@example.com hoặc (+84) 912-345-678.',
-};
-const request = (data: unknown, headers = {}) => new Request('http://localhost/api/feedback', {
-  method: 'POST', headers, body: JSON.stringify(data),
+const SECRET = 'test-secret-'.padEnd(40, 'x');
+const NOW = Date.parse('2026-12-06T05:00:00Z');
+const AID = crypto.randomUUID();
+const cookie = (res: boolean) => `vku_s=${signToken(SECRET, { aid: AID, res, int: false, exp: NOW + 1e9 })}`;
+const answers = { nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01', recommend: false, comment: 'Liên hệ bạn@example.com hoặc (+84) 912-345-678.' };
+const payload = (over: Record<string, unknown> = {}) => ({
+  attempt_id: crypto.randomUUID(), survey_version: SURVEY.version, placement: 'demo_end', who: 'account', tmp: crypto.randomUUID(), answers, ...over,
 });
-const run = (write = vi.fn(async (_key: string, _doc: FeedbackDocument) => 'created' as const)) =>
-  ({ post: makeFeedbackHandler('test', write), write });
+const request = (data: unknown, headers: Record<string, string> = {}) => new Request('http://localhost/api/feedback', { method: 'POST', headers, body: JSON.stringify(data) });
+const make = () => { const store = memoryStore(); return { store, h: makeFeedbackHandler({ environment: 'test', store: () => store, now: () => NOW, secret: () => SECRET }) }; };
+
+describe('cleanComment', () => {
+  it.each(['a.b+tag@example.org', '0901 234 567', '+84 (901) 234-567', '192.0.2.55', '2001:db8::1', '2001:db8::'])('lọc thông tin liên hệ: %s', (token) => {
+    expect(cleanComment('Ổn ' + token)).toBe('Ổn [đã ẩn]');
+  });
+});
+
+describe('validateAnswers', () => {
+  it('nhận đáp án đúng, bỏ mã lạ, lọc chữ tự do', () => {
+    const a = validateAnswers({ ...answers, hack: 1 }, true, 'test')!;
+    expect(Object.keys(a).sort()).toEqual(['comment', 'favorite_page', 'nostalgia', 'play_again', 'recommend']);
+    expect(a.comment).not.toMatch(/example|912/);
+  });
+  it('bỏ câu text research_only khi không phải research', () => {
+    expect(validateAnswers(answers, false, 'test')).not.toHaveProperty('comment');
+  });
+  it.each([{ nostalgia: 0 }, { play_again: '5' }, { recommend: 'no' }, { favorite_page: 'tự nhập' }, { comment: 'a'.repeat(301) }, { nostalgia: undefined }])('từ chối đáp án sai %j', (patch) => {
+    expect(validateAnswers({ ...answers, ...patch }, true, 'test')).toBeNull();
+  });
+  it('thiếu câu bắt buộc → từ chối, kể cả phiếu gửi lúc thoát', () => {
+    expect(validateAnswers({ nostalgia: 3 }, false, 'test')).toBeNull();
+  });
+});
 
 describe('POST /api/feedback', () => {
-  it('chỉ ghi đáp án cho phép và môi trường do server chọn', async () => {
-    const { post, write } = run();
-    const r = await post(request({ ...payload, player_name: 'An', email: 'sample@example.org',
-      release_stage: 'public', environment: 'production', visitor_id: 'x' }, { 'x-forwarded-for': '192.0.2.3' }));
+  it('research: ghi phiếu kèm aid, bước survey_end cùng transaction', async () => {
+    const { store, h } = make();
+    const p = payload();
+    const r = await h(request(p, { cookie: cookie(true) }));
     expect(await r.json()).toEqual({ ok: true, duplicate: false });
-    expect(write).toHaveBeenCalledExactlyOnceWith('test.prototype.' + payload.attempt_id, {
-      nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01', recommend: false,
-      comment: cleanComment(payload.comment), environment: 'test', release_stage: 'prototype',
-    });
-    expect(cleanComment(payload.comment)).not.toMatch(/example|912|345|678/);
+    const doc = store.cols.feedback.get(p.attempt_id)!;
+    expect(doc).toMatchObject({ survey_version: SURVEY.version, placement: 'demo_end', finished: true, kind: 'research', aid: AID, internal: false, created_ms: NOW });
+    expect(store.people.get(AID)!.first.survey_end).toBe('2026-12-06');
   });
-  it.each(['a.b+tag@example.org', '0901 234 567', '+84 (901) 234-567', '192.0.2.55', '2001:db8::1', '2001:db8::'])(
-    'lọc thông tin liên hệ trước khi gửi và trước khi ghi: %s', token => {
-      expect(cleanComment('Ổn ' + token)).toBe('Ổn [đã ẩn]');
-    });
-  it.each([{ attempt_id: 'x' }, { nostalgia: 0 }, { play_again: '5' }, { recommend: 'no' },
-    { favorite_page: 'tự nhập' }, { comment: 'a'.repeat(301) }])('từ chối đáp án sai', async patch => {
-    const { post, write } = run();
-    expect((await post(request({ ...payload, ...patch }))).status).toBe(400);
-    expect(write).not.toHaveBeenCalled();
+  it('account từ chối nghiên cứu: không aid, không chữ tự do; guest cũng vậy', async () => {
+    const { store, h } = make();
+    const a = payload({ placement: 'exit' }), g = payload({ who: 'guest' });
+    expect((await h(request(a, { cookie: cookie(false) }))).status).toBe(200);
+    expect((await h(request(g))).status).toBe(200);
+    for (const id of [a.attempt_id, g.attempt_id]) {
+      const d = store.cols.feedback.get(id)!;
+      expect(d).not.toHaveProperty('aid');
+      expect(d.answers).not.toHaveProperty('comment');
+    }
+    expect(store.people.get(a.tmp)!.first.survey_exit).toBe('2026-12-06');
+    expect(store.people.get(g.tmp)!.kind).toBe('guest');
+    expect(JSON.stringify([...store.people.values()])).not.toContain(AID);
   });
-  it('chặn body quá lớn ngay cả khi thiếu Content-Length, và chặn site khác', async () => {
-    const { post, write } = run();
-    expect((await post(request({ comment: 'ế'.repeat(1600) }))).status).toBe(413);
-    expect((await post(request(payload, { origin: 'https://other.example' }))).status).toBe(403);
-    expect(write).not.toHaveBeenCalled();
+  it('gửi lại cùng attempt_id → duplicate, không ghi đôi', async () => {
+    const { store, h } = make();
+    const p = payload();
+    await h(request(p, { cookie: cookie(true) }));
+    expect(await (await h(request(p, { cookie: cookie(true) }))).json()).toEqual({ ok: true, duplicate: true });
+    expect(store.cols.feedback.size).toBe(1);
   });
-  it('cho phép gửi lại sau 429 với cùng khóa, duplicate cũng là thành công', async () => {
-    const write = vi.fn().mockRejectedValueOnce({ code: 8 }).mockResolvedValueOnce('duplicate');
-    const post = makeFeedbackHandler('test', write);
-    expect((await post(request(payload))).status).toBe(429);
-    expect(await (await post(request(payload))).json()).toEqual({ ok: true, duplicate: true });
-    expect(write.mock.calls[0][0]).toBe(write.mock.calls[1][0]);
+  it('từ chối: sai phiên bản, thiếu cookie account, body lớn, site khác', async () => {
+    const { store, h } = make();
+    expect((await h(request(payload({ survey_version: 'cu' }), { cookie: cookie(true) }))).status).toBe(400);
+    expect((await h(request(payload()))).status).toBe(401);
+    expect((await h(request({ ...payload(), pad: 'ế'.repeat(5000) }, { cookie: cookie(true) }))).status).toBe(413);
+    expect((await h(request(payload(), { origin: 'https://other.example', cookie: cookie(true) }))).status).toBe(403);
+    expect(store.cols.feedback.size).toBe(0);
   });
-});
-
-it.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Emulator: hai POST đồng thời chỉ tạo một phản hồi', async () => {
-  const post = makeFeedbackHandler('test', createFeedback);
-  const responses = await Promise.all([post(request(payload)), post(request(payload))]);
-  const bodies = await Promise.all(responses.map(r => r.json()));
-  expect(bodies.map(b => b.duplicate).sort()).toEqual([false, true]);
-  const ref = getDb().collection(COLLECTIONS.feedback).doc('test.prototype.' + payload.attempt_id);
-  try {
-    expect((await ref.get()).data()).toEqual({ nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01',
-      recommend: false, comment: cleanComment(payload.comment), environment: 'test', release_stage: 'prototype' });
-  } finally { await ref.delete(); }
 });

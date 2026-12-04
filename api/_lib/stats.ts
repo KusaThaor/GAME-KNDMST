@@ -1,0 +1,110 @@
+/**
+ * GET /api/stats — số liệu cho Google Apps Script. Định nghĩa từng ô: docs/MEASUREMENT_MVP.md mục 5.
+ * `buildStats` THUẦN (không đụng Firestore). Kết quả chỉ chứa số: không liên hệ, tên đăng nhập, mã người nào.
+ */
+import type { AppEnvironment } from '../../shared/events.js';
+import { AREA_DEFS, MEASURE_PERIOD, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
+import { PACK_IDS } from '../../shared/packs.js';
+import { isQuotaError, json, safeEqual, type Deps } from './http.js';
+import type { DailyDoc, PersonDoc } from './store.js';
+
+const PERIOD_DAYS = 10;
+const BIG_COLLECTION = 1500;
+const TTL_NORMAL_MS = 10 * 60_000;
+const TTL_BIG_MS = 3 * 3600_000;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+const round1 = (v: number): number => Math.round(v * 10) / 10;
+
+export function buildStats(people: readonly PersonDoc[], daily: Record<string, DailyDoc>, now: number, env: AppEnvironment, start?: string): StatsResponse {
+  // `start` chỉ nhận ở môi trường test (để thử với ngày hôm nay).
+  const first = env === 'test' && start && DAY_RE.test(start) ? start : MEASURE_PERIOD.start;
+  const days = Array.from({ length: PERIOD_DAYS }, (_, i) => addDays(first, i));
+  const inRange = (d: string | undefined): d is string => !!d && d >= days[0] && d <= days[PERIOD_DAYS - 1];
+  const today = vnDay(now);
+
+  const real = people.filter((p) => !p.internal);
+  // research chỉ tính khi đã có first.enter trong kỳ; account (đổi tmp mỗi lần chơi) không đòi điều kiện này.
+  const signed = real.filter((p) => (p.kind === 'research' && inRange(p.first.enter)) || p.kind === 'account');
+  const guests = real.filter((p) => p.kind === 'guest');
+  const stepCount = (list: readonly PersonDoc[], step: string, day: string) => list.filter((p) => p.first[step] === day).length;
+
+  const out: StatsDay[] = days.map((date): StatsDay => {
+    if (date > today) return { date, values: Array(16).fill(null) as StatsDay['values'] };
+    const d = daily[date] ?? {};
+    const c = (step: string): Cell => stepCount(signed, step, date);
+    const secs = signed.reduce((a, p) => a + (p.secs[date] ?? 0), 0);
+    const players = signed.filter((p) => (p.kind === 'research' ? (p.secs[date] ?? 0) > 0 : p.pd[date] === 1)).length;
+    const [t, s, b] = [d.click_threads ?? 0, d.click_story ?? 0, d.click_banbe ?? 0];
+    return {
+      date,
+      values: [t + s + b, d.landing_u ?? 0, c('enter'), c('page1'), c('page2'), c('page3'), c('page4'),
+        players ? round1(secs / players / 60) : null,
+        c('price_view'), c('pay_click'), c('contact'), c('survey_end'), c('survey_exit'), t, s, b],
+    };
+  });
+
+  // ----- gói giá: chỉ người đã sign up -----
+  const sumArea = (code: string, f: 'n' | 's' | 'u') => signed.reduce((a, p) => a + (p.areas[code]?.[f] ?? 0), 0);
+  /** Số người theo khu vực: research đếm 1 nếu n>0; account cộng u. */
+  const peopleOf = (code: string) => signed.reduce((a, p) => a + (p.kind === 'research' ? ((p.areas[code]?.n ?? 0) > 0 ? 1 : 0) : (p.areas[code]?.u ?? 0)), 0);
+  const packs: StatsPack[] = PACK_IDS.map((id) => ({
+    id,
+    views: sumArea('price.topup', 'n'),
+    seconds: null,
+    payers: peopleOf(`pay.${id}`),
+    payers_contact: signed.reduce((a, p) => a + (p.kind === 'research'
+      ? ((p.areas[`pay.${id}`]?.n ?? 0) > 0 && inRange(p.first.contact) ? 1 : 0)
+      : (p.paid_contact.includes(id) ? 1 : 0)), 0),
+    clicks: sumArea(`pack.${id}`, 'n'),
+  }));
+
+  // ----- khu vực -----
+  const areas: StatsArea[] = AREA_DEFS.map((a) => ({ area: a.area, code: a.code, label: a.label, clicks: sumArea(a.code, 'n'), people: peopleOf(a.code), seconds: round1(sumArea(a.code, 's')) }));
+  const sumDaily = (k: keyof DailyDoc) => days.reduce((a, d) => a + (daily[d]?.[k] ?? 0), 0);
+  const landing = (code: string, label: string, n: number, u: number): StatsArea => ({ area: 'Landing', code, label, clicks: n, people: u, seconds: 0 });
+  areas.push(
+    landing('landing.cta', 'Bấm nút CTA', sumDaily('cta_n'), sumDaily('cta_u')),
+    landing('landing.notice', 'Mở bảng thông báo', sumDaily('notice_n'), sumDaily('notice_u')),
+    landing('landing.signup', 'Tạo xong tài khoản', sumDaily('signup_n'), sumDaily('signup_n')),
+    landing('landing.guest', 'Chọn chơi thử', sumDaily('guest_start_n'), sumDaily('guest_start_u')),
+  );
+  const GUEST = 'Chơi không tài khoản';
+  const guestSteps: [string, string][] = [['enter', 'Vào game'], ['page1', 'Xong Trang 1'], ['page2', 'Xong Trang 2'], ['page3', 'Xong Trang 3'], ['page4', 'Xong Trang 4'],
+    ['price_view', 'Mở bảng giá'], ['pay_click', 'Bấm ô thanh toán'], ['survey_end', 'Gửi khảo sát (đã xong màn 4)'], ['survey_exit', 'Gửi khảo sát khi thoát giữa chừng']];
+  for (const [step, label] of guestSteps) {
+    const n = guests.filter((p) => inRange(p.first[step])).length;
+    areas.push({ area: GUEST, code: `guest.${step}`, label, clicks: n, people: n, seconds: 0 });
+  }
+  const guestSecs = guests.reduce((a, p) => a + days.reduce((x, d) => x + (p.secs[d] ?? 0), 0), 0);
+  areas.push({ area: GUEST, code: 'guest.time', label: 'Thời gian chơi (giây)', clicks: 0, people: 0, seconds: round1(guestSecs) });
+
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), days: out, packs, areas };
+}
+
+export function makeStatsHandler(deps: Deps) {
+  const now = deps.now ?? Date.now;
+  const statsKey = deps.statsKey ?? (() => process.env.STATS_KEY || null);
+  return async function GET(req: Request): Promise<Response> {
+    const want = statsKey(), given = req.headers.get('x-stats-key');
+    if (!want || !given || !safeEqual(given, want)) return json(404, { ok: false });
+    const start = new URL(req.url).searchParams.get('start') ?? undefined;
+    const custom = deps.environment === 'test' && !!start;          // ?start= không đi qua bộ nhớ đệm
+    const t = now();
+    try {
+      const store = deps.store();
+      if (!custom) {
+        const c = await store.getStatsCache();
+        if (c && t - c.at_ms >= 0 && t - c.at_ms < c.ttl_ms) return json(200, c.body);
+      }
+      const [people, daily] = await Promise.all([store.listPeople(), store.listDaily()]);
+      const body = buildStats(people, daily, t, deps.environment, start);
+      if (!custom) await store.setStatsCache({ at_ms: t, ttl_ms: people.length > BIG_COLLECTION ? TTL_BIG_MS : TTL_NORMAL_MS, body });
+      return json(200, body);
+    } catch (err) {
+      console.error('[stats] failed', (err as Error).name);
+      return json(isQuotaError(err) ? 429 : 503, { ok: false });
+    }
+  };
+}
