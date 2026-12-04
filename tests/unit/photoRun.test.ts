@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PHOTO_MODE_CONFIG as CFG } from '../../src/config/photoMode';
-import { chooseRunSpot, findStandSpot } from '../../src/systems/photoRun';
+import { chooseRunSpot, findStandSpot, guideHome } from '../../src/systems/photoRun';
+import { walkField } from '../../src/systems/walkField';
 
 const T = CFG.tripod;
 const stand = (isFree: (x: number, z: number) => boolean, inFrame: (x: number, z: number) => boolean = () => true) =>
@@ -54,5 +55,34 @@ describe('chooseRunSpot', () => {
   });
   it('chỗ đứng bị nhốt kín → null', () => {
     expect(run({ x: 0, z: -3 }, (x, z) => Math.hypot(x, z + 3) < 0.05)).toBeNull();
+  });
+});
+
+describe('guideHome: đang chạy về phía vòng sáng thì bẻ hướng nhẹ để lách vật cản', () => {
+  const home = { x: 0, z: -3 }, at = { x: 0, z: 0 };
+  const field = (isFree: (x: number, z: number) => boolean) => walkField(home, { radius: 6, cell: 0.2, isFree });
+  const FWD = { forward: 1, strafe: 0, run: true }, cone = T.run.guide_cone_deg;
+  const dir = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
+
+  it('đường trống: hướng thẳng về chỗ đã canh, kể cả khi camera lệch nhẹ', () => {
+    const open = () => true;
+    const yaw = guideHome(FWD, 0.4, at, home, field(open), open, cone)!;
+    expect(yaw).not.toBeNull();
+    expect(dir(yaw).x).toBeCloseTo(0, 6); expect(dir(yaw).z).toBeCloseTo(-1, 6);
+  });
+  it('có bàn chắn giữa đường: bẻ sang bên để đi vòng', () => {
+    const free = (x: number, z: number) => !(z > -1.8 && z < -1.2 && x > -0.9 && x < 0.5);
+    const yaw = guideHome(FWD, 0, at, home, field(free), free, cone)!;
+    expect(dir(yaw).x).toBeGreaterThan(0.2);                        // bên phải thoáng gần hơn
+  });
+  it('bấm lui hoặc đi hướng khác hẳn: không can thiệp, người chơi muốn đi đâu thì đi', () => {
+    const open = () => true;
+    expect(guideHome({ forward: -1, strafe: 0, run: false }, 0, at, home, field(open), open, cone)).toBeNull();
+    expect(guideHome({ forward: 0, strafe: 1, run: false }, 0, at, home, field(open), open, cone)).toBeNull();
+    expect(guideHome({ forward: 0, strafe: 0, run: false }, 0, at, home, field(open), open, cone)).toBeNull();
+  });
+  it('đứng chỗ không có đường về: không can thiệp', () => {
+    const free = (_x: number, z: number) => z < -1.5;
+    expect(guideHome(FWD, 0, at, home, field(free), free, cone)).toBeNull();
   });
 });

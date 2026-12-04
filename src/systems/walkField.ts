@@ -15,6 +15,8 @@ export interface WalkField {
   distance(x: number, z: number): number | null;
   /** Mọi ô tới được (tâm ô, quãng đường). */
   cells(): { x: number; z: number; distance: number }[];
+  /** Các tâm ô trên đường ngắn nhất từ (x, z) về chỗ đứng (ô cuối = chỗ đứng); null = không tới được. Đứng sát vật cản thì lấy ô tới được kề bên. */
+  path(x: number, z: number): { x: number; z: number }[] | null;
 }
 
 const SQRT2 = Math.SQRT2;
@@ -93,6 +95,31 @@ export function walkField(from: { x: number; z: number }, opts: WalkFieldOptions
       if (i < 0 || j < 0 || i >= w || j >= w) return null;
       const d = dist[j * w + i];
       return Number.isFinite(d) ? d : null;
+    },
+    path(x, z) {
+      const ci = Math.round((x - from.x) / cell) + n, cj = Math.round((z - from.z) / cell) + n;
+      let k = -1, near = Infinity;
+      for (let r = 0; r <= 2 && k < 0; r++) for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+        if (i < 0 || j < 0 || i >= w || j >= w || !Number.isFinite(dist[j * w + i])) continue;
+        const d = Math.hypot(px(i) - x, pz(j) - z);
+        if (d < near) { near = d; k = j * w + i; }
+      }
+      if (k < 0) return null;
+      const out: { x: number; z: number }[] = [];
+      for (;;) {
+        const i = k % w, j = (k - i) / w;
+        out.push({ x: px(i), z: pz(j) });
+        if (k === start) return out;
+        let next = -1;
+        for (const [di, dj] of DIRS) {
+          const a = i + di, b = j + dj;
+          if (!free(a, b) || (di !== 0 && dj !== 0 && !(free(a, j) && free(i, b)))) continue;
+          const nk = b * w + a;
+          if (dist[nk] < dist[k] && (next < 0 || dist[nk] + Math.hypot(di, dj) * cell < dist[next] + Math.hypot((next % w) - i, Math.floor(next / w) - j) * cell)) next = nk;
+        }
+        if (next < 0) return null;
+        k = next;
+      }
     },
     cells() {
       const out: { x: number; z: number; distance: number }[] = [];

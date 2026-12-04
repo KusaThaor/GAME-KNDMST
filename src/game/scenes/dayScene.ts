@@ -36,7 +36,8 @@ import { loadWorld, World, WORLD_EXTRAS, WorldLoadError } from '../../world/worl
 import { disposeScene } from '../view';
 import { PHOTO_MODE_CONFIG, type PhotoFaceId, type PhotoFriendPoseId } from '../../config/photoMode';
 import { bodyInFrame, headTooClose, keepWithin, type Anchor, type Vec3 } from '../../systems/photoRig';
-import { chooseRunSpot, findStandSpot } from '../../systems/photoRun';
+import { chooseRunSpot, findStandSpot, guideHome } from '../../systems/photoRun';
+import type { WalkField } from '../../systems/walkField';
 import { friendExpression, friendMotion, isFriendNear } from '../../systems/photoFriends';
 import { createTripod, type Tripod } from '../../world/props/tripod';
 
@@ -388,6 +389,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   let photoPushing = false;
   /** Chỗ đã canh (vị trí + hướng mặt) khi bấm Chụp, để nhân vật chạy về. */
   let photoSpot: { x: number; y: number; z: number; facing: number } | null = null;
+  /** Đang chạy về chỗ đã canh: đường đi để dẫn hướng lách bàn ghế; tới nơi là bỏ. */
+  let photoGuide: { field: WalkField; isFree: (x: number, z: number) => boolean } | null = null;
   /** Bạn đang tạo dáng cùng: nhớ dáng và hướng cũ để trả lại. */
   const posingFriends = new Map<string, { motion: Motion; facing: number }>();
   let friendsNear = 0;
@@ -733,7 +736,10 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         if (forcedMotion === 'sit' && c.move && (c.move.forward || c.move.strafe)) forcedMotion = null;
         const from = { x: ctl.x, y: ctl.y, z: ctl.z };
         photoPushing = !!c.move && !!(c.move.forward || c.move.strafe);
-        ctl.update(dt, photoRig?.hold ? null : c.move, photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw);
+        const moveYaw = photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw;
+        const homeYaw = photoRig && photoGuide && photoSpot && c.move
+          ? guideHome(c.move, moveYaw, ctl, photoSpot, photoGuide.field, photoGuide.isFree, PHOTO_MODE_CONFIG.tripod.run.guide_cone_deg) : null;
+        ctl.update(dt, photoRig?.hold ? null : homeYaw !== null ? { forward: 1, strafe: 0, run: c.move!.run } : c.move, homeYaw ?? moveYaw);
         if (photoRig?.anchor) {
           const kept = keepWithin(from, { x: ctl.x, z: ctl.z }, photoRig.anchor);
           if (kept.x !== ctl.x || kept.z !== ctl.z) {
@@ -846,19 +852,21 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     photoStartRun(lens, yaw, pitch) {
       const y0 = ctl.y, T = PHOTO_MODE_CONFIG.tripod;
       const stand = { x: ctl.x, z: ctl.z };
+      const isFree = (x: number, z: number) => {
+        const g = world.ground(x, z, y0);
+        if (g === null || Math.abs(g - y0) > 0.3) return false;
+        const r = resolveForActor('player', x, z, g);
+        return Math.hypot(r.x - x, r.z - z) <= 0.15;
+      };
       const spot = chooseRunSpot(stand, { x: lens[0], z: lens[2] }, yaw, {
         aside: T.aside, walkRadius: T.walk_radius, margin: T.run.margin, cell: T.run.cell,
         fallbackFromStand: T.run.fallback_from_stand, fallbackFromTripod: T.run.fallback_from_tripod,
-        isFree: (x, z) => {
-          const g = world.ground(x, z, y0);
-          if (g === null || Math.abs(g - y0) > 0.3) return false;
-          const r = resolveForActor('player', x, z, g);
-          return Math.hypot(r.x - x, r.z - z) <= 0.15;
-        },
+        isFree,
         inFrame: (x, z) => photoBodyInFrame(lens, yaw, pitch, x, z, y0),
       });
       if (!spot) return null;
       photoSpot = { x: ctl.x, y: ctl.y, z: ctl.z, facing: ctl.facing };
+      photoGuide = { field: spot.field, isFree };
       ctl.teleport(spot.x, spot.z, Math.atan2(stand.x - spot.x, stand.z - spot.z), y0);   // quay về phía chỗ đứng: chạy về luôn
       forcedMotion = null;
       sync();
@@ -867,12 +875,13 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     },
     photoSpotDistance: () => (photoSpot ? Math.hypot(ctl.x - photoSpot.x, ctl.z - photoSpot.z) : null),
     photoReturnToSpot() {
+      photoGuide = null;
       if (!photoSpot) return;
       ctl.teleport(photoSpot.x, photoSpot.z, photoSpot.facing, photoSpot.y);
       sync();
       handle(tracker.arrive(ctl.x, ctl.z));
     },
-    photoForgetSpot() { photoSpot = null; },
+    photoForgetSpot() { photoSpot = null; photoGuide = null; },
     photoLookAtSpot() { if (photoSpot) cam.snapBehind(Math.atan2(photoSpot.x - ctl.x, photoSpot.z - ctl.z), ctl); },
     setPhotoMark(at) {
       photoMarkAt = !!at;

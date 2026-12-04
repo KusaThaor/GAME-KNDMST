@@ -96,8 +96,8 @@ export const PHOTO_MODE_CONFIG = {
     rotate_deg: 45,
     /** Quay lệch máy quá chừng này (độ) thì nút xoay thành "Quay mặt lại": một chạm là nhìn thẳng vào máy. */
     face_off_deg: 30,
-    /** Tìm đường từ chỗ đứng ra cạnh máy: ô lưới `cell` (m); dự phòng = ô tới được gần máy nhất, cách chỗ đứng ≥ `fallback_from_stand` và cách máy ≥ `fallback_from_tripod` (m). */
-    run: { cell: 0.2, margin: 0.6, fallback_from_stand: 1, fallback_from_tripod: 0.6 },
+    /** Tìm đường từ chỗ đứng ra cạnh máy: ô lưới `cell` (m); dự phòng = ô tới được gần máy nhất, cách chỗ đứng ≥ `fallback_from_stand` và cách máy ≥ `fallback_from_tripod` (m). Lúc chạy về mà đang đi lệch không quá `guide_cone_deg` độ so với đường về thì game bẻ hướng để lách bàn ghế. */
+    run: { cell: 0.2, margin: 0.6, fallback_from_stand: 1, fallback_from_tripod: 0.6, guide_cone_deg: 75 },
     /**
      * Tự vào thế khi đứng lại trong khung đủ `settle_s` giây; đang đếm mà còn `late_s` giây thì không chờ dừng nữa.
      * Chạy về chỗ đã canh thì dính (đúng chỗ, đúng hướng, vào thế) khi cách ≤ `near` m dù còn bấm đi;

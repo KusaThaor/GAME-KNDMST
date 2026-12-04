@@ -16,7 +16,7 @@ import { PHOTO_MODE_CONFIG as CFG } from '../../src/config/photoMode';
 import { createDayPhotoStage } from '../../src/game/runtime/photoStages';
 import type { DayScene, PhotoRig } from '../../src/game/scenes/dayScene';
 import { bodyInFrame, keepWithin, type Anchor, type Vec3 } from '../../src/systems/photoRig';
-import { chooseRunSpot, findStandSpot } from '../../src/systems/photoRun';
+import { chooseRunSpot, findStandSpot, guideHome } from '../../src/systems/photoRun';
 import { DEFAULT_BODY } from '../../src/world/collision';
 import { loadWorld, type World } from '../../src/world/world';
 import { readAsset } from '../../scripts/world-cli';
@@ -55,7 +55,7 @@ describe('chạy thẳng về chỗ đứng sau khi bấm Chụp (lớp học th
       const r = world.collision.resolve(x, z, g, D);
       return Math.hypot(r.x - x, r.z - z) <= 0.15;
     };
-    let X = 0, Z = 0, places = 0, reached = 0, noPath = 0, fallback = 0;
+    let X = 0, Z = 0, places = 0, reached = 0, held = 0, noPath = 0, fallback = 0;
     for (let x = -8.9; x < 1; x += 0.45) for (let z = -29.6; z < -22.3; z += 0.45) {
       if (world.zoneAt(x, z) !== 'zone.thcs.classroom' || world.collision.blocked(x, z, y, D)) continue;
       X = x; Z = z;
@@ -94,12 +94,22 @@ describe('chạy thẳng về chỗ đứng sau khi bấm Chụp (lớp học th
           }
         }
         if (Math.hypot(c.x - stand.x, c.z - stand.z) < 0.5) reached++;
+
+        // người chơi CHỈ giữ phím tới, không bẻ lái, không xoay camera (camera nhìn về chỗ đã canh lúc bấm Chụp)
+        const h = new PlayerController(world as never, DEFAULT_MOVE);
+        h.teleport(spot.x, spot.z, 0, y);
+        const camYaw = Math.atan2(-(stand.x - spot.x), -(stand.z - spot.z)), hold = { forward: 1, strafe: 0, run: true };
+        for (let t = 0; t < RUN_SECONDS * 60; t++) {
+          h.update(1 / 60, hold, guideHome(hold, camYaw, h, stand, spot.field, physical, T.run.guide_cone_deg) ?? camYaw);
+          if (Math.hypot(h.x - stand.x, h.z - stand.z) <= T.snap.near) { held++; break; }
+        }
       }
     }
-    console.log(`[photoTripodWalk] mẫu=${places} không có đường=${noPath} dự phòng=${fallback} kịp 3s=${reached} (${((100 * reached) / places).toFixed(1)}%)`);
+    console.log(`[photoTripodWalk] mẫu=${places} không có đường=${noPath} dự phòng=${fallback} kịp 3s=${reached} (${((100 * reached) / places).toFixed(1)}%) chỉ giữ phím tới=${held} (${((100 * held) / places).toFixed(1)}%)`);
     expect(places).toBeGreaterThan(300);
     expect(noPath).toBe(0);                                            // luôn có chỗ xuất phát có đường về
     expect(reached / places).toBeGreaterThanOrEqual(0.9);
+    expect(held / places).toBeGreaterThanOrEqual(0.98);
   }, 280_000);
 
   it('cảnh không còn vùng đệm quanh chân máy; vẫn giữ bán kính đi lại', () => {
