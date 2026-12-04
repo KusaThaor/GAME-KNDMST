@@ -142,3 +142,48 @@ for (const device of [
     await context.close();
   });
 }
+
+/**
+ * Ô Ống kính mượn góc canvas chính để vẽ rồi chép sang ô nhỏ. OutlineEffect (three) không xóa màn trước lượt vẽ chính,
+ * nên hình ô nhỏ còn sót ở góc dưới trái. Bọc lệnh WebGL: sau MỖI lần chép ô Ống kính (drawImage) phải có một lần
+ * xóa màu + độ sâu lên màn chính (không scissor) trước lần chép kế.
+ */
+test('ô Ống kính không để lại hình sót: màn chính được xóa trước mỗi lượt vẽ', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, baseURL: 'http://localhost:5174' });
+  await context.addInitScript(() => {
+    const w = window as unknown as { __glog: unknown[][] | null };
+    w.__glog = null;
+    const P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    const orig = P.clear;
+    P.clear = function (this: WebGL2RenderingContext, ...a: unknown[]) {
+      if (w.__glog) {
+        const cm = this.getParameter(this.COLOR_WRITEMASK) as boolean[];
+        w.__glog.push(['clear', a[0], this.isEnabled(this.SCISSOR_TEST), this.getParameter(this.DEPTH_WRITEMASK), cm.every(Boolean), !!this.getParameter(this.FRAMEBUFFER_BINDING)]);
+      }
+      return orig.apply(this, a as []);
+    };
+    const draw = CanvasRenderingContext2D.prototype.drawImage as (...a: unknown[]) => void;
+    CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+      if (w.__glog) w.__glog.push(['drawImage']);
+      return draw.apply(this, a);
+    } as typeof CanvasRenderingContext2D.prototype.drawImage;
+  });
+  const page = await context.newPage();
+  await openByDuc(page);
+  for (const act of ['camera-open', 'cam-mode-tripod', 'cam-shutter', 'cam-shutter']) await page.locator(`[data-act="${act}"]`).first().click();
+  await expect(page.getByTestId('cam-pip')).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { (window as unknown as { __glog: unknown[][] }).__glog = []; });
+  await page.waitForTimeout(2500);
+  const log = await page.evaluate(() => { const w = window as unknown as { __glog: unknown[][] | null }; const l = w.__glog; w.__glog = null; return l!; });
+  const COLOR = 16384, DEPTH = 256;
+  const copies = log.map((e, i) => (e[0] === 'drawImage' ? i : -1)).filter((i) => i >= 0);
+  expect(copies.length).toBeGreaterThanOrEqual(3);
+  for (let k = 0; k + 1 < copies.length; k++) {
+    const between = log.slice(copies[k] + 1, copies[k + 1]);
+    const full = between.some((e) => e[0] === 'clear' && ((e[1] as number) & COLOR) !== 0 && ((e[1] as number) & DEPTH) !== 0 && e[2] === false && e[3] === true && e[4] === true && e[5] === false);
+    expect(full, `giữa hai lần chép ô Ống kính thứ ${k} và ${k + 1} không có lệnh xóa màn chính`).toBe(true);
+  }
+  await context.close();
+});

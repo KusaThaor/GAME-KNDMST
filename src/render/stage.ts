@@ -68,6 +68,8 @@ export function createStage(container: HTMLElement, opts: { preserve?: boolean; 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(opts.fov ?? 40, container.clientWidth / container.clientHeight, 0.1, 400);
   const outline = new OutlineEffect(renderer, { defaultThickness: 0.0045, defaultColor: [0.22, 0.15, 0.13], defaultAlpha: 1 });
+  // OutlineEffect (three r187) không gán autoClear → undefined → lượt vẽ chính không xóa màn; ô Ống kính mượn góc canvas nên hình nó còn sót lại.
+  (outline as unknown as { autoClear: boolean }).autoClear = true;
 
   let afterResize: (() => void) | null = null;
   const size = new THREE.Vector2();
