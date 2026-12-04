@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "shots": "node scripts/shots.mjs",
     "world:index": "node scripts/world.mjs index",
-    "validate:world": "node scripts/world.mjs validate"
+    "validate:world": "node scripts/world.mjs validate",
+    "admin": "node tools/admin/admin.mjs"
   },
   "engines": {
     "node": "22.x"

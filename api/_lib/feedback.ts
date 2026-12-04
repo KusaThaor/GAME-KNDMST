@@ -79,9 +79,12 @@ export function makeFeedbackHandler(deps: Deps) {
         { aid: research ? session!.aid : null, tmp: b.tmp.toLowerCase(), who },
         (prev, kind, claim) => {
           if (claim === 'dup') return null;
+          // đã rút đồng ý nhưng cookie cũ còn ghi research: bỏ luôn ô góp ý tự do
+          const kept = research && kind !== 'research' ? validateAnswers(b.answers, false, deps.environment) ?? {} : answers;
           const doc = applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
           const data: Record<string, unknown> = {
-            survey_version: SURVEY.version, placement, finished: placement === 'demo_end', kind, answers, created_ms: t, internal,
+            survey_version: SURVEY.version, placement, finished: placement === 'demo_end', kind, answers: kept, internal,
+            created_ms: kind === 'research' ? t : Math.floor(t / 86400_000) * 86400_000,   // phiếu ẩn danh chỉ giữ tới ngày, khỏi nối với giờ để lại liên hệ
             ...(kind === 'research' ? { aid: session!.aid } : {}),         // người không research tuyệt đối không có aid
           };
           return { doc, writes: [{ col: 'feedback', id: attemptId, data }] };

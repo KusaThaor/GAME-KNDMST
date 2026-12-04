@@ -49,6 +49,17 @@ describe('POST /api/feedback', () => {
     expect(doc).toMatchObject({ survey_version: SURVEY.version, placement: 'demo_end', finished: true, kind: 'research', aid: AID, internal: false, created_ms: NOW });
     expect(store.people.get(AID)!.first.survey_end).toBe('2026-12-06');
   });
+  it('đã rút đồng ý mà cookie cũ còn ghi research: như người từ chối (không aid, không chữ tự do, giờ chỉ tới ngày)', async () => {
+    const { store, h } = make();
+    store.people.set(AID, { kind: 'research', internal: false, first: {}, secs: {}, pd: {}, areas: {}, paid_contact: [], batches: [], updated_ms: 1, withdrawn: true });
+    const p = payload();
+    expect((await h(request(p, { cookie: cookie(true) }))).status).toBe(200);
+    const d = store.cols.feedback.get(p.attempt_id)! as Record<string, unknown>;
+    expect(d).toMatchObject({ kind: 'account', created_ms: Date.parse('2026-12-06T00:00:00Z') });
+    expect(d).not.toHaveProperty('aid');
+    expect(d.answers).not.toHaveProperty('comment');
+    expect(store.people.get(AID)!.first).toEqual({});
+  });
   it('account từ chối nghiên cứu: không aid, không chữ tự do; guest cũng vậy', async () => {
     const { store, h } = make();
     const a = payload({ placement: 'exit' }), g = payload({ who: 'guest' });
