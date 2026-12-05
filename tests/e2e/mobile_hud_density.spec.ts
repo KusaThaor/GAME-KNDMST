@@ -11,6 +11,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { firstTouch } from './helpers/boot';
 
 const SHOTS = process.env.HUD_SHOTS ?? 'shots/debug/hud-density';
 mkdirSync(SHOTS, { recursive: true });
@@ -36,7 +37,7 @@ async function open(page: Page, query: string) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1&fullscreen=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').tap({ timeout: 30_000 });
+  await firstTouch(page);
 }
 
 async function backToTouch(page: Page) {

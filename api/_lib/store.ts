@@ -1,0 +1,75 @@
+/**
+ * Giao diện lưu trữ của các API đo MVP. Bản thật: firestore.ts. Bản bộ nhớ (unit test, dev): memory.ts.
+ * Mọi thao tác "đọc rồi ghi" đều nằm TRONG một phương thức → bản thật chạy bằng transaction, không lách được khi gửi song song.
+ */
+import type { PersonKind, Who } from '../../shared/metrics.js';
+import type { ConsentChoices } from '../../shared/api.js';
+
+export interface AreaTotals { n: number; s: number; u: number }
+
+/** Document `people`: số đếm của MỘT người (research → khóa là aid) hoặc MỘT lần chơi (account/guest → khóa là tmp). */
+export interface PersonDoc {
+  kind: PersonKind;
+  internal: boolean;
+  first: Record<string, string>;            // bước → ngày VN đầu tiên đạt
+  secs: Record<string, number>;             // ngày → giây chơi
+  pd: Record<string, 1>;                    // ngày → đã có giờ chơi (nd)
+  areas: Record<string, AreaTotals>;
+  paid_contact: string[];                   // mã gói đã bấm thanh toán, gửi kèm lúc để lại liên hệ
+  batches: string[];                        // tối đa 30 batch_id gần nhất
+  updated_ms: number;
+  withdrawn?: boolean;                      // đã rút đồng ý nghiên cứu: server bỏ event thô
+}
+
+export interface Account {
+  aid: string;
+  hash: string;                             // hex
+  salt: string;                             // hex
+  scrypt: { N: number; r: number; p: number; len: number };
+  created_ms: number;
+  consent: { version: string; at_ms: number } & ConsentChoices;
+  internal: boolean;
+  fails: number;
+  lock_until_ms: number;
+}
+
+export type DailyDoc = Partial<Record<
+  'click_threads' | 'click_story' | 'click_banbe' | 'landing_n' | 'landing_u' | 'cta_n' | 'cta_u'
+  | 'notice_n' | 'notice_u' | 'guest_start_n' | 'guest_start_u' | 'signup_n', number>>;
+
+/** Document ghi kèm trong cùng transaction với `people`. */
+export interface DocWrite { col: 'event_batches' | 'feedback' | 'contacts'; id: string; data: Record<string, unknown> }
+
+export interface PersonTarget {
+  aid: string | null;                       // chỉ có khi là người research; null = account/guest theo tmp
+  tmp: string | null;
+  who: Who;               // loại dùng khi rơi về tmp (không research, hoặc đã rút đồng ý)
+}
+/** Kiểm tra document "chủ" trước khi ghi: có rồi → 'dup'; chưa có → 'new' (kèm giới hạn số document theo aid). */
+export interface ClaimSpec { col: DocWrite['col']; id: string; limit?: { aid: string; max: number } }
+export type ApplyResult = { doc: PersonDoc; writes: DocWrite[] } | null;   // null = không ghi gì (trùng)
+export type PersonApply = (prev: PersonDoc | undefined, kind: PersonKind, claim: 'new' | 'dup' | null) => ApplyResult;
+export interface UpdateOutcome { status: 'applied' | 'duplicate' | 'limit'; kind: PersonKind; claim: 'new' | 'dup' | null }
+
+export type ReserveOutcome = { status: 'ok'; fails: number } | { status: 'locked'; retry_after_s: number } | { status: 'missing' };
+
+export interface CachedStats { at_ms: number; ttl_ms: number; body: unknown }
+
+export interface Store {
+  getAccount(name: string): Promise<Account | null>;
+  /** Tạo tài khoản (không ghi đè); cộng daily.signup_n khi `countSignupOn` có ngày. */
+  createAccount(name: string, acc: Account, countSignupOn: string | null): Promise<'created' | 'exists'>;
+  /** Nguyên tử: kiểm khóa → cộng bộ đếm sai → khóa nếu đủ 5. Gọi TRƯỚC khi so mật khẩu. */
+  reserveAttempt(name: string, now: number): Promise<ReserveOutcome>;
+  clearFails(name: string): Promise<void>;
+  updatePerson(target: PersonTarget, apply: PersonApply, claim?: ClaimSpec): Promise<UpdateOutcome>;
+  bumpDaily(day: string, inc: DailyDoc): Promise<void>;
+  listPeople(): Promise<PersonDoc[]>;
+  listDaily(): Promise<Record<string, DailyDoc>>;
+  getStatsCache(): Promise<CachedStats | null>;
+  setStatsCache(c: CachedStats): Promise<void>;
+}
+
+export const MAX_BATCH_IDS = 30;
+export const LOCK_AFTER = 5;
+export const LOCK_MS = 15 * 60_000;

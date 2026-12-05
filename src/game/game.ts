@@ -14,7 +14,9 @@ import { isShopDemoEnabled } from '../config/shopDemo';
 import { isVaultEnabled } from '../config/minigameVault';
 import { attachAnalytics } from '../analytics/bridge';
 import { ActivePlaytime } from '../analytics/heartbeat';
+import { bindMeasure, measure } from '../analytics/measure';
 import { Tracker } from '../analytics/tracker';
+import { readIdentity, saveSuffix, type Identity } from '../account/identity';
 import { indexContent, type ContentIndex } from '../content/indexContent';
 import { CONTENT, contentConfig, packForSession } from '../content/pack';
 import type { Gender, MemoryDay } from '../content/types';
@@ -32,7 +34,8 @@ import { mountGameUi } from '../ui/game/GameUi';
 import { createUiStore, type DecoratedPhoto, type UiActions, type UiState, type UiStore } from '../ui/game/store';
 import { createInput, type GameInput } from './input';
 import { createDayController } from './runtime/dayController';
-import { createHubController, FEEDBACK_SENT_FLAG } from './runtime/hubController';
+import { CONTACT_DONE_FLAG, createHubController, endFeedbackSent, exitFeedbackSent, FEEDBACK_END_FLAG, FEEDBACK_EXIT_FLAG } from './runtime/hubController';
+import { PACK_IDS } from '../../shared/packs';
 import { createMinigameRunner } from './runtime/minigameRunner';
 import { createNarrativeRunner } from './runtime/narrativeRunner';
 import { createPhotoRunner, createPropHook } from './runtime/photoRunner';
@@ -89,14 +92,18 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const report = validateContent(pack, idx.config);
   if (report.errors.length) console.error(`[content] gói nội dung có lỗi:\n${formatReport(report)}`);
 
-  const store = new SaveStore(window.localStorage);
+  // Mỗi tài khoản một ô lưu riêng (save + kho ảnh); khách giữ khóa cũ.
+  const identity: Identity = readIdentity() ?? { mode: 'guest' };
+  const suffix = saveSuffix(identity);
+  const store = new SaveStore(window.localStorage, undefined, suffix);
   const save = reconcileSave(store.load().save, idx);
   opts.prepareSave?.(save, idx);
   let photos: PhotoStore;
-  try { photos = 'indexedDB' in window ? new IdbPhotoStore() : new MemoryPhotoStore(); } catch { photos = new MemoryPhotoStore(); }
+  try { photos = 'indexedDB' in window ? new IdbPhotoStore(suffix) : new MemoryPhotoStore(); } catch { photos = new MemoryPhotoStore(); }
 
   const bus = new EventBus();
-  const tracker = new Tracker({ releaseStage: GAME_CONFIG.release_stage });
+  const tracker = new Tracker({ identity, releaseStage: GAME_CONFIG.release_stage });
+  bindMeasure(tracker);
   attachAnalytics({ bus, idx, save, tracker });
   attachAutosave(bus, store, () => save);
   const engine = new QuestEngine({ idx, save, bus });
@@ -296,7 +303,6 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const leaveGame = () => { location.href = location.pathname; };
 
   const actions: GameHandle['actions'] = {
-    consent: (granted) => { tracker.setConsent(granted ? 'granted' : 'denied'); ui.set({ consentAsk: false }); queue.signal('consent'); },
     a2hsClose: (stay) => { if (stay) a2hsRememberDismissed(); ui.set({ a2hsCard: false }); queue.signal('a2hs'); },
     a2hsOpen: () => { if (ui.get().a2hsAvailable && !ui.get().a2hsCard) ui.set({ a2hsCard: 'menu' }); },
     next: () => queue.signal('next'),
@@ -322,7 +328,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (s.camera) return;                                   // đang cầm máy ảnh: đóng máy trước
-      if (p === 'menu' ? (s.fade.on || s.profile || s.consentAsk || s.a2hsCard || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
+      if (p === 'menu' ? (s.fade.on || s.profile || s.a2hsCard || s.feedback || s.contact || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.contact || s.photo)) return;
       // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
       if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
@@ -359,29 +365,45 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     menuExit: () => {
       // R-P1: bấm Thoát ở bất kỳ đâu → lưu, hiện Form phản hồi (một lần mỗi bản lưu), xong form thì rời game.
       const s = ui.get();
-      if (s.feedback || s.fade.on) return;
+      if (s.feedback || s.contact || s.fade.on) return;
       if (s.panel) actions.closePanel();
       bus.emit('save_requested', { reason: 'exit' });
-      if (save.flags[FEEDBACK_SENT_FLAG]) { leaveGame(); return; }
-      ui.set({ feedback: 'exit' });
-      bus.emit('feedback_shown', { placement: 'exit' });
+      // Đã xong bản thử → phiếu này là 'demo_end' về số liệu (và không hỏi lại nếu đã gửi); chưa xong → phiếu 'exit'.
+      const done = save.public_demo_done;
+      if (done ? endFeedbackSent(save) : exitFeedbackSent(save)) { leaveGame(); return; }
+      ui.set({ feedback: done ? 'exit_done' : 'exit' });
+      bus.emit('feedback_shown', { placement: done ? 'demo_end' : 'exit' });
     },
     feedbackSubmitted: () => {
       const placement = ui.get().feedback;
       if (!placement) return;
       ui.set({ feedback: false });
-      save.flags[FEEDBACK_SENT_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
+      save.flags[placement === 'exit' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
       bus.emit('feedback_submitted', { feedback_id: crypto.randomUUID() });
-      if (placement === 'exit') leaveGame();
+      if (placement !== 'demo_end') leaveGame();
     },
     feedbackSkip: () => {
       const placement = ui.get().feedback;
       if (!placement) return;
       ui.set({ feedback: false });
-      bus.emit('feedback_skipped', { placement });
-      if (placement === 'exit') leaveGame();
+      bus.emit('feedback_skipped', { placement: placement === 'exit' ? 'exit' : 'demo_end' });
+      if (placement !== 'demo_end') leaveGame();
     },
-    feedbackCancel: () => { if (ui.get().feedback === 'exit') ui.set({ feedback: false }); },
+    feedbackCancel: () => { if (ui.get().feedback === 'exit' || ui.get().feedback === 'exit_done') ui.set({ feedback: false }); },
+    // Bảng nhận tin: gửi hay bỏ qua đều đóng và ghi cờ (không ghi liên hệ), rồi tới khảo sát.
+    contactSubmitted: () => actions.contactSkip(),
+    contactSkip: () => {
+      if (!ui.get().contact) return;
+      ui.set({ contact: false });
+      save.flags[CONTACT_DONE_FLAG] = true; bus.emit('save_requested', { reason: 'contact_done' });
+      hubCtrl.showEndFeedback();
+    },
+    // Nhớ gói giá người chơi đã bấm ô thanh toán (chỉ mã gói, gửi kèm liên hệ nếu họ để lại).
+    payChoice: (packId) => {
+      if (!PACK_IDS.includes(packId)) return;
+      save.flags[`measure.pay.${packId}`] = true; bus.emit('save_requested', { reason: 'pay_choice' });
+    },
+    paidPacks: () => PACK_IDS.filter((id) => save.flags[`measure.pay.${id}`] === true),
     toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),
     toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => {
       // màn thấp cảm ứng: bảng việc nhỏ đang mở thì tự thu khi người chơi bắt đầu đi (bảng mở còn ẩn tạm bản đồ + thanh "Đi tiếp")
@@ -391,7 +413,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     skipTutorial: dayCtrl.skipTutorial,
     toggleMap: () => {
       const s = ui.get();
-      if (s.mode !== 'day' || s.fade.on || s.profile || s.consentAsk || s.a2hsCard || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
+      if (s.mode !== 'day' || s.fade.on || s.profile || s.a2hsCard || s.minigame || s.feedback || s.contact || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
       ui.set({ mapOpen: !s.mapOpen });
     },
     cameraOpen: openCamera,
@@ -523,7 +545,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   input.onActivity(() => heartbeat.markInput());
   armAudioUnlock();
   document.addEventListener('visibilitychange', () => heartbeat.setVisible(document.visibilityState === 'visible'));
-  setInterval(() => { heartbeat.setPlaying(!ui.get().fade.on && !ui.get().consentAsk && !!ui.get().mode); heartbeat.tick(); }, 5000);
+  setInterval(() => { heartbeat.setPlaying(!ui.get().fade.on && !!ui.get().mode); heartbeat.tick(); }, 5000);
 
   const moveIntent = () => {
     const f = (input.held('forward') ? 1 : 0) - (input.held('back') ? 1 : 0), s = (input.held('right') ? 1 : 0) - (input.held('left') ? 1 : 0);
@@ -555,12 +577,12 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   });
 
   void (async () => {
-    if (tracker.consent === 'unknown') { ui.set({ consentAsk: true }); await queue.wait('consent'); }
     // Người mới trên iPhone/iPad: giới thiệu web app TRƯỚC khi nhập tên (bản trên Màn hình chính có bộ nhớ riêng).
     if (!save.profile_done && a2hsApplicable() && !a2hsDismissed()) { ui.set({ a2hsCard: 'start' }); await queue.wait('a2hs'); }
     else if (!save.profile_done) await offerInAppCard();          // trình duyệt nhúng trong Messenger/Zalo…: cũng hỏi trước khi có tiến trình
     const where = engine.resume();
     tracker.track('game_ready', { load_ms: Math.round(performance.now() - t0) });
+    measure.step('enter');
     if (where === 'day' && save.current.memory_day_id) {
       bus.emit('game_resumed', { memory_day_id: save.current.memory_day_id, step_id: save.current.step_id });
       flow.dispatch('boot_resume_day'); await goDay(save.current.memory_day_id, engine.isReplay, true);

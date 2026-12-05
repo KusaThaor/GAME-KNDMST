@@ -181,7 +181,7 @@ export function WardrobePanel({ s, a }: { s: UiState; a: UiActions }) {
     if (!firstLocked || firstLocked.rule.type !== 'shop') return;
     const { currency, price } = firstLocked.rule;
     if (wallet[currency] < price) {
-      setNotice(`Chưa đủ ${currency === 'coin' ? 'Xu Kỷ Niệm' : 'Ngọc Thanh Xuân'} (cần ${price}, hiện có ${wallet[currency]}). Hãy ghé Tiệm Ký Ức để nạp thêm!`);
+      setNotice(`Chưa đủ ${currency === 'coin' ? 'Xu Kỷ Niệm' : 'Tem Thanh Xuân'} (cần ${price}, hiện có ${wallet[currency]}). Hãy ghé Tiệm Ký Ức để nạp thêm!`);
       return;
     }
     if (a.unlockCosmetic(firstLocked.id, currency, price)) {
@@ -401,7 +401,7 @@ export function WardrobePanel({ s, a }: { s: UiState; a: UiActions }) {
                 <button type="button" class="g-decor-btn-ghost" onClick={resetPreview}>Hoàn tác</button>
                 {firstLocked.rule.type === 'shop' && (
                   <button type="button" class="g-decor-btn-buy" onClick={handleUnlockLocked}>
-                    Mở khóa ({firstLocked.rule.price} {firstLocked.rule.currency === 'coin' ? 'Xu' : 'Ngọc'})
+                    Mở khóa ({firstLocked.rule.price} {firstLocked.rule.currency === 'coin' ? 'Xu' : 'Tem'})
                   </button>
                 )}
               </div>

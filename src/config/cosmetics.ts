@@ -1,5 +1,5 @@
 /**
- * Danh mục Trang Trí Phòng 2026 & Trang Phục Nhân Vật (hỗ trợ Xem thử 3D, Mở mốc chương, và Mở bằng Xu/Ngọc).
+ * Danh mục Trang Trí Phòng 2026 & Trang Phục Nhân Vật (hỗ trợ Xem thử 3D, Mở mốc chương, và Mở bằng Xu/Tem).
  */
 import type { HairStyle } from '../actors/character/presets';
 

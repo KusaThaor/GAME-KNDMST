@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SHOP_DEMO_CONFIG, TOPUP_PACKS } from '../../../config/shopDemo';
+import { PriceFootnote } from './ShopDemoPanel';
 import { playSfx } from '../../../game/sfx';
 import type { AlbumStyle, PlacedStickerView } from '../store';
 import {
@@ -498,7 +499,7 @@ export function AlbumStudioModal({
               </div>
               <div class="g-alb-pay-balance">
                 <span>Số dư hiện tại:</span>
-                <b>{payPack.currency === 'coin' ? wallet.coin : wallet.stamp} {payPack.currency === 'coin' ? 'Xu' : 'Ngọc'}</b>
+                <b>{payPack.currency === 'coin' ? wallet.coin : wallet.stamp} {payPack.currency === 'coin' ? 'Xu' : 'Tem'}</b>
               </div>
             </div>
 
@@ -508,7 +509,7 @@ export function AlbumStudioModal({
                   Bạn còn thiếu <b>{shortageAmount} {payPack.currency === 'coin' ? wallet.coin_label : wallet.stamp_label}</b>. Chọn nhanh gói nạp bên dưới:
                 </p>
                 <div class="g-alb-quick-topup">
-                  {TOPUP_PACKS.slice(0, 3).map((tp) => (
+                  {TOPUP_PACKS.filter((tp) => !tp.isPass).slice(0, 3).map((tp) => (
                     <button
                       key={tp.id}
                       type="button"
@@ -523,12 +524,13 @@ export function AlbumStudioModal({
                     >
                       <span class="g-alb-topup-left">
                         <StampSvg size={18} />
-                        <span><b>+{tp.stampAmount} Ngọc</b> <small>({tp.bonusLabel})</small></span>
+                        <span><b>+{tp.stampAmount} Tem</b> <small>({tp.bonusLabel})</small></span>
                       </span>
                       <span class="g-alb-topup-price">{tp.priceVnd}</span>
                     </button>
                   ))}
                 </div>
+                <PriceFootnote />
               </div>
             ) : (
               <div class="g-alb-pay-actions">

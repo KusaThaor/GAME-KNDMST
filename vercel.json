@@ -4,6 +4,12 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["sin1"],
+  "rewrites": [
+    { "source": "/threads", "destination": "/api/go?s=threads" },
+    { "source": "/story", "destination": "/api/go?s=story" },
+    { "source": "/banbe", "destination": "/api/go?s=banbe" },
+    { "source": "/team", "destination": "/api/go?s=team" }
+  ],
   "headers": [
     {
       "source": "/api/(.*)",

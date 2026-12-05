@@ -127,8 +127,8 @@ function phoneInset(v: ReturnType<PhotoModeDeps['viewport']>, ratio: (typeof PHO
 
 /** Cốt truyện / giao diện khác đang giữ màn hình → không được mở máy, đang mở thì đóng. */
 export function photoBlocked(s: UiState): boolean {
-  return !!(!s.mode || s.fade.on || s.dialogue || s.narrator || s.titleCard || s.choice || s.profile || s.consentAsk
-    || s.photo || s.minigame || s.notice || s.dayEnd || s.endPrompt || s.feedback || s.memoryBlur || s.gfxLost
+  return !!(!s.mode || s.fade.on || s.dialogue || s.narrator || s.titleCard || s.choice || s.profile
+    || s.photo || s.minigame || s.notice || s.dayEnd || s.endPrompt || s.feedback || s.contact || s.memoryBlur || s.gfxLost
     || s.panel || s.mapOpen);
 }
 

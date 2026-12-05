@@ -1,0 +1,20 @@
+/**
+ * Vào game sau khi bỏ hộp đồng ý trong game (đồng ý nay nằm ở trang giới thiệu, lúc đăng ký).
+ * Hộp đó từng là "lần chạm đầu" của người chơi (chuyển giao diện sang chế độ cảm ứng, xin toàn màn hình) và là mốc "game đã dựng xong".
+ */
+import type { Page } from '@playwright/test';
+
+/** Đợi game dựng xong (giao diện đã sẵn sàng). */
+export async function gameBooted(page: Page, timeout = 60_000) {
+  await page.waitForFunction(() => window.__game !== undefined && window.__game.ready() === true, null, { timeout });
+}
+
+/**
+ * Lần chạm tay đầu tiên vào một vùng trung tính (mép trên giữa màn, xa nút và cần điều khiển):
+ * đổi giao diện sang chế độ cảm ứng và là cú chạm đầu để xin toàn màn hình (`?fullscreen=1`).
+ */
+export async function firstTouch(page: Page, timeout = 60_000) {
+  await gameBooted(page, timeout);
+  const vp = page.viewportSize()!;
+  await page.touchscreen.tap(Math.round(vp.width / 2), 6);
+}

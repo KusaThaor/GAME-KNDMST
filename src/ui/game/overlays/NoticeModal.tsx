@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { fadeIn } from '../../motion';
+import { ContactForm } from '../ContactForm';
 import { FeedbackForm } from '../FeedbackForm';
 import { useKeyboardAvoid } from '../keyboardAvoid';
 import type { UiActions, UiState } from '../store';
@@ -44,23 +45,21 @@ export function DayEndModal({ dayEnd, a }: { dayEnd: NonNullable<UiState['dayEnd
   );
 }
 
-export function FeedbackModal({ a, placement }: { a: UiActions; placement: 'demo_end' | 'exit' }) {
+export function FeedbackModal({ a, placement }: { a: UiActions; placement: 'demo_end' | 'exit' | 'exit_done' }) {
   return (
     <Pop class="g-card" testid="feedback">
-      <FeedbackForm skip={a.feedbackSkip} submitted={a.feedbackSubmitted} cancel={placement === 'exit' ? a.feedbackCancel : undefined} />
+      <FeedbackForm placement={placement === 'exit' ? 'exit' : 'demo_end'} skip={a.feedbackSkip} submitted={a.feedbackSubmitted}
+        cancel={placement === 'demo_end' ? undefined : a.feedbackCancel} />
     </Pop>
   );
 }
 
-export function ConsentModal({ a }: { a: UiActions }) {
+/** Bảng nhận tin (Email/Zalo) sau màn kết bản thử; chỉ người có tài khoản. */
+export function ContactModal({ a }: { a: UiActions }) {
   return (
-    <Pop class="g-card g-consent" testid="consent">
-      <h2>Cho phép ghi số liệu ẩn danh?</h2>
-      <p>Game ghi lại bạn chơi tới đâu để nhóm cải thiện. Không ghi tên, email hay nội dung bạn nhập. Từ chối vẫn chơi bình thường.</p>
-      <div class="g-row">
-        <button data-act="consent-no" onClick={() => a.consent(false)}>Không</button>
-        <button class="primary" data-act="consent-yes" onClick={() => a.consent(true)}>Đồng ý</button>
-      </div>
+    <Pop class="g-card g-contact-card" testid="contact">
+      <ContactForm skip={a.contactSkip} submitted={a.contactSubmitted} paidPacks={a.paidPacks} />
     </Pop>
   );
 }
+

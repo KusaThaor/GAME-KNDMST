@@ -542,7 +542,6 @@ test('phòng 2026: chỉ chụp cầm tay, chân máy bị khóa, chụp và lư
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?play=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });
   await expect.poll(async () => {
     const open = page.locator('[data-act="camera-open"]');
     if (await open.count()) return true;

@@ -4,6 +4,7 @@
  * Cảm ứng ở đây là MÔ PHỎNG của Chrome (hasTouch + isMobile), chưa phải điện thoại thật.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { firstTouch } from './helpers/boot';
 import { applyTextZoom, BIG_TEXT, expectCleanLayout, openGame, PHONE_SIZES } from './helpers/mobile';
 
 const PORTRAIT = { width: 390, height: 844 };
@@ -35,9 +36,9 @@ test.describe('máy cảm ứng (điện thoại mô phỏng)', () => {
     await expect(gate(page)).toBeVisible();
   });
 
-  test('phủ kín màn, nằm trên cả câu hỏi đồng ý, chạm không lọt xuống game', async ({ page }) => {
+  test('phủ kín màn, nằm trên cả lời dẫn mở đầu, chạm không lọt xuống game', async ({ page }) => {
     await open(page, '&rotategate=1');
-    await expect(page.locator('[data-act="consent-yes"]')).toBeAttached({ timeout: 30_000 });
+    await expect(page.locator('[data-testid="narrator-banner"], [data-testid="dialogue"]').first()).toBeAttached({ timeout: 30_000 });   // lời dẫn mở đầu: giao diện thật đầu tiên
     await expect(gate(page)).toBeVisible();
     // bốn góc và giữa màn đều trúng gate
     const covered = await page.evaluate(() => {
@@ -60,7 +61,7 @@ test.describe('máy cảm ứng (điện thoại mô phỏng)', () => {
   test('đang gõ trong ô nhập chữ thì không hiện (bàn phím ảo làm đổi cỡ màn), gõ xong dọc thì hiện lại', async ({ page }) => {
     await page.setViewportSize(LANDSCAPE);
     await open(page, '&rotategate=1');
-    await page.locator('[data-act="consent-yes"]').tap({ timeout: 30_000 });
+    await firstTouch(page);
     // ô tên hiện sau các câu mở đầu trong phòng → đọc qua bằng Space
     const name = page.locator('[data-act="name"]');
     await expect.poll(async () => {
@@ -80,7 +81,10 @@ test.describe('máy cảm ứng (điện thoại mô phỏng)', () => {
   });
 
   test('người chơi thật (giả navigator.webdriver = false): không cần tham số vẫn hiện; ?rotategate=0 tắt hẳn', async ({ page }) => {
-    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }));
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false });
+      localStorage.setItem('vku.identity', JSON.stringify({ mode: 'guest' }));   // người chơi thật đã chọn "chơi thử" ở trang giới thiệu
+    });
     await open(page);
     await expect(gate(page)).toBeVisible();
 
@@ -221,13 +225,10 @@ test.describe('trình duyệt nhúng Android (Zalo)', () => {
     await check('loi-moi-tu-choi');
   });
 
-  test('mở link lúc đã cầm ngang: thẻ hiện sau câu hỏi đồng ý, trước nhập tên; chọn chơi tiếp thì đi tiếp, tải lại không hỏi nữa', async ({ page }) => {
+  test('mở link lúc đã cầm ngang: thẻ hiện ngay khi game dựng xong, trước nhập tên; chọn chơi tiếp thì đi tiếp, tải lại không hỏi nữa', async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize(LANDSCAPE);
     await open(page, '&rotategate=1&inapp=1');
-    await expect(page.locator('[data-act="consent-yes"]')).toBeVisible({ timeout: 30_000 });
-    await expect(hint(page)).toHaveCount(0);                                           // không chen vào câu hỏi đồng ý
-    await page.locator('[data-act="consent-yes"]').tap();
     await expect(card(page)).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(800);                                                    // hiệu ứng hiện thẻ xong mới đo
     for (const k of [1, BIG_TEXT]) for (const vp of PHONE_SIZES) {
@@ -266,13 +267,15 @@ test.describe('trình duyệt nhúng iPhone (Messenger)', () => {
 
   test('mời mở bằng Safari, không có link intent; không hiện thẻ "Thêm vào Màn hình chính"', async ({ page }) => {
     test.setTimeout(120_000);
-    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false }));
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { configurable: true, get: () => false });
+      localStorage.setItem('vku.identity', JSON.stringify({ mode: 'guest' }));   // người chơi thật đã chọn "chơi thử" ở trang giới thiệu
+    });
     await open(page, '&fullscreen=0');
     await expect(hint(page)).toContainText('Safari');
     await expect(page.locator('[data-act="inapp-open"]')).toHaveCount(0);
     await page.screenshot({ path: 'shots/rotate-gate/iphone.png' });
     await page.setViewportSize(LANDSCAPE);
-    await page.locator('[data-act="consent-yes"]').tap({ timeout: 30_000 });
     await expect(card(page)).toContainText('Safari', { timeout: 30_000 });
     await expect(page.locator('[data-testid="a2hs-card"]')).toHaveCount(0);
     await page.setViewportSize(PORTRAIT);                                              // đóng ở màn nhắc xoay cũng là đã chọn

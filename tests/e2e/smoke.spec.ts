@@ -11,7 +11,7 @@ test('trang chủ hiện build và môi trường test', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
   await expect(page.locator('h1')).toHaveText('Vùng Ký Ức');
-  await expect(page.locator('.build')).toContainText('môi trường test');
+  await expect(page.getByTestId('dev-tools')).toContainText('môi trường test');
   expect(errors).toEqual([]);
 });
 
@@ -30,7 +30,8 @@ for (const q of ['lab=sheet&grade=6', 'lab=sheet&grade=9&motion=mix', 'lab=yard'
 test('nút gửi event thử → server nhận', async ({ page }) => {
   test.skip(!process.env.FIRESTORE_EMULATOR_HOST, 'cần Firestore Emulator');
   await page.goto('/');
+  await page.getByTestId('dev-tools').locator('summary').click();
   await page.click('#pipe');
   await expect(page.locator('#pipe-out')).toContainText('"ok": true', { timeout: 20_000 });
-  await expect(page.locator('#pipe-out')).toContainText('"accepted": 1');
+  // người chơi thử không có event thô trên server: lô được nhận nhưng event bị bỏ
 });

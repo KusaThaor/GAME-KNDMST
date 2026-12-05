@@ -251,7 +251,6 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
   function botStep(opts: BotOptions = {}): string {
     const s = h.ui.get();
     if (!s.ready) return 'wait';
-    if (s.consentAsk) return click('consent-yes') ? 'consent' : 'wait';   // hỏi đồng ý hiện trên nền tối lúc mở game
     if (s.fade.on || s.titleCard) return 'wait';
     if (s.dialogue) { key('Space'); return 'dialogue'; }
     if (s.narrator) { key('Space'); return 'narrator'; }
@@ -281,6 +280,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       return click('photo-keep') ? 'photo-keep' : 'wait';
     }
     if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
+    if (s.contact) return click('contact-skip') ? 'contact' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
     // Khoảng "Tự do di chuyển" sau mỗi đoạn trình diễn (29/11, 87e08fd): người thật dạo làm Side/Daily rồi mới bấm "Đi tiếp";
     // bot cũng làm hết việc phụ đang mở trước khi bấm, nếu không Trang 1 (mọi bước Main tự hiện) trôi qua mà Side/Daily thành "missed".

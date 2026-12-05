@@ -1,0 +1,82 @@
+# Đo chỉ số MVP 06/12–15/12/2026: cách hệ thống chạy
+
+Chủ dự án duyệt kế hoạch 05/12/2026. File này là hợp đồng kỹ thuật; code lệch file này thì sửa cho khớp. Kỳ đo tính theo giờ Việt Nam.
+**Trong kỳ đo không đổi định nghĩa số, mã khu vực, mã gói hay giá.**
+
+## 1. Ba loại người
+| Loại | Ai | Mã trên server | Event thô |
+|---|---|---|---|
+| `research` | có tài khoản, đồng ý ô nghiên cứu | mã tài khoản ngẫu nhiên, **server lấy từ cookie** | có |
+| `account` | có tài khoản, không đồng ý nghiên cứu | mã tạm `tmp` của lần chơi, kèm cờ loại | không |
+| `guest` | chơi không tài khoản | mã tạm `tmp` | không |
+
+- `tmp` nằm ở `sessionStorage` (`vku.tmp`), mất khi đóng tab. Không bao giờ ghi vào `localStorage`.
+- `src/account/identity.ts` giữ cách chơi trên máy. Trình duyệt chỉ khai `who: 'account' | 'guest'`; server tự suy ra `research` từ cookie ký.
+- Không đưa tên đăng nhập, mật khẩu, tên nhân vật, Email, Zalo, IP vào event hay số đếm.
+
+## 2. Chống đếm lặp
+- Người `research`: server chống lặp theo tài khoản (`first[step]` chỉ ghi lần đầu). Client cứ gửi.
+- Người `account` (từ chối) và `guest`: client giữ **cờ** "đã đếm" ở `localStorage` (`vku.seen<saveSuffix>`: danh sách bước, khu, ngày đã có giờ chơi). Cờ không phải mã nhận dạng. Bước đã có cờ thì không gửi nữa; khu vực gửi `u:1` ở lần đầu; `nd:1` ở lần đầu có giờ chơi trong ngày (ngày VN).
+- Gửi lại cùng lô: giữ nguyên `batch_id` và nội dung cho tới khi server trả 2xx hoặc 400/401/403/413. Server giữ 30 `batch_id` gần nhất trong document người đó.
+
+## 3. Firestore
+Tên collection gắn tiền tố môi trường: `production_` hoặc `test_`. Trình duyệt không đọc/ghi trực tiếp.
+| Collection (bỏ tiền tố) | Khóa document | Nội dung |
+|---|---|---|
+| `accounts` | tên đăng nhập đã chuẩn hóa | `aid` (UUID), `hash`, `salt`, tham số scrypt, `created_ms`, `consent {version, age16, account, research, at_ms}`, `internal`, `fails`, `lock_until_ms` |
+| `people` | `aid` hoặc `tmp` | `kind`, `internal`, `first {step: 'YYYY-MM-DD'}`, `secs {ngày: giây}`, `pd {ngày: 1}`, `areas {code: {n, s, u}}`, `paid_contact [mã gói]`, `batches [30 id]`, `updated_ms`; `withdrawn: true` sau khi rút đồng ý |
+| `daily` | `YYYY-MM-DD` | `click_threads`, `click_story`, `click_banbe`, `landing_n/_u`, `cta_n/_u`, `notice_n/_u`, `guest_start_n/_u`, `signup_n` |
+| `event_batches` | `batch_id` | như cũ, thêm `aid`. Chỉ người `research` |
+| `contacts` | HMAC của liên hệ đã chuẩn hóa | `kind`, `value`, `aid`, `consent_version`, `agreed_ms`, `internal` |
+| `feedback` | `attempt_id` | `survey_version`, `placement`, `finished` (= placement `demo_end`), `kind`, `answers`, `created_ms`, `internal`, `aid` **chỉ khi research** |
+| `cache` | `stats` | kết quả `/api/stats` gần nhất |
+
+Người `research` đã rút đồng ý (`withdrawn`): server bỏ event thô và đếm họ như loại `account` theo `tmp`.
+
+## 4. API (7 file trong `api/`, giới hạn Hobby 12; `api/_lib` không tính)
+Biến môi trường: `FIREBASE_SERVICE_ACCOUNT`, `SESSION_SECRET`, `STATS_KEY`, `TEAM_KEY`. Thiếu `SESSION_SECRET` (hoặc ngắn hơn 32 ký tự) → 503, không bao giờ dùng giá trị mặc định ngoài emulator.
+Mọi POST kiểm Origin giống `api/_lib/collect.ts`. Không ghi body, cookie, khóa vào log.
+
+- `POST /api/auth`: `AuthRequest` → `AuthResponse` (`shared/api.ts`).
+  - Băm `scrypt` của Node (N=2^15, r=8, p=1, 64 byte, salt 16 byte), so bằng `timingSafeEqual`. Tên không tồn tại vẫn băm giả để thời gian trả lời như nhau; cùng một lỗi `wrong_credentials`.
+  - Sai 5 lần liên tiếp → khóa tên đó 15 phút (`locked`, 429, `retry_after_s`). Đúng thì xóa bộ đếm.
+  - Đăng ký: cần `age16` và `account`; `consent_version` phải bằng `CONSENT_VERSION`. Tạo bằng `create()` để không trùng tên. `daily.signup_n` +1 (trừ nội bộ).
+  - Cookie `vku_s`: `base64url(JSON {aid, res, int, exp}).HMAC-SHA256`, `HttpOnly; SameSite=Lax; Path=/`, `Secure` khi HTTPS, hạn 31/12/2026 hoặc 30 ngày. `slot` = 16 hex đầu của HMAC(`aid`).
+- `GET /api/go?s=threads|story|banbe`: rewrite từ `/threads`, `/story`, `/banbe`; đếm 1 lượt rồi 302 tới `/?src=…`. Không đếm khi: HEAD, `Sec-Purpose: prefetch`, User-Agent là robot xem trước link (facebookexternalhit, Facebot, meta-externalagent, Twitterbot, Zalo crawler, TelegramBot, Slackbot, Discordbot, WhatsApp, bot/crawler/spider nói chung), máy nội bộ. Lỗi Firestore thì **vẫn chuyển hướng**.
+- `GET /api/go?s=team&k=…`: rewrite từ `/team`; đúng `TEAM_KEY` → cookie ký `vku_t` 1 năm, hiện trang chữ "Máy này đã được đánh dấu là máy của nhóm". Sai → 404.
+- `POST /api/go` `CounterRequest`: bộ đếm landing, CTA, mở bảng thông báo, chọn chơi thử.
+- `POST /api/collect`: `CollectBatch` (`shared/events.ts`) có `tally` (`shared/metrics.ts`). Một transaction: đọc `people`, bỏ nếu trùng `batch_id`, cộng số, ghi; nếu `research` thì ghi thêm `event_batches`. `who='account'` mà cookie sai/hết hạn → 401 `session_required`.
+- `POST /api/contact`: chỉ người có cookie tài khoản. Trùng liên hệ → `duplicate: true`, không tạo thêm, vẫn tính bước `contact` một lần cho người đó. Mỗi tài khoản tối đa 3 liên hệ.
+- `POST /api/feedback`: kiểm câu trả lời theo `SURVEY`; câu `text` có `research_only` bị bỏ nếu không phải `research`; chữ tự do đi qua `cleanComment`. Ghi phiếu và bước `survey_end`/`survey_exit` cùng transaction.
+- `GET /api/stats`: khóa ở header `x-stats-key`, so sánh hằng thời gian, sai → 404. Chỉ trả `StatsResponse`. Nhớ 10 phút; hơn 1.500 document `people` thì nhớ 3 giờ. `?start=YYYY-MM-DD` chỉ nhận ở môi trường test.
+
+## 5. Định nghĩa cột "Dữ liệu tự động"
+Bỏ mọi thứ `internal`. Ngày chưa tới (giờ VN) → mọi ô `null`. Ngày đã tới mà không có ai → 0 (riêng phút TB → `null`).
+| Cột | Số |
+|---|---|
+| B, O, P, Q | `click_*` trong ngày (B = tổng 3 kênh) |
+| C | `landing_u` |
+| D | người `research`+`account` có `first.enter` = ngày đó |
+| E–H | như D với `page1`…`page4` |
+| I | Σ giây ÷ số người chơi ÷ 60, làm tròn 1 số lẻ. `research`: đếm người có `secs[ngày] > 0`; `account`: đếm `pd[ngày]` |
+| J / K | `price_view` / `pay_click` |
+| L / M / N | `contact` / `survey_end` / `survey_exit` |
+
+**Chỉ tính những bước đạt trong kỳ 06–15/12**, và với D–N chỉ người đã có `first.enter` (ở bất kỳ ngày nào trong kỳ); người từ chối nghiên cứu đổi `tmp` mỗi lần chơi nên không đòi điều kiện này.
+
+"Dữ liệu gói giá" (chỉ người đã sign up): `views` = `areas['price.topup'].n` (5 gói hiện chung nên bằng nhau) · `seconds` luôn `null` · `payers` = số người có `pay.Px` · `payers_contact` = người có `pay.Px` **và** bước `contact` (người `account`: lấy `paid_contact`) · `clicks` = Σ `pack.Px`.n.
+
+"Dữ liệu khu vực": mỗi `AREA_DEFS` một dòng (chỉ người đã sign up); `people`: `research` đếm 1 nếu n>0, `account` cộng `u`. Thêm:
+- Khu "Landing": `landing.cta` Bấm nút CTA · `landing.notice` Mở bảng thông báo · `landing.signup` Tạo xong tài khoản · `landing.guest` Chọn chơi thử. `clicks` = `_n`, `people` = `_u`.
+- Khu "Chơi không tài khoản": `guest.enter`, `guest.page1`…`guest.page4`, `guest.price_view`, `guest.pay_click`, `guest.survey_end`, `guest.survey_exit` (số người ở cả hai cột) · `guest.time` Thời gian chơi (giây).
+Số khu vực chỉ cộng trong kỳ đo khi ở production (ngoài kỳ, `/api/collect` không cộng `areas`); môi trường test cộng luôn.
+
+## 6. Phía trình duyệt
+- `Tracker` (`src/analytics/tracker.ts`) gom số đếm thành `TallyBucket`; mở bucket mới khi sang ngày VN. Gửi mỗi 120 giây, khi ẩn tab (beacon), và ngay khi có bước mới. Hàng đợi: `research` giữ ở `localStorage`; loại khác chỉ `sessionStorage`.
+- Event thô (`track()`) chỉ xếp hàng khi `research`. Nhịp giờ chơi gộp vào `sec`, không gửi từng event.
+- Giao diện chỉ gọi `measure` (`src/analytics/measure.ts`).
+- Mỗi tài khoản một ô lưu riêng (`saveSuffix`), kể cả kho ảnh IndexedDB.
+- `/?play=1` mà chưa chọn cách chơi → về landing. Ngoại lệ chỉ ở bản test: `navigator.webdriver` hoặc có tham số công cụ → tự vào như khách; `?gate=1` ép hiện landing.
+
+## 7. Import ở phía server
+Vercel Function chạy ESM của Node, không gộp file: mọi import **runtime** tương đối trong `api/`, `shared/` và trong file `src/` mà `api/` dùng phải có đuôi `.js`. `src/config/consent.ts`, `src/config/survey.ts` không import gì.

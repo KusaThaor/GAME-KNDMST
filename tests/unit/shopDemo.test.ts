@@ -7,6 +7,9 @@ import {
   SHOP_NAV_TABS,
   TOPUP_PACKS,
 } from '../../src/config/shopDemo';
+import { AREA_DEFS } from '../../shared/metrics';
+import { PRICE_PACKS } from '../../shared/packs';
+import { COIN_EXCHANGE_PACKS } from '../../src/config/shopDemo';
 import { IAP_PACKS, STICKER_CATALOG } from '../../src/ui/game/panels/albumCatalog';
 
 describe('shopDemo config & catalog', () => {
@@ -53,5 +56,27 @@ describe('shopDemo config & catalog', () => {
     const raw = JSON.stringify(IAP_PACKS);
     expect(raw).not.toContain('000đ');
     expect(raw.toLowerCase()).not.toContain('demo iap');
+  });
+
+  it('gói nạp lấy mã, tên, giá từ shared/packs.ts theo thứ tự P1→P5; P3 là vé mở chương', () => {
+    expect(TOPUP_PACKS.map((p) => p.id)).toEqual(PRICE_PACKS.map((p) => p.id));
+    expect(TOPUP_PACKS.map((p) => p.id)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5']);
+    TOPUP_PACKS.forEach((p, i) => { expect(p.title).toBe(PRICE_PACKS[i].title); expect(p.priceVnd.replace(/\D/g, '')).toBe(String(PRICE_PACKS[i].price_vnd)); });
+    expect(TOPUP_PACKS.filter((p) => p.isPass).map((p) => p.id)).toEqual(['P3']);
+    expect(TOPUP_PACKS.map((p) => p.stampAmount)).toEqual([60, 180, 150, 380, 980]);
+  });
+
+  it('không còn chữ "Ngọc" trong tiền tệ của Tiệm', () => {
+    const raw = JSON.stringify({ SHOP_DEMO_CONFIG, SHOP_DEMO_ITEMS, TOPUP_PACKS, BLIND_BOX_CONFIG, SHOP_NAV_TABS });
+    expect(raw).not.toContain('Ngọc');
+    expect(SHOP_NAV_TABS.find((t) => t.id === 'topup')?.label).toBe('Nạp Tem');
+  });
+
+  it('mỗi món, gói và gói đổi Xu có mã đo khớp nhãn trong AREA_DEFS', () => {
+    const label = new Map(AREA_DEFS.map((a) => [a.code, a.label]));
+    for (const it of SHOP_DEMO_ITEMS) expect(label.get(`item.${it.id}`), it.id).toBe(it.title);
+    for (const ex of COIN_EXCHANGE_PACKS) expect(label.has(`exchange.${ex.id}`), ex.id).toBe(true);
+    for (const p of TOPUP_PACKS) { expect(label.has(`pack.${p.id}`)).toBe(true); expect(label.has(`pay.${p.id}`)).toBe(true); }
+    for (const c of ['shop', 'shop.shortage', 'grocery', 'grocery.roll1', 'grocery.roll10', 'price.topup', 'price.topup.close', 'ad.reward']) expect(label.has(c), c).toBe(true);
   });
 });

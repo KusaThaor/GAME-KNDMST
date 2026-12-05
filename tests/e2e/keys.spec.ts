@@ -24,7 +24,6 @@ test.describe('bàn phím thật', () => {
     test.setTimeout(120_000);
     const errors = collectErrors(page);
     await open(page);
-    await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });
     const dlg = page.locator('[data-testid="narrator-banner"] .text');
     await expect(dlg).toBeVisible({ timeout: 30_000 });
     // Lời dẫn mở đầu có 2 dòng (N-08, B10: độc thoại dời ra sau khi mở thùng): Space qua dòng 1, Enter qua dòng 2.

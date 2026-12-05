@@ -13,6 +13,9 @@ const IN_APP: [string, string, string | null, string | null][] = [
   ['Facebook iPhone', `${IOS} [FBAN/FBIOS;FBAV/461.0.0.40.104;FBBV/594]`, 'facebook', 'ios'],
   ['Instagram Android', `${WV} Instagram 330.0.0.40.92 Android (33/13; 450dpi)`, 'instagram', 'android'],
   ['Instagram iPhone', `${IOS} Instagram 330.0.3.29.96 (iPhone14,5; iOS 17_4)`, 'instagram', 'ios'],
+  ['Threads Android', `${WV} Barcelona 330.0.0.40.92 Android`, 'threads', 'android'],
+  ['Threads iPhone', `${IOS} Barcelona 330.0.3.29.96 (iPhone14,5; iOS 17_4)`, 'threads', 'ios'],
+  ['Threads iPhone kèm nhãn Instagram', `${IOS} Instagram 330.0.3.29.96 Barcelona 330.0.3`, 'threads', 'ios'],
   ['Zalo Android', `${WV} Zalo android/12110 ZaloTheme/light ZaloLanguage/vi`, 'zalo', 'android'],
   ['Zalo iPhone', `${IOS} Zalo iOS/445 ZaloTheme/light ZaloLanguage/vn`, 'zalo', 'ios'],
   ['TikTok Android', `${WV} trill_330504 BytedanceWebview/d8a21c6`, 'tiktok', 'android'],
@@ -115,7 +118,7 @@ describe('lời mời', () => {
     expect(b.store.size).toBe(0);
   });
   it('trình duyệt thường / đã đóng trong phiên → không chờ', async () => {
-    await (await setup({ ua: IN_APP[13][1] })).m.offerInAppCard();
+    await (await setup({ ua: IN_APP.find((r) => r[0].startsWith('Chrome Android'))![1] })).m.offerInAppCard();
     const { m } = await setup({ saved: true });
     expect(m.inAppDismissed()).toBe(true);
     await m.offerInAppCard();
