@@ -22,7 +22,7 @@ export const setUi = (page: Page, patch: Record<string, unknown>) => page.evalua
 /** Các lớp phủ hay dùng trong test, để tắt một lượt. */
 export const CLEAR = {
   dialogue: null, narrator: null, titleCard: null, choice: null, thought: null, photo: null, notice: null, profile: false, endPrompt: null,
-  dayEnd: null, feedback: false, consentAsk: false, camera: null, boxView: null, panel: null,
+  dayEnd: null, feedback: false, camera: null, boxView: null, panel: null,
 };
 
 /** Câu dài nhất THẬT trong src/content (lời dẫn / lời thoại), đọc thẳng từ module nội dung. */

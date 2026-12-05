@@ -56,6 +56,23 @@ async function captureCollect(page: Page, real = false) {
   return Object.assign(batches, { replies });
 }
 
+const SLOT = '0123456789abcdef';
+type Ident = { mode: 'guest' } | { mode: 'account'; slot: string; research: boolean };
+/**
+ * Chọn cách chơi TRƯỚC khi tải trang (đồng ý nay nằm ở trang giới thiệu lúc đăng ký, không còn hộp trong game).
+ * Event thô chỉ được gửi khi là tài khoản nghiên cứu; khách và tài khoản không nghiên cứu chỉ gửi số đếm (`tally`).
+ * Chỉ gieo một lần mỗi tab để tải lại trang không ghi đè lựa chọn.
+ */
+async function playAs(page: Page, ident: Ident) {
+  await page.addInitScript((id) => {
+    if (!sessionStorage.getItem('e2e.identity')) {
+      sessionStorage.setItem('e2e.identity', '1');
+      localStorage.setItem('vku.identity', JSON.stringify(id));
+    }
+  }, ident);
+}
+const researchAccount = (page: Page) => playAs(page, { mode: 'account', slot: SLOT, research: true });
+
 async function openGame(page: Page, query = '') {
   // BUG-T1-A: bản test mặc định ẩn Side/Daily nháp; các ca ở file này kiểm cả nhiệm vụ nháp nên bật lại bằng drafts=1.
   await page.goto(`/?play=1&drafts=1${query}`);
@@ -94,6 +111,7 @@ test.describe('phần khung game', () => {
     test.setTimeout(480_000);
     const NAME = 'Bảo Ngọc';
     const errors = collectErrors(page);
+    await researchAccount(page);                                          // event thô chỉ đi theo tài khoản nghiên cứu
     const batches = await captureCollect(page, EMULATOR);
     await page.setViewportSize({ width: 960, height: 540 });
     await openGame(page);
@@ -244,7 +262,7 @@ test.describe('phần khung game', () => {
     expect(wire).not.toContain('chapter_id');
     for (const e of events) for (const k of Object.keys(e.props ?? {})) expect(FORBIDDEN_PROP_KEYS.has(k.toLowerCase()), `khóa cấm ${k}`).toBe(false);
     expect(new Set(events.map((e) => e.attempt_id))).toEqual(new Set([s.attempt_id]));
-    expect(new Set(events.map((e) => e.visitor_id)).size).toBe(1);        // kể cả event xếp hàng trước khi hỏi đồng ý
+    expect(new Set(events.map((e) => e.visitor_id)).size).toBe(1);        // mã tạm của lần chơi, đứng yên suốt phiên
     expect(new Set(events.map((e) => e.session_id)).size).toBe(1);
 
     // ---- đường ống thật: /api/collect → Firestore Emulator (chỉ khi có emulator) ----
@@ -269,7 +287,7 @@ test.describe('phần khung game', () => {
     }
 
     // tên chỉ nằm trong file lưu trên máy
-    expect(await page.evaluate(() => localStorage.getItem('htx.save') ?? '')).toContain(NAME);
+    expect(await page.evaluate((k) => localStorage.getItem(k) ?? '', `htx.save.${SLOT}`)).toContain(NAME);   // tài khoản có ô lưu riêng
     writeFileSync(`${SHOTS}/events.json`, JSON.stringify(names, null, 1));
     expect(errors).toEqual([]);
   });
@@ -306,6 +324,7 @@ test.describe('phần khung game', () => {
   test('?day=&step= nhảy đúng bước; ?cast=B đổi bảng vai mà không sửa nội dung (F9)', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = collectErrors(page);
+    await researchAccount(page);
     const batches = await captureCollect(page);
     await openGame(page, '&day=d.g07.03&step=q_m1_main_05.s03&cast=B&gender=female');
     await drive(page, {}, (_l, s) => s.mode === 'day');
@@ -325,17 +344,34 @@ test.describe('phần khung game', () => {
     expect(errors).toEqual([]);
   });
 
-  test('từ chối thu thập: vẫn chơi được, không gửi gì, không ghi ID xuống máy', async ({ page }) => {
+  for (const [label, ident] of [
+    ['tài khoản không đồng ý nghiên cứu', { mode: 'account', slot: SLOT, research: false }],
+    ['khách', { mode: 'guest' }],
+  ] as const) test(`${label}: vẫn chơi được, chỉ gửi số đếm (events rỗng), không ghi ID xuống máy`, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = collectErrors(page);
     const batches = await captureCollect(page);
+    await playAs(page, ident);
     await openGame(page);
-    await expect(page.locator('[data-testid="consent"]')).toBeVisible({ timeout: 30_000 });
-    await page.locator('[data-act="consent-no"]').click();
     await drive(page, { name: 'An', optional: false }, (_l, s) => s.day === 'd.g06.01' && s.step === 'q_m1_main_01.s02');
-    expect(batches).toHaveLength(0);
-    const stored = await page.evaluate(() => ({ visitor: localStorage.getItem('htx.visitor_id'), queue: localStorage.getItem('htx.queue'), consent: localStorage.getItem('htx.consent') }));
-    expect(stored).toEqual({ visitor: null, queue: null, consent: 'denied' });
+    await page.evaluate(() => window.__game!.flush());
+    await page.waitForTimeout(300);
+    expect(batches.length).toBeGreaterThan(0);                              // vẫn gửi số đếm
+    for (const b of batches) {
+      expect(b.events, 'không có event thô').toEqual([]);
+      expect(b.tally, 'có số đếm').toBeDefined();
+    }
+    const stored = await page.evaluate(() => {
+      const all: Record<string, string> = {};
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; all[k] = localStorage.getItem(k) ?? ''; }
+      return all;
+    });
+    expect(stored['htx.visitor_id']).toBeUndefined();
+    expect(stored['htx.queue']).toBeUndefined();
+    expect(Object.keys(stored).filter((k) => /^vku\.q/.test(k)), 'hàng đợi chỉ dành cho tài khoản nghiên cứu').toEqual([]);
+    const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+    const uuidKeys = Object.entries(stored).filter(([k, v]) => UUID.test(k) || UUID.test(v)).map(([k]) => k);
+    expect(uuidKeys.filter((k) => !k.startsWith('htx.save')), 'ngoài file lưu (mã lượt chơi) không được có mã dạng UUID').toEqual([]);
     expect(errors).toEqual([]);
   });
 
@@ -463,9 +499,9 @@ test.describe('phần khung game', () => {
 });
 
 test('A-01: đóng Menu tại rãnh nước hoàn thành đúng một bước goto', async ({ page }) => {
+  await researchAccount(page);
   const batches = await captureCollect(page);
   await openGame(page, '&day=d.g07.03&step=q_m1_main_05.s01');
-  await page.locator('[data-act="consent-yes"]').click();
   await expect.poll(async () => (await state(page)).mode).toBe('day');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('panel-menu')).toBeVisible();

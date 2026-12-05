@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { firstTouch, gameBooted } from './helpers/boot';
 
 const SHOTS = 'shots/fullscreen';
 mkdirSync(SHOTS, { recursive: true });
@@ -28,12 +29,12 @@ const spyRequest = (page: Page) => page.addInitScript(() => {
 });
 const calls = (page: Page) => page.evaluate(() => (window as unknown as Spy).__fsCalls);
 
-/** Mở game → đồng ý → đặt tên → đứng trong phòng 2026. `press` = cách bấm (tap trên cảm ứng, click trên laptop). */
+/** Mở game → (chạm đầu) → đặt tên → đứng trong phòng 2026. `press` = cách bấm (tap trên cảm ứng, click trên laptop). */
 async function openHub(page: Page, query: string, press: 'tap' | 'click') {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]')[press]({ timeout: 60_000 });
+  if (press === 'tap') await firstTouch(page); else await gameBooted(page);
   // lời dẫn mở đầu: bấm Space qua hết tới khi hiện ô tên
   await expect.poll(async () => {
     if (await page.locator('[data-act="name"]').count()) return true;

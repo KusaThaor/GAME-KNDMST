@@ -35,7 +35,6 @@ async function toProfile(page: Page) {
   await routeCollect(page);
   await page.goto('/?play=1&rotategate=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
   const t0 = Date.now();
   while (!(await page.locator('[data-act="name"]').count())) {
     if (Date.now() - t0 > 90_000) throw new Error('không tới được form nhập tên');
@@ -49,7 +48,6 @@ async function toHub(page: Page) {
   await routeCollect(page);
   await page.goto('/?play=1&hub=1&done=9&rotategate=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
   await expect(page.locator('[data-act="menu"]')).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(800);
 }

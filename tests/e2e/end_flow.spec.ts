@@ -30,8 +30,6 @@ async function open(page: Page, mode: 'account' | 'guest', query = '&hub=1&done=
   }
   await page.goto(`/?play=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  const yes = page.locator('[data-act="consent-yes"]');
-  if (await yes.isVisible({ timeout: 8_000 }).catch(() => false)) await yes.click();
   return seen;
 }
 /** Bấm Space tới khi hết thoại (màn kết bản thử). */

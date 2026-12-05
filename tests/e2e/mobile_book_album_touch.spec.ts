@@ -11,7 +11,6 @@ async function toHub(page: Page) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto('/?play=1&hub=1&done=9&rotategate=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
   await expect(page.locator('[data-act="menu"]')).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(800);
   // Chạm một cái vào cảnh để giao diện chuyển sang chế độ cảm ứng như máy thật.
@@ -153,7 +152,6 @@ test.describe('Album trang trí: laptop giữ nguyên (× chỉ hiện khi rê c
     await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
     await page.goto('/?play=1&hub=1&done=9');
     await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-    await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
     await expect(page.locator('[data-act="menu"]')).toBeVisible({ timeout: 60_000 });
     await page.locator('[data-act="album-open"]').click();
     await expect(page.locator('.g-album-book')).toBeVisible({ timeout: 10_000 });

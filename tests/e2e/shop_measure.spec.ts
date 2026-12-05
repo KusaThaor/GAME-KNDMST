@@ -31,8 +31,6 @@ async function openShop(page: Page) {
   page.on('request', (r) => { if (['fetch', 'xhr'].includes(r.resourceType()) && /\/api\/(pay|checkout|contact|feedback)/.test(r.url())) net.push(r.url()); });
   await page.goto('/?play=1&hub=1&done=1&shopdemo=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  const yes = page.locator('[data-act="consent-yes"]');
-  if (await yes.isVisible({ timeout: 8_000 }).catch(() => false)) await yes.click();
   await expect.poll(() => page.evaluate(() => (window.__game!.state() as { mode: string | null }).mode), { timeout: 90_000 }).toBe('hub');
   await expect.poll(() => page.evaluate(() => window.__game!.ready()), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(500);
