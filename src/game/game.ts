@@ -17,6 +17,7 @@ import { ActivePlaytime } from '../analytics/heartbeat';
 import { bindMeasure, measure } from '../analytics/measure';
 import { Tracker } from '../analytics/tracker';
 import { readIdentity, saveSuffix, writeIdentity, type Identity } from '../account/identity';
+import { attachProgressSync, bootSync, consumeCarryFlag, copyPhotos } from '../account/progressSync';
 import { count, countSignupOpen } from '../landing/counters';
 import { validConsent } from '../landing/consentState';
 import { indexContent, type ContentIndex } from '../content/indexContent';
@@ -97,17 +98,25 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   // Mỗi tài khoản một ô lưu riêng (save + kho ảnh); khách giữ khóa cũ.
   const identity: Identity = readIdentity() ?? { mode: 'guest' };
   const suffix = saveSuffix(identity);
+  // Tài khoản: lấy bản mới nhất từ server (im lặng nếu lỗi) TRƯỚC khi đọc file lưu; khách không gọi gì.
+  let carriedFromGuest = false;
+  if (identity.mode === 'account') {
+    await bootSync(identity);
+    carriedFromGuest = consumeCarryFlag(identity);
+  }
   const store = new SaveStore(window.localStorage, undefined, suffix);
   const save = reconcileSave(store.load().save, idx);
   opts.prepareSave?.(save, idx);
   let photos: PhotoStore;
   try { photos = 'indexedDB' in window ? new IdbPhotoStore(suffix) : new MemoryPhotoStore(); } catch { photos = new MemoryPhotoStore(); }
+  if (carriedFromGuest) await copyPhotos(new IdbPhotoStore(''), photos).catch(() => 0);
 
   const bus = new EventBus();
   const tracker = new Tracker({ identity, releaseStage: GAME_CONFIG.release_stage });
   bindMeasure(tracker);
   attachAnalytics({ bus, idx, save, tracker });
   attachAutosave(bus, store, () => save);
+  attachProgressSync(identity, store);
   const engine = new QuestEngine({ idx, save, bus });
   const album = new AlbumModel({ idx, save, bus, config: ALBUM_CONFIG });
   const hub = new HubModel({ idx, save, bus, engine, album, config: HUB_CONFIG });

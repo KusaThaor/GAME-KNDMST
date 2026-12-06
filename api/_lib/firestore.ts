@@ -1,11 +1,11 @@
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import type { AppEnvironment } from '../../shared/events.js';
-import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type PersonDoc, type Store } from './store.js';
+import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type PersonDoc, type ProgressDoc, type Store } from './store.js';
 
 /** Tên collection (bỏ tiền tố môi trường). Giữ ổn định — dashboard và CSV dựa vào đây. */
 export const COLLECTIONS = {
-  accounts: 'accounts', people: 'people', daily: 'daily', batches: 'event_batches', contacts: 'contacts', feedback: 'feedback', cache: 'cache',
+  accounts: 'accounts', people: 'people', daily: 'daily', batches: 'event_batches', contacts: 'contacts', feedback: 'feedback', cache: 'cache', progress: 'progress',
 } as const;
 /** Tên thật trong Firestore: gắn tiền tố môi trường (production_ hoặc test_). */
 export const colName = (env: AppEnvironment, name: string): string => `${env}_${name}`;
@@ -111,6 +111,17 @@ export function firestoreStore(env: AppEnvironment): Store {
     async listDaily() { return Object.fromEntries((await col(COLLECTIONS.daily).get()).docs.map((d) => [d.id, d.data() as DailyDoc])); },
     async getStatsCache() { const s = await col(COLLECTIONS.cache).doc('stats').get(); return s.exists ? (s.data() as CachedStats) : null; },
     async setStatsCache(c) { await col(COLLECTIONS.cache).doc('stats').set(c); },
+    async getProgress(aid) { const s = await col(COLLECTIONS.progress).doc(aid).get(); return s.exists ? (s.data() as ProgressDoc) : null; },
+    async putProgress(aid, save, baseRev, now) {
+      return db.runTransaction(async (tx) => {
+        const ref = col(COLLECTIONS.progress).doc(aid);
+        const snap = await tx.get(ref);
+        const cur = snap.exists ? (snap.data() as ProgressDoc) : null;
+        if ((cur?.rev ?? 0) !== baseRev) return { status: 'conflict' as const, current: cur };
+        tx.set(ref, { save, rev: baseRev + 1, updated_at: now });
+        return { status: 'ok' as const, rev: baseRev + 1, updated_at: now };
+      });
+    },
   };
 }
 export { ALREADY_EXISTS };

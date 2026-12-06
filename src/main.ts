@@ -25,6 +25,9 @@ const params = new URLSearchParams(location.search);
 /** Bản phát hành của môi trường này có nội dung để chơi không (production đang để trống cho tới khi D-03 chốt). */
 const HAS_GAME = RELEASES[__APP_ENV__].memory_day_ids.length > 0;
 
+/** Đường dẫn trang chính sách (khai thêm rewrite ở vercel.json). */
+const POLICY_PATHS: Record<string, 'privacy' | 'terms'> = { '/chinh-sach-du-lieu': 'privacy', '/dieu-khoan': 'terms' };
+
 const loadFonts = () => Promise.all([document.fonts.load('800 32px Nunito'), document.fonts.load('400 16px Nunito')]).catch(() => undefined);
 
 /** Bản test: bot kiểm thử / có tham số công cụ thì vào thẳng như khách (trừ khi ?gate=1). */
@@ -54,6 +57,8 @@ async function boot() {
     runStandaloneNoodle(app);
     return;
   }
+  const policy = POLICY_PATHS[location.pathname.replace(/\/+$/, '')];     // /chinh-sach-du-lieu, /dieu-khoan: trang đọc, không đếm landing
+  if (policy) { const { mountPolicy } = await import('./landing'); mountPolicy(app, policy); return; }
   if (params.has('play') && HAS_GAME && (readIdentity() || validConsent() || testBypass())) { await loadFonts(); await startGame(); return; }
   const { mountLanding } = await import('./landing');
   mountLanding(app);

@@ -1,29 +1,28 @@
-/* Màn chọn tài khoản trong game: bưu thiếp / tem, cùng bộ màu với landing (dùng biến và --stamp của .lp trong landing.css). Mọi luật nằm dưới .g-gate. */
+/* Màn chọn tài khoản trong game: cùng bộ màu, góc vuông và hộp thoại với landing (dùng biến của .lp trong landing.css). Mọi luật nằm dưới .g-gate. */
 .g-gate { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 12px; background: #3b2a1ee6; pointer-events: auto; }
-.g-gate-card { width: min(540px, 100%); max-height: 100%; overflow: hidden; display: flex; padding: 11px; background: var(--paper); color: var(--ink); -webkit-mask: var(--stamp); mask: var(--stamp); font: 16px/1.5 'Segoe UI', Nunito, Arial, sans-serif; }
-.g-gate-sheet { flex: 1; min-width: 0; max-height: 100%; overflow: auto; display: grid; gap: 14px; padding: 20px 22px 22px; border: 2px dashed #b07a45aa; background: linear-gradient(#b07a4514 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, #b07a4514 1px, transparent 1px) 0 0 / 24px 24px, var(--paper); }
+.g-gate-card { width: min(520px, 100%); max-height: 100%; overflow: hidden; display: flex; background: var(--paper); color: var(--ink); border: 1px solid var(--brown); border-radius: 0; font: 16px/1.55 var(--sans); }
+.g-gate-sheet { flex: 1; min-width: 0; max-height: 100%; overflow: auto; display: grid; gap: 14px; padding: 20px 22px 22px; scrollbar-width: thin; scrollbar-color: #b59467 transparent; }
 .g-gate-text { display: grid; gap: 10px; align-content: start; }
-.g-gate-actions { display: grid; gap: 10px; align-content: start; }
+.g-gate-actions { display: grid; gap: 14px; align-content: start; }
+.g-gate-opt { display: grid; gap: 4px; }
+.g-gate-opt .g-gate-note { font-size: 15px; }
 .g-gate-ico { color: var(--burnt); width: 34px; height: auto; }
-.g-gate-card h2 { margin: 0; font: 500 24px/1.3 var(--display); color: var(--brown); letter-spacing: -.02em; }
+.g-gate-card h2 { margin: 0; font: 500 24px/1.3 var(--display); color: var(--brown); letter-spacing: -.01em; }
 .g-gate-card p { margin: 0; }
-.g-gate-card button { min-height: 48px; font: 700 16px/1.3 'Segoe UI', Nunito, sans-serif; padding: 10px 18px; cursor: pointer; }
-.g-gate-card .g-gate-main { position: relative; isolation: isolate; border: 0; background: none; color: #fff8ec; filter: drop-shadow(2px 3px 0 #5a3b2644); }
-.g-gate-card .g-gate-main::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--burnt); -webkit-mask: var(--stamp); mask: var(--stamp); }
-.g-gate-card .g-gate-main::after { content: ''; position: absolute; inset: 7px; z-index: -1; border: 1.5px dashed #fff8ec99; border-radius: 2px; }
-.g-gate-card .g-gate-skip { background: var(--paper); color: var(--ink); border: 2px dashed var(--caramel); border-radius: 4px; }
+.g-gate-card button { min-height: 48px; font: 700 16px/1.3 var(--sans); padding: 10px 18px; cursor: pointer; border-radius: 0; }
+.g-gate-card .g-gate-main { border: 0; background: var(--burnt); color: #fff8ec; }
+.g-gate-card .g-gate-skip { background: var(--paper); color: var(--ink); border: 1px solid var(--brown); }
 .g-gate-card .g-gate-link { background: none; border: 0; color: #7a3513; text-decoration: underline; text-underline-offset: 4px; }
-.g-gate-note { font: 400 18px/1.3 var(--hand); color: var(--ink-2); }
+.g-gate-note { font: 400 15px/1.4 var(--sans); color: var(--ink-2); }
 @media (hover: hover) {
-  .g-gate-card .g-gate-main:hover::before { background: var(--burnt-dk); }
-  .g-gate-card .g-gate-skip:hover { border-color: var(--burnt); background: #fff1d2; }
+  .g-gate-card .g-gate-main:hover { background: var(--burnt-dk); }
+  .g-gate-card .g-gate-skip:hover { background: #f0e2c4; }
 }
 /* điện thoại ngang: chữ bên trái, nút bên phải để khỏi phải cuộn */
 @media (max-height: 500px) {
-  .g-gate-card { width: min(720px, 100%); padding: 9px; }
+  .g-gate-card { width: min(720px, 100%); }
   .g-gate-sheet { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: center; padding: 12px 18px; }
   .g-gate-card h2 { font-size: 20px; }
   .g-gate-ico { width: 26px; }
   .g-gate-text { gap: 6px; }
-  .g-gate-note { font-size: 16px; }
 }
