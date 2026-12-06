@@ -5,6 +5,8 @@
   "outputDirectory": "dist",
   "regions": ["sin1"],
   "rewrites": [
+    { "source": "/chinh-sach-du-lieu", "destination": "/index.html" },
+    { "source": "/dieu-khoan", "destination": "/index.html" },
     { "source": "/threads", "destination": "/api/go?s=threads" },
     { "source": "/story", "destination": "/api/go?s=story" },
     { "source": "/banbe", "destination": "/api/go?s=banbe" },

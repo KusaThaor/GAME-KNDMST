@@ -156,17 +156,20 @@ async function enter(r: Extract<AuthResponse, { ok: true }>): Promise<boolean> {
   return true;
 }
 
+/** Cờ do progressSync.ts bật khi tạo tài khoản từ Menu game: tiến độ khách được chép sang tài khoản mới. */
+const carryGuest = (): boolean => { try { return sessionStorage.getItem('htx.carry.guest') === '1'; } catch { return false; } };
+
 function SignupForm({ onClose, onLogin }: { onClose: () => void; onLogin: () => void }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState('');
   const [age16, setAge16] = useState(false), [account, setAccount] = useState(false), [research, setResearch] = useState(false);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const { reached, endRef } = useReadEnd();
+  const missing = signupMissing({ reached, age16, account });   // nút chỉ bật khi đã đọc hết thông báo và tích đủ hai ô; handler vẫn kiểm lại
   const refs = { age16: useRef<HTMLInputElement>(null), account: useRef<HTMLInputElement>(null) };
 
   const submit = async (e: Event) => {
     e.preventDefault();
     if (busy) return;
-    const missing = signupMissing({ reached, age16, account });
     if (missing.length) {
       if (missing.includes('notice')) setError('Bạn cần cuộn đọc hết thông báo ở trên trước khi tích hai ô xác nhận.');
       else {
@@ -188,7 +191,9 @@ function SignupForm({ onClose, onLogin }: { onClose: () => void; onLogin: () => 
 
   return (
       <form class="lp-form" onSubmit={submit} noValidate>
-        {hasGuestSave() && <p class="lp-info" data-testid="fresh-start">Máy này đang có tiến trình chơi thử. Tài khoản mới sẽ chơi lại từ đầu.</p>}
+        {carryGuest()
+          ? <p class="lp-info" data-testid="fresh-start">Tiến độ đang chơi trên máy này sẽ được chuyển vào tài khoản mới.</p>
+          : hasGuestSave() && <p class="lp-info" data-testid="fresh-start">Máy này đang có tiến trình chơi thử. Tài khoản mới sẽ chơi lại từ đầu.</p>}
         <UsernameField id="su-user" value={user} onInput={setUser} hint={SIGNUP_HINTS.username} autoComplete="username" />
         <PasswordField id="su-pass" label="Mật khẩu" value={pass} onInput={setPass} autoComplete="new-password" hint={`${SIGNUP_HINTS.password} ${SIGNUP_HINTS.no_recovery}`} />
         <NoticeBox />
@@ -200,7 +205,7 @@ function SignupForm({ onClose, onLogin }: { onClose: () => void; onLogin: () => 
         </>}
         {error && <p class="lp-error" role="alert" data-testid="auth-error">{error}</p>}
         <div class="lp-actions">
-          <button type="submit" class="lp-btn" data-testid="signup-submit" disabled={busy}>{busy ? 'Đang tạo tài khoản…' : CONSENT_BUTTONS.signup}</button>
+          <button type="submit" class="lp-btn" data-testid="signup-submit" disabled={busy || missing.length > 0}>{busy ? 'Đang tạo tài khoản…' : CONSENT_BUTTONS.signup}</button>
           <button type="button" class="lp-link" data-testid="to-login" onClick={onLogin}>Đã có tài khoản? Đăng nhập</button>
           <button type="button" class="lp-link" data-testid="signup-back" onClick={onClose}>Quay lại</button>
         </div>

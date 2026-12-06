@@ -1,35 +1,37 @@
-/** Chữ của landing — lấy nguyên từ bản nháp của chủ dự án (vung-ky-uc.html). Ảnh nằm ở public/landing/. */
+/** Chữ của landing. Chi tiết nhân vật/cảnh lấy từ game (src/actors/character/presets.ts, src/content/days/*). Ảnh kỷ vật nằm ở public/landing/. */
+import { CONSENT_FILL } from '../config/consent';
+
 export interface Memory { key: string; alt: string; date: string; title: string; story: string }
 
 export const MEMORIES: readonly Memory[] = [
-  { key: 'classroom', alt: 'Cảnh chơi trong lớp học khi cả nhóm đứng cạnh những dãy bàn gỗ.', date: 'Lớp 6 · 2014', title: 'Mật lệnh số 01', story: 'Đức chuyền qua một mẩu giấy gấp tư. Minh Châu mới liếc một cái đã rút bút đỏ ra. Mật lệnh còn chưa kịp giải mà đã bị bắt lỗi chính tả!' },
-  { key: 'rain', alt: 'Nhóm bạn đứng trú dưới mái hiên trường trong game.', date: 'Lớp 7 · 2015', title: 'Thuyền giấy dưới mái hiên', story: 'Mưa giữ mấy đứa lại dưới mái hiên. Trên chiếc thuyền vừa gấp, còn chỗ cho một chữ ký và một điều ước.' },
-  { key: 'base', alt: 'Khu đất sau trường với ghế gỗ và tán cây xanh trong game.', date: 'Lớp 7 · 2016', title: 'Căn cứ bí mật', story: 'Một góc đất sau trường, vài thanh gỗ và cả đám xúm vào. Từ hôm treo tấm biển lên, tụi mình có chỗ hẹn riêng.' },
-  { key: 'tree', alt: 'Gốc cây giữa sân trường, nơi nhóm hẹn chụp ảnh trong game.', date: 'Cuối lớp 7 · 2016', title: 'Đủ năm đứa', story: 'Máy ảnh đã đặt dưới gốc phượng. Đứa bấm hẹn giờ phải chạy thật nhanh mới kịp đứng chung vào tấm hình.' },
+  { key: 'classroom', alt: 'Cảnh chơi trong lớp học khi cả nhóm đứng cạnh những dãy bàn gỗ.', date: 'Lớp 6 · 2014', title: 'Mật lệnh số 01', story: 'Đức chuyền một mẩu giấy gấp tư đầy ký hiệu. Chưa kịp giải, Châu Tổng đã lấy bút bi đỏ sửa lỗi chính tả trên đó.' },
+  { key: 'rain', alt: 'Nhóm bạn đứng trú dưới mái hiên trường trong game.', date: 'Lớp 7 · 2015', title: 'Thuyền giấy', story: 'Mưa rào, cả nhóm trú dưới mái hiên. Mỗi đứa gấp một chiếc thuyền, viết điều ước lên cánh buồm rồi thả xuống rãnh nước.' },
+  { key: 'base', alt: 'Khu đất sau trường với ghế gỗ và tán cây xanh trong game.', date: 'Lớp 7 · 2016', title: 'Căn cứ bí mật', story: 'Một góc đất sau trường, một tấm biển gỗ viết bút lông nguệch ngoạc và cuốn sổ bìa xanh ghi năm điều luật của cả nhóm.' },
+  { key: 'tree', alt: 'Gốc cây giữa sân trường, nơi nhóm hẹn chụp ảnh trong game.', date: 'Cuối lớp 7 · 2016', title: 'Tấm ảnh dưới gốc phượng', story: 'Mưa vừa tạnh, cầu vồng còn đó. Cả nhóm ra gốc phượng, bấm hẹn giờ rồi chạy vào cho kịp khung hình.' },
 ];
-export const MEMORY_BUTTONS = ['Mẩu mật lệnh', 'Thuyền giấy', 'Biển gỗ', 'Tấm ảnh nhóm'] as const;
+export const MEMORY_BUTTONS = ['Mật lệnh', 'Thuyền giấy', 'Biển gỗ', 'Ảnh nhóm'] as const;
 
 export const FRIENDS: readonly [name: string, note: string][] = [
-  ['Đức', 'Tí Nổ lúc nào cũng có vài viên bi trong túi.'],
-  ['Minh Châu', 'Châu Tổng giữ bút đỏ. Mật lệnh cũng phải viết đúng chính tả.'],
-  ['Quân', 'Bắp ít nói, hay ôm quả bóng rổ cũ. Cần khiêng gì là có mặt.'],
-  ['Hạ', 'Mép vở của Mây đầy hình lá và những cánh phượng ép khô.'],
+  ['Đức', 'Lúc nào cũng có vài viên bi trong túi.'],
+  ['Minh Châu', 'Cầm bút bi đỏ, thấy lỗi chính tả là sửa.'],
+  ['Quân', 'Đi đâu cũng ôm theo quả bóng.'],
+  ['Hạ', 'Hay ngồi vẽ vào cuốn sổ của mình.'],
 ];
 
 export const TEXT = {
-  heroAlt: 'Dưới tán phượng, mấy đứa bạn thả thuyền giấy trên sân trường sau mưa.',
-  heroCaption: 'Sau cơn mưa, sân trường còn thơm mùi phượng.',
-  yardAlt: 'Sân trường buổi sáng trong game, nắng mới trải trên mặt sân.',
-  yardCaption: 'Sân trường buổi sáng.',
-  gateAlt: 'Cổng trường lúc hoàng hôn trong game.',
-  gateCaption: 'Cổng trường lúc chiều tà.',
-  lead: 'Hồi lớp 6, đứa nào đã chuyền cho bạn mẩu giấy gấp tư đầu tiên?',
+  heroAlt: 'Năm nhân vật mặc đồng phục, quàng khăn đỏ, đứng cạnh nhau dưới cầu vồng trên sân trường.',
+  lead: 'Game phiêu lưu 3D về nhóm bạn ở trường, chơi ngay trên trình duyệt.',
   cta: 'Chơi ngay',
-  login: 'Đã có tài khoản? Đăng nhập',
+  login: 'Đăng nhập',
   resume: 'Chơi tiếp',
   logout: 'Đăng xuất',
-  endingTitle: 'Về trường chơi một buổi',
-  endingLine: '4 trang ký ức · Chơi ngay trên trình duyệt: máy tính dùng bàn phím và chuột, điện thoại xoay ngang',
-  project1: 'Vùng Ký Ức là dự án môn học Khởi nghiệp đổi mới sáng tạo của một nhóm sinh viên Trường Đại học Kinh tế TP. Hồ Chí Minh (UEH).',
-  project2: 'Trong game phiêu lưu 3D này, bạn được đi dọc hành lang, ghé lại căn cứ bí mật và đứng vào khung hình cùng cả nhóm.',
+  memoryTitle: 'Hộp kỷ vật',
+  memoryLine: 'Bốn món đồ, bốn trang ký ức trong game.',
+  friendsTitle: 'Lưu bút',
+  friendsLine: 'Bốn người bạn bạn sẽ gặp trong game.',
+  projectTitle: 'Nhóm làm game',
+  project1: `Tụi mình là ${CONSENT_FILL.group}, nhóm sinh viên Đại học Kinh tế TP. Hồ Chí Minh (UEH).`,
+  project2: 'Vùng Ký Ức là dự án môn học của nhóm.',
+  endingTitle: 'Về lại sân trường',
+  endingLine: 'Máy tính dùng bàn phím và chuột. Điện thoại xoay ngang để chơi.',
 } as const;
