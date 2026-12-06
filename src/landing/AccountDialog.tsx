@@ -47,7 +47,7 @@ export function NoticeBox() {
     <div class="lp-noticebox">
     <section ref={ref} onScroll={check} class="lp-notice" tabIndex={0} aria-label="Thông báo về dữ liệu của dự án" data-testid="notice">
       <h3>{NOTICE.title}</h3>
-      <p>{NOTICE.intro}</p>
+      {NOTICE.intro.map((t) => <p key={t}>{t}</p>)}
       {NOTICE.sections.map((s) => (
         <div key={s.title}>
           <h4>{s.title}</h4>

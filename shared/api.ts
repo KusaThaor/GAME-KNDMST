@@ -67,3 +67,14 @@ export interface SurveyRequest {
   tmp: string;
   answers: Record<string, AnswerValue>;
 }
+
+// ---------- tiến độ tài khoản: GET/PUT /api/progress (cần cookie phiên vku_s) ----------
+/** `save` = chuỗi JSON của SaveState (src/core/save.ts), server không đọc bên trong. rev 0 = chưa có bản nào. */
+export type ProgressGetResponse = { ok: true; save: string | null; rev: number; updated_at: number }
+  | { ok: false; error: 'session_required' | 'unavailable' | 'origin_not_allowed' };
+/** PUT: ghi khi `base_rev` bằng rev hiện tại trên server; lệch → 409 kèm bản server. */
+export interface ProgressPutRequest { save: string; base_rev: number }
+export type ProgressPutResponse = { ok: true; rev: number; updated_at: number }
+  | { ok: false; error: 'conflict'; save: string | null; rev: number; updated_at: number }
+  | { ok: false; error: 'bad_request' | 'too_large' | 'session_required' | 'unavailable' | 'origin_not_allowed' };
+export const PROGRESS_MAX_BYTES = 200_000;

@@ -57,6 +57,10 @@ export type ReserveOutcome = { status: 'ok'; fails: number } | { status: 'locked
 
 export interface CachedStats { at_ms: number; ttl_ms: number; body: unknown }
 
+/** Tiến độ của một tài khoản, doc `${prefix}progress/{aid}`. Không dùng cho phân tích. */
+export interface ProgressDoc { save: string; rev: number; updated_at: number }
+export type PutProgressOutcome = { status: 'ok'; rev: number; updated_at: number } | { status: 'conflict'; current: ProgressDoc | null };
+
 export interface Store {
   getAccount(name: string): Promise<Account | null>;
   /** Tạo tài khoản (không ghi đè); cộng daily.signup_n khi `countSignupOn` có ngày. */
@@ -70,6 +74,9 @@ export interface Store {
   listDaily(): Promise<Record<string, DailyDoc>>;
   getStatsCache(): Promise<CachedStats | null>;
   setStatsCache(c: CachedStats): Promise<void>;
+  getProgress(aid: string): Promise<ProgressDoc | null>;
+  /** Nguyên tử: chỉ ghi khi rev hiện tại (0 nếu chưa có) bằng `baseRev`; ghi xong rev = baseRev + 1. */
+  putProgress(aid: string, save: string, baseRev: number, now: number): Promise<PutProgressOutcome>;
 }
 
 export const MAX_BATCH_IDS = 30;

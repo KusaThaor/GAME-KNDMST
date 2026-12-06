@@ -1,14 +1,14 @@
 /**
- * Chữ của bảng thông báo, ô đồng ý, bảng nhận tin và dòng trên màn giá (Phụ lục A–D, chủ dự án duyệt 05/12/2026; bản 06/12 thêm màn giới thiệu + Nghị định 13/2023/NĐ-CP).
+ * Chữ của bảng thông báo, ô đồng ý, bảng nhận tin và dòng trên màn giá (Phụ lục A–D, chủ dự án duyệt 05/12/2026; bản 06/12 thêm màn giới thiệu + Nghị định 13/2023/NĐ-CP; bản 07/12: thông báo do chủ dự án viết lại + đồng bộ tiến độ tài khoản + trang điều khoản).
  * ĐỔI CHỮ THÌ PHẢI ĐỔI `CONSENT_VERSION` — bằng chứng đồng ý lưu kèm phiên bản này.
  * Chủ dự án đã điền tên nhóm, email, ngày xóa (06/12/2026). Chỗ còn [..] thì bản build production báo lỗi (xem vite.config.ts).
  * Server cũng đọc file này → không import gì.
  */
-export const CONSENT_VERSION = '2026-12-06.1';
+export const CONSENT_VERSION = '2026-12-07.1';
 
 export const CONSENT_FILL = {
   group: 'Memoria',
-  email: 'thaotran.31241026554@st.ueh.edu.vn',
+  email: 'kusathaor1206@gmail.com',
   delete_by: '31/03/2027',
 } as const;
 
@@ -23,30 +23,34 @@ export interface NoticeSection {
   after?: readonly string[];
 }
 
-export const NOTICE: { title: string; intro: string; sections: readonly NoticeSection[] } = {
-  title: 'VÙNG KÝ ỨC: dự án môn học',
-  intro: `Đây là sản phẩm thử nghiệm của nhóm sinh viên ${CONSENT_FILL.group}, Đại học Kinh tế TP. Hồ Chí Minh (UEH), thực hiện cho một dự án môn học. Thông báo này được lập theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân. Đây không phải sản phẩm thương mại và không phải kênh chính thức của UEH. Thời gian thử nghiệm: 06/12–15/12/2026.`,
+export const NOTICE: { title: string; intro: readonly string[]; sections: readonly NoticeSection[] } = {
+  title: 'MEMORIA - VÙNG KÝ ỨC',
+  intro: [
+    'Đây là sản phẩm game thử nghiệm nằm trong phạm vi dự án môn học của nhóm sinh viên Đại học Kinh tế TP. Hồ Chí Minh (UEH).',
+    'Thông báo này được lập theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân, nhằm đảm bảo quyền và sự đồng thuận của người chơi. Đây không phải sản phẩm thương mại và không phải kênh chính thức của UEH. Thời gian thử nghiệm của game: 06/12-15/12/2026.',
+  ],
   sections: [
     {
-      title: 'Nhóm thu thập gì',
+      title: 'Nhóm sẽ thu thập dữ liệu gì trong game?',
       bullets: [
         'Tài khoản: tên đăng nhập và mật khẩu (mật khẩu được mã hóa một chiều, nhóm không đọc được).',
-        'Lựa chọn đồng ý của bạn và thời điểm chọn.',
-        'Nếu bạn đồng ý chia sẻ dữ liệu nghiên cứu: các bước bạn đã chơi, thời gian chơi, nút và món bạn bấm trong tạp hóa và tiệm, bảng giá bạn xem và xem bao lâu, câu trả lời khảo sát, gắn với tài khoản của bạn.',
-        'Nếu bạn tự gửi ở cuối game: Email hoặc số Zalo.',
+        'Nếu bạn tạo tài khoản: tiến độ chơi (các Ngày đã chơi, lựa chọn trong game, tên nhân vật bạn đặt, chữ bạn tự gõ trong game) để bạn chơi tiếp trên thiết bị khác. Ảnh chụp trong game chỉ lưu trên máy của bạn.',
+        'Lựa chọn đồng ý của bạn và thời điểm bạn đồng ý.',
       ],
       after: [
-        'Nhà cung cấp máy chủ xử lý địa chỉ IP để vận hành và chống phá hoại; nhóm không lưu IP.',
+        'Nếu bạn đồng ý chia sẻ dữ liệu nghiên cứu, chúng mình sẽ thu thập được: các bước bạn đã chơi, thời gian chơi, các nút bấm (button) và đồ vật bạn bấm trong game, bảng giá bạn xem và xem bao lâu, câu trả lời khảo sát, gắn với tài khoản của bạn.',
+        'Nếu bạn có mong muốn chơi bản hoàn chỉnh, bạn có thể để lại Email hoặc số Zalo ở cuối game, chúng mình sẽ rất vui nếu bạn có nhu cầu muốn chơi bản hoàn chỉnh.',
+        'Nhà cung cấp máy chủ sẽ xử lý địa chỉ IP để vận hành và chống phá hoại; nhóm không lưu IP.',
         'Nhóm không yêu cầu họ tên thật, giấy tờ tùy thân, thông tin ngân hàng, vị trí, danh bạ hay ảnh trên máy của bạn.',
       ],
     },
     {
-      title: 'Dùng để làm gì',
-      paragraphs: ['Để quản lý tài khoản, đánh giá mức độ yêu thích và các tính năng, mức giá được quan tâm, hoàn thành báo cáo môn học và cải thiện game. Email/Zalo chỉ dùng để báo tin về bản chính thức của game.'],
+      title: 'Nhóm sẽ dùng những dữ liệu trên để làm gì?',
+      paragraphs: ['Để quản lý tài khoản, đánh giá mức độ yêu thích và các tính năng, mức giá được quan tâm từ người chơi để hoàn thành báo cáo môn học và cải thiện game. Email/Zalo chỉ dùng để báo tin về bản chính thức của game (nếu có), nhóm cam kết không gửi tin nhắn/spam làm phiền. Tiến độ chơi chỉ dùng để đồng bộ giữa các thiết bị của bạn, không dùng để phân tích.'],
     },
     {
-      title: 'Lưu ở đâu, bao lâu, ai xem được',
-      paragraphs: [`Dữ liệu lưu trên dịch vụ Google Firebase và Vercel; máy chủ có thể đặt ngoài Việt Nam. Chỉ thành viên được phân công của nhóm được truy cập. Báo cáo môn học chỉ dùng số liệu tổng hợp, không nêu người cụ thể. Dữ liệu cá nhân được xóa chậm nhất ngày ${CONSENT_FILL.delete_by}.`],
+      title: 'Nhóm sẽ lưu dữ liệu ở đâu, bao lâu, ai sẽ xem được?',
+      paragraphs: [`Dữ liệu được lưu trên dịch vụ Google Firebase và Vercel; máy chủ có thể đặt ngoài Việt Nam. Chỉ thành viên được phân công của nhóm được truy cập. Báo cáo môn học chỉ dùng số liệu tổng hợp, không nêu người cụ thể. Dữ liệu cá nhân (gồm cả tiến độ chơi) được xóa chậm nhất ngày ${CONSENT_FILL.delete_by}.`],
     },
     {
       title: 'Cam kết của nhóm',
@@ -61,22 +65,35 @@ export const NOTICE: { title: string; intro: string; sections: readonly NoticeSe
     },
     {
       title: 'Quyền của bạn',
-      paragraphs: [`Bạn được biết, đồng ý hoặc không đồng ý, xem, sửa, xóa, hạn chế hoặc phản đối việc xử lý dữ liệu, và rút lại đồng ý bất cứ lúc nào. Gửi yêu cầu tới ${CONSENT_FILL.email}, ghi tên đăng nhập, không gửi mật khẩu. Nhóm phản hồi trong 72 giờ.`],
+      paragraphs: [`Bạn được biết, đồng ý hoặc không đồng ý, xem, sửa, xóa, hạn chế hoặc phản đối việc xử lý dữ liệu, và rút lại sự đồng ý bất cứ lúc nào. Gửi yêu cầu tới ${CONSENT_FILL.email} nếu bạn có vấn đề, thắc mắc hay khiếu nại khi chơi game. Nhóm sẽ phản hồi chậm nhất trong 72 giờ.`],
     },
     {
-      title: 'Không đồng ý thì sao?',
-      paragraphs: ['Bạn vẫn chơi được toàn bộ game. Nhóm chỉ đếm ẩn danh các bước chơi, không gắn với bạn. Nhóm chỉ giữ tên đăng nhập, mật khẩu đã mã hóa nếu bạn tạo tài khoản, và Email/Zalo nếu bạn tự gửi.'],
+      title: 'Nếu bạn không đồng ý thì sao?',
+      paragraphs: ['Bạn vẫn chơi được toàn bộ game. Nhóm chỉ đếm ẩn danh các bước chơi, không gắn dữ liệu với bạn. Nhóm chỉ giữ tên đăng nhập, mật khẩu đã mã hóa và tiến độ chơi nếu bạn tạo tài khoản, và Email/Zalo nếu bạn tự gửi.'],
     },
+  ],
+};
+
+/** Trang /dieu-khoan (footer landing). Chủ dự án duyệt cùng kế hoạch 07/12/2026. */
+export const TERMS: { title: string; paragraphs: readonly string[] } = {
+  title: 'Điều khoản chơi thử',
+  paragraphs: [
+    'Vùng Ký Ức là bản thử nghiệm miễn phí cho dự án môn học, chơi từ 06/12 đến 15/12/2026.',
+    'Mọi giá, gói và nút thanh toán trong game chỉ để khảo sát mức giá: không có giao dịch thật, không thu tiền.',
+    'Tiến độ và dữ liệu có thể bị đặt lại khi nhóm sửa lỗi.',
+    'Không dùng tên đăng nhập là họ tên thật, số điện thoại hay lời lẽ xúc phạm; nhóm có thể xóa tài khoản vi phạm.',
+    `Nội dung, hình ảnh, nhân vật thuộc nhóm ${CONSENT_FILL.group}.`,
+    `Mọi thắc mắc gửi tới ${CONSENT_FILL.email}.`,
   ],
 };
 
 /** Ba ô chọn trước khi tạo tài khoản. KHÔNG được tích sẵn. */
 export const CONSENT_BOXES = {
-  age16: 'Mình từ đủ 16 tuổi. (Chưa đủ 16 tuổi: bấm "Bỏ qua" và chơi ngay trên thiết bị này.)',
-  account: 'Mình đã đọc thông báo và đồng ý để nhóm lưu tên đăng nhập, mật khẩu đã mã hóa để quản lý tài khoản.',
+  age16: 'Mình từ đủ 16 tuổi. (Chưa đủ 16 tuổi: chọn "Chơi trên thiết bị này".)',
+  account: 'Mình đã đọc thông báo và đồng ý để nhóm lưu tên đăng nhập, mật khẩu đã mã hóa và tiến độ chơi để quản lý tài khoản và cho mình chơi tiếp trên thiết bị khác.',
   research: '(Tùy chọn) Mình đồng ý chia sẻ dữ liệu chơi gắn với tài khoản để nhóm nghiên cứu.',
 } as const;
-export const CONSENT_BUTTONS = { signup: 'Tạo tài khoản và chơi', guest: 'Bỏ qua — chơi luôn trên thiết bị này' } as const;
+export const CONSENT_BUTTONS = { signup: 'Tạo tài khoản và chơi', guest: 'Chơi trên thiết bị này' } as const;
 
 /** Màn giới thiệu + đồng ý hiện sau nút "Chơi ngay" (trước khi vào game). Hai ô KHÔNG được tích sẵn. */
 export const INTRO_CONSENT = {
@@ -97,11 +114,12 @@ export const INTRO_CONSENT = {
 /** Màn chọn cách lưu tiến độ, hiện trong game cho người chưa có tài khoản / chưa chọn cách chơi. */
 export const ACCOUNT_GATE = {
   title: 'Bạn muốn lưu tiến độ thế nào?',
-  lead: 'Tạo tài khoản để giữ tiến độ và chơi tiếp trên thiết bị khác.',
+  lead: 'Tạo tài khoản để giữ tiến độ khi đổi thiết bị.',
+  skip: 'Chơi trên thiết bị này',
+  skip_note: 'Tiến độ sẽ lưu trên máy này.',
   signup: 'Tạo tài khoản',
-  login: 'Đã có tài khoản? Đăng nhập',
-  skip: 'Bỏ qua — chơi luôn trên thiết bị này',
-  skip_note: 'Tiến độ chỉ lưu trên máy này, không chuyển sang thiết bị khác được.',
+  signup_note: 'Giữ tiến độ khi đổi thiết bị.',
+  login: 'Đăng nhập',
 } as const;
 
 export const SIGNUP_HINTS = {
