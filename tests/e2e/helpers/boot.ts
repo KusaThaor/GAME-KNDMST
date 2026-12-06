@@ -10,11 +10,13 @@ export async function gameBooted(page: Page, timeout = 60_000) {
 }
 
 /**
- * Lần chạm tay đầu tiên vào một vùng trung tính (mép trên giữa màn, xa nút và cần điều khiển):
+ * Lần chạm tay đầu tiên vào cảnh 3D (giữa màn, lệch phải-dưới như `backToTouch` của các spec mobile):
  * đổi giao diện sang chế độ cảm ứng và là cú chạm đầu để xin toàn màn hình (`?fullscreen=1`).
+ * KHÔNG chạm mép trên: cú chạm đổi HUD sang bố cục cảm ứng ngay giữa pointerdown và click, nút ví "Tiệm Ký Ức"
+ * (rộng hơn từ khi hiện số Tem) dời tới đúng chỗ ngón tay → click mở Tiệm.
  */
 export async function firstTouch(page: Page, timeout = 60_000) {
   await gameBooted(page, timeout);
   const vp = page.viewportSize()!;
-  await page.touchscreen.tap(Math.round(vp.width / 2), 6);
+  await page.touchscreen.tap(Math.round(vp.width * 0.55), Math.round(vp.height * 0.55));
 }
