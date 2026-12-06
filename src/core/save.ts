@@ -340,8 +340,12 @@ export class SaveStore {
 
   /** Ghi xuống máy. Trả false nếu trình duyệt chặn/đầy bộ nhớ (game vẫn chơi tiếp trong phiên). */
   persist(save: SaveState): boolean {
-    try { this.kv.setItem(this.key, JSON.stringify(save)); return true; } catch { return false; }
+    try { this.kv.setItem(this.key, JSON.stringify(save)); } catch { return false; }
+    try { this.onPersisted?.(); } catch { /* móc đồng bộ không được làm hỏng autosave */ }
+    return true;
   }
+  /** Gọi sau mỗi lần ghi xuống máy thành công (đồng bộ tài khoản: account/progressSync.ts). */
+  onPersisted?: () => void;
 
   private drop() { try { this.kv.removeItem(this.key); } catch { /* */ } }
 

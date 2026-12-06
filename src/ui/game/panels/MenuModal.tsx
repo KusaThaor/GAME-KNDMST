@@ -1,3 +1,8 @@
+import { useState } from 'preact/hooks';
+import '../../../landing/landing.css';
+import { CARRY_FLAG } from '../../../account/progressSync';
+import { readIdentity } from '../../../account/identity';
+import { LoginDialog, SignupDialog } from '../../../landing/AccountDialog';
 import { A2HS } from '../../../config/mobile';
 import { CAMERA_MODES } from '../../../config/camera';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
@@ -6,6 +11,15 @@ import type { UiActions, UiState } from '../store';
 import { Kbd } from '../Kbd';
 
 export function MenuModal({ s, a }: { s: UiState; a: UiActions }) {
+  const [signup, setSignup] = useState<'closed' | 'signup' | 'login'>('closed');
+  const identity = readIdentity();
+  const isGuest = !identity || identity.mode === 'guest';
+  const open = (v: 'signup' | 'login') => {
+    // Cờ cho game.ts: sau khi tạo xong và vào lại game, chép tiến trình khách sang ô tài khoản mới (chỉ nếu ô còn trống).
+    try { sessionStorage.setItem(CARRY_FLAG, '1'); } catch { /* bị chặn: tạo tài khoản vẫn chạy, chỉ không chép */ }
+    setSignup(v);
+  };
+  const close = () => { try { sessionStorage.removeItem(CARRY_FLAG); } catch { /* */ } setSignup('closed'); };
   return (
     <Pop class="g-card g-menu" testid="panel-menu">
       <h2>Tạm dừng</h2>
@@ -27,9 +41,18 @@ export function MenuModal({ s, a }: { s: UiState; a: UiActions }) {
       {s.mode === 'day' && s.inReplay && <button data-act="leave-day" onClick={a.menuLeaveDay}>Về phòng (thôi xem lại)</button>}
       {s.shopDemo && <button data-act="menu-shop-demo" onClick={() => a.openPanel('shop')}>{SHOP_DEMO_CONFIG.ui.menu_button_label}</button>}
       {s.a2hsAvailable && <button data-act="menu-a2hs" onClick={a.a2hsOpen}>{A2HS.menuButton}</button>}
+      {isGuest && <button data-act="menu-signup" onClick={() => open('signup')}>Tạo tài khoản để giữ tiến độ</button>}
+      <button data-act="menu-landing" onClick={() => location.assign('/')}>Về trang giới thiệu</button>
       <button data-act="menu-exit" onClick={a.menuExit}>Thoát</button>
       <button class="danger" data-act="wipe" onClick={a.menuWipe}>{s.wipeArmed ? 'Bấm lần nữa để xóa hết' : 'Xóa tiến trình'}</button>
       <p class="g-hint">Tiến trình và ảnh lưu trong trình duyệt này. Xóa dữ liệu trình duyệt sẽ mất cả hai.</p>
+      {signup !== 'closed' && (
+        <div class="lp">
+          {signup === 'signup'
+            ? <SignupDialog onClose={close} onLogin={() => open('login')} />
+            : <LoginDialog onClose={close} onSignup={() => open('signup')} />}
+        </div>
+      )}
     </Pop>
   );
 }

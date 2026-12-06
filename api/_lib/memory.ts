@@ -1,5 +1,5 @@
 /** Bản lưu trong bộ nhớ của `Store`: dùng cho unit test (không cần Firestore). Mỗi phương thức chạy không `await` giữa đọc và ghi → nguyên tử như transaction. */
-import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type DocWrite, type PersonDoc, type Store } from './store.js';
+import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type DocWrite, type PersonDoc, type ProgressDoc, type Store } from './store.js';
 
 export interface MemoryStore extends Store {
   accounts: Map<string, Account>;
@@ -7,12 +7,13 @@ export interface MemoryStore extends Store {
   daily: Map<string, DailyDoc>;
   cols: Record<DocWrite['col'], Map<string, Record<string, unknown>>>;
   cache: CachedStats | null;
+  progress: Map<string, ProgressDoc>;
 }
 
 export function memoryStore(): MemoryStore {
   const s: MemoryStore = {
     accounts: new Map(), people: new Map(), daily: new Map(),
-    cols: { event_batches: new Map(), feedback: new Map(), contacts: new Map() }, cache: null,
+    cols: { event_batches: new Map(), feedback: new Map(), contacts: new Map() }, cache: null, progress: new Map(),
     async getAccount(name) { const a = s.accounts.get(name); return a ? structuredClone(a) : null; },
     async createAccount(name, acc, countSignupOn) {
       if (s.accounts.has(name)) return 'exists';
@@ -57,6 +58,14 @@ export function memoryStore(): MemoryStore {
     async listDaily() { return Object.fromEntries([...s.daily].map(([k, v]) => [k, { ...v }])); },
     async getStatsCache() { return s.cache; },
     async setStatsCache(c) { s.cache = c; },
+    async getProgress(aid) { const p = s.progress.get(aid); return p ? { ...p } : null; },
+    async putProgress(aid, save, baseRev, now) {
+      const cur = s.progress.get(aid);
+      if ((cur?.rev ?? 0) !== baseRev) return { status: 'conflict', current: cur ? { ...cur } : null };
+      const doc = { save, rev: baseRev + 1, updated_at: now };
+      s.progress.set(aid, doc);
+      return { status: 'ok', rev: doc.rev, updated_at: now };
+    },
   };
   return s;
 }
