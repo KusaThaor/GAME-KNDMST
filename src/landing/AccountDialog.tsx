@@ -3,11 +3,10 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { callAuth } from '../account/api';
 import { writeIdentity } from '../account/identity';
-import { CONSENT_BOXES, CONSENT_BUTTONS, CONSENT_VERSION, NOTICE, SIGNUP_HINTS } from '../config/consent';
+import { CONSENT_BOXES, CONSENT_BUTTONS, CONSENT_VERSION, INTRO_CONSENT, NOTICE, SIGNUP_HINTS } from '../config/consent';
 import { INAPP } from '../config/mobile';
 import { chromeIntentUrl, dismissInApp, type InApp } from '../game/inApp';
 import { PASSWORD_MAX, PASSWORD_MIN, normalizeUsername, usernameProblem, type AuthResponse } from '../../shared/api';
-import { count } from './counters';
 import { authMessage } from './messages';
 import { PLAY_URL, flushCurrent, hasGuestSave } from './session';
 
@@ -36,7 +35,7 @@ export function Modal({ title, id, onClose, children }: { title: string; id: str
 }
 
 /** Bảng thông báo: cuộn được, chữ lấy từ config/consent.ts. */
-function NoticeBox() {
+export function NoticeBox() {
   const ref = useRef<HTMLElement>(null);
   const [more, setMore] = useState(true);            // thông báo luôn dài hơn khung; đo lúc cuộn (lúc dựng thì hộp chưa mở)
   const check = () => { const e = ref.current; if (e) setMore(e.scrollTop + e.clientHeight < e.scrollHeight - 24); };
@@ -93,12 +92,11 @@ async function enter(r: Extract<AuthResponse, { ok: true }>): Promise<boolean> {
   return true;
 }
 
-export function SignupDialog({ onClose, onGuest, onLogin }: { onClose: () => void; onGuest: () => void; onLogin: () => void }) {
+export function SignupDialog({ onClose, onLogin }: { onClose: () => void; onLogin: () => void }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState('');
   const [age16, setAge16] = useState(false), [account, setAccount] = useState(false), [research, setResearch] = useState(false);
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const refs = { age16: useRef<HTMLInputElement>(null), account: useRef<HTMLInputElement>(null), user: useRef<HTMLInputElement>(null) };
-  useEffect(() => { count('notice'); }, []);
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState(false);
+  const refs = { age16: useRef<HTMLInputElement>(null), account: useRef<HTMLInputElement>(null) };
 
   const submit = async (e: Event) => {
     e.preventDefault();
@@ -107,7 +105,7 @@ export function SignupDialog({ onClose, onGuest, onLogin }: { onClose: () => voi
     if (!age16) missing.push('ô "Mình từ đủ 16 tuổi"');
     if (!account) missing.push('ô "Mình đã đọc thông báo và đồng ý lưu tài khoản"');
     if (missing.length) {
-      setError(`Bạn chưa tích ${missing.join(' và ')}. Hai ô này cần để tạo tài khoản. Nếu chưa đủ 16 tuổi, hãy chọn "${CONSENT_BUTTONS.guest}".`);
+      setError(`Bạn chưa tích ${missing.join(' và ')}. Hai ô này cần để tạo tài khoản. Nếu chưa đủ 16 tuổi, hãy bấm "Quay lại" rồi chọn "Bỏ qua".`);
       (age16 ? refs.account : refs.age16).current?.focus();
       return;
     }
@@ -124,25 +122,26 @@ export function SignupDialog({ onClose, onGuest, onLogin }: { onClose: () => voi
   return (
     <Modal id="signup" title="Tạo tài khoản" onClose={onClose}>
       <form class="lp-form" onSubmit={submit} noValidate>
-        <NoticeBox />
         {hasGuestSave() && <p class="lp-info" data-testid="fresh-start">Máy này đang có tiến trình chơi thử. Tài khoản mới sẽ chơi lại từ đầu.</p>}
         <UsernameField id="su-user" value={user} onInput={setUser} hint={SIGNUP_HINTS.username} autoComplete="username" />
         <PasswordField id="su-pass" label="Mật khẩu" value={pass} onInput={setPass} autoComplete="new-password" hint={`${SIGNUP_HINTS.password} ${SIGNUP_HINTS.no_recovery}`} />
         <label class="lp-check"><input ref={refs.age16} type="checkbox" name="age16" checked={age16} aria-invalid={!age16 && !!error} onChange={(e) => setAge16((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.age16}</span></label>
         <label class="lp-check"><input ref={refs.account} type="checkbox" name="account" checked={account} aria-invalid={!account && !!error} onChange={(e) => setAccount((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.account}</span></label>
         <label class="lp-check"><input type="checkbox" name="research" checked={research} onChange={(e) => setResearch((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.research}</span></label>
+        <button type="button" class="lp-link" data-testid="review-notice" aria-expanded={notice} onClick={() => setNotice(!notice)}>{INTRO_CONSENT.review}</button>
+        {notice && <NoticeBox />}
         {error && <p class="lp-error" role="alert" data-testid="auth-error">{error}</p>}
         <div class="lp-actions">
           <button type="submit" class="lp-btn" data-testid="signup-submit" disabled={busy}>{busy ? 'Đang tạo tài khoản…' : CONSENT_BUTTONS.signup}</button>
-          <button type="button" class="lp-btn lp-btn-ghost" data-testid="signup-guest" onClick={onGuest}>{CONSENT_BUTTONS.guest}</button>
           <button type="button" class="lp-link" data-testid="to-login" onClick={onLogin}>Đã có tài khoản? Đăng nhập</button>
+          <button type="button" class="lp-link" data-testid="signup-back" onClick={onClose}>Quay lại</button>
         </div>
       </form>
     </Modal>
   );
 }
 
-export function LoginDialog({ onClose, onGuest, onSignup }: { onClose: () => void; onGuest: () => void; onSignup: () => void }) {
+export function LoginDialog({ onClose, onSignup }: { onClose: () => void; onSignup: () => void }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState('');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const submit = async (e: Event) => {
@@ -165,7 +164,6 @@ export function LoginDialog({ onClose, onGuest, onSignup }: { onClose: () => voi
         {error && <p class="lp-error" role="alert" data-testid="auth-error">{error}</p>}
         <div class="lp-actions">
           <button type="submit" class="lp-btn" data-testid="login-submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập và chơi'}</button>
-          <button type="button" class="lp-btn lp-btn-ghost" data-testid="login-guest" onClick={onGuest}>{CONSENT_BUTTONS.guest}</button>
           <button type="button" class="lp-link" data-testid="to-signup" onClick={onSignup}>Chưa có tài khoản? Tạo tài khoản</button>
         </div>
       </form>

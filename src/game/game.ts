@@ -16,7 +16,9 @@ import { attachAnalytics } from '../analytics/bridge';
 import { ActivePlaytime } from '../analytics/heartbeat';
 import { bindMeasure, measure } from '../analytics/measure';
 import { Tracker } from '../analytics/tracker';
-import { readIdentity, saveSuffix, type Identity } from '../account/identity';
+import { readIdentity, saveSuffix, writeIdentity, type Identity } from '../account/identity';
+import { count, countSignupOpen } from '../landing/counters';
+import { validConsent } from '../landing/consentState';
 import { indexContent, type ContentIndex } from '../content/indexContent';
 import { CONTENT, contentConfig, packForSession } from '../content/pack';
 import type { Gender, MemoryDay } from '../content/types';
@@ -304,6 +306,14 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   const actions: GameHandle['actions'] = {
     a2hsClose: (stay) => { if (stay) a2hsRememberDismissed(); ui.set({ a2hsCard: false }); queue.signal('a2hs'); },
+    accountGateSkip: () => {
+      // Chơi khách ngay trong phiên này: game đã chạy với identity khách (dòng `readIdentity() ?? guest`), chỉ cần ghi lại + đếm, không tải lại.
+      const tmp = (() => { try { return sessionStorage.getItem('vku.tmp'); } catch { return null; } })();
+      count('guest_start');
+      writeIdentity({ mode: 'guest' });
+      if (tmp) { try { sessionStorage.setItem('vku.tmp', tmp); } catch { /* bị chặn */ } }   // giữ mã tạm của lần chơi này (tracker đã nạp)
+      ui.set({ accountGate: false }); queue.signal('gate');
+    },
     a2hsOpen: () => { if (ui.get().a2hsAvailable && !ui.get().a2hsCard) ui.set({ a2hsCard: 'menu' }); },
     next: () => queue.signal('next'),
     choose: (id) => queue.signal('choice', id),
@@ -577,6 +587,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   });
 
   void (async () => {
+    // Người đã đồng ý ở landing nhưng chưa chọn cách chơi: hỏi tài khoản hay bỏ qua TRƯỚC khi nhập tên. Chọn xong mới tính bước 'enter'.
+    if (!readIdentity() && validConsent()) { countSignupOpen(); ui.set({ accountGate: true }); await queue.wait('gate'); }
     // Người mới trên iPhone/iPad: giới thiệu web app TRƯỚC khi nhập tên (bản trên Màn hình chính có bộ nhớ riêng).
     if (!save.profile_done && a2hsApplicable() && !a2hsDismissed()) { ui.set({ a2hsCard: 'start' }); await queue.wait('a2hs'); }
     else if (!save.profile_done) await offerInAppCard();          // trình duyệt nhúng trong Messenger/Zalo…: cũng hỏi trước khi có tiến trình

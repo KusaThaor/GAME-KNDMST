@@ -20,15 +20,17 @@ async function mockApi(page: Page, auth: (body: Json) => { status?: number; body
 }
 const counters = (log: { url: string; body: Json }[]) => log.filter((l) => l.url === '/api/go').map((l) => l.body);
 
-test('landing: nút chính, hai link nhỏ, không kéo gói game, ảnh ≤ 300 KB', async ({ page }) => {
+test('landing: nút Chơi ngay, link đăng nhập, không còn link chơi thử, không kéo gói game, ảnh ≤ 300 KB', async ({ page }) => {
   const reqs: string[] = [];
   let imgBytes = 0;
   page.on('request', (r: Request) => reqs.push(r.url()));
   page.on('response', async (r) => { if (r.request().resourceType() === 'image') imgBytes += (await r.body().catch(() => Buffer.alloc(0))).length; });
   await mockApi(page);
   await page.goto('/');
-  await expect(page.getByTestId('cta')).toHaveText('Tạo tài khoản và chơi ngay');
-  await expect(page.getByTestId('guest')).toHaveText('Chơi thử không cần tài khoản');
+  await expect(page.getByTestId('cta')).toHaveText('Chơi ngay');
+  await expect(page.getByTestId('cta-end')).toHaveText('Chơi ngay');
+  await expect(page.getByTestId('guest')).toHaveCount(0);
+  await expect(page.getByTestId('play-modes')).toContainText('không chuyển sang thiết bị khác được');
   await expect(page.getByTestId('login')).toHaveText('Đã có tài khoản? Đăng nhập');
   await page.waitForLoadState('networkidle');
   expect(reqs.filter((u) => /three|src\/game\/game|characterSheet/.test(u))).toEqual([]);
@@ -40,55 +42,71 @@ test('bộ đếm: landing một lần mỗi lần tải, first theo cờ, src; 
   const log = await mockApi(page);
   await page.goto('/?src=threads');
   await expect.poll(() => counters(log).length).toBe(1);
-  expect(counters(log)[0]).toEqual({ c: 'landing', first: true, src: 'threads' });
+  expect(counters(log)[0]).toEqual({ c: 'landing', first: true, day_first: true, src: 'threads' });
   await page.reload();
   await expect.poll(() => counters(log).length).toBe(2);
-  expect(counters(log)[1]).toMatchObject({ c: 'landing', first: false, src: 'threads' });
+  expect(counters(log)[1]).toMatchObject({ c: 'landing', first: false, day_first: false, src: 'threads' });
   await page.goto('/?from=inapp&src=story');
   await page.goto('/?src=homescreen');
   await page.waitForTimeout(500);
   expect(counters(log)).toHaveLength(2);
 });
 
-test('CTA: đếm cta + notice, bảng thông báo cuộn được, ô không tích sẵn, báo thiếu ô, chơi thử luôn bấm được', async ({ page }) => {
+test('Chơi ngay: đếm cta + notice, thông báo cuộn được, hai ô không tích sẵn, Tiếp tục khóa tới khi tích cả hai', async ({ page }) => {
   const log = await mockApi(page);
   await page.goto('/');
   await page.getByTestId('cta').click();
-  await expect(page.getByTestId('signup')).toBeVisible();
+  await expect(page.getByTestId('intro-consent')).toBeVisible();
+  await expect(page.getByTestId('intro-consent')).toContainText('Nghị định 13/2023/NĐ-CP');
+  await expect(page.getByTestId('intro-consent')).not.toContainText(/giảng viên|thầy|cô giáo/i);
   const notice = page.getByTestId('notice');
   expect(await notice.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
-  await expect(page.getByTestId('notice-more')).toBeVisible();        // chưa đọc hết: có nhắc cuộn
+  await expect(page.getByTestId('notice-more')).toBeVisible();
   await notice.evaluate((e) => { e.scrollTop = e.scrollHeight; });
   await expect(page.getByTestId('notice-more')).toHaveCount(0);
+  for (const n of ['read', 'agree']) await expect(page.locator(`input[name=${n}]`)).not.toBeChecked();
+  await expect(page.getByTestId('consent-next')).toBeDisabled();
+  await page.locator('input[name=read]').check();
+  await expect(page.getByTestId('consent-next')).toBeDisabled();
+  await page.locator('input[name=agree]').check();
+  await expect(page.getByTestId('consent-next')).toBeEnabled();
+  await expect.poll(() => counters(log).map((c) => c.c)).toEqual(['landing', 'cta', 'notice']);
+  expect(await page.evaluate(() => localStorage.getItem('vku.consent'))).toBeNull();
+});
+
+test('Tiếp tục: đếm consent, ghi vku.consent + vku.src, vào /?play=1', async ({ page }) => {
+  const log = await mockApi(page);
+  await page.goto('/?src=story');
+  await page.getByTestId('cta').click();
+  await page.locator('input[name=read]').check(); await page.locator('input[name=agree]').check();
+  await page.getByTestId('consent-next').click();
+  await page.waitForURL(/play=1/);
+  expect(counters(log).map((c) => c.c)).toEqual(['landing', 'cta', 'notice', 'consent']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.consent')!))).toMatchObject({ v: '2026-12-06.1' });
+  expect(await page.evaluate(() => sessionStorage.getItem('vku.src'))).toBe('story');
+});
+
+test('đăng nhập → Chưa có tài khoản → Tạo tài khoản: báo thiếu ô, gửi đúng body, ghi identity, vào /?play=1', async ({ page }) => {
+  const log = await mockApi(page);
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('htx.save', '{}'));
+  await page.getByTestId('login').click();
+  await page.getByTestId('to-signup').click();
+  await expect(page.getByTestId('fresh-start')).toContainText('chơi lại từ đầu');
   for (const n of ['age16', 'account', 'research']) await expect(page.locator(`input[name=${n}]`)).not.toBeChecked();
-  await expect.poll(() => counters(log).map((c) => c.c)).toEqual(expect.arrayContaining(['landing', 'cta', 'notice']));
-  await page.locator('#su-user').fill('Be_Mit');
+  await page.locator('#su-user').fill('  Be_Mit ');
   await page.locator('#su-pass').fill('matkhau123');
   await page.getByTestId('signup-submit').click();
   await expect(page.getByTestId('auth-error')).toContainText('16 tuổi');
   await expect(page.getByTestId('auth-error')).toContainText('đồng ý lưu tài khoản');
   expect(log.some((l) => l.url === '/api/auth')).toBe(false);
-  await expect(page.getByTestId('signup-guest')).toBeEnabled();
-  await page.locator('input[name=password]').first().fill('abc');
-  await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
-  await page.getByTestId('signup-submit').click();
-  await expect(page.getByTestId('auth-error')).toContainText('8 đến 72');
-});
-
-test('đăng ký thành công → ghi identity, vào /?play=1; body gửi đúng', async ({ page }) => {
-  const log = await mockApi(page);
-  await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('htx.save', '{}'));
-  await page.getByTestId('cta').click();
-  await expect(page.getByTestId('fresh-start')).toContainText('chơi lại từ đầu');
-  await page.locator('#su-user').fill('  Be_Mit ');
-  await page.locator('#su-pass').fill('matkhau123');
   await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
   await page.getByTestId('signup-submit').click();
   await page.waitForURL(/play=1/);
   const auth = log.find((l) => l.url === '/api/auth')!.body;
-  expect(auth).toMatchObject({ action: 'signup', username: 'be_mit', consent: { age16: true, account: true, research: false }, consent_version: '2026-12-05.1' });
+  expect(auth).toMatchObject({ action: 'signup', username: 'be_mit', consent: { age16: true, account: true, research: false }, consent_version: '2026-12-06.1' });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.identity')!))).toEqual({ mode: 'account', slot: SLOT, research: true });
+  expect(counters(log).some((c) => c.c === 'guest_start')).toBe(false);
 });
 
 test('lỗi auth hiện tiếng Việt: locked nói số phút, username_taken', async ({ page }) => {
@@ -114,15 +132,6 @@ test('đăng nhập: server trả slot + research → identity', async ({ page }
   await page.getByTestId('login-submit').click();
   await page.waitForURL(/play=1/);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.identity')!))).toEqual({ mode: 'account', slot: SLOT, research: false });
-});
-
-test('chơi thử: đếm guest_start, identity khách', async ({ page }) => {
-  const log = await mockApi(page);
-  await page.goto('/');
-  await page.getByTestId('guest').click();
-  await page.waitForURL(/play=1/);
-  expect(counters(log).some((c) => c.c === 'guest_start')).toBe(true);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.identity')!))).toEqual({ mode: 'guest' });
 });
 
 test('đã có identity: Chơi tiếp + Đăng xuất; đăng xuất flush số đếm trước rồi mới xóa identity', async ({ page }) => {
@@ -156,7 +165,7 @@ test('đang chơi thử: vẫn tạo được tài khoản, số đếm của l�
   });
   await page.reload();
   await expect(page.getByTestId('resume')).toBeVisible();
-  await page.getByTestId('cta').click();
+  await page.getByTestId('signup-link').click();
   await page.locator('#su-user').fill('abc'); await page.locator('#su-pass').fill('xxxxxxxx');
   await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
   await page.getByTestId('signup-submit').click();
@@ -174,16 +183,16 @@ test('/?play=1 chưa chọn cách chơi: ?gate=1 ép về landing', async ({ pag
 
 test.describe('điện thoại trong trình duyệt nhúng', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test('lời mời mở bằng Chrome hiện TRƯỚC khi tạo tài khoản, link có from=inapp, giữ src', async ({ page }) => {
+  test('lời mời mở bằng Chrome hiện TRƯỚC màn giới thiệu, link có from=inapp, giữ src', async ({ page }) => {
     await mockApi(page);
     await page.goto('/?inapp=1&src=threads');
     await page.getByTestId('cta').tap();
     await expect(page.getByTestId('inapp')).toBeVisible();
-    await expect(page.getByTestId('signup')).toHaveCount(0);
+    await expect(page.getByTestId('intro-consent')).toHaveCount(0);
     const href = decodeURIComponent((await page.getByTestId('inapp-open').getAttribute('href')) ?? '');
     expect(href).toContain('from=inapp'); expect(href).toContain('src=threads');
     await page.getByTestId('inapp-stay').tap();
-    await expect(page.getByTestId('signup')).toBeVisible();
+    await expect(page.getByTestId('intro-consent')).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('vku.inapp.dismissed'))).toBe('1');
   });
 });
@@ -205,8 +214,8 @@ for (const s of SIZES) {
     await page.screenshot({ path: `shots/landing/${s.name}-landing.png` });
     await page.screenshot({ path: `shots/landing/${s.name}-full.png`, fullPage: true });
     await page.getByTestId('cta').click();
-    await expect(page.getByTestId('signup')).toBeVisible();
-    await page.screenshot({ path: `shots/landing/${s.name}-signup.png` });
+    await expect(page.getByTestId('intro-consent')).toBeVisible();
+    await page.screenshot({ path: `shots/landing/${s.name}-consent.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await ctx.close();
   });

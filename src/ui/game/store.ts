@@ -169,6 +169,8 @@ export interface UiState {
   ready: boolean;
   /** Thẻ "Thêm vào Màn hình chính": 'start' = lúc mở đầu, 'menu' = mở từ Menu. */
   a2hsCard: false | 'start' | 'menu';
+  /** Màn chọn tài khoản / bỏ qua, trước khi nhập tên (người chưa có cách chơi). */
+  accountGate: boolean;
   /** Hiện mục mở lại thẻ trong Menu (iPhone/iPad, không đang chạy web app). */
   a2hsAvailable: boolean;
   fade: { on: boolean; label: string };
@@ -264,7 +266,7 @@ export interface UiState {
 }
 
 export const initialUi: UiState = {
-  ready: false, a2hsCard: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
+  ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
   panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, contact: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
@@ -275,6 +277,8 @@ export interface UiActions {
   /** Đóng thẻ; `stay` = người chơi chọn chơi luôn trong Safari (nhớ lại). */
   a2hsClose(stay: boolean): void;
   a2hsOpen(): void;
+  /** Màn chọn tài khoản: bỏ qua = chơi khách trên máy này. */
+  accountGateSkip(): void;
   next(): void;
   choose(id: string): void;
   submitProfile(name: string, gender: Gender): void;

@@ -19,8 +19,7 @@ export const FRIENDS: readonly [name: string, note: string][] = [
 export const TEXT = {
   heroAlt: 'Dưới tán phượng, mấy đứa bạn thả thuyền giấy trên sân trường sau mưa.',
   lead: 'Hồi lớp 6, đứa nào đã chuyền cho bạn mẩu giấy gấp tư đầu tiên?',
-  cta: 'Tạo tài khoản và chơi ngay',
-  guest: 'Chơi thử không cần tài khoản',
+  cta: 'Chơi ngay',
   login: 'Đã có tài khoản? Đăng nhập',
   resume: 'Chơi tiếp',
   logout: 'Đăng xuất',

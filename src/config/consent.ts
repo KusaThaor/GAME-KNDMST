@@ -1,19 +1,18 @@
 /**
- * Chữ của bảng thông báo, ô đồng ý, bảng nhận tin và dòng trên màn giá (Phụ lục A–D, chủ dự án duyệt 05/12/2026).
+ * Chữ của bảng thông báo, ô đồng ý, bảng nhận tin và dòng trên màn giá (Phụ lục A–D, chủ dự án duyệt 05/12/2026; bản 06/12 thêm màn giới thiệu + Nghị định 13/2023/NĐ-CP).
  * ĐỔI CHỮ THÌ PHẢI ĐỔI `CONSENT_VERSION` — bằng chứng đồng ý lưu kèm phiên bản này.
- * Chỗ còn [..] là chờ chủ dự án điền; bản build production báo lỗi nếu còn (xem vite.config.ts).
+ * Chủ dự án đã điền tên nhóm, email, ngày xóa (06/12/2026). Chỗ còn [..] thì bản build production báo lỗi (xem vite.config.ts).
  * Server cũng đọc file này → không import gì.
  */
-export const CONSENT_VERSION = '2026-12-05.1';
+export const CONSENT_VERSION = '2026-12-06.1';
 
 export const CONSENT_FILL = {
-  group: '[TÊN NHÓM]',
-  lecturer: '[TÊN GIẢNG VIÊN]',
-  email: '[EMAIL LIÊN HỆ]',
-  delete_by: '[31/03/2027]',
+  group: 'Memoria',
+  email: 'thaotran.31241026554@st.ueh.edu.vn',
+  delete_by: '31/03/2027',
 } as const;
 
-/** Cam kết "Thực hiện theo Luật 91/2025/QH15": chỉ bật sau khi chủ dự án hỏi giảng viên (kế hoạch đã duyệt, câu hỏi 4). */
+/** Cam kết "Thực hiện theo Luật 91/2025/QH15": chỉ bật khi chủ dự án xác nhận được áp dụng (kế hoạch đã duyệt, câu hỏi 4). */
 export const SHOW_LAW_COMMITMENT: boolean = false;
 
 export interface NoticeSection {
@@ -26,7 +25,7 @@ export interface NoticeSection {
 
 export const NOTICE: { title: string; intro: string; sections: readonly NoticeSection[] } = {
   title: 'VÙNG KÝ ỨC: dự án môn học',
-  intro: `Đây là sản phẩm thử nghiệm của nhóm sinh viên ${CONSENT_FILL.group}, thực hiện cho môn Khởi nghiệp Đổi mới sáng tạo, Đại học Kinh tế TP. Hồ Chí Minh (UEH). Giảng viên hướng dẫn: ${CONSENT_FILL.lecturer}. Đây không phải sản phẩm thương mại và không phải kênh chính thức của UEH. Thời gian thử nghiệm: 06/12–15/12/2026.`,
+  intro: `Đây là sản phẩm thử nghiệm của nhóm sinh viên ${CONSENT_FILL.group}, Đại học Kinh tế TP. Hồ Chí Minh (UEH), thực hiện cho một dự án môn học. Thông báo này được lập theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân. Đây không phải sản phẩm thương mại và không phải kênh chính thức của UEH. Thời gian thử nghiệm: 06/12–15/12/2026.`,
   sections: [
     {
       title: 'Nhóm thu thập gì',
@@ -47,7 +46,7 @@ export const NOTICE: { title: string; intro: string; sections: readonly NoticeSe
     },
     {
       title: 'Lưu ở đâu, bao lâu, ai xem được',
-      paragraphs: [`Dữ liệu lưu trên dịch vụ Google Firebase và Vercel; máy chủ có thể đặt ngoài Việt Nam. Chỉ thành viên được phân công của nhóm được truy cập. Báo cáo nộp giảng viên chỉ dùng số liệu tổng hợp, không nêu người cụ thể. Dữ liệu cá nhân được xóa chậm nhất ngày ${CONSENT_FILL.delete_by}.`],
+      paragraphs: [`Dữ liệu lưu trên dịch vụ Google Firebase và Vercel; máy chủ có thể đặt ngoài Việt Nam. Chỉ thành viên được phân công của nhóm được truy cập. Báo cáo môn học chỉ dùng số liệu tổng hợp, không nêu người cụ thể. Dữ liệu cá nhân được xóa chậm nhất ngày ${CONSENT_FILL.delete_by}.`],
     },
     {
       title: 'Cam kết của nhóm',
@@ -73,11 +72,37 @@ export const NOTICE: { title: string; intro: string; sections: readonly NoticeSe
 
 /** Ba ô chọn trước khi tạo tài khoản. KHÔNG được tích sẵn. */
 export const CONSENT_BOXES = {
-  age16: 'Mình từ đủ 16 tuổi. (Chưa đủ 16 tuổi: chọn "Chơi thử không cần tài khoản".)',
+  age16: 'Mình từ đủ 16 tuổi. (Chưa đủ 16 tuổi: bấm "Bỏ qua" và chơi ngay trên thiết bị này.)',
   account: 'Mình đã đọc thông báo và đồng ý để nhóm lưu tên đăng nhập, mật khẩu đã mã hóa để quản lý tài khoản.',
   research: '(Tùy chọn) Mình đồng ý chia sẻ dữ liệu chơi gắn với tài khoản để nhóm nghiên cứu.',
 } as const;
-export const CONSENT_BUTTONS = { signup: 'Tạo tài khoản và chơi', guest: 'Chơi thử không cần tài khoản' } as const;
+export const CONSENT_BUTTONS = { signup: 'Tạo tài khoản và chơi', guest: 'Bỏ qua — chơi luôn trên thiết bị này' } as const;
+
+/** Màn giới thiệu + đồng ý hiện sau nút "Chơi ngay" (trước khi vào game). Hai ô KHÔNG được tích sẵn. */
+export const INTRO_CONSENT = {
+  title: 'Trước khi chơi',
+  about: `Vùng Ký Ức là dự án môn học của nhóm sinh viên ${CONSENT_FILL.group}, Đại học Kinh tế TP. Hồ Chí Minh (UEH). Đây là bản thử nghiệm, không phải sản phẩm thương mại và không phải kênh chính thức của UEH.`,
+  law: 'Khi bạn chơi, nhóm xử lý một số dữ liệu của bạn theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân. Mời bạn đọc thông báo bên dưới.',
+  read: 'Mình đã đọc phần giới thiệu dự án và thông báo xử lý dữ liệu.',
+  agree: 'Mình đồng ý để nhóm xử lý dữ liệu chơi theo thông báo trên, theo Nghị định 13/2023/NĐ-CP.',
+  missing: 'Bạn cần tích cả hai ô trên để tiếp tục.',
+  next: 'Tiếp tục',
+  account_title: 'Tạo tài khoản / Đăng nhập:',
+  guest_title: 'Chơi không cần đăng ký:',
+  account: 'Giữ và đồng bộ tiến độ khi đổi thiết bị.',
+  guest: 'Dữ liệu chỉ lưu trên thiết bị này, không chuyển sang thiết bị khác được.',
+  review: 'Xem lại thông báo',
+} as const;
+
+/** Màn chọn cách lưu tiến độ, hiện trong game cho người chưa có tài khoản / chưa chọn cách chơi. */
+export const ACCOUNT_GATE = {
+  title: 'Bạn muốn lưu tiến độ thế nào?',
+  lead: 'Tạo tài khoản để giữ tiến độ và chơi tiếp trên thiết bị khác.',
+  signup: 'Tạo tài khoản',
+  login: 'Đã có tài khoản? Đăng nhập',
+  skip: 'Bỏ qua — chơi luôn trên thiết bị này',
+  skip_note: 'Tiến độ chỉ lưu trên máy này, không chuyển sang thiết bị khác được.',
+} as const;
 
 export const SIGNUP_HINTS = {
   username: 'Đặt một biệt danh, đừng dùng họ tên thật hay số điện thoại.',

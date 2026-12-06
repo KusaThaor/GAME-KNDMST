@@ -5,13 +5,14 @@ import { currentInApp, inAppDismissed, type InApp } from '../game/inApp';
 import { FRIENDS, MEMORIES, MEMORY_BUTTONS, TEXT } from './content';
 import { count, countLanding } from './counters';
 import { InAppDialog, LoginDialog, SignupDialog } from './AccountDialog';
-import { PLAY_URL, signOut, startGuest } from './session';
+import { IntroConsentDialog, PlayModes } from './IntroConsentDialog';
+import { PLAY_URL, signOut } from './session';
 import { DevTools } from './DevTools';
 
-type Dialog = null | 'signup' | 'login' | 'inapp';
+type Dialog = null | 'intro' | 'signup' | 'login' | 'inapp';
 
-function Hero({ identity, onCta, onGuest, onLogin, onResume, onLogout, busy }: {
-  identity: Identity | null; onCta(): void; onGuest(): void; onLogin(): void; onResume(): void; onLogout(): void; busy: boolean;
+function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, busy }: {
+  identity: Identity | null; onCta(): void; onSignup(): void; onLogin(): void; onResume(): void; onLogout(): void; busy: boolean;
 }) {
   return (
     <section class="lp-hero" aria-labelledby="lp-game">
@@ -31,7 +32,7 @@ function Hero({ identity, onCta, onGuest, onLogin, onResume, onLogout, busy }: {
               <p class="lp-who">{identity.mode === 'account' ? 'Bạn đang chơi bằng tài khoản của mình.' : 'Bạn đang chơi thử, không tài khoản.'}</p>
               <div class="lp-small">
                 {identity.mode === 'guest'
-                  ? <><button type="button" class="lp-link" data-testid="cta" onClick={onCta}>Tạo tài khoản</button><button type="button" class="lp-link" data-testid="login" onClick={onLogin}>{TEXT.login}</button></>
+                  ? <><button type="button" class="lp-link" data-testid="signup-link" onClick={onSignup}>Tạo tài khoản</button><button type="button" class="lp-link" data-testid="login" onClick={onLogin}>{TEXT.login}</button></>
                   : <button type="button" class="lp-link" data-testid="logout" disabled={busy} onClick={onLogout}>{busy ? 'Đang đăng xuất…' : TEXT.logout}</button>}
               </div>
             </div>
@@ -39,9 +40,9 @@ function Hero({ identity, onCta, onGuest, onLogin, onResume, onLogout, busy }: {
             <div class="lp-cta">
               <button type="button" class="lp-btn" data-testid="cta" onClick={onCta}><i class="lp-playmark" aria-hidden="true" />{TEXT.cta}</button>
               <div class="lp-small">
-                <button type="button" class="lp-link" data-testid="guest" onClick={onGuest}>{TEXT.guest}</button>
                 <button type="button" class="lp-link" data-testid="login" onClick={onLogin}>{TEXT.login}</button>
               </div>
+              <PlayModes />
             </div>
           )}
         </div>
@@ -62,9 +63,8 @@ export function Landing() {
     count('cta');
     const found = inAppDismissed() ? null : currentInApp();
     setInApp(found);
-    setDialog(found ? 'inapp' : 'signup');
+    setDialog(found ? 'inapp' : 'intro');
   };
-  const guest = () => { void startGuest(identity); };
   const logout = async () => { setBusy(true); await signOut(identity); setIdentity(null); setBusy(false); };
   const m = MEMORIES[mem];
 
@@ -72,7 +72,7 @@ export function Landing() {
     <div class="lp" id="dau-trang">
       <a class="lp-skip" href="#ky-vat">Đến phần kỷ vật</a>
       <main>
-        <Hero identity={identity} busy={busy} onCta={cta} onGuest={guest} onLogin={() => setDialog('login')} onResume={() => location.assign(PLAY_URL)} onLogout={() => void logout()} />
+        <Hero identity={identity} busy={busy} onCta={cta} onSignup={() => setDialog('signup')} onLogin={() => setDialog('login')} onResume={() => location.assign(PLAY_URL)} onLogout={() => void logout()} />
         <section id="ky-vat" class="lp-wrap lp-pad">
           <div class="lp-section-head"><h2>Hộp kỷ vật</h2><p>Chọn một món đồ để mở lại một trang ký ức.</p></div>
           <div class="lp-spread">
@@ -103,17 +103,17 @@ export function Landing() {
             <div class="lp-cta lp-cta-end">
               {identity
                 ? <button type="button" class="lp-btn" onClick={() => location.assign(PLAY_URL)}><i class="lp-playmark" aria-hidden="true" />{TEXT.resume}</button>
-                : <><button type="button" class="lp-btn" data-testid="cta-end" onClick={cta}><i class="lp-playmark" aria-hidden="true" />{TEXT.cta}</button>
-                  <div class="lp-small"><button type="button" class="lp-link" onClick={guest}>{TEXT.guest}</button></div></>}
+                : <button type="button" class="lp-btn" data-testid="cta-end" onClick={cta}><i class="lp-playmark" aria-hidden="true" />{TEXT.cta}</button>}
             </div>
           </div>
         </section>
         {__DEV_TOOLS__ && <div class="lp-wrap lp-pad"><DevTools /></div>}
       </main>
       <footer class="lp-wrap lp-foot"><span>Vùng Ký Ức · Nhóm sinh viên UEH</span><a href="#dau-trang">Về đầu trang ↑</a></footer>
-      {dialog === 'inapp' && inApp && <InAppDialog inApp={inApp} onClose={() => setDialog(null)} onContinue={() => setDialog('signup')} />}
-      {dialog === 'signup' && <SignupDialog onClose={() => setDialog(null)} onGuest={guest} onLogin={() => setDialog('login')} />}
-      {dialog === 'login' && <LoginDialog onClose={() => setDialog(null)} onGuest={guest} onSignup={() => setDialog('signup')} />}
+      {dialog === 'inapp' && inApp && <InAppDialog inApp={inApp} onClose={() => setDialog(null)} onContinue={() => setDialog('intro')} />}
+      {dialog === 'intro' && <IntroConsentDialog onClose={() => setDialog(null)} />}
+      {dialog === 'signup' && <SignupDialog onClose={() => setDialog(null)} onLogin={() => setDialog('login')} />}
+      {dialog === 'login' && <LoginDialog onClose={() => setDialog(null)} onSignup={() => setDialog('signup')} />}
     </div>
   );
 }

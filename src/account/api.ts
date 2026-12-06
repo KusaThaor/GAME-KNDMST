@@ -18,9 +18,9 @@ export async function callAuth(req: AuthRequest, fetchImpl: typeof fetch = fetch
   }
 }
 
-/** Bộ đếm trước khi chọn cách chơi (landing, cta, notice, guest_start). Gửi rồi quên: lỗi cũng không báo người chơi. */
-export function postCounter(c: CounterId, first: boolean, src?: LinkSource, fetchImpl: typeof fetch = fetch.bind(globalThis)): void {
-  const body: CounterRequest = { c, first, ...(src ? { src } : {}) };
+/** Bộ đếm trước khi chọn cách chơi (landing, cta, notice, consent, signup_open, guest_start). Gửi rồi quên: lỗi cũng không báo người chơi. */
+export function postCounter(c: CounterId, first: boolean, src?: LinkSource, fetchImpl: typeof fetch = fetch.bind(globalThis), dayFirst?: boolean): void {
+  const body: CounterRequest = { c, first, ...(dayFirst === undefined ? {} : { day_first: dayFirst }), ...(src ? { src } : {}) };
   try {
     void fetchImpl('/api/go', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true, credentials: 'same-origin' }).catch(() => undefined);
   } catch { /* */ }

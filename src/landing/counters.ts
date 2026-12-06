@@ -4,7 +4,7 @@
  * (lượt đó đã được đếm ở trình duyệt nhúng trước khi người chơi bấm "Mở bằng Chrome/Safari").
  */
 import { postCounter } from '../account/api';
-import { LINK_SOURCES, type CounterId, type LinkSource } from '../../shared/metrics';
+import { LINK_SOURCES, vnDay, type CounterId, type LinkSource } from '../../shared/metrics';
 
 const flagKey = (c: CounterId) => `vku.c.${c}`;
 
@@ -33,10 +33,21 @@ function firstTime(c: CounterId): boolean {
   return true;
 }
 
+/** Lần đầu trong NGÀY (giờ VN) trên máy này cho bộ đếm `c`. Cờ `vku.c.<c>.<YYYY-MM-DD>`. */
+function firstOfDay(c: CounterId): boolean {
+  const k = `${flagKey(c)}.${vnDay(Date.now())}`;
+  try {
+    if (localStorage.getItem(k)) return false;
+    localStorage.setItem(k, '1');
+  } catch { /* bị chặn: coi như lần đầu mỗi lần */ }
+  return true;
+}
+
 export function count(c: CounterId): void {
   // Mở lại từ trình duyệt nhúng: người này đã bấm CTA ở đó rồi (lời mời chỉ hiện sau CTA) → không đếm lần hai.
   if (c === 'cta' && new URLSearchParams(location.search).get('from') === 'inapp') return;
-  postCounter(c, firstTime(c), c === 'landing' ? linkSource() : undefined);
+  const first = firstTime(c);
+  postCounter(c, first, c === 'landing' ? linkSource() : undefined, undefined, c === 'landing' ? firstOfDay(c) : undefined);
 }
 
 let landingSent = false;
@@ -45,4 +56,14 @@ export function countLanding(): void {
   if (landingSent || !landingCountable()) return;
   landingSent = true;
   count('landing');
+}
+
+/** Bấm "Tiếp tục" ở màn giới thiệu + đồng ý. */
+export const countConsent = (): void => count('consent');
+/** Màn chọn tài khoản trong game: một lần mỗi lần tải trang. */
+let signupOpenSent = false;
+export function countSignupOpen(): void {
+  if (signupOpenSent) return;
+  signupOpenSent = true;
+  count('signup_open');
 }

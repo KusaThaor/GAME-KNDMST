@@ -7,13 +7,14 @@ import '@fontsource/caveat/700.css';
 import './styles.css';
 import { cleanLegacyAnalytics } from './analytics/tracker';
 import { readIdentity } from './account/identity';
+import { validConsent } from './landing/consentState';
 import { RELEASES } from './content/release';
 import { initFullscreen } from './game/fullscreen';
 
 /**
  * Điểm vào. `/` là landing (src/landing, tải riêng, không kéo gói game).
  * `?play=1` mở game (chỉ khi bản phát hành của môi trường này có Ngày ký ức — xem content/release.ts) NẾU người chơi đã chọn cách chơi
- * (src/account/identity.ts); chưa chọn thì về landing. Ngoại lệ chỉ ở bản test: bot kiểm thử (navigator.webdriver) hoặc có tham số công cụ
+ * (src/account/identity.ts) hoặc đã đồng ý ở landing (vku.consent đúng phiên bản; khi đó game hiện màn chọn tài khoản); chưa thì về landing. Ngoại lệ chỉ ở bản test: bot kiểm thử (navigator.webdriver) hoặc có tham số công cụ
  * (?bot=, ?day=, ?step=, ?cast=) → vào thẳng như khách; `?gate=1` ép hiện landing.
  * Ở môi trường test có thêm các trang thử (?lab=sheet, ?lab=yard, ?lab=noodle) và công cụ test (nằm cuối landing, trong <details>).
  * Ở production các công cụ này bị loại khỏi bản build (__DEV_TOOLS__ = false).
@@ -53,7 +54,7 @@ async function boot() {
     runStandaloneNoodle(app);
     return;
   }
-  if (params.has('play') && HAS_GAME && (readIdentity() || testBypass())) { await loadFonts(); await startGame(); return; }
+  if (params.has('play') && HAS_GAME && (readIdentity() || validConsent() || testBypass())) { await loadFonts(); await startGame(); return; }
   const { mountLanding } = await import('./landing');
   mountLanding(app);
 }
