@@ -3,6 +3,7 @@ import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './styles.css';
 import { Tracker } from './analytics/tracker';
+import { inject } from '@vercel/analytics';
 
 /**
  * Điểm vào. Ở môi trường test có thêm các trang thử (?lab=sheet, ?lab=yard) và nút kiểm tra đường ống dữ liệu.
@@ -59,5 +60,8 @@ function renderHome() {
     });
   }
 }
+
+// Initialize Vercel Web Analytics
+inject();
 
 void boot();
