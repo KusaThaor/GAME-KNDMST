@@ -17,11 +17,11 @@ type St = { mode: string | null; device: string; opening: string; camera: { lock
 export const state = (page: Page) => page.evaluate(() => window.__game!.state() as unknown as St);
 
 /** Mở game (vào thẳng như khách; không còn hộp đồng ý trong game): chờ dựng xong, rồi chạm đầu nếu là máy cảm ứng. `query` dạng `&hub=1`. */
-export async function openGame(page: Page, query: string, touch = true) {
+export async function openGame(page: Page, query: string, touch = true, at: 'scene' | 'top' = 'scene') {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  if (touch) await firstTouch(page);
+  if (touch) await firstTouch(page, 60_000, at);
   else await gameBooted(page);
 }
 

@@ -15,8 +15,10 @@ export async function gameBooted(page: Page, timeout = 60_000) {
  * KHÔNG chạm mép trên: cú chạm đổi HUD sang bố cục cảm ứng ngay giữa pointerdown và click, nút ví "Tiệm Ký Ức"
  * (rộng hơn từ khi hiện số Tem) dời tới đúng chỗ ngón tay → click mở Tiệm.
  */
-export async function firstTouch(page: Page, timeout = 60_000) {
+export async function firstTouch(page: Page, timeout = 60_000, at: 'scene' | 'top' = 'scene') {
   await gameBooted(page, timeout);
   const vp = page.viewportSize()!;
-  await page.touchscreen.tap(Math.round(vp.width * 0.55), Math.round(vp.height * 0.55));
+  // `top`: mép trên giữa màn, cho ca đang ở giữa một bước Ngày mà cú chạm vào cảnh làm lệch (vd. hẹn giờ chụp ở mobile_v3_touch).
+  if (at === 'top') await page.touchscreen.tap(Math.round(vp.width / 2), 6);
+  else await page.touchscreen.tap(Math.round(vp.width * 0.55), Math.round(vp.height * 0.55));
 }

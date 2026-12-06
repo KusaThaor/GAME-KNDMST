@@ -116,7 +116,7 @@ test('giữ nút tròn + bấm Chụp: mở khung ngắm, không tự chụp; ch
 
 test('hẹn giờ chụp: giữ nút tròn chạy vào khung + bấm "Tạo dáng" bằng ngón kia', async ({ page }) => {
   test.setTimeout(240_000);
-  await openGame(page, '&day=d.g07.03&step=q_m1_main_05.s05');
+  await openGame(page, '&day=d.g07.03&step=q_m1_main_05.s05', true, 'top');
   const start = page.locator('[data-act="photo-start"]');
   await expect.poll(async () => {
     await page.evaluate(() => { if (!document.querySelector('[data-act="photo-start"]')) window.__game!.botStep({ name: 'Bot', optional: false }); });
