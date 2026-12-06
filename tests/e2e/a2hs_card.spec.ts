@@ -30,11 +30,9 @@ for (const vp of [{ width: 667, height: 320 }, { width: 844, height: 340 }]) {
   test.describe(`iPhone mô phỏng ${vp.width}×${vp.height}`, () => {
     test.use({ viewport: vp, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
 
-    test('thẻ hiện sau đồng ý, trước nhập tên; vừa màn, không cuộn; Chơi luôn → mất và tải lại không hiện', async ({ page }) => {
+    test('thẻ hiện ngay khi game dựng xong, trước nhập tên; vừa màn, không cuộn; Chơi luôn → mất và tải lại không hiện', async ({ page }) => {
       test.setTimeout(240_000);
       await open(page, '&a2hs=1');
-      await expect(card(page)).toHaveCount(0);                       // chưa trả lời đồng ý thì chưa hiện
-      await page.locator('[data-act="consent-yes"]').tap({ timeout: 60_000 });
       await expect(card(page)).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('[data-act="name"]')).toHaveCount(0);
       await expect(card(page)).toContainText('Chia sẻ');
@@ -81,9 +79,11 @@ test.describe('thiết bị không phải iOS', () => {
 
   test('Android: không hiện thẻ, không có mục Menu', async ({ page, context }) => {
     test.setTimeout(240_000);
-    await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => false });
+      localStorage.setItem('vku.identity', JSON.stringify({ mode: 'guest' }));   // người chơi thật đã chọn "chơi thử" ở trang giới thiệu
+    });
     await open(page, '');
-    await page.locator('[data-act="consent-yes"]').tap({ timeout: 60_000 });
     await toNameBox(page);
     await expect(card(page)).toHaveCount(0);
   });
@@ -92,10 +92,9 @@ test.describe('thiết bị không phải iOS', () => {
 test.describe('laptop', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
-  test('không hiện thẻ (luồng đồng ý → nhập tên y như cũ)', async ({ page }) => {
+  test('không hiện thẻ (vào game → nhập tên y như cũ)', async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, '');
-    await page.locator('[data-act="consent-yes"]').click({ timeout: 60_000 });
     await toNameBox(page);
     await expect(card(page)).toHaveCount(0);
   });
@@ -107,7 +106,6 @@ test.describe('iPhone: mục trong Menu', () => {
   test('người đã có tiến trình không bị hiện thẻ lúc vào lại; mở từ Menu thì hiện, Đóng thì mất', async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, '&a2hs=1');
-    await page.locator('[data-act="consent-yes"]').tap({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Chơi luôn trong Safari' }).tap({ timeout: 30_000 });
     await toNameBox(page);
     await page.locator('[data-act="name"]').fill('Tí');

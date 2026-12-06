@@ -17,7 +17,6 @@ async function openHub(page: Page) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto('/?play=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
   const advanceUntil = async (done: () => Promise<boolean>) => {
     const t0 = Date.now();
     while (!(await done())) {

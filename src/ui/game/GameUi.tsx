@@ -16,7 +16,7 @@ import { KeyHintCard, TutorialPointer } from './overlays/KeyHintCard';
 import { MinimapOverlay } from './overlays/MinimapOverlay';
 import { NarratorBanner } from './overlays/NarratorBanner';
 import { AddToHomeCard } from './overlays/AddToHomeCard';
-import { ConsentModal, DayEndModal, EndPromptModal, FeedbackModal, NoticeModal } from './overlays/NoticeModal';
+import { ContactModal, DayEndModal, EndPromptModal, FeedbackModal, NoticeModal } from './overlays/NoticeModal';
 import { PhotoOverlay } from './overlays/PhotoOverlay';
 import { PhotoReviewModal } from './overlays/PhotoReviewModal';
 import { RotateGate } from './overlays/RotateGate';
@@ -33,6 +33,7 @@ import { ProfileCard } from './panels/ProfileCard';
 import { RoomDecorPanel } from './panels/RoomDecorPanel';
 import { ShopDemoPanel } from './panels/ShopDemoPanel';
 import { WardrobePanel } from './panels/WardrobePanel';
+import { AccountGate } from './overlays/AccountGate';
 import { DeviceContext } from './Kbd';
 import { isTouchPrimary } from './keyboardAvoid';
 import type { UiActions, UiStore } from './store';
@@ -42,8 +43,8 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   // đăng ký xong thì đọc lại ngay: trạng thái có thể đã đổi giữa lần vẽ đầu và lúc effect chạy (vd. câu hỏi đồng ý lúc mở game)
   useEffect(() => { const off = store.subscribe(setS); setS(store.get()); return off; }, []);
   const touch = s.device === 'touch';
-  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.consentAsk || s.a2hsCard || s.panel || s.mapOpen);
-  const canClickAdvance = !!(s.dialogue || s.narrator) && !s.panel && !s.mapOpen && !s.choice && !s.profile && !s.endPrompt && !s.dayEnd && !s.minigame && !s.notice && !s.feedback && !s.consentAsk && !s.a2hsCard && !s.fade.on;
+  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.contact || s.a2hsCard || s.accountGate || s.panel || s.mapOpen);
+  const canClickAdvance = !!(s.dialogue || s.narrator) && !s.panel && !s.mapOpen && !s.choice && !s.profile && !s.endPrompt && !s.dayEnd && !s.minigame && !s.notice && !s.feedback && !s.contact && !s.a2hsCard && !s.accountGate && !s.fade.on;
   const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && !s.camera ? s.keyHint : null;
   return (
     // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
@@ -98,8 +99,9 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.shopDemo && s.panel === 'shop' && <ShopDemoPanel s={s} a={a} />}
       {s.panel === 'menu' && <MenuModal s={s} a={a} />}
       {s.feedback && <FeedbackModal a={a} placement={s.feedback} />}
-      {s.consentAsk && <ConsentModal a={a} />}
+      {s.contact && <ContactModal a={a} />}
       {s.a2hsCard && <AddToHomeCard from={s.a2hsCard} a={a} />}
+      {s.accountGate && <AccountGate a={a} />}
       {s.gfxLost && (
         <div class="g-gfx-lost" role="alertdialog" aria-live="assertive" data-testid="gfx-lost" data-state={s.gfxLost}>
           <div class="g-gfx-lost-card">

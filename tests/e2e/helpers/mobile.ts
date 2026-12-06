@@ -3,6 +3,7 @@
  * Cảm ứng ở đây là MÔ PHỎNG của Chrome, không phải máy thật.
  */
 import { expect, type Page } from '@playwright/test';
+import { firstTouch, gameBooted } from './boot';
 
 export const PHONE_SIZES = [
   { width: 640, height: 360 }, { width: 667, height: 320 }, { width: 844, height: 390 },
@@ -15,13 +16,13 @@ export const BIG_TEXT = 1.3;
 type St = { mode: string | null; device: string; opening: string; camera: { locked: boolean } | null; ui: { panel: string | null; dialogue: string | null } };
 export const state = (page: Page) => page.evaluate(() => window.__game!.state() as unknown as St);
 
-/** Mở game, đồng ý ghi số liệu. `query` dạng `&hub=1`. */
-export async function openGame(page: Page, query: string, touch = true) {
+/** Mở game (vào thẳng như khách; không còn hộp đồng ý trong game): chờ dựng xong, rồi chạm đầu nếu là máy cảm ứng. `query` dạng `&hub=1`. */
+export async function openGame(page: Page, query: string, touch = true, at: 'scene' | 'top' = 'scene') {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  const yes = page.locator('[data-act="consent-yes"]');
-  if (touch) await yes.tap({ timeout: 30_000 }); else await yes.click({ timeout: 30_000 });
+  if (touch) await firstTouch(page, 60_000, at);
+  else await gameBooted(page);
 }
 
 export async function backToTouch(page: Page) {

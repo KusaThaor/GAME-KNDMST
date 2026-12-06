@@ -5,12 +5,13 @@
  */
 import { INAPP } from '../config/mobile';
 
-export type InAppId = 'messenger' | 'facebook' | 'instagram' | 'zalo' | 'tiktok' | 'line' | 'webview';
+export type InAppId = 'messenger' | 'threads' | 'facebook' | 'instagram' | 'zalo' | 'tiktok' | 'line' | 'webview';
 export interface InApp { app: InAppId; platform: 'android' | 'ios' }
 
 /** Thứ tự quan trọng: Messenger cũng mang nhãn FBAN/FB_IAB; app nào cũng có thể có thêm "; wv". */
 const APPS: readonly [InAppId, RegExp][] = [
   ['messenger', /MessengerForiOS|MessengerLite|FBAN\/(?:Messenger|Orca)|FB_IAB\/(?:MESSENGER|Orca)/i],
+  ['threads', /\bBarcelona\b/],                    // app Threads (UA mang tên mã "Barcelona", có thể kèm nhãn Instagram)
   ['instagram', /\bInstagram\b/i],
   ['facebook', /\b(?:FBAN|FBAV|FB_IAB|FBIOS)\b/],
   ['zalo', /\bZalo/i],

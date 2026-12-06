@@ -43,7 +43,7 @@ export function RoomDecorPanel({ s, a }: { s: UiState; a: UiActions }) {
     if (meta.rule.type !== 'shop') return;
     const { currency, price } = meta.rule;
     if (wallet[currency] < price) {
-      setNotice(`Chưa đủ ${currency === 'coin' ? 'Xu Kỷ Niệm' : 'Ngọc Thanh Xuân'} (cần ${price}, hiện có ${wallet[currency]}). Hãy ghé Tiệm Ký Ức để nạp thêm!`);
+      setNotice(`Chưa đủ ${currency === 'coin' ? 'Xu Kỷ Niệm' : 'Tem Thanh Xuân'} (cần ${price}, hiện có ${wallet[currency]}). Hãy ghé Tiệm Ký Ức để nạp thêm!`);
       return;
     }
     if (a.unlockCosmetic(meta.id, currency, price)) {
@@ -148,7 +148,7 @@ export function RoomDecorPanel({ s, a }: { s: UiState; a: UiActions }) {
                       <span>{w.label}</span>
                       {!unlocked && (
                         <span class="g-lock-tag">
-                          {w.unlock.type === 'milestone' ? `🔒${w.unlock.pagesRequired}T` : w.unlock.type === 'shop' ? `${w.unlock.price}${w.unlock.currency === 'coin' ? ' Xu' : ' Ngọc'}` : ''}
+                          {w.unlock.type === 'milestone' ? `🔒${w.unlock.pagesRequired}T` : w.unlock.type === 'shop' ? `${w.unlock.price}${w.unlock.currency === 'coin' ? ' Xu' : ' Tem'}` : ''}
                         </span>
                       )}
                     </button>
@@ -177,7 +177,7 @@ export function RoomDecorPanel({ s, a }: { s: UiState; a: UiActions }) {
                       <span>{c.label}</span>
                       {!unlocked && (
                         <span class="g-lock-tag">
-                          {c.unlock.type === 'milestone' ? `🔒${c.unlock.pagesRequired}T` : c.unlock.type === 'shop' ? `${c.unlock.price}${c.unlock.currency === 'coin' ? ' Xu' : ' Ngọc'}` : ''}
+                          {c.unlock.type === 'milestone' ? `🔒${c.unlock.pagesRequired}T` : c.unlock.type === 'shop' ? `${c.unlock.price}${c.unlock.currency === 'coin' ? ' Xu' : ' Tem'}` : ''}
                         </span>
                       )}
                     </button>
@@ -207,7 +207,7 @@ export function RoomDecorPanel({ s, a }: { s: UiState; a: UiActions }) {
                       <span>{acc.title}</span>
                       {!unlocked && (
                         <span class="g-lock-tag">
-                          {acc.unlock.type === 'milestone' ? `🔒${acc.unlock.pagesRequired}T` : acc.unlock.type === 'shop' ? `${acc.unlock.price}${acc.unlock.currency === 'coin' ? ' Xu' : ' Ngọc'}` : ''}
+                          {acc.unlock.type === 'milestone' ? `🔒${acc.unlock.pagesRequired}T` : acc.unlock.type === 'shop' ? `${acc.unlock.price}${acc.unlock.currency === 'coin' ? ' Xu' : ' Tem'}` : ''}
                         </span>
                       )}
                     </button>
@@ -231,7 +231,7 @@ export function RoomDecorPanel({ s, a }: { s: UiState; a: UiActions }) {
             <button type="button" class="g-decor-btn-ghost" onClick={resetPreview}>Hoàn tác</button>
             {previewLock.rule.type === 'shop' && (
               <button type="button" class="g-decor-btn-buy" onClick={() => handleUnlock(previewLock)}>
-                Mở khóa ({previewLock.rule.price} {previewLock.rule.currency === 'coin' ? 'Xu' : 'Ngọc'})
+                Mở khóa ({previewLock.rule.price} {previewLock.rule.currency === 'coin' ? 'Xu' : 'Tem'})
               </button>
             )}
           </div>

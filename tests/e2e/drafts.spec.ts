@@ -7,7 +7,6 @@ async function openDay(page: Page, extra: string) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1&day=d.g06.01&step=q_m1_main_01.s01${extra}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });   // hộp đồng ý số liệu luôn hiện trước
   await expect.poll(async () => (await page.evaluate(() => window.__game!.state() as unknown as S)).mode, { timeout: 60_000 }).toBe('day');
   return page.evaluate(() => window.__game!.state() as unknown as S);
 }

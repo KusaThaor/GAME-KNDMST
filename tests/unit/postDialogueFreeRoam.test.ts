@@ -42,7 +42,7 @@ function makeQueueHarness(getDayScene: () => unknown = () => null) {
   const engine = new QuestEngine({ idx, save, bus });
   engine.startDay(pack.days[0].id);
   const ui = createUiStore();
-  ui.set({ fade: { on: false, label: '' }, consentAsk: false });
+  ui.set({ fade: { on: false, label: '' } });
 
   const queue = createPresentationQueue({
     idx,

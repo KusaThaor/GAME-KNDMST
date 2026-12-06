@@ -6,6 +6,7 @@
  * `window.__game` chỉ để đặt tình huống và đọc trạng thái.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { firstTouch, gameBooted } from './helpers/boot';
 import { PHOTO_MODE_CONFIG } from '../../src/config/photoMode';
 
 const KEY_HINT = /\b(WASD|Shift|Space|Esc|Enter)\b|phím|nhấn E|\[E\]/i;
@@ -24,8 +25,7 @@ async function open(page: Page, query: string, tap = true) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1&fullscreen=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  const yes = page.locator('[data-act="consent-yes"]');
-  if (tap) await yes.tap({ timeout: 30_000 }); else await yes.click({ timeout: 30_000 });
+  if (tap) await firstTouch(page); else await gameBooted(page);
 }
 
 async function backToTouch(page: Page) {

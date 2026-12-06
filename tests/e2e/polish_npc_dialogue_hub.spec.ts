@@ -15,8 +15,6 @@ async function open(page: Page, query = '') {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1${query}`);
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  const consent = page.locator('[data-act="consent-yes"]');
-  await consent.click({ timeout: 8_000 }).catch(() => {});
 }
 const narrator = (page: Page) => page.locator('[data-testid="narrator-banner"]');
 const dialogue = (page: Page) => page.locator('[data-testid="dialogue"]');

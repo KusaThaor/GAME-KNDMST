@@ -167,9 +167,10 @@ export interface FreePhotosView {
 
 export interface UiState {
   ready: boolean;
-  consentAsk: boolean;
   /** Thẻ "Thêm vào Màn hình chính": 'start' = lúc mở đầu, 'menu' = mở từ Menu. */
   a2hsCard: false | 'start' | 'menu';
+  /** Màn chọn tài khoản / bỏ qua, trước khi nhập tên (người chưa có cách chơi). */
+  accountGate: boolean;
   /** Hiện mục mở lại thẻ trong Menu (iPhone/iPad, không đang chạy web app). */
   a2hsAvailable: boolean;
   fade: { on: boolean; label: string };
@@ -222,8 +223,13 @@ export interface UiState {
   hubSitting?: boolean;
   /** Trạng thái bật/tắt đèn bàn phòng 2026. */
   lampOn?: boolean;
-  /** Form phản hồi đang mở: 'demo_end' = sau màn kết bản thử; 'exit' = người chơi bấm Thoát (xong form thì rời game). */
-  feedback: false | 'demo_end' | 'exit';
+  /**
+   * Form phản hồi đang mở: 'demo_end' = sau màn kết bản thử; 'exit' = người chơi bấm Thoát giữa chừng (xong form thì rời game);
+   * 'exit_done' = bấm Thoát khi ĐÃ xong bản thử (cách hiện như 'exit', nhưng phiếu tính là demo_end).
+   */
+  feedback: false | 'demo_end' | 'exit' | 'exit_done';
+  /** Bảng nhận tin (Email/Zalo) sau màn kết bản thử; chỉ hiện với người có tài khoản. Đóng xong mới tới khảo sát. */
+  contact: boolean;
   canEndDay: boolean;
   inReplay: boolean;
   wipeArmed: boolean;
@@ -260,18 +266,19 @@ export interface UiState {
 }
 
 export const initialUi: UiState = {
-  ready: false, consentAsk: false, a2hsCard: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
+  ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
-  panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
+  panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, contact: false, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
   thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null, memoryBlur: null,
 };
 
 export interface UiActions {
-  consent(granted: boolean): void;
   /** Đóng thẻ; `stay` = người chơi chọn chơi luôn trong Safari (nhớ lại). */
   a2hsClose(stay: boolean): void;
   a2hsOpen(): void;
+  /** Màn chọn tài khoản: bỏ qua = chơi khách trên máy này. */
+  accountGateSkip(): void;
   next(): void;
   choose(id: string): void;
   submitProfile(name: string, gender: Gender): void;
@@ -318,6 +325,13 @@ export interface UiActions {
   feedbackCancel(): void;
   feedbackSkip(): void;
   feedbackSubmitted(): void;
+  /** Đã gửi / bỏ qua bảng nhận tin → tới khảo sát cuối game. */
+  contactSubmitted(): void;
+  contactSkip(): void;
+  /** Nhớ gói giá người chơi bấm ô thanh toán (flag `measure.pay.Px`, gửi kèm liên hệ). */
+  payChoice(packId: string): void;
+  /** Các gói đã bấm ô thanh toán trên máy này (gửi kèm liên hệ). */
+  paidPacks(): string[];
   toggleCameraMode(): void;
   /** Thu gọn / mở bảng việc nhỏ. */
   toggleChecklist(): void;

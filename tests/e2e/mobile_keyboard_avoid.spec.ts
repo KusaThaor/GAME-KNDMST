@@ -35,7 +35,6 @@ async function toProfile(page: Page) {
   await routeCollect(page);
   await page.goto('/?play=1&rotategate=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
   const t0 = Date.now();
   while (!(await page.locator('[data-act="name"]').count())) {
     if (Date.now() - t0 > 90_000) throw new Error('không tới được form nhập tên');
@@ -49,9 +48,12 @@ async function toHub(page: Page) {
   await routeCollect(page);
   await page.goto('/?play=1&hub=1&done=9&rotategate=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').click({ timeout: 8_000 }).catch(() => {});
   await expect(page.locator('[data-act="menu"]')).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(800);
+  // Cú bấm đầu (trước kia là hộp đồng ý trong game): đổi kiểu thiết bị của HUD TRƯỚC khi bấm Menu — cú bấm đầu đổi bố cục HUD giữa lúc nhấn/nhả nên nút bị vẽ lại và click mất.
+  const vp = page.viewportSize()!;
+  await page.mouse.click(Math.round(vp.width * 0.55), Math.round(vp.height * 0.55));
+  await page.waitForTimeout(300);
 }
 
 async function openPhoneCompose(page: Page) {
@@ -156,7 +158,12 @@ for (const size of SIZES) {
     test('FeedbackForm: ô ý kiến + nút Gửi phản hồi thấy; đóng bàn phím về chỗ cũ; chữ ≥ 16 px', async ({ page }) => {
       test.setTimeout(120_000);
       await fakeVisualViewport(page);
+      // Ô góp ý tự do chỉ hiện cho người đồng ý nghiên cứu (kỳ đo MVP, chủ dự án duyệt 05/12) → vào như tài khoản research.
+      await page.addInitScript(() => localStorage.setItem('vku.identity', JSON.stringify({ mode: 'account', slot: '0123456789abcdef', research: true })));
       await toHub(page);
+      // Tài khoản đã xong bản thử: bảng nhận tin hiện trước → bỏ qua.
+      const skip = page.locator('[data-act="contact-skip"]');
+      if (await skip.isVisible({ timeout: 5_000 }).catch(() => false)) { await skip.click(); await page.waitForTimeout(400); }
       const form = await openFeedback(page);
       for (const f of await fonts(page)) expect(f.px, `font ${f.name}`).toBeGreaterThanOrEqual(16);
       const area = form.locator('textarea[name="comment"]'), send = form.locator('button[type="submit"]');

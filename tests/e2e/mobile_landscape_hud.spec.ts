@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { firstTouch } from './helpers/boot';
 
 const SHOTS = process.env.HUD_SHOTS ?? 'shots/mobile-hud';
 mkdirSync(SHOTS, { recursive: true });
@@ -31,7 +32,7 @@ async function open(page: Page, query: string) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1&fullscreen=1${query}`);   // ép bật nút ⛶ dưới Playwright (xem src/game/fullscreen.ts)
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
-  await page.locator('[data-act="consent-yes"]').tap({ timeout: 30_000 });       // chạm (click chuột sẽ đổi sang chế độ bàn phím)
+  await firstTouch(page);       // chạm (click chuột sẽ đổi sang chế độ bàn phím)
 }
 
 /** Tới khi đứng tự do (không thoại, không bảng, hết hướng dẫn đầu cảnh). Trong Ngày không cho bot đi. */

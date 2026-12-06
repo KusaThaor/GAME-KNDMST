@@ -4,6 +4,8 @@
  * Quy tắc riêng tư: không gửi tên người chơi, email, IP hay nội dung tự do trong event.
  */
 
+import { validateTally, type Tally } from './metrics.js';
+
 export const EVENT_NAMES = [
   'landing_view', 'cta_click',
   'game_load_started', 'game_ready', 'game_started', 'game_resumed',
@@ -23,6 +25,8 @@ export const EVENT_NAMES = [
   'active_heartbeat',
   'feedback_shown', 'feedback_submitted', 'feedback_skipped',
   'game_error',
+  // Kỳ đo MVP 12/2026: mọi lượt bấm/mở trong Tiệm, Nạp Tem, Túi mù — code ở shared/metrics.ts AREA_DEFS. Chỉ người đồng ý nghiên cứu mới có event thô.
+  'area_event',
   // Chỉ dùng ở môi trường test để kiểm tra đường ống dữ liệu.
   'pipeline_test',
 ] as const;
@@ -46,7 +50,8 @@ export interface CollectBatch {
   batch_id: string;          // UUID — gửi lại cùng batch_id sẽ không bị ghi hai lần
   build_version: string;
   release_stage: ReleaseStage;
-  events: AnalyticsEvent[];
+  events: AnalyticsEvent[];  // chỉ người đồng ý nghiên cứu; người khác gửi mảng rỗng
+  tally?: Tally;             // số đếm ẩn danh (shared/metrics.ts) — mọi người chơi
 }
 
 export const LIMITS = {
@@ -106,7 +111,9 @@ export function validateBatch(input: unknown): ValidationResult {
   if (!isUuid(b.batch_id)) return { ok: false, error: 'bad_batch_id', dropped };
   if (typeof b.build_version !== 'string' || !BUILD_RE.test(b.build_version)) return { ok: false, error: 'bad_build_version', dropped };
   if (b.release_stage !== 'prototype' && b.release_stage !== 'public') return { ok: false, error: 'bad_release_stage', dropped };
-  if (!Array.isArray(b.events) || b.events.length === 0) return { ok: false, error: 'no_events', dropped };
+  const tally = b.tally === undefined || b.tally === null ? undefined : validateTally(b.tally);
+  if (tally === null) return { ok: false, error: 'bad_tally', dropped };
+  if (!Array.isArray(b.events) || (b.events.length === 0 && !tally?.buckets.length)) return { ok: false, error: 'no_events', dropped };
   if (b.events.length > LIMITS.maxEventsPerBatch) return { ok: false, error: 'too_many_events', dropped };
 
   const events: AnalyticsEvent[] = [];
@@ -131,9 +138,9 @@ export function validateBatch(input: unknown): ValidationResult {
       ...(props ? { props } : {}),
     });
   });
-  if (events.length === 0) return { ok: false, error: 'all_events_invalid', dropped };
+  if (events.length === 0 && !tally?.buckets.length) return { ok: false, error: 'all_events_invalid', dropped };
   return {
     ok: true, dropped,
-    batch: { batch_id: b.batch_id, build_version: b.build_version, release_stage: b.release_stage, events },
+    batch: { batch_id: b.batch_id, build_version: b.build_version, release_stage: b.release_stage, events, ...(tally ? { tally } : {}) },
   };
 }

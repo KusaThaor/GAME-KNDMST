@@ -1,10 +1,14 @@
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import type { AppEnvironment } from '../../shared/events.js';
-import type { BatchStore, StoredBatch } from './collect.js';
+import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type PersonDoc, type Store } from './store.js';
 
-/** Tên collection trong Firestore. Giữ ổn định — dashboard và CSV dựa vào đây. */
-export const COLLECTIONS = { batches: 'event_batches', feedback: 'feedback' } as const;
+/** Tên collection (bỏ tiền tố môi trường). Giữ ổn định — dashboard và CSV dựa vào đây. */
+export const COLLECTIONS = {
+  accounts: 'accounts', people: 'people', daily: 'daily', batches: 'event_batches', contacts: 'contacts', feedback: 'feedback', cache: 'cache',
+} as const;
+/** Tên thật trong Firestore: gắn tiền tố môi trường (production_ hoặc test_). */
+export const colName = (env: AppEnvironment, name: string): string => `${env}_${name}`;
 
 let db: Firestore | null = null;
 
@@ -32,34 +36,81 @@ export function getDb(): Firestore {
   return db;
 }
 
-export function firestoreBatchStore(): BatchStore {
-  const firestore = getDb();
-  return {
-    async createBatch(batchId: string, doc: StoredBatch) {
-      try {
-        // create() thất bại nếu document đã tồn tại → chống ghi trùng khi client gửi lại.
-        await firestore.collection(COLLECTIONS.batches).doc(batchId).create(doc);
-        return 'created';
-      } catch (err) {
-        const code = (err as { code?: number | string }).code;
-        if (code === 6 || code === 'already-exists' || /ALREADY_EXISTS/.test(String((err as Error).message))) return 'duplicate';
-        throw err;
-      }
-    },
-  };
-}
-
 /** Môi trường do server quyết định: chỉ Vercel Production là "production". */
 export const serverEnvironment = (): AppEnvironment => (process.env.VERCEL_ENV === 'production' ? 'production' : 'test');
 export const serverBuild = (): string => (process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 7);
 
-export async function createFeedback(key: string, doc: import('../feedback.js').FeedbackDocument) {
-  try {
-    await getDb().collection(COLLECTIONS.feedback).doc(key).create(doc);
-    return 'created' as const;
-  } catch (err) {
-    const code = (err as { code?: number | string }).code;
-    if (code === 6 || code === 'already-exists') return 'duplicate' as const;
-    throw err;
-  }
+const ALREADY_EXISTS = (err: unknown): boolean => {
+  const { code, message } = (err ?? {}) as { code?: number | string; message?: string };
+  return code === 6 || code === 'already-exists' || /ALREADY_EXISTS/.test(String(message));
+};
+
+/**
+ * Store thật. Mọi thao tác đọc-rồi-ghi chạy trong transaction; document có khóa chứa dấu chấm (areas['pay.P1'])
+ * luôn được ghi nguyên cả document bằng tx.set, KHÔNG dùng update với đường dẫn chấm.
+ */
+export function firestoreStore(env: AppEnvironment): Store {
+  const db = getDb();
+  const col = (name: string) => db.collection(colName(env, name));
+  return {
+    async getAccount(name) { const s = await col(COLLECTIONS.accounts).doc(name).get(); return s.exists ? (s.data() as Account) : null; },
+    async createAccount(name, acc, countSignupOn) {
+      return db.runTransaction(async (tx) => {
+        const ref = col(COLLECTIONS.accounts).doc(name);
+        if ((await tx.get(ref)).exists) return 'exists' as const;
+        tx.create(ref, acc);
+        if (countSignupOn) tx.set(col(COLLECTIONS.daily).doc(countSignupOn), { signup_n: FieldValue.increment(1) }, { merge: true });
+        return 'created' as const;
+      });
+    },
+    async reserveAttempt(name, now) {
+      return db.runTransaction(async (tx) => {
+        const ref = col(COLLECTIONS.accounts).doc(name);
+        const snap = await tx.get(ref);
+        if (!snap.exists) return { status: 'missing' as const };
+        const a = snap.data() as Account;
+        if (a.lock_until_ms > now) return { status: 'locked' as const, retry_after_s: Math.ceil((a.lock_until_ms - now) / 1000) };
+        const fails = (a.lock_until_ms ? 0 : a.fails) + 1;   // khóa đã hết hạn → đếm lại từ đầu
+        tx.update(ref, { fails, lock_until_ms: fails >= LOCK_AFTER ? now + LOCK_MS : 0 });
+        return { status: 'ok' as const, fails };
+      });
+    },
+    async clearFails(name) { await col(COLLECTIONS.accounts).doc(name).update({ fails: 0, lock_until_ms: 0 }); },
+    async updatePerson(target, apply, claim) {
+      return db.runTransaction(async (tx) => {
+        const people = col(COLLECTIONS.people);
+        let id = target.aid ?? target.tmp;
+        let kind: PersonDoc['kind'] = target.aid ? 'research' : target.who;
+        let snap = id ? await tx.get(people.doc(id)) : null;
+        if (target.aid && snap?.data()?.withdrawn) {      // đã rút đồng ý: đếm như account theo tmp
+          kind = target.who; id = target.tmp;
+          snap = id ? await tx.get(people.doc(id)) : null;
+        }
+        if (!id) return { status: 'duplicate' as const, kind, claim: null };
+        let claimState: 'new' | 'dup' | null = null;
+        if (claim) {
+          const c = col(claim.col);
+          claimState = (await tx.get(c.doc(claim.id))).exists ? 'dup' : 'new';
+          if (claimState === 'new' && claim.limit) {
+            const q = await tx.get(c.where('aid', '==', claim.limit.aid).limit(claim.limit.max));
+            if (q.size >= claim.limit.max) return { status: 'limit' as const, kind, claim: claimState };
+          }
+        }
+        const out = apply(snap?.exists ? (snap.data() as PersonDoc) : undefined, kind, claimState);
+        if (!out) return { status: 'duplicate' as const, kind, claim: claimState };
+        tx.set(people.doc(id), out.doc);
+        for (const w of out.writes) tx.set(col(w.col).doc(w.id), w.data);
+        return { status: 'applied' as const, kind, claim: claimState };
+      });
+    },
+    async bumpDaily(day, inc: DailyDoc) {
+      const data = Object.fromEntries(Object.entries(inc).map(([k, v]) => [k, FieldValue.increment(v as number)]));
+      await col(COLLECTIONS.daily).doc(day).set(data, { merge: true });
+    },
+    async listPeople() { return (await col(COLLECTIONS.people).get()).docs.map((d) => d.data() as PersonDoc); },
+    async listDaily() { return Object.fromEntries((await col(COLLECTIONS.daily).get()).docs.map((d) => [d.id, d.data() as DailyDoc])); },
+    async getStatsCache() { const s = await col(COLLECTIONS.cache).doc('stats').get(); return s.exists ? (s.data() as CachedStats) : null; },
+    async setStatsCache(c) { await col(COLLECTIONS.cache).doc('stats').set(c); },
+  };
 }
+export { ALREADY_EXISTS };

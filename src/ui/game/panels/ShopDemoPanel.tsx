@@ -1,7 +1,8 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import {
   BLIND_BOX_CONFIG,
   COIN_EXCHANGE_PACKS,
+  PACK_FLOW,
   REWARDED_AD_OFFER,
   SHOP_DEMO_CONFIG,
   SHOP_DEMO_ITEMS,
@@ -12,16 +13,28 @@ import {
   type ShopNavId,
   type ShopStoreItem,
 } from '../../../config/shopDemo';
+import { PRICE_DISCLAIMER } from '../../../config/consent';
+import { measure } from '../../../analytics/measure';
 import { playSfx } from '../../../game/sfx';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
 import { CoinSvg, ItemArtSvg, ShopBagSvg, StampSvg, type ShopItemArtKind } from './shopIcons';
 import { PHOTO_SLOTS_CONFIG } from '../../../config/photoMode';
 
+/** Mã khu vực đo (shared/metrics.ts) của từng tab; null = không đo riêng. */
+const TAB_AREA: Record<ShopNavId, string> = {
+  store: 'shop.tab.store', blindbox: 'grocery', utility: 'shop.tab.utility', stories: 'shop.tab.stories', topup: 'price.topup', upcoming: 'shop.tab.upcoming',
+};
+
+/** Dòng niêm yết ở chân các màn có giá (chữ rõ, không mờ). */
+export function PriceFootnote() {
+  return <p class="g-price-foot" data-testid="price-foot">{PRICE_DISCLAIMER}</p>;
+}
+
 type NoticeModalState =
   | { kind: 'coming_soon'; art: ShopItemArtKind; title: string; subtitle: string }
   | { kind: 'bought'; art: ShopItemArtKind; title: string }
-  | { kind: 'topup_done'; art: ShopItemArtKind; title: string; subtitle: string }
+  | { kind: 'topup_done'; art: ShopItemArtKind; title: string; subtitle: string; badge: string; disclaimer?: boolean }
   | { kind: 'shortage'; art: ShopItemArtKind; title: string; currency: 'coin' | 'stamp'; required: number; current: number };
 
 function CurrencyBadge({ currency, price }: { currency: ShopCurrencyType; price: number }) {
@@ -89,6 +102,16 @@ function StoreSection({
 export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
   const [nav, setNav] = useState<ShopNavId>('store');
   const [modal, setModal] = useState<NoticeModalState | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const show = (m: NoticeModalState) => { if (m.kind === 'shortage') measure.area('shop.shortage'); setModal(m); };
+
+  // Đo giờ ở Tiệm: cleanup chạy cả khi panel bị đóng bằng Esc hay đổi cảnh.
+  useEffect(() => measure.open('shop'), []);
+  useEffect(() => {
+    const closeTab = measure.open(TAB_AREA[nav]);
+    if (nav === 'topup') measure.step('price_view');
+    return () => { closeTab(); if (nav === 'topup') measure.area('price.topup.close'); };
+  }, [nav]);
 
   const { demo_wallet: walletLabels, ui, shortage_notice, coming_soon } = SHOP_DEMO_CONFIG;
   const wallet = {
@@ -106,21 +129,22 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
   ) => {
     playSfx('sfx_tick');
     if (currency === 'coin' && price > wallet.coin) {
-      setModal({ kind: 'shortage', art, title, currency: 'coin', required: price, current: wallet.coin });
+      show({ kind: 'shortage', art, title, currency: 'coin', required: price, current: wallet.coin });
       return;
     }
     if (currency === 'stamp' && price > wallet.stamp) {
-      setModal({ kind: 'shortage', art, title, currency: 'stamp', required: price, current: wallet.stamp });
+      show({ kind: 'shortage', art, title, currency: 'stamp', required: price, current: wallet.stamp });
       return;
     }
     setModal({ kind: 'coming_soon', art, title, subtitle });
   };
 
   const handleStoreItem = (item: ShopStoreItem) => {
+    measure.area(`item.${item.id}`);
     if (item.id === PHOTO_SLOTS_CONFIG.shop_item.id) {
       if (s.photoCardOwned) return;
       playSfx('sfx_tick');
-      if (item.price > wallet.coin) setModal({ kind: 'shortage', art: item.art, title: item.title, currency: 'coin', required: item.price, current: wallet.coin });
+      if (item.price > wallet.coin) show({ kind: 'shortage', art: item.art, title: item.title, currency: 'coin', required: item.price, current: wallet.coin });
       else if (a.buyPhotoSlots()) setModal({ kind: 'bought', art: item.art, title: item.title });
       return;
     }
@@ -177,7 +201,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
               <button
                 type="button"
                 class="g-wallet-pill stamp"
-                title={`${wallet.stamp_label} — Bấm để nạp thêm Ngọc`}
+                title={`${wallet.stamp_label} — Bấm để nạp thêm Tem`}
                 data-act="wallet-stamp-topup"
                 onClick={() => { playSfx('sfx_tick'); setNav('topup'); }}
               >
@@ -237,13 +261,13 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                         type="button"
                         class="g-roll-btn coin"
                         data-act="blindbox-roll-1"
-                        onClick={() => tryPurchase(
+                        onClick={() => { measure.area('grocery.roll1'); tryPurchase(
                           'blindbox',
                           `${BLIND_BOX_CONFIG.title} (1 lượt)`,
                           `${BLIND_BOX_CONFIG.singleRoll.price} ${wallet.coin_label}`,
                           BLIND_BOX_CONFIG.singleRoll.currency,
                           BLIND_BOX_CONFIG.singleRoll.price,
-                        )}
+                        ); }}
                       >
                         <span>{BLIND_BOX_CONFIG.singleRoll.label}</span>
                         <span class="g-roll-cost"><CoinSvg size={15} /> {BLIND_BOX_CONFIG.singleRoll.price}</span>
@@ -252,13 +276,13 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                         type="button"
                         class="g-roll-btn stamp"
                         data-act="blindbox-roll-10"
-                        onClick={() => tryPurchase(
+                        onClick={() => { measure.area('grocery.roll10'); tryPurchase(
                           'blindbox',
                           `${BLIND_BOX_CONFIG.title} (10 lượt)`,
                           `${BLIND_BOX_CONFIG.tenRoll.price} ${wallet.stamp_label}`,
                           BLIND_BOX_CONFIG.tenRoll.currency,
                           BLIND_BOX_CONFIG.tenRoll.price,
-                        )}
+                        ); }}
                       >
                         <span>{BLIND_BOX_CONFIG.tenRoll.label}</span>
                         <span class="g-roll-cost"><StampSvg size={15} /> {BLIND_BOX_CONFIG.tenRoll.price}</span>
@@ -286,40 +310,60 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                 <section class="g-shop-section" data-section="topup-stamps">
                   <div class="g-shop-section-head">
                     <div>
-                      <h3>Nạp Ngọc Thanh Xuân</h3>
+                      <h3>Nạp Tem Thanh Xuân</h3>
                       <p>Nhận thưởng x2 cho gói nạp lần đầu · Dùng để mở không gian, ngoại truyện và trang phục</p>
                     </div>
                   </div>
+                  <p class="g-price-note" data-testid="price-disclaimer">{PRICE_DISCLAIMER}</p>
                   <div class="g-topup-grid">
-                    {TOPUP_PACKS.map((pack) => (
-                      <article
-                        key={pack.id}
-                        class={`g-topup-card ${pack.isPass ? 'is-pass' : ''}`}
-                        data-topup-pack={pack.id}
-                        onClick={() => {
-                          playSfx('sfx_tick');
-                          a.topupWallet('stamp', pack.stampAmount);
-                          setModal({
-                            kind: 'topup_done',
-                            art: pack.isPass ? 'pass' : 'diary_chau',
-                            title: `Đã nhận +${pack.stampAmount} ${wallet.stamp_label}`,
-                            subtitle: `${pack.title} · ${pack.priceVnd}`,
-                          });
-                        }}
-                      >
-                        {pack.badge && <span class="g-topup-badge">{pack.badge}</span>}
-                        <div class="g-topup-amount">
-                          {pack.isPass ? <ItemArtSvg kind="pass" size={34} /> : <StampSvg size={28} />}
-                          <b>+{pack.stampAmount}</b>
-                          <small>Ngọc</small>
-                        </div>
-                        <h4>{pack.title}</h4>
-                        <p class="g-topup-bonus">{pack.bonusLabel}</p>
-                        <button type="button" class="g-topup-btn" data-act={`topup-${pack.id}`}>
-                          {pack.priceVnd}
-                        </button>
-                      </article>
-                    ))}
+                    {TOPUP_PACKS.map((pack) => {
+                      const on = picked === pack.id;
+                      return (
+                        <article
+                          key={pack.id}
+                          class={`g-topup-card ${pack.isPass ? 'is-pass' : ''} ${on ? 'is-picked' : ''}`}
+                          data-topup-pack={pack.id}
+                          onClick={() => { playSfx('sfx_tick'); measure.area(`pack.${pack.id}`); setPicked(pack.id); }}
+                        >
+                          {pack.badge && <span class="g-topup-badge">{pack.badge}</span>}
+                          <button type="button" class="g-topup-pick" aria-pressed={on} data-act={`pack-${pack.id}`}>
+                            <span class="g-topup-amount">
+                              {pack.isPass ? <ItemArtSvg kind="pass" size={34} /> : <StampSvg size={28} />}
+                              <b>+{pack.stampAmount}</b>
+                              <small>Tem</small>
+                            </span>
+                            <h4>{pack.title}</h4>
+                            <span class="g-topup-bonus">{pack.bonusLabel}</span>
+                            <span class="g-topup-price">{pack.priceVnd}</span>
+                          </button>
+                          {on && (
+                            <button
+                              type="button"
+                              class="g-topup-btn"
+                              data-act={`pay-${pack.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                playSfx('sfx_tick');
+                                measure.area(`pay.${pack.id}`);
+                                measure.step('pay_click');
+                                a.payChoice(pack.id);
+                                a.topupWallet('stamp', pack.stampAmount);
+                                setModal({
+                                  kind: 'topup_done',
+                                  art: pack.isPass ? 'pass' : 'diary_chau',
+                                  title: `Đã cộng +${pack.stampAmount} ${wallet.stamp_label} để chơi thử`,
+                                  subtitle: `${pack.title} · ${pack.priceVnd}`,
+                                  badge: PACK_FLOW.done_badge,
+                                  disclaimer: true,
+                                });
+                              }}
+                            >
+                              {PACK_FLOW.pay_label}
+                            </button>
+                          )}
+                        </article>
+                      );
+                    })}
                   </div>
                 </section>
 
@@ -327,7 +371,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                   <div class="g-shop-section-head">
                     <div>
                       <h3>Đổi Xu Kỷ Niệm & Nhận Xu Miễn Phí</h3>
-                      <p>Quy đổi từ Ngọc Thanh Xuân hoặc xem quảng cáo ngắn tại tiệm tạp hóa</p>
+                      <p>Quy đổi từ Tem Thanh Xuân hoặc xem quảng cáo ngắn tại tiệm tạp hóa</p>
                     </div>
                   </div>
                   <div class="g-exchange-grid">
@@ -336,6 +380,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                         key={ex.id}
                         class="g-exchange-card"
                         onClick={() => {
+                          measure.area(`exchange.${ex.id}`);
                           if (wallet.stamp < ex.costStamp) {
                             tryPurchase('snack', ex.title, `${ex.costStamp} ${wallet.stamp_label}`, 'stamp', ex.costStamp);
                             return;
@@ -348,6 +393,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                               art: 'snack',
                               title: `Đã đổi +${ex.coinAmount} ${wallet.coin_label}`,
                               subtitle: `Sử dụng ${ex.costStamp} ${wallet.stamp_label}`,
+                              badge: PACK_FLOW.got_badge,
                             });
                           }
                         }}
@@ -372,12 +418,14 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                       class="g-exchange-card is-ad"
                       onClick={() => {
                         playSfx('sfx_tick');
+                        measure.area('ad.reward');
                         a.topupWallet('coin', REWARDED_AD_OFFER.rewardCoin);
                         setModal({
                           kind: 'topup_done',
                           art: 'ads',
                           title: `Đã nhận +${REWARDED_AD_OFFER.rewardCoin} ${wallet.coin_label}`,
                           subtitle: REWARDED_AD_OFFER.title,
+                          badge: PACK_FLOW.got_badge,
                         });
                       }}
                     >
@@ -396,6 +444,8 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                 </section>
               </>
             )}
+
+            {nav !== 'topup' && <PriceFootnote />}
           </div>
         </div>
       </Pop>
@@ -424,8 +474,8 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                 </div>
                 <p>
                   {modal.currency === 'stamp'
-                    ? `Số dư hiện tại của bạn là ${modal.current} ${wallet.stamp_label}. Bạn có muốn nạp thêm Ngọc để sở hữu vật phẩm này không?`
-                    : `Số dư hiện tại của bạn là ${modal.current} ${wallet.coin_label}. Bạn có thể đổi từ Ngọc Thanh Xuân hoặc xem quảng cáo nhận thêm Xu.`}
+                    ? `Số dư hiện tại của bạn là ${modal.current} ${wallet.stamp_label}. Bạn có muốn nạp thêm Tem để sở hữu vật phẩm này không?`
+                    : `Số dư hiện tại của bạn là ${modal.current} ${wallet.coin_label}. Bạn có thể đổi từ Tem Thanh Xuân hoặc xem quảng cáo nhận thêm Xu.`}
                 </p>
                 <div class="g-row">
                   <button type="button" data-act="close-shortage" onClick={() => setModal(null)}>
@@ -456,7 +506,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
               </>
             ) : modal.kind === 'topup_done' ? (
               <>
-                <span class="g-shop-soon-badge" style={{ background: '#2b7a42', color: '#fff' }}>Giao dịch hoàn tất</span>
+                <span class="g-shop-soon-badge" style={{ background: '#2b7a42', color: '#fff' }}>{modal.badge}</span>
                 <div class="g-shop-soon-item">
                   <ItemArtSvg kind={modal.art} size={38} />
                   <div>
@@ -465,6 +515,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                   </div>
                 </div>
                 <p>Số dư mới của bạn đã được cập nhật. Bạn có thể dùng ngay để mở khóa vật phẩm trong Tủ Đồ, Trang Trí Phòng hoặc Album!</p>
+                {modal.disclaimer && <p class="g-price-note" data-testid="pay-disclaimer">{PRICE_DISCLAIMER}</p>}
                 <button
                   type="button"
                   class="primary"

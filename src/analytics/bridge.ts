@@ -1,13 +1,15 @@
 /**
  * Cầu nối event bus → analytics (F8). Mỗi event được DỰNG LẠI từ các trường cho phép, không chuyển nguyên payload,
  * nên tên Player, nội dung tin nhắn, nội dung ghi chú không có đường nào lọt ra.
- * Đường ống gửi (/api/collect) giữ nguyên — xem tracker.ts.
+ * Đường ống gửi (/api/collect) — xem tracker.ts. Bước tính theo người (Trang 1–4) báo qua `measure.step`.
  */
 import type { EventName, PropValue } from '../../shared/events';
 import type { ContentIndex } from '../content/indexContent';
 import type { Tone } from '../content/types';
 import type { EventBus } from '../core/eventBus';
 import type { SaveState } from '../core/save';
+import { measure } from './measure';
+import type { StepId } from '../../shared/metrics';
 
 export interface TrackerLike { track(name: EventName, props?: Record<string, PropValue>): void; setAttempt(id: string | null): void }
 
@@ -43,6 +45,9 @@ export function attachAnalytics(deps: { bus: EventBus; idx: ContentIndex; save: 
       // duration_s chỉ có khi đã thấy page_started trong lần chạy này (tải lại giữa Trang thì bỏ trống, không đoán).
       T('page_completed', { ...pageProps(e.day_id, e.is_replay), ...(t0 === undefined ? {} : { duration_s: Math.max(0, Math.round((now() - t0) / 1000)) }) });
       if (e.is_replay) return;
+      // Bước của kỳ đo: Trang thứ i trong thứ tự phát hành (chỉ 4 Trang đầu), lần chơi đầu (không phải chơi lại).
+      const order = idx.releaseDays.findIndex((d) => d.id === e.day_id);
+      if (order >= 0 && order < 4) measure.step(`page${order + 1}` as StepId);
       const m = idx.milestoneOfDay(e.day_id);
       const sameMilestone = idx.releaseDays.filter((d) => idx.milestoneOfDay(d.id) === m);
       if (m && sameMilestone.every((d) => save.days[d.id]?.state === 'completed')) T('milestone_completed', { milestone_id: m });

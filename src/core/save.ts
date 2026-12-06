@@ -138,7 +138,7 @@ export interface SaveState {
   photo_album?: PhotoAlbumRecord;
   /** Danh sách ID vật phẩm trang trí phòng & trang phục đã mở khóa. */
   unlocked_cosmetics?: string[];
-  /** Ví tiền tệ (Xu Kỷ Niệm & Ngọc Thanh Xuân). */
+  /** Ví tiền tệ (Xu Kỷ Niệm & Tem Thanh Xuân). */
   wallet?: { coin: number; stamp: number };
   relationships: Record<string, RelationshipState>;
   pde_done: string[];
@@ -322,11 +322,13 @@ export function migrate(p: unknown): SaveState {
 }
 
 export class SaveStore {
-  constructor(private kv: KeyValueStore, private uuid: () => string = () => crypto.randomUUID()) {}
+  /** `suffix` = ô lưu riêng của một tài khoản (account/identity.ts `saveSuffix`); khách giữ khóa cũ. */
+  private readonly key: string;
+  constructor(private kv: KeyValueStore, private uuid: () => string = () => crypto.randomUUID(), suffix = '') { this.key = SAVE_KEY + suffix; }
 
   load(): { save: SaveState; status: LoadStatus } {
     let raw: string | null = null;
-    try { raw = this.kv.getItem(SAVE_KEY); } catch { /* bộ nhớ bị chặn */ }
+    try { raw = this.kv.getItem(this.key); } catch { /* bộ nhớ bị chặn */ }
     if (raw === null) return { save: newSave(this.uuid()), status: 'new' };
     let parsed: unknown;
     try { parsed = JSON.parse(raw); } catch { /* decodeSave xử lý dữ liệu hỏng */ }
@@ -338,10 +340,10 @@ export class SaveStore {
 
   /** Ghi xuống máy. Trả false nếu trình duyệt chặn/đầy bộ nhớ (game vẫn chơi tiếp trong phiên). */
   persist(save: SaveState): boolean {
-    try { this.kv.setItem(SAVE_KEY, JSON.stringify(save)); return true; } catch { return false; }
+    try { this.kv.setItem(this.key, JSON.stringify(save)); return true; } catch { return false; }
   }
 
-  private drop() { try { this.kv.removeItem(SAVE_KEY); } catch { /* */ } }
+  private drop() { try { this.kv.removeItem(this.key); } catch { /* */ } }
 
   /** "Xóa tiến trình": bỏ file lưu + toàn bộ ảnh, trả về file lưu mới (attempt mới). */
   async wipe(photos: PhotoStore): Promise<SaveState> {

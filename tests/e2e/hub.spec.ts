@@ -64,7 +64,6 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     await open(page);
-    await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });
     await expect(page.locator('[data-testid="narrator-banner"], [data-testid="dialogue"]').first()).toBeVisible({ timeout: 30_000 });
     await spaceThrough(page);                                                   // 4 câu mở đầu bằng Space
     await page.locator('[data-act="name"]').fill('Tí');
@@ -211,7 +210,6 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     test.setTimeout(240_000);
     const errors = collectErrors(page);
     await open(page, '&hub=1&done=4');                                          // đã xong 4 Trang Mốc 1 (công cụ test)
-    await page.locator('[data-act="consent-yes"]').click({ timeout: 60_000 });
     await expect.poll(async () => (await state(page)).mode, { timeout: 90_000 }).toBe('hub');
     await spaceThrough(page, 30_000);
     await page.evaluate(() => window.__game!.hubClick('itr.hub.phone'));

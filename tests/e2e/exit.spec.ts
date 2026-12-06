@@ -5,7 +5,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function open(page: Page) {
-  await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
+  await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
+  // tài khoản đồng ý nghiên cứu: người này mới thấy ô góp ý tự do (khách và người từ chối không thấy — xem end_flow.spec.ts)
+  await page.addInitScript(() => localStorage.setItem('vku.identity', JSON.stringify({ mode: 'account', slot: '0123456789abcdef', research: true })));
   await page.goto('/?play=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
 }
@@ -16,7 +18,6 @@ test.describe('Thoát → Form phản hồi', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await open(page);
-    await page.locator('[data-act="consent-yes"]').click({ timeout: 30_000 });
     await expect(page.locator('[data-testid="narrator-banner"], [data-testid="dialogue"]').first()).toBeVisible({ timeout: 30_000 });
 
     await page.keyboard.press('Escape');
