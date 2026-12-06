@@ -4,6 +4,9 @@ import '@fontsource/lora/latin-500.css';
 import '@fontsource/lora/vietnamese-500.css';
 import '@fontsource/lora/latin-500-italic.css';
 import '@fontsource/lora/vietnamese-500-italic.css';
+// Patrick Hand: chữ viết tay có đủ dấu tiếng Việt (Caveat không có bộ vietnamese nên không dùng)
+import '@fontsource/patrick-hand/latin-400.css';
+import '@fontsource/patrick-hand/vietnamese-400.css';
 import './landing.css';
 import { Landing } from './Landing';
 

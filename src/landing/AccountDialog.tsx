@@ -7,6 +7,7 @@ import { CONSENT_BOXES, CONSENT_BUTTONS, CONSENT_VERSION, INTRO_CONSENT, NOTICE,
 import { INAPP } from '../config/mobile';
 import { chromeIntentUrl, dismissInApp, type InApp } from '../game/inApp';
 import { PASSWORD_MAX, PASSWORD_MIN, normalizeUsername, usernameProblem, type AuthResponse } from '../../shared/api';
+import { Envelope } from './Deco';
 import { authMessage } from './messages';
 import { PLAY_URL, flushCurrent, hasGuestSave } from './session';
 
@@ -25,11 +26,14 @@ export function Modal({ title, id, onClose, children }: { title: string; id: str
   }, []);
   return (
     <dialog ref={ref} class="lp-dialog" aria-labelledby={`${id}-t`} data-testid={id}>
-      <div class="lp-dialoghead">
-        <h2 id={`${id}-t`}>{title}</h2>
-        <button type="button" class="lp-close" aria-label="Đóng" onClick={onClose}>×</button>
+      <div class="lp-sheet">
+        <div class="lp-dialoghead">
+          <Envelope />
+          <h2 id={`${id}-t`}>{title}</h2>
+          <button type="button" class="lp-close" aria-label="Đóng" onClick={onClose}>×</button>
+        </div>
+        <div class="lp-dialogbody">{children}</div>
       </div>
-      {children}
     </dialog>
   );
 }

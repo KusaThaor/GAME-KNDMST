@@ -18,6 +18,11 @@ export const FRIENDS: readonly [name: string, note: string][] = [
 
 export const TEXT = {
   heroAlt: 'Dưới tán phượng, mấy đứa bạn thả thuyền giấy trên sân trường sau mưa.',
+  heroCaption: 'Sau cơn mưa, sân trường còn thơm mùi phượng.',
+  yardAlt: 'Sân trường buổi sáng trong game, nắng mới trải trên mặt sân.',
+  yardCaption: 'Sân trường buổi sáng.',
+  gateAlt: 'Cổng trường lúc hoàng hôn trong game.',
+  gateCaption: 'Cổng trường lúc chiều tà.',
   lead: 'Hồi lớp 6, đứa nào đã chuyền cho bạn mẩu giấy gấp tư đầu tiên?',
   cta: 'Chơi ngay',
   login: 'Đã có tài khoản? Đăng nhập',
@@ -25,6 +30,6 @@ export const TEXT = {
   logout: 'Đăng xuất',
   endingTitle: 'Về trường chơi một buổi',
   endingLine: '4 trang ký ức · Chơi ngay trên trình duyệt: máy tính dùng bàn phím và chuột, điện thoại xoay ngang',
-  project1: 'Tụi mình là một nhóm sinh viên UEH thực hiện Vùng Ký Ức cho môn Khởi nghiệp đổi mới sáng tạo.',
+  project1: 'Vùng Ký Ức là dự án môn học Khởi nghiệp đổi mới sáng tạo của một nhóm sinh viên Trường Đại học Kinh tế TP. Hồ Chí Minh (UEH).',
   project2: 'Trong game phiêu lưu 3D này, bạn được đi dọc hành lang, ghé lại căn cứ bí mật và đứng vào khung hình cùng cả nhóm.',
 } as const;
