@@ -24,6 +24,21 @@ function unlockPage() {
   if (--locks <= 0) { locks = 0; document.documentElement.style.overflow = savedOverflow; }
 }
 
+/** Phần tử nhận Tab trong hộp (theo thứ tự DOM): bỏ disabled, tabindex âm, phần tử ẩn. */
+function tabbables(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]'))
+    .filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+}
+/** <dialog> gốc để Tab đi tiếp ra thanh địa chỉ: tới phần tử cuối thì quay về đầu và ngược lại. */
+function trapTab(d: HTMLElement, e: KeyboardEvent) {
+  if (e.key !== 'Tab' || e.defaultPrevented) return;
+  const list = tabbables(d);
+  if (!list.length) { e.preventDefault(); return; }
+  const first = list[0], last = list[list.length - 1], a = document.activeElement;
+  const outside = !a || !d.contains(a) || a === d;
+  if (e.shiftKey ? (a === first || outside) : (a === last || outside)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+}
+
 /** Hộp thoại: tiêu đề + nút đóng cố định, MỘT vùng cuộn (.modal-scroll, focus được bằng bàn phím). */
 export function Modal({ title, id, onClose, children }: { title: string; id: string; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -37,11 +52,13 @@ export function Modal({ title, id, onClose, children }: { title: string; id: str
     if (active && active !== document.body && !active.closest('dialog')) opener = active;   // hộp mở từ hộp khác thì giữ phần tử mở đầu tiên
     lockPage();
     const fire = () => closeRef.current();
+    const tab = (e: KeyboardEvent) => trapTab(d, e);
     d.addEventListener('close', fire);
+    d.addEventListener('keydown', tab);
     if (!d.open) d.showModal();
     // gỡ nghe trước khi đóng: chuyển hộp này sang hộp khác thì không được kích hoạt onClose của hộp cũ
     return () => {
-      d.removeEventListener('close', fire); if (d.open) d.close();
+      d.removeEventListener('close', fire); d.removeEventListener('keydown', tab); if (d.open) d.close();
       unlockPage();
       if (locks === 0) { const o = opener; opener = null; if (o && o.isConnected) o.focus(); }
     };

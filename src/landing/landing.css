@@ -61,31 +61,34 @@ body.landing { background: #f6edda; }
 .lp-cta { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
 .lp-small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
 .lp-who { font-size: 15px; color: var(--ink-2); }
-@media (max-width: 699px) { .lp-cta { width: 100%; } .lp-cta > .lp-btn { width: 100%; } .lp-small { min-height: 44px; } }
-/* từ máy tính bảng: tiêu đề + dòng giới thiệu bên trái, nút bên phải */
-@media (min-width: 700px) {
-  .lp-band-in { grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; align-items: center; padding-block: 22px 26px; }
-  .lp-band-in h1 { grid-column: 1; }
-  .lp-band-in .lp-lead { grid-column: 1; }
-  .lp-band-in .lp-cta { grid-column: 2; grid-row: 1 / span 2; align-items: stretch; margin: 0; }
-  .lp-cta .lp-small { justify-content: center; }
+/* điện thoại dọc: nút rộng đầy dòng */
+@media (max-width: 767px) { .lp-cta { width: 100%; } .lp-cta > .lp-btn { width: 100%; } .lp-small { min-height: 44px; } }
+/* từ máy tính bảng: tiêu đề, lời giới thiệu, nút gom thành một khối căn trái, cùng lề với logo */
+@media (min-width: 768px) {
+  .lp-band-in { justify-items: start; padding-block: 24px 32px; }
+  .lp-cta { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 10px; }
 }
-/* máy tính: ảnh tràn ngang, tên game nằm ở khoảng trời */
+/* máy tính: ảnh tràn ngang; tên game, nút chơi và liên kết đăng nhập nằm ở khoảng trời bên trái, cùng lề trái với logo; lời giới thiệu ở dải dưới ảnh */
 @media (min-width: 1000px) and (min-height: 640px) {
-  .lp-stage { height: min(calc(100vw / 2.1), calc(100svh - var(--bar) - 100px)); min-height: 380px; }
+  .lp-hero { --ax: max(var(--gutter), calc((100% - var(--max)) / 2)); --h1: clamp(60px, 7.2vw, 104px); --h1-top: calc(var(--bar) + clamp(10px, 2.2vw, 34px)); }
+  .lp-stage { height: min(calc(100vw / 2.1), calc(100svh - var(--bar) - 106px)); min-height: 380px; }
   .lp-hero-art { height: 100%; aspect-ratio: auto; object-position: 50% 28%; }
-  .lp-band-in { grid-template-columns: minmax(0, 1fr) auto; padding-block: 20px; }
-  .lp-hero h1 { position: absolute; top: calc(var(--bar) + clamp(10px, 2.2vw, 34px)); left: max(var(--gutter), calc((100% - var(--max)) / 2)); font-size: clamp(60px, 7.2vw, 104px); line-height: 1.04; text-shadow: 0 1px 0 #ffffffb0; }
-  .lp-band-in .lp-lead { grid-row: 1 / span 2; align-self: center; max-width: 60ch; }
+  .lp-band-in { padding-block: 18px 22px; }
+  .lp-hero h1 { position: absolute; top: var(--h1-top); left: var(--ax); font-size: var(--h1); line-height: 1.04; text-shadow: 0 1px 0 #ffffffb0; }
+  .lp-hero .lp-cta { position: absolute; top: calc(var(--h1-top) + var(--h1) * 1.04 + 10px); left: var(--ax); margin: 0; }
+  .lp-hero .lp-small .lp-link { background: #fffaf0e6; padding: 0 12px; border: 1px solid var(--line); }
+  .lp .lp-lead { max-width: 64ch; }
 }
-/* điện thoại ngang / cửa sổ thấp: nút chơi phải nằm trong màn đầu */
+/* điện thoại ngang / cửa sổ thấp: nút chơi phải nằm trong màn đầu; bỏ lời giới thiệu để dành chỗ cho ảnh (đoạn này còn ở phần dưới) */
 @media (min-width: 700px) and (max-height: 639px) {
   :is(.lp) { --bar: 48px; }
-  .lp-stage { height: calc(100svh - var(--bar) - 124px); min-height: 150px; }
-  .lp-hero-art { height: 100%; aspect-ratio: auto; object-position: 50% 55%; }
-  .lp-band-in { padding-block: 10px 12px; row-gap: 2px; }
+  .lp-stage { height: calc(100svh - var(--bar) - 6px - 72px); min-height: 150px; }
+  .lp-hero-art { height: 100%; aspect-ratio: auto; object-position: 50% 38%; }
+  .lp-band-in { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 32px; padding-block: 8px 10px; }
   .lp-hero h1 { font-size: clamp(30px, 9vh, 40px); }
-  .lp .lp-lead { font-size: 16px; line-height: 1.35; max-width: none; }
+  .lp .lp-lead, .lp-hero .lp-who { display: none; }
+  .lp-band-in .lp-cta { width: auto; margin: 0; flex-wrap: nowrap; }
+  .lp-band-in .lp-cta > .lp-btn { width: auto; }
   .lp-stamp { min-height: 48px; }
 }
 
@@ -125,7 +128,7 @@ body.landing { background: #f6edda; }
 .lp-project-text p { max-width: 56ch; }
 /* kết */
 .lp-ending { background: #3a2618; color: var(--cream); padding-block: clamp(36px, 5vw, 60px); }
-.lp-ending-in { display: flex; align-items: center; justify-content: space-between; gap: 24px 40px; }
+.lp-ending-in { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
 .lp-ending h2 { color: #fff3d6; font-size: clamp(28px, 3.2vw, 40px); }
 .lp .lp-ending p { margin-top: 8px; color: #eadbbd; }
 .lp-ending .lp-cta { margin: 0; }
@@ -212,8 +215,7 @@ body.landing { background: #f6edda; }
   .lp-person dt { font-size: 20px; }
   .lp-person dd { font-size: 16px; }
   .lp-project { grid-template-columns: 1fr; justify-items: start; }
-  .lp-ending-in { flex-direction: column; align-items: stretch; }
-  .lp-ending .lp-cta { width: 100%; }
+  .lp-ending-in { align-items: stretch; }
   .lp-foot-links { margin-top: 0; }
 }
 @media (max-width: 370px) { .lp nav a { padding: 0 5px; font-size: 14px; } .lp-brand { font-size: 18px; } }
