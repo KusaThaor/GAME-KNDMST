@@ -10,8 +10,8 @@ interface Write { tab: string; op: 'set' | 'clear'; row: number; col: number; ro
 const dayStr = (i: number) => `2026-12-${String(6 + i).padStart(2, '0')}`;
 const makeData = (over: Record<string, unknown> = {}) => ({
   ok: true, environment: 'production', generated_at: '2026-12-07T00:00:00Z',
-  days: Array.from({ length: 10 }, (_, i) => ({ date: dayStr(i), values: Array.from({ length: 16 }, (_, j) => (i === 9 ? null : i * 100 + j)) })),
-  packs: ['P1', 'P2', 'P3', 'P4', 'P5'].map((id, i) => ({ id, views: 10 + i, seconds: null, payers: i, payers_contact: null, clicks: 3 * i })),
+  days: Array.from({ length: 10 }, (_, i) => ({ date: dayStr(i), values: Array.from({ length: 23 }, (_, j) => (i === 9 ? null : i * 100 + j)) })),
+  packs: ['P1', 'P2', 'P3', 'P4', 'P5'].map((id, i) => ({ id, views: 10 + i, seconds: null, payers: i, payers_contact: null, clicks: 3 * i, checkouts: 2 * i, checkout_share: i === 0 ? null : 0.25 })),
   areas: Array.from({ length: 4 }, (_, i) => ({ area: 'Tiệm Ký Ức', code: `c${i}`, label: i === 1 ? '=HYPERLINK("x")' : `Khu ${i}`, clicks: i, people: i + 1, seconds: i * 2.5 })),
   ...over,
 });
@@ -85,8 +85,8 @@ function harness(o: Opts = {}) {
 /** Các vùng được phép ghi. */
 function allowed(w: Write): boolean {
   const end = w.row + w.rows - 1, endC = w.col + w.cols - 1;
-  if (w.tab === 'Dữ liệu tự động') return w.op === 'set' && w.row >= 2 && end <= 11 && w.rows === 1 && w.col === 2 && endC === 17;
-  if (w.tab === 'Dữ liệu gói giá') return w.op === 'set' && w.row >= 2 && end <= 6 && w.rows === 1 && w.col === 4 && endC === 8;
+  if (w.tab === 'Dữ liệu tự động') return w.op === 'set' && w.row >= 2 && end <= 11 && w.rows === 1 && w.col === 2 && endC === 24;
+  if (w.tab === 'Dữ liệu gói giá') return w.op === 'set' && w.row >= 2 && end <= 6 && w.rows === 1 && w.col === 4 && endC === 10;
   if (w.tab === 'Dữ liệu khu vực') return w.row >= 2 && end <= 200 && w.col === 1 && endC === 6;
   return false;
 }
@@ -98,12 +98,13 @@ describe('Code.gs: ghi đúng chỗ', () => {
     expect(h.writes.every(allowed)).toBe(true);
     const auto = h.writes.filter((w) => w.tab === 'Dữ liệu tự động');
     expect(auto.map((w) => w.row)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    expect(auto[0].values![0]).toHaveLength(16);
+    expect(auto[0].values![0]).toHaveLength(23);
     expect(auto[0].values![0].slice(0, 3)).toEqual([0, 1, 2]);
-    expect(auto[9].values![0]).toEqual(Array(16).fill(''));
+    expect(auto[9].values![0]).toEqual(Array(23).fill(''));
     const packs = h.writes.filter((w) => w.tab === 'Dữ liệu gói giá');
-    expect(packs.map((w) => [w.row, w.col, w.cols])).toEqual([[2, 4, 5], [3, 4, 5], [4, 4, 5], [5, 4, 5], [6, 4, 5]]);
-    expect(packs[0].values![0]).toEqual([10, '', 0, '', 0]);
+    expect(packs.map((w) => [w.row, w.col, w.cols])).toEqual([[2, 4, 7], [3, 4, 7], [4, 4, 7], [5, 4, 7], [6, 4, 7]]);
+    expect(packs[0].values![0]).toEqual([10, '', 0, '', 0, 0, '']);
+    expect(packs[1].values![0]).toEqual([11, '', 1, '', 3, 2, 0.25]);
     const area = h.writes.filter((w) => w.tab === 'Dữ liệu khu vực');
     expect(area[0]).toMatchObject({ op: 'set', row: 2, col: 1, rows: 4, cols: 6 });
     expect(area[0].values![0]).toEqual(['Tiệm Ký Ức', 'c0', 'Khu 0', 0, 1, 0]);
@@ -184,7 +185,7 @@ describe('Code.gs: lỗi thì không ghi gì', () => {
     ['môi trường test', { body: makeData({ environment: 'test' }) }, /test/],
     ['thiếu environment', { body: makeData({ environment: undefined }) }, /môi trường/],
     ['9 ngày', { body: makeData({ days: makeData().days.slice(1) }) }, /ngày/],
-    ['ngày thiếu số', { body: makeData({ days: makeData().days.map((d, i) => (i === 3 ? { ...d, values: d.values.slice(1) } : d)) }) }, /16/],
+    ['ngày thiếu số', { body: makeData({ days: makeData().days.map((d, i) => (i === 3 ? { ...d, values: d.values.slice(1) } : d)) }) }, /23/],
     ['giá trị là chữ', { body: makeData({ days: makeData().days.map((d, i) => (i === 3 ? { ...d, values: d.values.map((v, j) => (j === 2 ? '5' : v)) } : d)) }) }, /không phải số/],
     ['4 gói', { body: makeData({ packs: makeData().packs.slice(1) }) }, /gói/],
     ['mã gói lạ', { body: makeData({ packs: makeData().packs.map((p, i) => (i === 0 ? { ...p, id: 'P9' } : p)) }) }, /Mã gói/],
@@ -303,3 +304,4 @@ describe('Code.gs: hàm thuần', () => {
     expect(h.api.chuanHoaNgay_('6/12', TZ, h.fmt)).toBe('2026-12-06');
   });
 });
+

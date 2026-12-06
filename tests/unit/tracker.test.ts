@@ -59,6 +59,47 @@ describe('Tracker: số đếm', () => {
     expect(local.getItem(`vku.seen.${ACCOUNT.mode === 'account' ? ACCOUNT.slot : ''}`)).toContain('enter');
   });
 
+  it('cờ chỉ ghi xuống máy sau khi server nhận 2xx: lô bị bỏ (400) hoặc chưa gửi được thì lần sau vẫn gửi lại bước', async () => {
+    const bad = setup(GUEST, {}, [400]);
+    bad.t.step('enter');                                       // step gửi ngay → server trả 400
+    await bad.t.flush();
+    expect(local.getItem('vku.seen')).toBeNull();            // 400: lô bị bỏ, cờ không được ghi
+    bad.t.step('enter'); await bad.t.flush();
+    expect(bad.sent).toHaveLength(1);                        // trong cùng phiên không gửi trùng
+    session.clear();
+    const again = setup(GUEST); again.t.step('enter'); await again.t.flush();
+    expect(again.sent[0].tally!.buckets[0].steps).toEqual(['enter']);
+    expect(local.getItem('vku.seen')).toContain('enter');   // 2xx: giờ mới ghi
+
+    const net = setup(GUEST, {}, ['net', 'net', 'net']);
+    net.t.step('page1'); await net.t.flush();
+    expect(local.getItem('vku.seen')).not.toContain('page1');
+  });
+
+  it('tải lại trang khi lô còn treo: không phát sinh bước/khu vực thứ hai, lô treo được gửi lại', async () => {
+    const a = setup(GUEST, {}, ['net', 'net', 'net']);
+    a.t.step('enter'); a.t.area('shop', { n: 1 }); await a.t.flush();
+    const b = setup(GUEST);                                  // cùng tab (sessionStorage còn tmp + hàng đợi)
+    b.t.step('enter'); b.t.area('shop', { n: 1 });
+    await b.t.flush();
+    const all = b.sent.flatMap((x) => x.tally!.buckets);
+    expect(all.reduce((n, k) => n + k.steps.filter((s) => s === 'enter').length, 0)).toBe(1);
+    expect(all.reduce((n, k) => n + (k.areas.shop?.u ?? 0), 0)).toBe(1);
+  });
+
+  it('src: lấy từ sessionStorage "vku.src", giá trị lạ hoặc thiếu → direct; server nhận lô hợp lệ', async () => {
+    session.setItem('vku.src', 'threads');
+    const a = setup(GUEST); a.t.step('enter'); await a.t.flush();
+    expect(a.sent[0].tally!.src).toBe('threads');
+    expect(validateBatch(a.sent[0]).batch?.tally?.src).toBe('threads');
+    session.setItem('vku.src', 'hack<script>');
+    const b = setup(GUEST); b.t.step('page1'); await b.t.flush();
+    expect(b.sent[0].tally!.src).toBe('direct');
+    session.removeItem('vku.src');
+    const c = setup(ACCOUNT); c.t.step('enter'); await c.t.flush();
+    expect(c.sent[0].tally!.src).toBe('direct');
+  });
+
   it('khu vực: u=1 lần đầu, n/s cộng dồn; nd=1 một lần mỗi ngày VN', async () => {
     const { t, sent } = setup(GUEST);
     t.area('shop', { n: 1 }); t.area('shop', { n: 1 }); t.area('shop', { s: 5 });

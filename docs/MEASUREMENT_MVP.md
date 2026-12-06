@@ -17,6 +17,9 @@ Chủ dự án duyệt kế hoạch 05/12/2026. File này là hợp đồng kỹ
 ## 2. Chống đếm lặp
 - Người `research`: server chống lặp theo tài khoản (`first[step]` chỉ ghi lần đầu). Client cứ gửi.
 - Người `account` (từ chối) và `guest`: client giữ **cờ** "đã đếm" ở `localStorage` (`vku.seen<saveSuffix>`: danh sách bước, khu, ngày đã có giờ chơi). Cờ không phải mã nhận dạng. Bước đã có cờ thì không gửi nữa; khu vực gửi `u:1` ở lần đầu; `nd:1` ở lần đầu có giờ chơi trong ngày (ngày VN).
+  - **(06/12) Cờ chỉ ghi xuống `localStorage` sau khi server trả 2xx cho lô mang chúng** (hoặc khi trình duyệt nhận lô `sendBeacon` lúc đóng tab, vì khi đó không có ack). Trong phiên, cờ nằm ở bộ nhớ để không gửi trùng. Lô bị bỏ (400/401/403/413, tràn hàng đợi) thì cờ không được ghi và lần chơi sau bước đó được gửi lại. Sau khi tải lại trang, bước còn nằm trong lô treo được coi là đã đếm (sẽ được gửi lại, không phát sinh bản thứ hai).
+  - Một người chơi trên hai máy/hai trình duyệt, hoặc xóa dữ liệu trình duyệt, được đếm hai lần (không có mã nhận dạng nào để nối). Đây là giới hạn chấp nhận của người `account` (từ chối nghiên cứu) và `guest`.
+- **Nguồn chạm đầu (`src`)**: landing ghi `sessionStorage['vku.src']` = `threads|story|banbe|direct`; `Tracker` gửi trong `tally.src` (giá trị lạ bị bỏ, thiếu → `direct`); server chỉ ghi `people.src` khi còn trống (chạm đầu). Người không có `src` (bản cũ) tính vào `direct` trong `sources`.
 - Gửi lại cùng lô: giữ nguyên `batch_id` và nội dung cho tới khi server trả 2xx hoặc 400/401/403/413. Server giữ 30 `batch_id` gần nhất trong document người đó.
 
 ## 3. Firestore
@@ -24,8 +27,8 @@ Tên collection gắn tiền tố môi trường: `production_` hoặc `test_`. 
 | Collection (bỏ tiền tố) | Khóa document | Nội dung |
 |---|---|---|
 | `accounts` | tên đăng nhập đã chuẩn hóa | `aid` (UUID), `hash`, `salt`, tham số scrypt, `created_ms`, `consent {version, age16, account, research, at_ms}`, `internal`, `fails`, `lock_until_ms` |
-| `people` | `aid` hoặc `tmp` | `kind`, `internal`, `first {step: 'YYYY-MM-DD'}`, `secs {ngày: giây}`, `pd {ngày: 1}`, `areas {code: {n, s, u}}`, `paid_contact [mã gói]`, `batches [30 id]`, `updated_ms`; `withdrawn: true` sau khi rút đồng ý |
-| `daily` | `YYYY-MM-DD` | `click_threads`, `click_story`, `click_banbe`, `landing_n/_u`, `cta_n/_u`, `notice_n/_u`, `guest_start_n/_u`, `signup_n` |
+| `people` | `aid` hoặc `tmp` | `kind`, `internal`, `first {step: 'YYYY-MM-DD'}`, `secs {ngày: giây}`, `pd {ngày: 1}`, `areas {code: {n, s, u}}`, `paid_contact [mã gói]`, `batches [30 id]`, `updated_ms`, `src` (nguồn chạm đầu); `withdrawn: true` sau khi rút đồng ý |
+| `daily` | `YYYY-MM-DD` | `click_threads`, `click_story`, `click_banbe`, `landing_n/_u/_d`, `cta_n/_u`, `notice_n/_u`, `consent_n/_u`, `signup_open_n/_u`, `guest_start_n/_u`, `signup_n`. `_n` = lượt, `_u` = lần đầu trên máy đó (trọn đời), `landing_d` = lần đầu trong ngày VN trên máy đó (người khác nhau theo ngày) |
 | `event_batches` | `batch_id` | như cũ, thêm `aid`. Chỉ người `research` |
 | `contacts` | HMAC của liên hệ đã chuẩn hóa | `kind`, `value`, `aid`, `consent_version`, `agreed_ms`, `internal` |
 | `feedback` | `attempt_id` | `survey_version`, `placement`, `finished` (= placement `demo_end`), `kind`, `answers`, `created_ms`, `internal`, `aid` **chỉ khi research** |
@@ -51,25 +54,45 @@ Mọi POST kiểm Origin giống `api/_lib/collect.ts`. Không ghi body, cookie,
 - `GET /api/stats`: khóa ở header `x-stats-key`, so sánh hằng thời gian, sai → 404. Chỉ trả `StatsResponse`. Nhớ 10 phút; hơn 1.500 document `people` thì nhớ 3 giờ. `?start=YYYY-MM-DD` chỉ nhận ở môi trường test.
 
 ## 5. Định nghĩa cột "Dữ liệu tự động"
-Bỏ mọi thứ `internal`. Ngày chưa tới (giờ VN) → mọi ô `null`. Ngày đã tới mà không có ai → 0 (riêng phút TB → `null`).
+Bỏ mọi thứ `internal`. Ngày chưa tới (giờ VN) → mọi ô `null`. Ngày đã tới mà không có ai → 0 (riêng phút TB và `checkouts` theo ngày → `null`).
+
+**Quần thể "đã vào game" (quyết định chủ dự án 06/12):** mọi cột người của ngày (D–N dưới đây), mọi dòng gói giá và khu vực đều tính trên **cùng một nhóm**: người `research` (đã có `first.enter` trong kỳ) + người `account` + người `guest` (bỏ `internal`). "Sign up" của Daily_Log (cột J) = người **vào game** (`first.enter`), kể cả khách; tài khoản tạo xong mà chưa vào game không tính vào đó (nằm ở `signup_n`).
+Hệ quả cho tỷ lệ: khách không để lại được Email/Zalo (chỉ tài khoản gọi được `/api/contact`), nên "Đăng ký nhận thông báo ÷ Sign up" là **hai tổng trên cùng quần thể**, mẫu số gồm cả khách còn tử số thì không thể có khách.
+
 | Cột | Số |
 |---|---|
 | B, O, P, Q | `click_*` trong ngày (B = tổng 3 kênh) |
-| C | `landing_u` |
-| D | người `research`+`account` có `first.enter` = ngày đó |
-| E–H | như D với `page1`…`page4` |
-| I | Σ giây ÷ số người chơi ÷ 60, làm tròn 1 số lẻ. `research`: đếm người có `secs[ngày] > 0`; `account`: đếm `pd[ngày]` |
-| J / K | `price_view` / `pay_click` |
+| C | `landing_u` (lần đầu trên máy đó, **trọn đời**, không phải số người khác nhau mỗi ngày) |
+| D | người trong quần thể có `first.enter` = ngày đó |
+| E–H | như D với `page1`…`page4` (`page4` = xong màn 4; chơi lại không tăng) |
+| I | Σ giây ÷ số người chơi ÷ 60, làm tròn 1 số lẻ. `research`: đếm người có `secs[ngày] > 0`; `account`/`guest`: đếm `pd[ngày]`. Trung bình cả kỳ = trung bình các ngày đã có người chơi, bỏ ngày `null` |
+| J / K | `price_view` / `pay_click` (người, không phải lượt) |
 | L / M / N | `contact` / `survey_end` / `survey_exit` |
+| R `signup_n` | tài khoản tạo mới trong ngày (server, trừ nội bộ) |
+| S, T | `cta_n`, `cta_u`: lượt / lần đầu bấm "Chơi ngay" |
+| U | `consent_u`: lần đầu tick đủ và bấm Tiếp tục |
+| V | `guest_start_u`: lần đầu bấm Bỏ qua |
+| W `landing_d` | số người khác nhau vào landing trong ngày VN (client gửi `day_first` một lần mỗi máy mỗi ngày). Dùng cho "Số người vào Landing Page (Distinct Visitor)" |
+| X `checkouts` | luôn `null` theo ngày: `areas` chỉ lưu tổng cả kỳ, không tách theo ngày. Lượt bấm thanh toán cả kỳ xem `packs[].checkouts` |
 
-**Chỉ tính những bước đạt trong kỳ 06–15/12**, và với D–N chỉ người đã có `first.enter` (ở bất kỳ ngày nào trong kỳ); người từ chối nghiên cứu đổi `tmp` mỗi lần chơi nên không đòi điều kiện này.
+**Chỉ tính những bước đạt trong kỳ 06–15/12**, và với người `research` chỉ người đã có `first.enter` (ở bất kỳ ngày nào trong kỳ); người `account`/`guest` đổi `tmp` mỗi lần chơi nên không đòi điều kiện này.
 
-"Dữ liệu gói giá" (chỉ người đã sign up): `views` = `areas['price.topup'].n` (5 gói hiện chung nên bằng nhau) · `seconds` luôn `null` · `payers` = số người có `pay.Px` · `payers_contact` = người có `pay.Px` **và** bước `contact` (người `account`: lấy `paid_contact`) · `clicks` = Σ `pack.Px`.n.
+"Dữ liệu gói giá" (cùng quần thể, kể cả khách):
+- `views` = `areas['price.topup'].n` (5 gói hiện chung một màn nên 5 dòng bằng nhau; **không cộng 5 dòng**). Số người thật: `viewers` ở cấp trên cùng của `StatsResponse` = người có `price_view` trong kỳ.
+- `seconds` luôn `null`.
+- `payers` = số người có `pay.Px` (n>0 với `research`, Σ`u` với người khác).
+- `payers_contact` = cùng một người có `pay.Px` **và** để lại liên hệ trong kỳ (`research`: n>0 và `first.contact` trong kỳ; `account`: `paid_contact` chứa gói đó; khách luôn 0).
+- `clicks` = Σ `pack.Px`.n = lượt **chọn gói** (chưa phải thanh toán).
+- `checkouts` = Σ `pay.Px`.n = lượt bấm ô thanh toán (người bấm hai lần tính 2); `checkout_share` = `checkouts` ÷ Σ `checkouts` của 5 gói (làm tròn 3 số lẻ, `null` nếu chưa ai bấm).
 
-"Dữ liệu khu vực": mỗi `AREA_DEFS` một dòng (chỉ người đã sign up); `people`: `research` đếm 1 nếu n>0, `account` cộng `u`. Thêm:
-- Khu "Landing": `landing.cta` Bấm nút CTA · `landing.notice` Mở bảng thông báo · `landing.signup` Tạo xong tài khoản · `landing.guest` Chọn chơi thử. `clicks` = `_n`, `people` = `_u`.
-- Khu "Chơi không tài khoản": `guest.enter`, `guest.page1`…`guest.page4`, `guest.price_view`, `guest.pay_click`, `guest.survey_end`, `guest.survey_exit` (số người ở cả hai cột) · `guest.time` Thời gian chơi (giây).
+"Dữ liệu khu vực": mỗi `AREA_DEFS` một dòng (cùng quần thể); `people`: `research` đếm 1 nếu n>0, `account`/`guest` cộng `u`. Thêm:
+- Khu "Landing": `landing.visit` Vào landing (`clicks` = `landing_n`, `people` = Σ `landing_d`, tức người khác nhau mỗi ngày cộng các ngày) · `landing.cta` Bấm nút CTA · `landing.notice` Mở bảng thông báo · `landing.consent` Tick đủ và Tiếp tục · `landing.signup_open` Mở bảng Đăng ký/Bỏ qua trong game · `landing.signup` Tạo xong tài khoản · `landing.guest` Chọn chơi thử. `clicks` = `_n`, `people` = `_u`; riêng `landing.visit` (người = `landing_d`) và `landing.signup` (`clicks` = `people` = `signup_n`).
+- Khu "Chơi không tài khoản" (phần tách riêng của chính quần thể trên): `guest.enter`, `guest.page1`…`guest.page4`, `guest.price_view`, `guest.pay_click`, `guest.survey_end`, `guest.survey_exit` (số người ở cả hai cột) · `guest.time` Thời gian chơi (giây).
 Số khu vực chỉ cộng trong kỳ đo khi ở production (ngoài kỳ, `/api/collect` không cộng `areas`); môi trường test cộng luôn.
+
+`sources` (cấp trên cùng): số người vào game trong kỳ theo nguồn chạm đầu `threads | story | banbe | direct`.
+
+Luồng onboarding và bộ đếm: landing → `cta` (Chơi ngay) → `notice` (mở Giới thiệu + Nghị định 13/2023) → `consent` (tick đủ, Tiếp tục) → vào game, bảng Đăng ký/Bỏ qua → `signup_open` → Bỏ qua: `guest_start`; Tạo tài khoản: `signup_n` (server). Bước `enter` chỉ phát sau khi chọn. Kiểm bằng `tests/unit/metrics.fixture.test.ts` và `docs/AUDIT_TRACKING_MVP.md`.
 
 ## 6. Phía trình duyệt
 - `Tracker` (`src/analytics/tracker.ts`) gom số đếm thành `TallyBucket`; mở bucket mới khi sang ngày VN. Gửi mỗi 120 giây, khi ẩn tab (beacon), và ngay khi có bước mới. Hàng đợi: `research` giữ ở `localStorage`; loại khác chỉ `sessionStorage`.

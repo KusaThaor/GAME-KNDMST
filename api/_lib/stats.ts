@@ -3,7 +3,7 @@
  * `buildStats` THUẦN (không đụng Firestore). Kết quả chỉ chứa số: không liên hệ, tên đăng nhập, mã người nào.
  */
 import type { AppEnvironment } from '../../shared/events.js';
-import { AREA_DEFS, MEASURE_PERIOD, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
+import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
 import type { DailyDoc, PersonDoc } from './store.js';
@@ -25,13 +25,14 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
   const today = vnDay(now);
 
   const real = people.filter((p) => !p.internal);
-  // research chỉ tính khi đã có first.enter trong kỳ; account (đổi tmp mỗi lần chơi) không đòi điều kiện này.
-  const signed = real.filter((p) => (p.kind === 'research' && inRange(p.first.enter)) || p.kind === 'account');
+  // Quần thể "đã vào game" (cột J..S của Daily_Log, mọi gói, mọi khu vực): research (đã có first.enter trong kỳ) + account + guest.
+  // account/guest đổi tmp mỗi lần chơi nên không đòi điều kiện first.enter.
+  const signed = real.filter((p) => (p.kind === 'research' && inRange(p.first.enter)) || p.kind === 'account' || p.kind === 'guest');
   const guests = real.filter((p) => p.kind === 'guest');
   const stepCount = (list: readonly PersonDoc[], step: string, day: string) => list.filter((p) => p.first[step] === day).length;
 
   const out: StatsDay[] = days.map((date): StatsDay => {
-    if (date > today) return { date, values: Array(16).fill(null) as StatsDay['values'] };
+    if (date > today) return { date, values: Array(STATS_DAY_VALUES).fill(null) as StatsDay['values'] };
     const d = daily[date] ?? {};
     const c = (step: string): Cell => stepCount(signed, step, date);
     const secs = signed.reduce((a, p) => a + (p.secs[date] ?? 0), 0);
@@ -41,32 +42,44 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
       date,
       values: [t + s + b, d.landing_u ?? 0, c('enter'), c('page1'), c('page2'), c('page3'), c('page4'),
         players ? round1(secs / players / 60) : null,
-        c('price_view'), c('pay_click'), c('contact'), c('survey_end'), c('survey_exit'), t, s, b],
+        c('price_view'), c('pay_click'), c('contact'), c('survey_end'), c('survey_exit'), t, s, b,
+        // nối thêm (cột R..X). `checkouts` theo ngày không suy ra được: areas chỉ lưu tổng cả kỳ → null (xem packs[].checkouts).
+        d.signup_n ?? 0, d.cta_n ?? 0, d.cta_u ?? 0, d.consent_u ?? 0, d.guest_start_u ?? 0, d.landing_d ?? 0, null],
     };
   });
 
-  // ----- gói giá: chỉ người đã sign up -----
+  // ----- gói giá: cùng quần thể với cột J..S (kể cả khách; khách không để lại liên hệ nên payers_contact = 0) -----
   const sumArea = (code: string, f: 'n' | 's' | 'u') => signed.reduce((a, p) => a + (p.areas[code]?.[f] ?? 0), 0);
-  /** Số người theo khu vực: research đếm 1 nếu n>0; account cộng u. */
+  /** Số người theo khu vực: research đếm 1 nếu n>0; account/guest cộng u. */
   const peopleOf = (code: string) => signed.reduce((a, p) => a + (p.kind === 'research' ? ((p.areas[code]?.n ?? 0) > 0 ? 1 : 0) : (p.areas[code]?.u ?? 0)), 0);
+  const checkoutsOf = (id: string) => sumArea(`pay.${id}`, 'n');
+  const checkoutTotal = PACK_IDS.reduce((a, id) => a + checkoutsOf(id), 0);
   const packs: StatsPack[] = PACK_IDS.map((id) => ({
     id,
-    views: sumArea('price.topup', 'n'),
+    views: sumArea('price.topup', 'n'),                // 5 gói chung một màn: KHÔNG cộng 5 dòng
     seconds: null,
     payers: peopleOf(`pay.${id}`),
     payers_contact: signed.reduce((a, p) => a + (p.kind === 'research'
       ? ((p.areas[`pay.${id}`]?.n ?? 0) > 0 && inRange(p.first.contact) ? 1 : 0)
       : (p.paid_contact.includes(id) ? 1 : 0)), 0),
-    clicks: sumArea(`pack.${id}`, 'n'),
+    clicks: sumArea(`pack.${id}`, 'n'),                // lượt CHỌN gói (chưa phải thanh toán)
+    checkouts: checkoutsOf(id),                        // lượt bấm ô thanh toán
+    checkout_share: checkoutTotal > 0 ? Math.round(checkoutsOf(id) / checkoutTotal * 1000) / 1000 : null,
   }));
+  const viewers = signed.filter((p) => inRange(p.first.price_view)).length;
+  const sources = { threads: 0, story: 0, banbe: 0, direct: 0 };
+  for (const p of signed) if (inRange(p.first.enter)) sources[p.src ?? 'direct'] += 1;
 
   // ----- khu vực -----
   const areas: StatsArea[] = AREA_DEFS.map((a) => ({ area: a.area, code: a.code, label: a.label, clicks: sumArea(a.code, 'n'), people: peopleOf(a.code), seconds: round1(sumArea(a.code, 's')) }));
   const sumDaily = (k: keyof DailyDoc) => days.reduce((a, d) => a + (daily[d]?.[k] ?? 0), 0);
   const landing = (code: string, label: string, n: number, u: number): StatsArea => ({ area: 'Landing', code, label, clicks: n, people: u, seconds: 0 });
   areas.push(
+    landing('landing.visit', 'Vào landing (người khác nhau mỗi ngày VN, cộng các ngày)', sumDaily('landing_n'), sumDaily('landing_d')),
     landing('landing.cta', 'Bấm nút CTA', sumDaily('cta_n'), sumDaily('cta_u')),
     landing('landing.notice', 'Mở bảng thông báo', sumDaily('notice_n'), sumDaily('notice_u')),
+    landing('landing.consent', 'Tick đủ và bấm Tiếp tục (Nghị định 13)', sumDaily('consent_n'), sumDaily('consent_u')),
+    landing('landing.signup_open', 'Mở bảng Đăng ký/Bỏ qua trong game', sumDaily('signup_open_n'), sumDaily('signup_open_u')),
     landing('landing.signup', 'Tạo xong tài khoản', sumDaily('signup_n'), sumDaily('signup_n')),
     landing('landing.guest', 'Chọn chơi thử', sumDaily('guest_start_n'), sumDaily('guest_start_u')),
   );
@@ -80,7 +93,7 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
   const guestSecs = guests.reduce((a, p) => a + days.reduce((x, d) => x + (p.secs[d] ?? 0), 0), 0);
   areas.push({ area: GUEST, code: 'guest.time', label: 'Thời gian chơi (giây)', clicks: 0, people: 0, seconds: round1(guestSecs) });
 
-  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), days: out, packs, areas };
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), days: out, packs, areas, viewers, sources };
 }
 
 export function makeStatsHandler(deps: Deps) {

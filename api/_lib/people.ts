@@ -34,6 +34,7 @@ export interface TallyCtx { kind: PersonKind; internal: boolean; batchId: string
 export function applyTally(prev: PersonDoc | undefined, tally: Tally | undefined, ctx: TallyCtx): PersonDoc | null {
   if (prev?.batches.includes(ctx.batchId)) return null;
   const doc = copy(prev, ctx.kind, ctx.internal, ctx.now);
+  if (!doc.src && tally?.src) doc.src = tally.src;          // nguồn chạm đầu: chỉ ghi lần đầu
   for (const b of tally?.buckets ?? []) {
     const day = vnDay(correctedMs(b.t, tally!.sent_at, ctx.now));
     if (!inScope(day, ctx.environment)) continue;

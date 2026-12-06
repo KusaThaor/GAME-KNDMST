@@ -5,13 +5,40 @@ Nó chỉ ghi vào 3 vùng. Công thức của bạn không bị đụng tới.
 
 | Tab | Vùng được ghi |
 |---|---|
-| Dữ liệu tự động | Cột B đến Q, đúng dòng có ngày khớp (ngày nằm ở cột A, dòng 2 đến 11) |
-| Dữ liệu gói giá | Cột D đến H, đúng dòng có mã gói P1 đến P5 (dòng 2 đến 6) |
+| Dữ liệu tự động | Cột B đến X (B–Q như cũ, R–X nối thêm), đúng dòng có ngày khớp (ngày nằm ở cột A, dòng 2 đến 11) |
+| Dữ liệu gói giá | Cột D đến J (D–H như cũ, I–J nối thêm), đúng dòng có mã gói P1 đến P5 (dòng 2 đến 6) |
 | Dữ liệu khu vực | Cột A đến F, từ dòng 2 đến dòng 200 (cột G trở đi là của bạn) |
 
 Cần có sẵn: địa chỉ số liệu (`STATS_URL`, dạng `https://…/api/stats`) và khóa (`STATS_KEY`). `STATS_KEY` là chuỗi bạn đã dán vào Vercel ([docs/HUONG_DAN_MO_BAN_DO.md](../../docs/HUONG_DAN_MO_BAN_DO.md)): bản sao để thử dùng khóa **Preview**, file thật dùng khóa **Production**.
 Đừng gửi khóa qua chat hay email công khai.
 
+## Bảng đối chiếu: cột Sheet <- trường của /api/stats
+
+Tab "Dữ liệu tự động" (một dòng mỗi ngày VN; ngày chưa tới để trống). alues[i] là số thứ i (đếm từ 0) của ngày đó trong phản hồi.
+
+| Cột tab "Dữ liệu tự động" | Trường | Cột Daily_Log lấy từ đây |
+|---|---|---|
+| B | alues[0] tổng lượt bấm 3 link theo dõi (threads+story+banbe) | H Lượt bấm link |
+| C | alues[1] landing_u: số lần mở landing là LẦN ĐẦU trên máy đó (trọn đời, không theo ngày) | không dùng cho cột I |
+| D | alues[2] người VÀO GAME (irst.enter), kể cả khách | J Số lượt sign up (User) |
+| E, F, G, H | alues[3..6] xong Trang 1, 2, 3, 4 | K, L, M, N |
+| I | alues[7] phút chơi TB mỗi người chơi trong ngày | O |
+| J | alues[8] người mở bảng giá (price_view) | P |
+| K | alues[9] người bấm ô thanh toán (pay_click) | Q |
+| L | alues[10] người để lại Email/Zalo hợp lệ (contact) | R |
+| M | alues[11] khảo sát cuối game (survey_end) | S |
+| N | alues[12] khảo sát khi thoát (survey_exit), TÁCH RIÊNG, không cộng vào S | không có cột Daily_Log |
+| O, P, Q | alues[13..15] lượt bấm link threads, story, banbe | chia nhỏ H |
+| R | alues[16] signup_n: tài khoản tạo mới trong ngày | không có |
+| S, T | alues[17..18] cta_n, cta_u: lượt / lần đầu bấm "Chơi ngay" | không có |
+| U | alues[19] consent_u: lần đầu tick đủ và bấm Tiếp tục | không có |
+| V | alues[20] guest_start_u: lần đầu bấm Bỏ qua (chơi không tài khoản) | không có |
+| W | alues[21] landing_d: số người KHÁC NHAU vào landing trong ngày VN (mỗi máy tính một lần mỗi ngày) | I Số người vào Landing Page (Distinct Visitor) |
+| X | alues[22] checkouts theo ngày: luôn để trống (dữ liệu khu vực chỉ lưu tổng cả kỳ; lượt bấm thanh toán cả kỳ ở tab gói giá, cột I) | không có |
+
+Cột D, E, F, G, T của Daily_Log (impression Threads, giới thiệu bạn bè, người xem story, tổng impression, số ca phỏng vấn) nhập tay, không có trong máy chủ.
+
+Tab "Dữ liệu gói giá": D iews (chung cho 5 gói, KHÔNG cộng 5 dòng), E seconds (luôn trống), F payers (người bấm thanh toán gói này), G payers_contact (cùng người đó có để lại liên hệ), H clicks (lượt CHỌN gói, chưa phải thanh toán), I checkouts (lượt bấm ô thanh toán), J checkout_share (I của gói ÷ tổng I của 5 gói; trống nếu chưa ai bấm).
 ## A. Thử trên bản sao trước
 
 1. Mở Sheet thật. Bấm **Tệp → Tạo bản sao**. Đặt tên có chữ "THỬ". Mọi bước dưới đây làm trên bản sao này.

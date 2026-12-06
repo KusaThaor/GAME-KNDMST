@@ -3,16 +3,17 @@
  * - Mọi người chơi: gom `TallyBucket` (bước, giây chơi, khu vực), gửi tới /api/collect. Không có mã nhận dạng ngoài `tmp` của lần chơi (sessionStorage).
  * - Chỉ người `research` (tài khoản + đồng ý nghiên cứu) mới có event thô; hàng đợi của họ nằm ở localStorage, người khác ở sessionStorage.
  * - Người `account`/`guest`: cờ "đã đếm" ở localStorage (`vku.seen<suffix>`) để không đếm một bước/khu vực hai lần. Cờ không phải mã nhận dạng.
+ *   Cờ chỉ được GHI sau khi server trả 2xx (hoặc sendBeacon nhận lô lúc đóng tab); lô bị bỏ thì lần chơi sau gửi lại.
  * - Gửi mỗi 120 giây, khi ẩn tab (sendBeacon) và ngay khi có bước mới. Gửi lại GIỮ NGUYÊN batch_id và nội dung
  *   tới khi server trả 2xx hoặc 400/401/403/413. 401 session_required: bỏ lô, ngừng gửi trong phiên, game vẫn chơi.
  */
 import type { AnalyticsEvent, CollectBatch, EventName, PropValue, ReleaseStage } from '../../shared/events';
 import { FORBIDDEN_PROP_KEYS } from '../../shared/events';
-import { TALLY_LIMITS, vnDay, type StepId, type TallyBucket, type Who } from '../../shared/metrics';
+import { TALLY_LIMITS, isSrcId, vnDay, type SrcId, type StepId, type TallyBucket, type Who } from '../../shared/metrics';
 import type { MeasureSink } from './measure';
 import { saveSuffix, type Identity } from '../account/identity';
 
-const K = { tmp: 'vku.tmp', queue: 'vku.q', seen: 'vku.seen', session: 'htx.session' } as const;
+const K = { tmp: 'vku.tmp', queue: 'vku.q', seen: 'vku.seen', session: 'htx.session', src: 'vku.src' } as const;
 /** Khóa của bản cũ (đồng ý kiểu cũ): dọn một lần. */
 const LEGACY_KEYS = ['htx.consent', 'htx.visitor_id', 'htx.queue'] as const;
 const SESSION_IDLE_MS = 30 * 60 * 1000;
@@ -63,7 +64,8 @@ export class Tracker implements MeasureSink {
   private readonly tmp: string;
   private readonly queueStore: Storage | null;
   private readonly seenKey: string;
-  private readonly seen: Seen;
+  private readonly seen: Seen;             // cờ trong bộ nhớ (chưa chắc đã được server nhận)
+  private committed: Seen;               // cờ đã được server ack, ghi ở localStorage
   private readonly rawOn: boolean;
   private readonly endpoint: string;
   private readonly fetchImpl: typeof fetch;
@@ -93,7 +95,9 @@ export class Tracker implements MeasureSink {
     this.queueStore = store(this.research ? 'local' : 'session');
     this.seenKey = K.seen + saveSuffix(id);
     this.seen = this.loadSeen();
+    this.committed = { s: [...this.seen.s], a: [...this.seen.a], d: [...this.seen.d] };
     this.restore();
+    this.adoptPendingFlags();
     if (opts.autoFlush !== false && typeof window !== 'undefined') {
       this.timer = setInterval(() => void this.flush(), FLUSH_MS);
       window.addEventListener('pagehide', () => this.flushBeacon());
@@ -123,7 +127,36 @@ export class Tracker implements MeasureSink {
       return v ? { s: arr(v.s), a: arr(v.a), d: arr(v.d).slice(-30) } : empty;
     } catch { return empty; }
   }
-  private saveSeen() { const ls = store('local'); if (ls && !this.research) safeSet(ls, this.seenKey, JSON.stringify(this.seen)); }
+  /**
+   * Cờ chỉ GHI XUỐNG MÁY (localStorage) sau khi server trả 2xx cho lô mang chúng (hoặc khi sendBeacon nhận lô lúc đóng tab).
+   * `this.seen` là bản trong bộ nhớ, dùng để không gửi trùng trong phiên; `this.committed` là bản đã được ack.
+   * Lô bị bỏ (400/403/413/401, tràn hàng đợi) → cờ không được ghi → lần chơi sau gửi lại bước đó.
+   */
+  private saveSeen() { const ls = store('local'); if (ls && !this.research) safeSet(ls, this.seenKey, JSON.stringify(this.committed)); }
+
+  /** Đưa cờ mà một lô mang theo vào bản đã ack và ghi xuống máy. */
+  private commitFlags(buckets: readonly TallyBucket[]) {
+    if (this.research) return;
+    const add = (list: string[], v: string) => { if (!list.includes(v)) list.push(v); };
+    for (const b of buckets) {
+      for (const s of b.steps) add(this.committed.s, s);
+      for (const [code, d] of Object.entries(b.areas)) if (d.u === 1) add(this.committed.a, code);
+      if (b.nd === 1) add(this.committed.d, vnDay(Date.parse(b.t)));
+    }
+    this.committed.d = this.committed.d.slice(-30);
+    this.saveSeen();
+  }
+
+  /** Sau tải lại: bước/khu/ngày còn nằm trong lô treo hoặc bucket đang mở coi như đã đếm (sẽ được gửi lại), để không phát sinh bản thứ hai. */
+  private adoptPendingFlags() {
+    if (this.research) return;
+    const buckets = [...this.pending.flatMap((b) => b.tally?.buckets ?? []), ...this.buckets];
+    for (const b of buckets) {
+      for (const s of b.steps) if (!this.seen.s.includes(s)) this.seen.s.push(s);
+      for (const [code, d] of Object.entries(b.areas)) if (d.u === 1 && !this.seen.a.includes(code)) this.seen.a.push(code);
+      if (b.nd === 1) { const day = vnDay(Date.parse(b.t)); if (!this.seen.d.includes(day)) this.seen.d.push(day); }
+    }
+  }
 
   private persist() {
     if (!this.queueStore) return;
@@ -164,7 +197,7 @@ export class Tracker implements MeasureSink {
     if (this.stopped) return;
     if (this.research ? this.stepsSeen.has(id) : this.seen.s.includes(id)) return;
     this.stepsSeen.add(id);
-    if (!this.research) { this.seen.s.push(id); this.saveSeen(); }
+    if (!this.research) this.seen.s.push(id);
     const b = this.bucket();
     if (!b.steps.includes(id)) b.steps.push(id);
     this.persist();
@@ -178,7 +211,7 @@ export class Tracker implements MeasureSink {
     const b = this.bucket();
     const a = (b.areas[code] ??= { n: 0, s: 0, u: 0 });
     a.n += n; a.s = Math.round((a.s + s) * 10) / 10;
-    if (!this.research && !this.seen.a.includes(code)) { this.seen.a.push(code); a.u = 1; this.saveSeen(); }
+    if (!this.research && !this.seen.a.includes(code)) { this.seen.a.push(code); a.u = 1; }
     if (this.rawOn) {
       if (n > 0) this.pushEvent('area_event', { code, n, s: 0 });
       if (s > 0) this.areaSec[code] = (this.areaSec[code] ?? 0) + s;      // giây gộp, phát khi flush
@@ -192,7 +225,7 @@ export class Tracker implements MeasureSink {
     const b = this.bucket();
     b.sec = Math.round((b.sec + sec) * 10) / 10;
     const day = vnDay(this.now());
-    if (!this.research && !this.seen.d.includes(day)) { this.seen.d.push(day); b.nd = 1; this.saveSeen(); }
+    if (!this.research && !this.seen.d.includes(day)) { this.seen.d.push(day); b.nd = 1; }
     this.persist();
   }
 
@@ -233,6 +266,13 @@ export class Tracker implements MeasureSink {
     if (IMMEDIATE.has(name)) void this.flush();
   }
 
+  /** Nguồn chạm đầu: landing ghi sessionStorage['vku.src'] (threads|story|banbe|direct). Thiếu/lạ → 'direct'. */
+  private src(): SrcId {
+    const ss = store('session');
+    const v = ss ? safeGet(ss, K.src) : null;
+    return isSrcId(v) ? v : 'direct';
+  }
+
   // ---------- đóng gói và gửi ----------
   /** Gom bucket + event đang mở thành một lô MỚI (nội dung đóng băng từ đây). */
   private seal() {
@@ -244,7 +284,7 @@ export class Tracker implements MeasureSink {
     this.buckets = [];
     this.pending.push({
       batch_id: uuid(), build_version: this.buildVersion, release_stage: this.opts.releaseStage, events,
-      ...(buckets.length ? { tally: { who: this.who, tmp: this.tmp, sent_at: new Date(this.now()).toISOString(), buckets } } : {}),
+      ...(buckets.length ? { tally: { who: this.who, tmp: this.tmp, sent_at: new Date(this.now()).toISOString(), buckets, src: this.src() } } : {}),
     });
     if (this.pending.length > MAX_PENDING) this.pending.splice(0, this.pending.length - MAX_PENDING);
     this.persist();
@@ -270,6 +310,7 @@ export class Tracker implements MeasureSink {
       const batch = this.pending[0];
       last = await this.sendOne(batch);
       const s = last.status;
+      if (last.ok) this.commitFlags(batch.tally?.buckets ?? []);   // chỉ khi server nhận 2xx mới ghi cờ xuống máy
       if (last.ok || s === 400 || s === 403 || s === 413) { this.pending.shift(); this.persist(); continue; }
       if (s === 401) {                              // mất phiên đăng nhập: bỏ hết, ngừng gửi, game vẫn chơi
         this.stopped = true; this.clearQueue();
@@ -307,7 +348,10 @@ export class Tracker implements MeasureSink {
     if (this.stopped || typeof navigator === 'undefined' || !navigator.sendBeacon) return;
     if (this.pending.length < 3) this.seal();
     for (const batch of this.pending.slice(0, 3)) {
-      try { navigator.sendBeacon(this.endpoint, new Blob([this.bodyOf(batch)], { type: 'application/json' })); } catch { /* */ }
+      try {
+        // Đóng tab: không có ack. Trình duyệt nhận lô (true) thì coi như đã đếm, nếu không lần sau mở lại sẽ đếm thêm một người nữa.
+        if (navigator.sendBeacon(this.endpoint, new Blob([this.bodyOf(batch)], { type: 'application/json' }))) this.commitFlags(batch.tally?.buckets ?? []);
+      } catch { /* */ }
     }
   }
 

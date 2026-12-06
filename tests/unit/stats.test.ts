@@ -16,15 +16,15 @@ describe('buildStats', () => {
     person('research', { first: { enter: DAY1, page1: DAY1, price_view: DAY2 }, secs: { [DAY1]: 600, [DAY2]: 120 }, areas: { 'price.topup': { n: 3, s: 40, u: 0 }, 'pay.P1': { n: 1, s: 0, u: 0 }, 'pack.P1': { n: 2, s: 0, u: 0 } } }),
     person('research', { first: { page1: DAY1 }, secs: { [DAY1]: 9999 } }),                       // chưa có enter trong kỳ → loại khỏi D–N
     person('account', { first: { enter: DAY1, contact: DAY2 }, secs: { [DAY1]: 300 }, pd: { [DAY1]: 1 }, paid_contact: ['P1'], areas: { 'price.topup': { n: 1, s: 5, u: 1 }, 'pay.P1': { n: 1, s: 0, u: 1 }, 'pack.P1': { n: 1, s: 0, u: 1 } } }),
-    person('guest', { first: { enter: DAY1, page1: DAY1 }, secs: { [DAY1]: 50 }, areas: { 'price.topup': { n: 7, s: 0, u: 1 } } }),
+    person('guest', { first: { enter: DAY1, page1: DAY1 }, secs: { [DAY1]: 50 }, pd: { [DAY1]: 1 }, areas: { 'price.topup': { n: 7, s: 0, u: 1 } } }),
     person('account', { internal: true, first: { enter: DAY1 }, secs: { [DAY1]: 5000 }, pd: { [DAY1]: 1 } }),
   ];
   const daily = { [DAY1]: { click_threads: 4, click_story: 2, click_banbe: 1, landing_u: 9, cta_n: 5, cta_u: 3, signup_n: 2 } };
   const s = buildStats(people, daily, NOW, 'production');
 
-  it('ba loại người tách đúng: guest không vào cột D–N, research thiếu enter bị loại, internal bị loại', () => {
-    expect(s.days[0].values[IDX.enter]).toBe(2);                    // research #1 + account #3
-    expect(s.days[0].values[IDX.page1]).toBe(1);                    // research #2 (không enter) và guest không tính
+  it('ba loại người cùng một quần thể: guest tính, research thiếu enter bị loại, internal bị loại', () => {
+    expect(s.days[0].values[IDX.enter]).toBe(3);                    // research #1 + account #3 + guest #4
+    expect(s.days[0].values[IDX.page1]).toBe(2);                    // research #1 + guest; research #2 (không enter) không tính
     expect(s.days[1].values[IDX.price]).toBe(1);
     expect(s.days[1].values[IDX.contact]).toBe(1);                  // account
   });
@@ -34,14 +34,14 @@ describe('buildStats', () => {
     expect(s.days[0].values[IDX.threads]).toBe(4);
   });
   it('phút TB: research đếm người có giây, account đếm pd; làm tròn 1 số lẻ', () => {
-    expect(s.days[0].values[IDX.minutes]).toBe(7.5);                // (600+300)/2/60
+    expect(s.days[0].values[IDX.minutes]).toBe(5.3);                // (600+300+50)/3/60: research + account + guest
     expect(s.days[1].values[IDX.minutes]).toBe(2);                  // 120/1/60
   });
   it('ngày chưa tới → null; ngày đã tới mà trống → 0 (phút → null)', () => {
     expect(s.days).toHaveLength(10);
     expect(s.days[2].values.every((v) => v === null)).toBe(true);   // 08/12 chưa tới
     const empty = buildStats([], {}, NOW, 'production');
-    expect(empty.days[0].values.map((v) => v)).toEqual([0, 0, 0, 0, 0, 0, 0, null, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(empty.days[0].values.map((v) => v)).toEqual([0, 0, 0, 0, 0, 0, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null]);
     expect(col(empty, IDX.enter).slice(0, 2)).toEqual([0, 0]);
   });
   it('trước kỳ đo: mọi ngày null', () => {
@@ -50,21 +50,29 @@ describe('buildStats', () => {
   });
   it('gói giá: chỉ người đã đăng ký, payers_contact đúng cho research và account', () => {
     const p1 = s.packs.find((p) => p.id === 'P1')!;
-    expect(p1).toEqual({ id: 'P1', views: 4, seconds: null, payers: 2, payers_contact: 1, clicks: 3 });
-    expect(s.packs.find((p) => p.id === 'P2')).toMatchObject({ views: 4, payers: 0, clicks: 0 });
+    expect(p1).toEqual({ id: 'P1', views: 11, seconds: null, payers: 2, payers_contact: 1, clicks: 3, checkouts: 2, checkout_share: 1 });
+    expect(s.packs.find((p) => p.id === 'P2')).toMatchObject({ views: 11, payers: 0, clicks: 0, checkouts: 0, checkout_share: 0 });
   });
   it('khu vực: mỗi AREA_DEFS một dòng, Landing, và Chơi không tài khoản', () => {
     const topup = s.areas.find((a) => a.code === 'price.topup')!;
-    expect(topup).toMatchObject({ clicks: 4, people: 2, seconds: 45 });   // research 1 người + account Σu=1; guest không tính
+    expect(topup).toMatchObject({ clicks: 11, people: 3, seconds: 45 });   // research 1 người + account Σu=1 + guest Σu=1
     expect(s.areas.slice(0, AREA_DEFS.length).map((a) => a.code)).toEqual(AREA_DEFS.map((a) => a.code));
     expect(s.areas.find((a) => a.code === 'landing.cta')).toMatchObject({ clicks: 5, people: 3 });
     expect(s.areas.find((a) => a.code === 'landing.signup')).toMatchObject({ clicks: 2, people: 2 });
     expect(s.areas.find((a) => a.code === 'guest.enter')).toMatchObject({ clicks: 1, people: 1 });
     expect(s.areas.find((a) => a.code === 'guest.time')!.seconds).toBe(50);
   });
-  it('kết quả không chứa liên hệ, tên đăng nhập, mã người', () => {
+  it('cột nối thêm R..X, nguồn chạm đầu, viewers, hàng Landing mới', () => {
+    const v = s.days[0].values;
+    expect(v.slice(16)).toEqual([2, 5, 3, 0, 0, 0, null]);           // signup_n, cta_n, cta_u, consent_u, guest_start_u, landing_d, checkouts (không có theo ngày)
+    expect(s.viewers).toBe(1);                                         // chỉ research #1 có price_view trong kỳ
+    expect(s.sources).toEqual({ threads: 0, story: 0, banbe: 0, direct: 3 });   // 3 người có enter, chưa ai có src → direct
+    const withSrc = buildStats([person('guest', { first: { enter: DAY1 }, src: 'banbe' }), person('account', { first: { enter: DAY1 }, src: 'threads' })], {}, NOW, 'production');
+    expect(withSrc.sources).toEqual({ threads: 1, story: 0, banbe: 1, direct: 0 });
+    for (const c of ['landing.visit', 'landing.consent', 'landing.signup_open']) expect(s.areas.some((a) => a.code === c)).toBe(true);
+  });  it('kết quả không chứa liên hệ, tên đăng nhập, mã người', () => {
     const json = JSON.stringify(s);
-    expect(Object.keys(s).sort()).toEqual(['areas', 'days', 'environment', 'generated_at', 'ok', 'packs']);
+    expect(Object.keys(s).sort()).toEqual(['areas', 'days', 'environment', 'generated_at', 'ok', 'packs', 'sources', 'viewers']);
     expect(json).not.toMatch(/"(aid|tmp|username|value|email|zalo)"/i);
   });
   it('?start chỉ nhận ở môi trường test', () => {

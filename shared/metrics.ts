@@ -16,10 +16,10 @@ export type PersonKind = 'research' | 'account' | 'guest';
 
 /** Bước tính theo NGƯỜI: mỗi người một lần trong cả kỳ, vào ngày đầu tiên đạt. */
 export const STEP_IDS = [
-  'enter',                                  // game tải xong lần đầu (cột D nếu có tài khoản)
-  'page1', 'page2', 'page3', 'page4',       // xong Trang 1–4 (cột E–H)
-  'price_view',                             // mở bảng giá gói (cột J)
-  'pay_click',                              // bấm ô thanh toán của gói bất kỳ (cột K)
+  'enter',                                  // vào game SAU KHI đã chọn cách chơi, kể cả khách (= cột J Daily_Log, cột D "Dữ liệu tự động")
+  'page1', 'page2', 'page3', 'page4',       // xong Trang 1–4, lần chơi đầu (cột E–H)
+  'price_view',                             // mở tab Nạp Tem (cột J)
+  'pay_click',                              // bấm ô thanh toán của gói bất kỳ, tính người (cột K)
   'contact',                                // server đã lưu Email/Zalo (cột L) — CHỈ server ghi
   'survey_end', 'survey_exit',              // server đã lưu phiếu (cột M / N) — CHỈ server ghi
 ] as const;
@@ -82,11 +82,17 @@ export interface TallyBucket {
   nd: 0 | 1;                                // 1 = lần đầu có giờ chơi trong ngày trên máy này
   areas: Record<string, AreaDelta>;
 }
+/** Nguồn chạm đầu: 3 link theo dõi + vào thẳng. Server chỉ ghi nếu người đó chưa có `src`. */
+export const SRC_IDS = ['threads', 'story', 'banbe', 'direct'] as const;
+export type SrcId = (typeof SRC_IDS)[number];
+export const isSrcId = (v: unknown): v is SrcId => typeof v === 'string' && (SRC_IDS as readonly string[]).includes(v);
+
 export interface Tally {
   who: Who;
   tmp: string;                              // UUID tạm của lần chơi, mất khi đóng tab
   sent_at: string;                          // ISO lúc gửi
   buckets: TallyBucket[];
+  src?: SrcId;                              // nguồn chạm đầu (sessionStorage 'vku.src'); giá trị lạ bị bỏ
 }
 
 export const TALLY_LIMITS = { maxBuckets: 8, maxSecPerBucket: 6 * 3600, maxCount: 2000 } as const;
@@ -132,7 +138,7 @@ export function validateTally(raw: unknown): Tally | null {
     }
     buckets.push({ t: o.t, steps, sec: num(o.sec, TALLY_LIMITS.maxSecPerBucket), nd: bit(o.nd), areas });
   }
-  return { who: r.who, tmp: r.tmp.toLowerCase(), sent_at: r.sent_at, buckets };
+  return { who: r.who, tmp: r.tmp.toLowerCase(), sent_at: r.sent_at, buckets, ...(isSrcId(r.src) ? { src: r.src } : {}) };
 }
 
 // ---------- kết quả /api/stats (Apps Script đọc) ----------
@@ -140,9 +146,27 @@ export function validateTally(raw: unknown): Tally | null {
 export type Cell = number | null;
 export interface StatsDay {
   date: string;                             // YYYY-MM-DD
-  /** Theo đúng thứ tự cột B..Q của tab "Dữ liệu tự động". */
-  values: [link: Cell, landing: Cell, signup: Cell, page1: Cell, page2: Cell, page3: Cell, page4: Cell, minutes: Cell, price: Cell, pay: Cell, contact: Cell, surveyEnd: Cell, surveyExit: Cell, threads: Cell, story: Cell, banbe: Cell];
+  /**
+   * 16 số đầu theo đúng thứ tự cột B..Q của tab "Dữ liệu tự động" (cũ), 7 số sau nối thêm ở cột R..X.
+   * `enter` = người VÀO GAME (kể cả khách) = cột J "Sign up" của Daily_Log.
+   */
+  values: [
+    link: Cell, landing: Cell, enter: Cell, page1: Cell, page2: Cell, page3: Cell, page4: Cell, minutes: Cell, price: Cell, pay: Cell, contact: Cell, surveyEnd: Cell, surveyExit: Cell, threads: Cell, story: Cell, banbe: Cell,
+    signupN: Cell, ctaN: Cell, ctaU: Cell, consentU: Cell, guestStartU: Cell, landingD: Cell, checkouts: Cell,
+  ];
 }
-export interface StatsPack { id: string; views: Cell; seconds: null; payers: Cell; payers_contact: Cell; clicks: Cell }   // cột D..H
+export const STATS_DAY_VALUES = 23;
+/** views dùng chung cho 5 gói (KHÔNG cộng); clicks = lượt CHỌN gói; checkouts = lượt bấm ô thanh toán; checkout_share = checkouts / Σ checkouts 5 gói. */
+export interface StatsPack {
+  id: string; views: Cell; seconds: null; payers: Cell; payers_contact: Cell; clicks: Cell;   // cột D..H
+  checkouts: Cell; checkout_share: Cell;                                                      // cột I..J
+}
 export interface StatsArea { area: string; code: string; label: string; clicks: number; people: number; seconds: number }   // cột A..F
-export interface StatsResponse { ok: true; environment: 'test' | 'production'; generated_at: string; days: StatsDay[]; packs: StatsPack[]; areas: StatsArea[] }
+export interface StatsSources { threads: number; story: number; banbe: number; direct: number }
+export interface StatsResponse {
+  ok: true; environment: 'test' | 'production'; generated_at: string; days: StatsDay[]; packs: StatsPack[]; areas: StatsArea[];
+  /** Số người (đã vào game trong kỳ) từng mở bảng giá — mẫu số thật của `packs[].views`. */
+  viewers: number;
+  /** Người vào game trong kỳ theo nguồn chạm đầu. Thiếu `src` (dữ liệu/ bản cũ) tính vào `direct`. */
+  sources: StatsSources;
+}

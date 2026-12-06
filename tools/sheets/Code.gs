@@ -3,8 +3,8 @@
  * Dán nguyên file này vào Apps Script của Sheet (xem README.md cùng thư mục).
  *
  * Script CHỈ ghi vào đúng 3 vùng này, không đụng ô nào khác (công thức của bạn nằm ở đó):
- *   "Dữ liệu tự động" : B..Q của dòng có ngày khớp (cột A, dòng 2–11)
- *   "Dữ liệu gói giá" : D..H của dòng có mã gói P1..P5 (dòng 2–6)
+ *   "Dữ liệu tự động" : B..X của dòng có ngày khớp (cột A, dòng 2–11); B..Q như cũ, R..X là cột nối thêm
+ *   "Dữ liệu gói giá" : D..J của dòng có mã gói P1..P5 (dòng 2–6); D..H như cũ, I..J (checkouts, checkout_share) nối thêm
  *   "Dữ liệu khu vực" : A..F từ dòng 2 tới tối đa dòng 200 (cột G trở đi là công thức của bạn)
  *
  * Cài đặt (Project Settings → Script Properties): STATS_URL, STATS_KEY. Chỉ trên bản sao để thử: ALLOW_TEST = 1.
@@ -16,7 +16,8 @@ var TAB_AREA = 'Dữ liệu khu vực';
 var TZ_DEFAULT = 'Asia/Ho_Chi_Minh';
 var MEASURE_YEAR = 2026;
 var DAY_COUNT = 10;                   // 06/12 → 15/12
-var DAY_VALUES = 16;                  // cột B..Q
+var DAY_VALUES = 23;                  // cột B..X (B..Q cũ + R..X: signup_n, cta_n, cta_u, consent_u, guest_start_u, landing_d, checkouts)
+var PACK_COLS = 7;                    // cột D..J (D..H cũ + I checkouts, J checkout_share)
 var AUTO_FIRST_ROW = 2;
 var PACK_CODES = ['P1', 'P2', 'P3', 'P4', 'P5'];
 var PACK_FIRST_ROW = 2;
@@ -64,7 +65,7 @@ function kiemTraPhanHoi_(data, choPhepTest) {
     var p = data.packs[k];
     if (!p || PACK_CODES.indexOf(p.id) < 0 || ids[p.id]) throw loi_('Mã gói giá thứ ' + (k + 1) + ' trong phản hồi lạ hoặc bị lặp.');
     ids[p.id] = true;
-    if (!laO_(p.views) || !laO_(p.seconds) || !laO_(p.payers) || !laO_(p.payers_contact) || !laO_(p.clicks)) throw loi_('Gói ' + p.id + ' có giá trị không phải số.');
+    if (!laO_(p.views) || !laO_(p.seconds) || !laO_(p.payers) || !laO_(p.payers_contact) || !laO_(p.clicks) || !laO_(p.checkouts) || !laO_(p.checkout_share)) throw loi_('Gói ' + p.id + ' có giá trị không phải số.');
   }
   if (!Array.isArray(data.areas)) throw loi_('Phản hồi thiếu danh sách khu vực.');
   if (data.areas.length > AREA_MAX) throw loi_('Có ' + data.areas.length + ' khu vực, nhiều hơn chỗ trong Sheet (' + AREA_MAX + ' dòng, từ dòng 2 tới dòng 200). Chưa ghi gì.');
@@ -147,7 +148,7 @@ function lapKeHoach_(data, dongNgay, dongGoi) {
     plan.push({ tab: TAB_AUTO, row: dongNgay[i], col: 2, rows: 1, cols: DAY_VALUES, values: [data.days[i].values.map(oSo_)] });
   }
   data.packs.forEach(function (p) {
-    plan.push({ tab: TAB_PACK, row: dongGoi[p.id], col: 4, rows: 1, cols: 5, values: [[oSo_(p.views), oSo_(p.seconds), oSo_(p.payers), oSo_(p.payers_contact), oSo_(p.clicks)]] });
+    plan.push({ tab: TAB_PACK, row: dongGoi[p.id], col: 4, rows: 1, cols: PACK_COLS, values: [[oSo_(p.views), oSo_(p.seconds), oSo_(p.payers), oSo_(p.payers_contact), oSo_(p.clicks), oSo_(p.checkouts), oSo_(p.checkout_share)]] });
   });
   var n = data.areas.length;
   if (n > 0) {

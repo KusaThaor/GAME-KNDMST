@@ -2,7 +2,7 @@
  * Giao diện lưu trữ của các API đo MVP. Bản thật: firestore.ts. Bản bộ nhớ (unit test, dev): memory.ts.
  * Mọi thao tác "đọc rồi ghi" đều nằm TRONG một phương thức → bản thật chạy bằng transaction, không lách được khi gửi song song.
  */
-import type { PersonKind, Who } from '../../shared/metrics.js';
+import type { PersonKind, SrcId, Who } from '../../shared/metrics.js';
 import type { ConsentChoices } from '../../shared/api.js';
 
 export interface AreaTotals { n: number; s: number; u: number }
@@ -19,6 +19,7 @@ export interface PersonDoc {
   batches: string[];                        // tối đa 30 batch_id gần nhất
   updated_ms: number;
   withdrawn?: boolean;                      // đã rút đồng ý nghiên cứu: server bỏ event thô
+  src?: SrcId;                              // nguồn chạm đầu (threads|story|banbe|direct); chỉ ghi khi còn trống
 }
 
 export interface Account {
