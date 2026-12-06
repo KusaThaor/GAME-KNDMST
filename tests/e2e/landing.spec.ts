@@ -33,7 +33,7 @@ test('landing: nút Chơi ngay, link đăng nhập, không còn link chơi thử
   await expect(page.getByTestId('cta-end')).toHaveText('Chơi ngay');
   await expect(page.getByTestId('guest')).toHaveCount(0);
   await expect(page.getByTestId('play-modes')).toHaveCount(0);
-  await expect(page.getByTestId('login')).toHaveText('Đăng nhập');
+  await expect(page.getByTestId('login')).toHaveText('Đã có tài khoản? Đăng nhập');
   await page.waitForLoadState('networkidle');
   expect(reqs.filter((u) => /three|src\/game\/game|characterSheet/.test(u))).toEqual([]);
   expect(imgBytes).toBeLessThanOrEqual(300 * 1024);

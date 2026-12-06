@@ -66,7 +66,7 @@ body.landing { background: #f6edda; }
 /* từ máy tính bảng: tiêu đề, lời giới thiệu, nút gom thành một khối căn trái, cùng lề với logo */
 @media (min-width: 768px) {
   .lp-band-in { justify-items: start; padding-block: 24px 32px; }
-  .lp-cta { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 10px; }
+  .lp-cta { flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 10px; }
 }
 /* máy tính: ảnh tràn ngang; tên game, nút chơi và liên kết đăng nhập nằm ở khoảng trời bên trái, cùng lề trái với logo; lời giới thiệu ở dải dưới ảnh */
 @media (min-width: 1000px) and (min-height: 640px) {
@@ -76,7 +76,7 @@ body.landing { background: #f6edda; }
   .lp-band-in { padding-block: 18px 22px; }
   .lp-hero h1 { position: absolute; top: var(--h1-top); left: var(--ax); font-size: var(--h1); line-height: 1.04; text-shadow: 0 1px 0 #ffffffb0; }
   .lp-hero .lp-cta { position: absolute; top: calc(var(--h1-top) + var(--h1) * 1.04 + 10px); left: var(--ax); margin: 0; }
-  .lp-hero .lp-small .lp-link { background: #fffaf0e6; padding: 0 12px; border: 1px solid var(--line); }
+  .lp-hero .lp-small .lp-link:not(.lp-note) { background: #fffaf0e6; padding: 0 12px; border: 1px solid var(--line); }
   .lp .lp-lead { max-width: 64ch; }
 }
 /* điện thoại ngang / cửa sổ thấp: nút chơi phải nằm trong màn đầu; bỏ lời giới thiệu để dành chỗ cho ảnh (đoạn này còn ở phần dưới) */
@@ -229,4 +229,8 @@ body.landing { background: #f6edda; }
   .lp { scroll-behavior: smooth; }
   .lp-btn, .lp-item { transition: background-color .12s ease; }
 }
-.lp-stamp::after { content: '→'; margin-left: 12px; }
+.lp-stamp .lp-ico { width: 34px; height: 26px; }
+.lp-stamp::after { content: none; }
+/* "Đã có tài khoản? Đăng nhập": mảnh giấy nhớ viền đứt, nghiêng nhẹ */
+.lp-link.lp-note { min-height: 46px; padding: 0 22px; border: 2px dashed #a9794f; background: #fffaf0; color: var(--brown); text-decoration: none; transform: rotate(-1.2deg); box-shadow: 1px 2px 0 #6a4b3322; font-family: var(--hand, var(--sans)); font-weight: 700; font-size: 17px; }
+.lp-link.lp-note:hover { background: #f8ecd2; }

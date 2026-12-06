@@ -8,7 +8,7 @@ import { InAppDialog, LoginDialog, SignupDialog } from './AccountDialog';
 import { IntroConsentDialog } from './IntroConsentDialog';
 import { PLAY_URL, signOut } from './session';
 import { DevTools } from './DevTools';
-import { AirMail, Postmark } from './Deco';
+import { AirMail, Envelope, Postmark } from './Deco';
 import { SiteFooter } from './SiteFooter';
 import heroImg from './assets/hero-5-nguoi.jpg';
 
@@ -44,9 +44,9 @@ function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, busy }: 
             </div>
           ) : (
             <div class="lp-cta">
-              <button type="button" class="lp-btn lp-stamp" data-testid="cta" onClick={onCta}>{TEXT.cta}</button>
+              <button type="button" class="lp-btn lp-stamp" data-testid="cta" onClick={onCta}><Envelope />{TEXT.cta}</button>
               <div class="lp-small">
-                <button type="button" class="lp-link" data-testid="login" onClick={onLogin}>{TEXT.login}</button>
+                <button type="button" class="lp-link lp-note" data-testid="login" onClick={onLogin}>Đã có tài khoản? {TEXT.login}</button>
               </div>
             </div>
           )}
