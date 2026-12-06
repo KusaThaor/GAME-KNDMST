@@ -241,3 +241,65 @@ for (const s of SIZES) {
     await ctx.close();
   });
 }
+
+test('Tab và Shift+Tab quay vòng trong hộp "Chơi ngay", không ra ngoài hộp', async ({ page }) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await page.getByTestId('cta').click();
+  await expect(page.getByTestId('intro-consent')).toBeVisible();
+  const inside = () => page.evaluate(() => !!document.activeElement?.closest('dialog[open]'));
+  for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await inside()).toBe(true); }
+  for (let i = 0; i < 12; i++) { await page.keyboard.press('Shift+Tab'); expect(await inside()).toBe(true); }
+  // Shift+Tab ở phần tử đầu → phần tử cuối; Tab ở phần tử cuối → phần tử đầu
+  const mark = () => page.evaluate(() => {
+    const l = Array.from(document.querySelectorAll<HTMLElement>('dialog[open] :is(a[href], button, input, select, textarea, [tabindex])')).filter((e) => !(e as HTMLButtonElement).disabled && e.tabIndex >= 0 && e.getClientRects().length > 0);
+    l[0].dataset.tabEnd = 'first'; l[l.length - 1].dataset.tabEnd = 'last';
+    return l.length;
+  });
+  expect(await mark()).toBeGreaterThan(2);
+  await page.locator('[data-tab-end=first]').focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('[data-tab-end=last]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-tab-end=first]')).toBeFocused();
+});
+
+test('kỷ vật: bốn mục đều chọn được bằng chạm và bàn phím, khung ảnh không đổi cao, vùng chạm ≥ 44px', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await mockApi(page);
+  await page.goto('/');
+  const items = page.locator('.lp-shelf .lp-item');
+  await expect(items).toHaveCount(4);
+  const box = page.locator('.lp-memory');
+  await box.scrollIntoViewIfNeeded();
+  const h0 = (await box.boundingBox())!.height;
+  for (let i = 0; i < 4; i++) {
+    const btn = items.nth(i);
+    if (i % 2 === 1) { await btn.focus(); await page.keyboard.press('Enter'); } else await btn.tap();
+    await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.lp-shelf .lp-item[aria-pressed=true]')).toHaveCount(1);
+    expect(Math.abs((await box.boundingBox())!.height - h0)).toBeLessThanOrEqual(1);
+    expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await ctx.close();
+});
+
+for (const s of [{ w: 1440, h: 900 }, { w: 768, h: 1024 }]) {
+  test(`${s.w}x${s.h}: nút Chơi ngay cùng lề trái với tiêu đề và logo`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: s.w, height: s.h } });
+    const page = await ctx.newPage();
+    await mockApi(page);
+    await page.goto('/');
+    const left = async (sel: string) => (await page.locator(sel).first().boundingBox())!.x;
+    const cta = (await page.getByTestId('cta').boundingBox())!;
+    expect(Math.abs(cta.x - (await left('.lp-hero h1')))).toBeLessThanOrEqual(2);
+    expect(Math.abs(cta.x - (await left('.lp-brand')))).toBeLessThanOrEqual(2);
+    expect(Math.abs((await page.getByTestId('cta-end').boundingBox())!.x - cta.x)).toBeLessThanOrEqual(2);
+    expect(cta.y + cta.height).toBeLessThanOrEqual(s.h);
+    expect(cta.width).toBeLessThan(s.w / 2);                              // không rộng đầy dòng
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await ctx.close();
+  });
+}
