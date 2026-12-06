@@ -1,5 +1,7 @@
 /** Landing + tài khoản: /api giả lập bằng page.route. Cảm ứng ở đây là mô phỏng của Chrome. */
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { CONSENT_VERSION } from '../../src/config/consent';
+import { readToEnd } from './helpers/readAll';
 
 const SLOT = '0123456789abcdef';
 type Json = Record<string, unknown>;
@@ -30,7 +32,7 @@ test('landing: nút Chơi ngay, link đăng nhập, không còn link chơi thử
   await expect(page.getByTestId('cta')).toHaveText('Chơi ngay');
   await expect(page.getByTestId('cta-end')).toHaveText('Chơi ngay');
   await expect(page.getByTestId('guest')).toHaveCount(0);
-  await expect(page.getByTestId('play-modes')).toContainText('không chuyển sang thiết bị khác được');
+  await expect(page.getByTestId('play-modes')).toHaveCount(0);
   await expect(page.getByTestId('login')).toHaveText('Đã có tài khoản? Đăng nhập');
   await page.waitForLoadState('networkidle');
   expect(reqs.filter((u) => /three|src\/game\/game|characterSheet/.test(u))).toEqual([]);
@@ -59,11 +61,9 @@ test('Chơi ngay: đếm cta + notice, thông báo cuộn được, hai ô khôn
   await expect(page.getByTestId('intro-consent')).toBeVisible();
   await expect(page.getByTestId('intro-consent')).toContainText('Nghị định 13/2023/NĐ-CP');
   await expect(page.getByTestId('intro-consent')).not.toContainText(/giảng viên|thầy|cô giáo/i);
-  const notice = page.getByTestId('notice');
-  expect(await notice.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
-  await expect(page.getByTestId('notice-more')).toBeVisible();
-  await notice.evaluate((e) => { e.scrollTop = e.scrollHeight; });
-  await expect(page.getByTestId('notice-more')).toHaveCount(0);
+  await expect(page.getByTestId('read-hint')).toBeVisible();
+  await expect(page.locator('input[name=read]')).toHaveCount(0);
+  await readToEnd(page);
   for (const n of ['read', 'agree']) await expect(page.locator(`input[name=${n}]`)).not.toBeChecked();
   await expect(page.getByTestId('consent-next')).toBeDisabled();
   await page.locator('input[name=read]').check();
@@ -78,11 +78,12 @@ test('Tiếp tục: đếm consent, ghi vku.consent + vku.src, vào /?play=1', a
   const log = await mockApi(page);
   await page.goto('/?src=story');
   await page.getByTestId('cta').click();
+  await readToEnd(page);
   await page.locator('input[name=read]').check(); await page.locator('input[name=agree]').check();
   await page.getByTestId('consent-next').click();
   await page.waitForURL(/play=1/);
   expect(counters(log).map((c) => c.c)).toEqual(['landing', 'cta', 'notice', 'consent']);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.consent')!))).toMatchObject({ v: '2026-12-06.1' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.consent')!))).toMatchObject({ v: CONSENT_VERSION });
   expect(await page.evaluate(() => sessionStorage.getItem('vku.src'))).toBe('story');
 });
 
@@ -93,18 +94,20 @@ test('đăng nhập → Chưa có tài khoản → Tạo tài khoản: báo thi�
   await page.getByTestId('login').click();
   await page.getByTestId('to-signup').click();
   await expect(page.getByTestId('fresh-start')).toContainText('chơi lại từ đầu');
-  for (const n of ['age16', 'account', 'research']) await expect(page.locator(`input[name=${n}]`)).not.toBeChecked();
+  await expect(page.locator('input[name=age16]')).toHaveCount(0);
   await page.locator('#su-user').fill('  Be_Mit ');
   await page.locator('#su-pass').fill('matkhau123');
+  await readToEnd(page);
+  for (const n of ['age16', 'account', 'research']) await expect(page.locator(`input[name=${n}]`)).not.toBeChecked();
   await page.getByTestId('signup-submit').click();
   await expect(page.getByTestId('auth-error')).toContainText('16 tuổi');
   await expect(page.getByTestId('auth-error')).toContainText('đồng ý lưu tài khoản');
   expect(log.some((l) => l.url === '/api/auth')).toBe(false);
-  await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
+  await readToEnd(page); await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
   await page.getByTestId('signup-submit').click();
   await page.waitForURL(/play=1/);
   const auth = log.find((l) => l.url === '/api/auth')!.body;
-  expect(auth).toMatchObject({ action: 'signup', username: 'be_mit', consent: { age16: true, account: true, research: false }, consent_version: '2026-12-06.1' });
+  expect(auth).toMatchObject({ action: 'signup', username: 'be_mit', consent: { age16: true, account: true, research: false }, consent_version: CONSENT_VERSION });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.identity')!))).toEqual({ mode: 'account', slot: SLOT, research: true });
   expect(counters(log).some((c) => c.c === 'guest_start')).toBe(false);
 });
@@ -119,7 +122,7 @@ test('lỗi auth hiện tiếng Việt: locked nói số phút, username_taken',
   await expect(page.getByTestId('auth-error')).toContainText('10 phút');
   await page.getByTestId('to-signup').click();
   await page.locator('#su-user').fill('abc'); await page.locator('#su-pass').fill('xxxxxxxx');
-  await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
+  await readToEnd(page); await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
   await page.getByTestId('signup-submit').click();
   await expect(page.getByTestId('auth-error')).toContainText('đã có người dùng');
 });
@@ -167,7 +170,7 @@ test('đang chơi thử: vẫn tạo được tài khoản, số đếm của l�
   await expect(page.getByTestId('resume')).toBeVisible();
   await page.getByTestId('signup-link').click();
   await page.locator('#su-user').fill('abc'); await page.locator('#su-pass').fill('xxxxxxxx');
-  await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
+  await readToEnd(page); await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
   await page.getByTestId('signup-submit').click();
   await page.waitForURL(/play=1/);
   const sent = log.find((l) => l.url === '/api/collect')!.body as { tally: { who: string; tmp: string } };

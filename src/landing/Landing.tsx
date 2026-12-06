@@ -5,7 +5,7 @@ import { currentInApp, inAppDismissed, type InApp } from '../game/inApp';
 import { FRIENDS, MEMORIES, MEMORY_BUTTONS, TEXT } from './content';
 import { count, countLanding } from './counters';
 import { InAppDialog, LoginDialog, SignupDialog } from './AccountDialog';
-import { IntroConsentDialog, PlayModes } from './IntroConsentDialog';
+import { IntroConsentDialog } from './IntroConsentDialog';
 import { PLAY_URL, signOut } from './session';
 import { DevTools } from './DevTools';
 import { AirMail, Envelope, Postmark } from './Deco';
@@ -48,7 +48,6 @@ function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, busy }: 
               <div class="lp-small">
                 <button type="button" class="lp-link lp-label" data-testid="login" onClick={onLogin}>{TEXT.login}</button>
               </div>
-              <PlayModes />
             </div>
           )}
           </div>

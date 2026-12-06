@@ -1,6 +1,8 @@
 /** Luồng vào game: Chơi ngay → giới thiệu + đồng ý → (game) màn chọn tài khoản. /api giả lập bằng page.route. */
 import { expect, test, type Page } from '@playwright/test';
+import { CONSENT_VERSION } from '../../src/config/consent';
 import { gameBooted } from './helpers/boot';
+import { readToEnd } from './helpers/readAll';
 
 const SLOT = '0123456789abcdef';
 type Json = Record<string, unknown>;
@@ -22,6 +24,7 @@ const identity = (page: Page) => page.evaluate(() => JSON.parse(localStorage.get
 
 async function acceptIntro(page: Page) {
   await page.getByTestId('cta').click();
+  await readToEnd(page);
   await page.locator('input[name=read]').check();
   await page.locator('input[name=agree]').check();
   await page.getByTestId('consent-next').click();
@@ -36,6 +39,7 @@ test('a) Chơi ngay rồi đóng ở màn đồng ý: chỉ đếm landing, cta,
   await page.getByTestId('cta').click();
   const next = page.getByTestId('consent-next');
   await expect(next).toBeDisabled();
+  await readToEnd(page);
   await page.locator('input[name=read]').check();
   await expect(next).toBeDisabled();
   await page.getByRole('button', { name: 'Đóng' }).click();
@@ -51,7 +55,7 @@ test('b) đồng ý → game → màn chọn tài khoản → Bỏ qua: consent,
   await page.goto('/');
   await acceptIntro(page);
   await expect(page.getByTestId('account-gate')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('account-gate')).toContainText('không chuyển sang thiết bị khác được');
+  await expect(page.getByTestId('account-gate')).toContainText('Tiến độ sẽ lưu trên máy này');
   expect(await identity(page)).toBeNull();
   await page.getByTestId('gate-skip').click();
   await expect(page.getByTestId('account-gate')).toHaveCount(0);
@@ -73,11 +77,12 @@ test('c) đồng ý → game → Tạo tài khoản: /api/auth signup kèm conse
   await expect(page.getByTestId('signup')).toBeVisible();
   await page.locator('#su-user').fill('be_mit');
   await page.locator('#su-pass').fill('matkhau123');
+  await readToEnd(page);
   await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
   await page.getByTestId('signup-submit').click();
   await expect.poll(() => identity(page)).toEqual({ mode: 'account', slot: SLOT, research: false });
   const auth = log.find((l) => l.url === '/api/auth')!.body;
-  expect(auth).toMatchObject({ action: 'signup', username: 'be_mit', consent: { age16: true, account: true, research: false }, consent_version: '2026-12-06.1' });
+  expect(auth).toMatchObject({ action: 'signup', username: 'be_mit', consent: { age16: true, account: true, research: false }, consent_version: CONSENT_VERSION });
   await gameBooted(page);
   await expect(page.getByTestId('account-gate')).toHaveCount(0);
   expect(counters(log)).not.toContain('guest_start');
@@ -86,7 +91,7 @@ test('c) đồng ý → game → Tạo tài khoản: /api/auth signup kèm conse
 
 test('đã có identity thì không thấy màn chọn tài khoản', async ({ page }) => {
   await mockApi(page);
-  await page.addInitScript(() => { localStorage.setItem('vku.identity', '{"mode":"guest"}'); localStorage.setItem('vku.consent', JSON.stringify({ v: '2026-12-06.1', at: 1 })); });
+  await page.addInitScript(() => { localStorage.setItem('vku.identity', '{"mode":"guest"}'); localStorage.setItem('vku.consent', JSON.stringify({ v: CONSENT_VERSION, at: 1 })); });
   await page.goto('/?play=1');
   await gameBooted(page);
   await expect(page.getByTestId('account-gate')).toHaveCount(0);

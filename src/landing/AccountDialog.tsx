@@ -1,51 +1,113 @@
 /** Hộp đăng ký / đăng nhập / mời mở bằng Chrome-Safari của landing. Dùng <dialog> gốc: Esc đóng, giữ tiêu điểm trong hộp. */
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { createContext } from 'preact';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { callAuth } from '../account/api';
 import { writeIdentity } from '../account/identity';
-import { CONSENT_BOXES, CONSENT_BUTTONS, CONSENT_VERSION, INTRO_CONSENT, NOTICE, SIGNUP_HINTS } from '../config/consent';
+import { CONSENT_BOXES, CONSENT_BUTTONS, CONSENT_VERSION, NOTICE, SIGNUP_HINTS } from '../config/consent';
 import { INAPP } from '../config/mobile';
 import { chromeIntentUrl, dismissInApp, type InApp } from '../game/inApp';
 import { PASSWORD_MAX, PASSWORD_MIN, normalizeUsername, usernameProblem, type AuthResponse } from '../../shared/api';
 import { Envelope } from './Deco';
 import { authMessage } from './messages';
+import { latchReached, signupMissing } from './readGate';
 import { PLAY_URL, flushCurrent, hasGuestSave } from './session';
 
+const ScrollCtx = createContext<{ current: HTMLElement | null }>({ current: null });
+
+// khóa cuộn trang nền khi có hộp mở (đếm để hộp này chuyển sang hộp khác không nhả khóa sớm); nhớ phần tử đã mở hộp để trả focus
+let locks = 0, savedOverflow = '', opener: HTMLElement | null = null;
+function lockPage() {
+  if (locks++ === 0) { savedOverflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; }
+}
+function unlockPage() {
+  if (--locks <= 0) { locks = 0; document.documentElement.style.overflow = savedOverflow; }
+}
+
+/** Hộp thoại: tiêu đề + nút đóng cố định, MỘT vùng cuộn (.modal-scroll, focus được bằng bàn phím). */
 export function Modal({ title, id, onClose, children }: { title: string; id: string; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && !active.closest('dialog')) opener = active;   // hộp mở từ hộp khác thì giữ phần tử mở đầu tiên
+    lockPage();
     const fire = () => closeRef.current();
     d.addEventListener('close', fire);
     if (!d.open) d.showModal();
     // gỡ nghe trước khi đóng: chuyển hộp này sang hộp khác thì không được kích hoạt onClose của hộp cũ
-    return () => { d.removeEventListener('close', fire); if (d.open) d.close(); };
+    return () => {
+      d.removeEventListener('close', fire); if (d.open) d.close();
+      unlockPage();
+      if (locks === 0) { const o = opener; opener = null; if (o && o.isConnected) o.focus(); }
+    };
   }, []);
   return (
-    <dialog ref={ref} class="lp-dialog" aria-labelledby={`${id}-t`} data-testid={id}>
+    <dialog ref={ref} class="lp-dialog modal" aria-labelledby={`${id}-t`} data-testid={id}>
       <div class="lp-sheet">
-        <div class="lp-dialoghead">
+        <div class="lp-dialoghead modal-head">
           <Envelope />
           <h2 id={`${id}-t`}>{title}</h2>
           <button type="button" class="lp-close" aria-label="Đóng" onClick={onClose}>×</button>
         </div>
-        <div class="lp-dialogbody">{children}</div>
+        <div class="lp-dialogbody modal-scroll" ref={scrollRef} tabIndex={0} aria-label={title} data-testid={`${id}-scroll`}>
+          <ScrollCtx.Provider value={scrollRef}>{children}</ScrollCtx.Provider>
+        </div>
       </div>
     </dialog>
   );
 }
 
-/** Bảng thông báo: cuộn được, chữ lấy từ config/consent.ts. */
-export function NoticeBox() {
-  const ref = useRef<HTMLElement>(null);
-  const [more, setMore] = useState(true);            // thông báo luôn dài hơn khung; đo lúc cuộn (lúc dựng thì hộp chưa mở)
-  const check = () => { const e = ref.current; if (e) setMore(e.scrollTop + e.clientHeight < e.scrollHeight - 24); };
+/** Đã cuộn tới cuối văn bản chưa: sentinel đặt ngay sau dòng cuối. Cờ chỉ lên. Kiểm lại khi mở, fonts.ready, resize, orientationchange, cuộn. */
+export function useReadEnd(): { reached: boolean; endRef: { current: HTMLDivElement | null } } {
+  const root = useContext(ScrollCtx);
+  const endRef = useRef<HTMLDivElement>(null);
+  const [reached, setReached] = useState(false);
+  useEffect(() => {
+    const r = root.current, s = endRef.current;
+    if (!r || !s) return;
+    const check = () => {
+      if (!r.clientHeight) return;                                 // hộp chưa mở / đang ẩn
+      const visible = s.getBoundingClientRect().top <= r.getBoundingClientRect().bottom + 1;
+      setReached((p) => latchReached(p, visible));
+    };
+    let io: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) setReached((p) => latchReached(p, true)); }, { root: r, threshold: 0 });
+      io.observe(s);
+    }
+    const raf = requestAnimationFrame(check);
+    void document.fonts?.ready.then(check);
+    r.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    window.addEventListener('orientationchange', check);
+    return () => {
+      cancelAnimationFrame(raf); io?.disconnect();
+      r.removeEventListener('scroll', check); window.removeEventListener('resize', check); window.removeEventListener('orientationchange', check);
+    };
+  }, [root]);
+  return { reached, endRef };
+}
+
+/** Điểm đánh dấu cuối văn bản + dòng hướng dẫn khi chưa tới cuối. */
+export function ReadEnd({ reached, endRef }: { reached: boolean; endRef: { current: HTMLDivElement | null } }) {
   return (
-    <div class="lp-noticebox">
-    <section ref={ref} onScroll={check} class="lp-notice" tabIndex={0} aria-label="Thông báo về dữ liệu của dự án" data-testid="notice">
+    <>
+      <div class="read-end" ref={endRef} aria-hidden="true" />
+      {!reached && <p class="read-hint lp-hint" data-testid="read-hint">{READ_HINT}</p>}
+    </>
+  );
+}
+const READ_HINT = 'Cuộn đến cuối để xác nhận';
+
+/** Văn bản thông báo (chữ lấy từ config/consent.ts). Không có khung cuộn riêng: cuộn chung với hộp. */
+export function NoticeBox() {
+  return (
+    <section class="lp-notice" aria-label="Thông báo về dữ liệu của dự án" data-testid="notice">
       <h3>{NOTICE.title}</h3>
       {NOTICE.intro.map((t) => <p key={t}>{t}</p>)}
       {NOTICE.sections.map((s) => (
@@ -58,8 +120,6 @@ export function NoticeBox() {
         </div>
       ))}
     </section>
-    {more && <button type="button" class="lp-more" data-testid="notice-more" onClick={() => ref.current?.scrollBy({ top: ref.current.clientHeight - 70 })}>Cuộn để đọc tiếp ↓</button>}
-    </div>
   );
 }
 
@@ -96,21 +156,24 @@ async function enter(r: Extract<AuthResponse, { ok: true }>): Promise<boolean> {
   return true;
 }
 
-export function SignupDialog({ onClose, onLogin }: { onClose: () => void; onLogin: () => void }) {
+function SignupForm({ onClose, onLogin }: { onClose: () => void; onLogin: () => void }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState('');
   const [age16, setAge16] = useState(false), [account, setAccount] = useState(false), [research, setResearch] = useState(false);
-  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [notice, setNotice] = useState(false);
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const { reached, endRef } = useReadEnd();
   const refs = { age16: useRef<HTMLInputElement>(null), account: useRef<HTMLInputElement>(null) };
 
   const submit = async (e: Event) => {
     e.preventDefault();
     if (busy) return;
-    const missing: string[] = [];
-    if (!age16) missing.push('ô "Mình từ đủ 16 tuổi"');
-    if (!account) missing.push('ô "Mình đã đọc thông báo và đồng ý lưu tài khoản"');
+    const missing = signupMissing({ reached, age16, account });
     if (missing.length) {
-      setError(`Bạn chưa tích ${missing.join(' và ')}. Hai ô này cần để tạo tài khoản. Nếu chưa đủ 16 tuổi, hãy bấm "Quay lại" rồi chọn "Bỏ qua".`);
-      (age16 ? refs.account : refs.age16).current?.focus();
+      if (missing.includes('notice')) setError('Bạn cần cuộn đọc hết thông báo ở trên trước khi tích hai ô xác nhận.');
+      else {
+        const names = missing.map((m) => (m === 'age16' ? 'ô "Mình từ đủ 16 tuổi"' : 'ô "Mình đã đọc thông báo và đồng ý lưu tài khoản"'));
+        setError(`Bạn chưa tích ${names.join(' và ')}. Hai ô này cần để tạo tài khoản. Nếu chưa đủ 16 tuổi, hãy bấm "Quay lại" rồi chọn "Bỏ qua".`);
+        (age16 ? refs.account : refs.age16).current?.focus();
+      }
       return;
     }
     const name = normalizeUsername(user);
@@ -124,16 +187,17 @@ export function SignupDialog({ onClose, onLogin }: { onClose: () => void; onLogi
   };
 
   return (
-    <Modal id="signup" title="Tạo tài khoản" onClose={onClose}>
       <form class="lp-form" onSubmit={submit} noValidate>
         {hasGuestSave() && <p class="lp-info" data-testid="fresh-start">Máy này đang có tiến trình chơi thử. Tài khoản mới sẽ chơi lại từ đầu.</p>}
         <UsernameField id="su-user" value={user} onInput={setUser} hint={SIGNUP_HINTS.username} autoComplete="username" />
         <PasswordField id="su-pass" label="Mật khẩu" value={pass} onInput={setPass} autoComplete="new-password" hint={`${SIGNUP_HINTS.password} ${SIGNUP_HINTS.no_recovery}`} />
-        <label class="lp-check"><input ref={refs.age16} type="checkbox" name="age16" checked={age16} aria-invalid={!age16 && !!error} onChange={(e) => setAge16((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.age16}</span></label>
-        <label class="lp-check"><input ref={refs.account} type="checkbox" name="account" checked={account} aria-invalid={!account && !!error} onChange={(e) => setAccount((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.account}</span></label>
-        <label class="lp-check"><input type="checkbox" name="research" checked={research} onChange={(e) => setResearch((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.research}</span></label>
-        <button type="button" class="lp-link" data-testid="review-notice" aria-expanded={notice} onClick={() => setNotice(!notice)}>{INTRO_CONSENT.review}</button>
-        {notice && <NoticeBox />}
+        <NoticeBox />
+        <ReadEnd reached={reached} endRef={endRef} />
+        {reached && <>
+          <label class="lp-check"><input ref={refs.age16} type="checkbox" name="age16" checked={age16} aria-invalid={!age16 && !!error} onChange={(e) => setAge16((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.age16}</span></label>
+          <label class="lp-check"><input ref={refs.account} type="checkbox" name="account" checked={account} aria-invalid={!account && !!error} onChange={(e) => setAccount((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.account}</span></label>
+          <label class="lp-check"><input type="checkbox" name="research" checked={research} onChange={(e) => setResearch((e.target as HTMLInputElement).checked)} /><span>{CONSENT_BOXES.research}</span></label>
+        </>}
         {error && <p class="lp-error" role="alert" data-testid="auth-error">{error}</p>}
         <div class="lp-actions">
           <button type="submit" class="lp-btn" data-testid="signup-submit" disabled={busy}>{busy ? 'Đang tạo tài khoản…' : CONSENT_BUTTONS.signup}</button>
@@ -141,8 +205,11 @@ export function SignupDialog({ onClose, onLogin }: { onClose: () => void; onLogi
           <button type="button" class="lp-link" data-testid="signup-back" onClick={onClose}>Quay lại</button>
         </div>
       </form>
-    </Modal>
   );
+}
+
+export function SignupDialog({ onClose, onLogin }: { onClose: () => void; onLogin: () => void }) {
+  return <Modal id="signup" title="Tạo tài khoản" onClose={onClose}><SignupForm onClose={onClose} onLogin={onLogin} /></Modal>;
 }
 
 export function LoginDialog({ onClose, onSignup }: { onClose: () => void; onSignup: () => void }) {

@@ -104,17 +104,11 @@ export const INTRO_CONSENT = {
   agree: 'Mình đồng ý để nhóm xử lý dữ liệu chơi theo thông báo trên, theo Nghị định 13/2023/NĐ-CP.',
   missing: 'Bạn cần tích cả hai ô trên để tiếp tục.',
   next: 'Tiếp tục',
-  account_title: 'Tạo tài khoản / Đăng nhập:',
-  guest_title: 'Chơi không cần đăng ký:',
-  account: 'Giữ và đồng bộ tiến độ khi đổi thiết bị.',
-  guest: 'Dữ liệu chỉ lưu trên thiết bị này, không chuyển sang thiết bị khác được.',
-  review: 'Xem lại thông báo',
 } as const;
 
 /** Màn chọn cách lưu tiến độ, hiện trong game cho người chưa có tài khoản / chưa chọn cách chơi. */
 export const ACCOUNT_GATE = {
   title: 'Bạn muốn lưu tiến độ thế nào?',
-  lead: 'Tạo tài khoản để giữ tiến độ khi đổi thiết bị.',
   skip: 'Chơi trên thiết bị này',
   skip_note: 'Tiến độ sẽ lưu trên máy này.',
   signup: 'Tạo tài khoản',

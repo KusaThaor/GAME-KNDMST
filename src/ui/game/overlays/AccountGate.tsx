@@ -16,13 +16,19 @@ export function AccountGate({ a }: { a: UiActions }) {
           <div class="g-gate-text">
             <Envelope class="lp-ico g-gate-ico" />
             <h2 id="g-gate-t">{ACCOUNT_GATE.title}</h2>
-            <p>{ACCOUNT_GATE.lead}</p>
-            <p class="g-gate-note">{ACCOUNT_GATE.skip_note}</p>
           </div>
           <div class="g-gate-actions">
-            <button type="button" class="g-gate-main" data-testid="gate-signup" onClick={() => setView('signup')}>{ACCOUNT_GATE.signup}</button>
-            <button type="button" class="g-gate-link" data-testid="gate-login" onClick={() => setView('login')}>{ACCOUNT_GATE.login}</button>
-            <button type="button" class="g-gate-skip" data-testid="gate-skip" onClick={a.accountGateSkip}>{ACCOUNT_GATE.skip}</button>
+            <div class="g-gate-opt">
+              <button type="button" class="g-gate-skip" data-testid="gate-skip" onClick={a.accountGateSkip}>{ACCOUNT_GATE.skip}</button>
+              <p class="g-gate-note">{ACCOUNT_GATE.skip_note}</p>
+            </div>
+            <div class="g-gate-opt">
+              <button type="button" class="g-gate-main" data-testid="gate-signup" onClick={() => setView('signup')}>{ACCOUNT_GATE.signup}</button>
+              <p class="g-gate-note">{ACCOUNT_GATE.signup_note}</p>
+            </div>
+            <div class="g-gate-opt">
+              <button type="button" class="g-gate-link" data-testid="gate-login" onClick={() => setView('login')}>{ACCOUNT_GATE.login}</button>
+            </div>
           </div>
         </div>
       </div>
