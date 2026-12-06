@@ -67,7 +67,8 @@ export const AREA_DEFS: readonly AreaDef[] = [
 export const AREA_CODES: ReadonlySet<string> = new Set(AREA_DEFS.map((a) => a.code));
 
 /** Bộ đếm trước khi chọn cách chơi (chưa có mã người nào). Ghi vào document `daily`. */
-export const COUNTER_IDS = ['landing', 'cta', 'notice', 'guest_start'] as const;   // client gửi
+/** Flow 06/12: landing → cta (Chơi ngay) → notice (mở Giới thiệu + Nghị định) → consent (tick đủ, Tiếp tục) → signup_open (bảng Đăng ký/Bỏ qua trong game) → guest_start (Bỏ qua). signup_n do server đếm. */
+export const COUNTER_IDS = ['landing', 'cta', 'notice', 'consent', 'signup_open', 'guest_start'] as const;   // client gửi
 export type CounterId = (typeof COUNTER_IDS)[number];
 export const LINK_SOURCES = ['threads', 'story', 'banbe'] as const;
 export type LinkSource = (typeof LINK_SOURCES)[number];

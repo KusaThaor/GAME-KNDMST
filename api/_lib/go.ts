@@ -20,7 +20,7 @@ export const isRobot = (req: Request): boolean => {
 };
 
 const COUNTER_FIELDS: Record<CounterId, [n: keyof DailyDoc, u: keyof DailyDoc]> = {
-  landing: ['landing_n', 'landing_u'], cta: ['cta_n', 'cta_u'], notice: ['notice_n', 'notice_u'], guest_start: ['guest_start_n', 'guest_start_u'],
+  landing: ['landing_n', 'landing_u'], cta: ['cta_n', 'cta_u'], notice: ['notice_n', 'notice_u'], consent: ['consent_n', 'consent_u'], signup_open: ['signup_open_n', 'signup_open_u'], guest_start: ['guest_start_n', 'guest_start_u'],
 };
 const LINK_FIELD: Record<LinkSource, keyof DailyDoc> = { threads: 'click_threads', story: 'click_story', banbe: 'click_banbe' };
 
@@ -71,7 +71,7 @@ export function makeGoHandler(deps: Deps) {
     const secret = secretOf();
     if (secret && isTeamMachine(req, secret, t)) return json(200, { ok: true });   // máy của nhóm: không đếm
     try {
-      await deps.store().bumpDaily(vnDay(t), { [nField]: 1, ...(b.first === true ? { [uField]: 1 } : {}) });
+      await deps.store().bumpDaily(vnDay(t), { [nField]: 1, ...(b.first === true ? { [uField]: 1 } : {}), ...(b.c === 'landing' && b.day_first === true ? { landing_d: 1 } : {}) });
       return json(200, { ok: true });
     } catch (err) {
       console.error('[go] count failed', (err as Error).name);

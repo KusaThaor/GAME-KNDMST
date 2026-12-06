@@ -53,7 +53,8 @@ export type ContactResponse = { ok: true; duplicate: boolean }
   | { ok: false; error: 'bad_request' | 'bad_contact' | 'agree_required' | 'account_required' | 'unavailable' | 'origin_not_allowed' };
 
 // ---------- bộ đếm trước khi chọn cách chơi: POST /api/go ----------
-export interface CounterRequest { c: CounterId; first: boolean; src?: LinkSource }
+/** first = lần đầu trên trình duyệt này; day_first = lần đầu trong ngày VN (chỉ dùng cho 'landing' → landing_d). */
+export interface CounterRequest { c: CounterId; first: boolean; day_first?: boolean; src?: LinkSource }
 
 // ---------- khảo sát: POST /api/feedback ----------
 export type SurveyPlacement = 'demo_end' | 'exit';

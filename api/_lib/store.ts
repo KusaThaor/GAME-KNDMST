@@ -35,7 +35,8 @@ export interface Account {
 
 export type DailyDoc = Partial<Record<
   'click_threads' | 'click_story' | 'click_banbe' | 'landing_n' | 'landing_u' | 'cta_n' | 'cta_u'
-  | 'notice_n' | 'notice_u' | 'guest_start_n' | 'guest_start_u' | 'signup_n', number>>;
+  | 'notice_n' | 'notice_u' | 'guest_start_n' | 'guest_start_u' | 'signup_n'
+  | 'consent_n' | 'consent_u' | 'signup_open_n' | 'signup_open_u' | 'landing_d', number>>;
 
 /** Document ghi kèm trong cùng transaction với `people`. */
 export interface DocWrite { col: 'event_batches' | 'feedback' | 'contacts'; id: string; data: Record<string, unknown> }
