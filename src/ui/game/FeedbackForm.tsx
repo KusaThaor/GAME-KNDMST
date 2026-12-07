@@ -107,7 +107,13 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
       sent.current = true;
       const a: Answers = {};
       for (const q of qa) if (q.type !== 'contact' && latest.current[q.id] !== undefined) a[q.id] = latest.current[q.id];
-      try { navigator.sendBeacon('/api/feedback', new Blob([JSON.stringify(bodyFor('a', a))], { type: 'application/json' })); } catch { /* bỏ qua */ }
+      // fetch keepalive thay sendBeacon: Chrome chặn sendBeacon với Blob application/json (không thuộc loại CORS-safelisted)
+      try {
+        void fetch('/api/feedback', {
+          method: 'POST', keepalive: true, referrerPolicy: 'no-referrer',
+          headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor('a', a)),
+        }).catch(() => undefined);
+      } catch { /* bỏ qua */ }
     };
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
@@ -126,8 +132,8 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
       });
       const res = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
       if (res?.ok === true) { contactSent.current = clean; return true; }
-      setError(res?.error === 'bad_contact' ? CONTACT_HINT : 'Chưa gửi được Email/Zalo. Bạn có thể thử lại, hoặc xóa ô này rồi tiếp tục.');
-    } catch { setError('Chưa gửi được Email/Zalo, có thể do mạng. Bạn có thể thử lại, hoặc xóa ô này rồi tiếp tục.'); }
+      setError(res?.error === 'bad_contact' ? CONTACT_HINT : 'Chưa gửi được Email/Zalo. Bạn có thể thử lại hoặc bấm Bỏ qua.');
+    } catch { setError('Chưa gửi được Email/Zalo, có thể do mạng. Bạn có thể thử lại hoặc bấm Bỏ qua.'); }
     return false;
   }
 
@@ -136,6 +142,8 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
     setError('');
     if (!answers.notify) { setError('Bạn chọn một đáp án giúp nhóm nhé.'); return; }
     const value = showContactField ? contact.trim() : '';
+    // Câu 1b bắt buộc khi hiện (chủ dự án 07/12): không muốn để lại thì chọn "Không" hoặc Bỏ qua.
+    if (showContactField && !value) { setError('Bạn để lại Email hoặc Zalo nhé. Không muốn thì chọn "Không" ở câu trên.'); return; }
     if (value && !agree) { setError('Hãy tick đồng ý nhận tin nếu muốn để lại Email/Zalo, hoặc xóa ô này.'); return; }
     posting.current = true; setBusy(true);
     try {

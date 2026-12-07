@@ -12,7 +12,10 @@ async function lab(page: Page, q: string) {
   return page.locator('[data-testid="feedback"]');
 }
 const toStep2 = async (f: ReturnType<Page['locator']>, notify = 'no') => {
-  await f.locator(`[data-q="notify"] input[value="${notify}"]`).check({ force: true });
+  // máy chủ Vite còn "nguội" có thể tải lại trang một lần (tối ưu dependency) → thử lại tới khi ô được chọn
+  await expect(async () => {
+    await f.locator(`[data-q="notify"] input[value="${notify}"]`).check({ force: true, timeout: 2000 });
+  }).toPass({ timeout: 15000 });
   await f.locator('[data-act="feedback-next"]').click();
   await expect(f.locator('[data-q="nostalgia"]')).toBeVisible();
 };
@@ -86,18 +89,13 @@ test('Bỏ qua ở Phần B: đúng một /api/feedback stage a, rồi coi như 
   await expect.poll(() => eventsOf(page)).toEqual(['partA', 'partA', 'submitted']);
 });
 
-test('đóng tab ở Phần B: sendBeacon Phần A một lần', async ({ page }) => {
+test('đóng tab ở Phần B: gửi Phần A một lần (fetch keepalive)', async ({ page }) => {
   const f = await lab(page, 'set=exit&who=guest');
-  await page.evaluate(() => {
-    (window as unknown as { __beacons: string[] }).__beacons = [];
-    navigator.sendBeacon = ((url: string, data: Blob) => { void data.text().then((t) => (window as unknown as { __beacons: string[] }).__beacons.push(url + ' ' + t)); return true; }) as typeof navigator.sendBeacon;
-  });
   await toStep2(f, 'maybe');
   await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); window.dispatchEvent(new Event('pagehide')); });
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __beacons: string[] }).__beacons.length)).toBe(1);
-  const b = await page.evaluate(() => (window as unknown as { __beacons: string[] }).__beacons[0]);
-  expect(b).toContain('/api/feedback');
-  expect(JSON.parse(b.slice(b.indexOf(' ') + 1))).toMatchObject({ stage: 'a', trigger: 'menu', placement: 'exit', answers: { notify: 'maybe' } });
+  await expect.poll(async () => (await logOf(page)).filter((e) => e.url.includes('/api/feedback')).length).toBe(1);
+  const b = (await logOf(page)).find((e) => e.url.includes('/api/feedback'))!;
+  expect(b.body).toMatchObject({ stage: 'a', trigger: 'menu', placement: 'exit', answers: { notify: 'maybe' } });
 });
 
 test('phiếu hỏi lại: có dòng mở đầu, bộ exit, trigger return', async ({ page }) => {

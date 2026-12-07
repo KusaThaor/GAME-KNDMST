@@ -586,10 +586,12 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   };
   touchLastSeen(false);
   let lastSeenWritten = Date.now();
+  // Chỉ cập nhật trong bộ nhớ (autosave thường lệ mang theo); KHÔNG persist mỗi phút: với tài khoản, persist = đẩy
+  // /api/progress → tốn lượt ghi Firestore (Spark 20.000/ngày). Ghi xuống máy khi ẩn tab / đóng tab (bên dưới).
   const tickLastSeen = () => {
     if (!ui.get().mode || ui.get().fade.on || document.visibilityState !== 'visible') return;
     const due = Date.now() - lastSeenWritten >= LAST_SEEN_THROTTLE_MS;
-    if (due) { lastSeenWritten = Date.now(); touchLastSeen(true); }
+    if (due) { lastSeenWritten = Date.now(); touchLastSeen(false); }
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ui.get().mode) touchLastSeen(true); });
   window.addEventListener('pagehide', () => { if (ui.get().mode) touchLastSeen(true); });
