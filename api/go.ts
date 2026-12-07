@@ -1,5 +1,5 @@
 /**
- * /api/go — đếm lượt vào từ link quảng bá (/threads, /story, /banbe), đánh dấu máy nhóm (/team) và bộ đếm trước khi chọn cách chơi.
+ * /api/go — đếm lượt vào từ link quảng bá (/threads, /facebook, /banbe), đánh dấu máy nhóm (/team) và bộ đếm trước khi chọn cách chơi.
  * Chi tiết: docs/MEASUREMENT_MVP.md mục 4.
  */
 import { makeGoHandler } from './_lib/go.js';

@@ -66,9 +66,9 @@ describe('buildStats', () => {
     const v = s.days[0].values;
     expect(v.slice(16)).toEqual([2, 5, 3, 0, 0, 0, null]);           // signup_n, cta_n, cta_u, consent_u, guest_start_u, landing_d, checkouts (không có theo ngày)
     expect(s.viewers).toBe(1);                                         // chỉ research #1 có price_view trong kỳ
-    expect(s.sources).toEqual({ threads: 0, story: 0, banbe: 0, direct: 3 });   // 3 người có enter, chưa ai có src → direct
+    expect(s.sources).toEqual({ threads: 0, facebook: 0, banbe: 0, direct: 3 });   // 3 người có enter, chưa ai có src → direct
     const withSrc = buildStats([person('guest', { first: { enter: DAY1 }, src: 'banbe' }), person('account', { first: { enter: DAY1 }, src: 'threads' })], {}, NOW, 'production');
-    expect(withSrc.sources).toEqual({ threads: 1, story: 0, banbe: 1, direct: 0 });
+    expect(withSrc.sources).toEqual({ threads: 1, facebook: 0, banbe: 1, direct: 0 });
     for (const c of ['landing.visit', 'landing.consent', 'landing.signup_open']) expect(s.areas.some((a) => a.code === c)).toBe(true);
   });  it('kết quả không chứa liên hệ, tên đăng nhập, mã người', () => {
     const json = JSON.stringify(s);
@@ -168,12 +168,12 @@ describe('GET /api/stats?view=players', () => {
   it('khách đồng ý nghiên cứu: một dòng khach_xxxxxx, có hành vi, không có tên đăng nhập; khách thường và nội bộ không có dòng', async () => {
     const store = setup();
     const gid = 'abcdef12-0000-4000-8000-000000000000';
-    store.people.set(gid, person('research', { src: 'story', consent: { version: 'v', at_ms: Date.parse('2026-12-07T01:00:00Z') }, first: { enter: DAY2, page1: DAY2 }, secs: { [DAY2]: 90 } }));
+    store.people.set(gid, person('research', { src: 'facebook', consent: { version: 'v', at_ms: Date.parse('2026-12-07T01:00:00Z') }, first: { enter: DAY2, page1: DAY2 }, secs: { [DAY2]: 90 } }));
     store.people.set('khach-thuong', person('guest', { first: { enter: DAY1 } }));
     store.people.set('noi-bo', person('research', { internal: true, first: { enter: DAY1 } }));
     const rows = (await (await run(store)).json()).rows;
     const r = rows.find((x: string[]) => x[0].startsWith('khach_'));
-    expect(r).toEqual(['khach_abcdef', '07/12/2026', 'Có (khách)', 'story', '07/12/2026', '07/12/2026', '', '', '', '', '', '', '', '', 1.5, 1, '']);
+    expect(r).toEqual(['khach_abcdef', '07/12/2026', 'Có (khách)', 'facebook', '07/12/2026', '07/12/2026', '', '', '', '', '', '', '', '', 1.5, 1, '']);
     expect(rows).toHaveLength(5);
     expect(rows[rows.length - 1][0]).toBe('khach_abcdef');           // sắp theo ngày tạo/đồng ý
     expect(JSON.stringify(rows)).not.toContain(gid);

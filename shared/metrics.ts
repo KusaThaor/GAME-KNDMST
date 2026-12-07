@@ -70,7 +70,7 @@ export const AREA_CODES: ReadonlySet<string> = new Set(AREA_DEFS.map((a) => a.co
 /** Flow 06/12: landing → cta (Chơi ngay) → notice (mở Giới thiệu + Nghị định) → consent (tick đủ, Tiếp tục) → signup_open (bảng Đăng ký/Bỏ qua trong game) → guest_start (Bỏ qua). signup_n do server đếm. */
 export const COUNTER_IDS = ['landing', 'cta', 'notice', 'consent', 'signup_open', 'guest_start'] as const;   // client gửi
 export type CounterId = (typeof COUNTER_IDS)[number];
-export const LINK_SOURCES = ['threads', 'story', 'banbe'] as const;
+export const LINK_SOURCES = ['threads', 'facebook', 'banbe'] as const;
 export type LinkSource = (typeof LINK_SOURCES)[number];
 
 /** n = lượt, s = giây, u = 1 nếu là lần ĐẦU trên máy này (để đếm người khi không có mã). */
@@ -83,7 +83,7 @@ export interface TallyBucket {
   areas: Record<string, AreaDelta>;
 }
 /** Nguồn chạm đầu: 3 link theo dõi + vào thẳng. Server chỉ ghi nếu người đó chưa có `src`. */
-export const SRC_IDS = ['threads', 'story', 'banbe', 'direct'] as const;
+export const SRC_IDS = ['threads', 'facebook', 'banbe', 'direct'] as const;
 export type SrcId = (typeof SRC_IDS)[number];
 export const isSrcId = (v: unknown): v is SrcId => typeof v === 'string' && (SRC_IDS as readonly string[]).includes(v);
 
@@ -162,7 +162,7 @@ export interface StatsPack {
   checkouts: Cell; checkout_share: Cell;                                                      // cột I..J
 }
 export interface StatsArea { area: string; code: string; label: string; clicks: number; people: number; seconds: number }   // cột A..F
-export interface StatsSources { threads: number; story: number; banbe: number; direct: number }
+export interface StatsSources { threads: number; facebook: number; banbe: number; direct: number }
 export interface StatsResponse {
   ok: true; environment: 'test' | 'production'; generated_at: string; days: StatsDay[]; packs: StatsPack[]; areas: StatsArea[];
   /** Số người (đã vào game trong kỳ) từng mở bảng giá — mẫu số thật của `packs[].views`. */

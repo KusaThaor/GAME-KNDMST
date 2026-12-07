@@ -20,7 +20,7 @@ export interface PersonDoc {
   updated_ms: number;
   withdrawn?: boolean;                      // đã rút đồng ý nghiên cứu: server bỏ event thô
   consent?: { version: string; at_ms: number };   // khách đồng ý nghiên cứu (không có tài khoản): bằng chứng đồng ý, lấy từ cookie ký
-  src?: SrcId;                              // nguồn chạm đầu (threads|story|banbe|direct); chỉ ghi khi còn trống
+  src?: SrcId;                              // nguồn chạm đầu (threads|facebook|banbe|direct); chỉ ghi khi còn trống
 }
 
 export interface Account {
@@ -36,7 +36,7 @@ export interface Account {
 }
 
 export type DailyDoc = Partial<Record<
-  'click_threads' | 'click_story' | 'click_banbe' | 'landing_n' | 'landing_u' | 'cta_n' | 'cta_u'
+  'click_threads' | 'click_story' | 'click_facebook' | 'click_banbe' | 'landing_n' | 'landing_u' | 'cta_n' | 'cta_u'
   | 'notice_n' | 'notice_u' | 'guest_start_n' | 'guest_start_u' | 'signup_n'
   | 'consent_n' | 'consent_u' | 'signup_open_n' | 'signup_open_u' | 'landing_d', number>>;
 

@@ -43,7 +43,7 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
     const c = (step: string): Cell => stepCount(signed, step, date);
     const secs = signed.reduce((a, p) => a + (p.secs[date] ?? 0), 0);
     const players = signed.filter((p) => (p.kind === 'research' ? (p.secs[date] ?? 0) > 0 : p.pd[date] === 1)).length;
-    const [t, s, b] = [d.click_threads ?? 0, d.click_story ?? 0, d.click_banbe ?? 0];
+    const [t, s, b] = [d.click_threads ?? 0, (d.click_facebook ?? 0) + (d.click_story ?? 0), d.click_banbe ?? 0];
     return {
       date,
       values: [t + s + b, d.landing_u ?? 0, c('enter'), c('page1'), c('page2'), c('page3'), c('page4'),
@@ -73,8 +73,8 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
     checkout_share: checkoutTotal > 0 ? Math.round(checkoutsOf(id) / checkoutTotal * 1000) / 1000 : null,
   }));
   const viewers = signed.filter((p) => inRange(p.first.price_view)).length;
-  const sources = { threads: 0, story: 0, banbe: 0, direct: 0 };
-  for (const p of signed) if (inRange(p.first.enter)) sources[p.src ?? 'direct'] += 1;
+  const sources = { threads: 0, facebook: 0, banbe: 0, direct: 0 };
+  for (const p of signed) if (inRange(p.first.enter)) sources[(((p.src as string | undefined) === 'story' ? 'facebook' : p.src) ?? 'direct') as keyof typeof sources] += 1;   // 'story' = tên cũ của facebook
 
   // ----- khu vực -----
   const areas: StatsArea[] = AREA_DEFS.map((a) => ({ area: a.area, code: a.code, label: a.label, clicks: sumArea(a.code, 'n'), people: peopleOf(a.code), seconds: round1(sumArea(a.code, 's')) }));

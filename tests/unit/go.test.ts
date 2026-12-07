@@ -28,13 +28,13 @@ describe('GET /api/go', () => {
     const { store, h } = make();
     const bots = ['facebookexternalhit/1.1', 'Facebot', 'meta-externalagent/1.1', 'Twitterbot/1.0', 'Mozilla/5.0 (compatible; ZaloBot/1.0)',
       'TelegramBot (like TwitterBot)', 'Slackbot-LinkExpanding 1.0', 'Discordbot/2.0', 'WhatsApp/2.23', 'Googlebot/2.1', 'SomeCrawler/1', 'x-spider'];
-    for (const ua of bots) expect((await h.GET(get('story', { 'user-agent': ua }))).status).toBe(302);
-    expect((await h.GET(get('story', { 'user-agent': UA, 'sec-purpose': 'prefetch' }))).status).toBe(302);
-    expect((await h.HEAD(get('story', { 'user-agent': UA }, 'HEAD'))).status).toBe(302);
-    expect((await h.GET(get('story', {}))).status).toBe(302);
+    for (const ua of bots) expect((await h.GET(get('facebook', { 'user-agent': ua }))).status).toBe(302);
+    expect((await h.GET(get('facebook', { 'user-agent': UA, 'sec-purpose': 'prefetch' }))).status).toBe(302);
+    expect((await h.HEAD(get('facebook', { 'user-agent': UA }, 'HEAD'))).status).toBe(302);
+    expect((await h.GET(get('facebook', {}))).status).toBe(302);
     expect(store.daily.size).toBe(0);
-    await h.GET(get('story'));
-    expect(store.daily.get('2026-12-07')).toEqual({ click_story: 1 });
+    await h.GET(get('facebook'));
+    expect(store.daily.get('2026-12-07')).toEqual({ click_facebook: 1 });
   });
   it('máy nhóm (vku_t) không được đếm', async () => {
     const { store, h } = make();
