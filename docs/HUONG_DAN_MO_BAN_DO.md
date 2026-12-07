@@ -40,7 +40,7 @@ Link này là khóa: chỉ gửi riêng cho thành viên.
 | Kênh | Link |
 |---|---|
 | Threads | `https://<tên miền>/threads` |
-| Story | `https://<tên miền>/story` |
+| Story | `https://<tên miền>/facebook` |
 | Gửi bạn bè | `https://<tên miền>/banbe` |
 
 Cả nhóm chỉ chia sẻ 3 link này. Chia sẻ link trang chủ thì người vào vẫn tính ở cột landing nhưng không có lượt bấm, làm tỷ lệ đầu phễu sai.
@@ -60,7 +60,7 @@ Dùng **cửa sổ ẩn danh mới** cho mỗi đường, trên máy **chưa** m
 | Đường | Làm | Phải thấy trên bản sao Sheet (tăng thêm) |
 |---|---|---|
 | 1. Đồng ý đủ | Vào qua `/threads` → tạo tài khoản, tích cả 3 ô → chơi hết 4 màn → mở Nạp Tem, chọn P2, bấm thanh toán → để lại Email → gửi khảo sát | Link, Threads, Landing, Sign up, Màn 1–4, Xem giá, Thanh toán, Nhận tin, Khảo sát sau màn 4: mỗi cột **+1** |
-| 2. Từ chối nghiên cứu | Như trên qua `/story`, **không tích** ô thứ ba | Như đường 1, đổi Threads thành Story. Firestore: `test_event_batches` không có thêm bản ghi của người này |
+| 2. Từ chối nghiên cứu | Như trên qua `/facebook`, **không tích** ô thứ ba | Như đường 1, đổi Threads thành Story. Firestore: `test_event_batches` không có thêm bản ghi của người này |
 | 3. Chơi thử | Qua `/banbe` → "Chơi thử không cần tài khoản" → chơi hết 4 màn → gửi khảo sát | Link, Bạn bè, Landing +1. Các cột từ Sign up trở đi **không đổi**. Dòng khu "Chơi không tài khoản" tăng |
 
 Preview ngày 05/12 chưa vào kỳ đo, nên muốn thấy số trong ngày phải thử từ 06/12, hoặc nhờ Claude đọc bằng `?start=2026-12-05` (chỉ chạy ở bản thử).
