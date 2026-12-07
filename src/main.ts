@@ -52,6 +52,12 @@ async function boot() {
     runYardScene(app, params);
     return;
   }
+  if (lab === 'survey') {
+    document.body.classList.add('lab');
+    const { runSurveyLab } = await import('./lab/surveyLab');
+    runSurveyLab(app, params);
+    return;
+  }
   if (lab === 'noodle') {
     const { runStandaloneNoodle } = await import('./lab/standaloneNoodle');
     runStandaloneNoodle(app);
