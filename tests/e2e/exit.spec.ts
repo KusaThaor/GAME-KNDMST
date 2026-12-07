@@ -27,8 +27,10 @@ test.describe('Thoát → Form phản hồi', () => {
     await expect(form).toBeVisible();
     await expect(page.locator('[data-testid="panel-menu"]')).toHaveCount(0);
     await expect(form).not.toContainText('[PLACEHOLDER]');
-    await expect(form.locator('select')).toHaveCount(4);
-    await expect(form.locator('textarea[name="comment"]')).toHaveAttribute('maxlength', '300');
+    await expect(form.locator('[data-q="notify"] input[type="radio"]')).toHaveCount(3);
+    await form.locator('[data-q="notify"] label:has(input[value="no"])').click();
+    await form.locator('[data-act="feedback-next"]').click();
+    await expect(form.locator('textarea[name="improve"]')).toHaveAttribute('maxlength', '500');
 
     await page.locator('[data-act="feedback-cancel"]').click();
     await expect(form).toHaveCount(0);
