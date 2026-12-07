@@ -6,6 +6,7 @@ Trong kỳ đo chỉ sửa lỗi, không đổi định nghĩa số, mã khu v�
 | Lần | Giờ lên | Commit trên `main` | Đổi gì | Ảnh hưởng số liệu nào | Ai duyệt | Kiểm sau khi lên |
 |---|---|---|---|---|---|---|
 | 1 | 07/12/2026 khoảng 07:04 | `ed39656` | Bản đo đầu tiên: game Mốc 1, landing, tài khoản, đo số. Gồm dev đến PR #31 (landing, tài khoản, đồng bộ tiến độ) + 4 sửa Căn cứ: đồi xa không lấn Căn cứ, camera không chui cây, đồ trang trí không rung, đồ đặt lên bàn | Mọi cột bắt đầu từ lần này | Chủ dự án (đẩy theo yêu cầu trong phiên) | |
+| 2 | (điền khi gộp) | (điền khi gộp) | PR #33: tab "Danh sách người chơi" (`/api/stats?view=players`), khách tick ô "(Tùy chọn)… phân tích ẩn danh" được mã ngẫu nhiên `khach_xxxxxx`, `CONSENT_VERSION` → `2026-12-07.2` (ai đã đồng ý bản cũ phải đồng ý lại một lần). Khảo sát 2 phần mới (`SURVEY.version mvp-2026-12-07`): Phần A nhận thông báo + Email/Zalo (thay bảng nhận tin riêng), Phần B 9 câu; phiếu rút gọn khi Thoát; hỏi lại người bỏ dở khi quay lại | Cột M/N tính cả phiếu chỉ có Phần A; phiếu `exit` có thêm nguồn `trigger: return`. Phiếu bản cũ (`tam-5-cau-cu`) không so trực tiếp với phiếu mới. Cột L (liên hệ) giữ định nghĩa | Chủ dự án (yêu cầu mở PR 07/12; gộp khi duyệt) | |
 
 ## Sự cố trong kỳ đo
 Ghi cả lúc không phải do mình (hết hạn mức Firestore, Vercel lỗi…), vì nó giải thích chỗ số bị hụt.

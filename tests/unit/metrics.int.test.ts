@@ -56,7 +56,7 @@ describe.skipIf(!enabled)('Đo MVP (emulator)', () => {
     const b = { batch_id: u(), build_version: '20261205-emu', release_stage: 'prototype', events: [ev], tally: tally('account', tmp) };
     expect((await collect(post('collect', b, cookie))).status).toBe(200);
     expect((await collect(post('collect', b, cookie))).status).toBe(200);          // gửi lại
-    const fb = { attempt_id: u(), survey_version: SURVEY.version, placement: 'demo_end', who: 'account', tmp, answers: { nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01', recommend: true, comment: 'bí mật' } };
+    const fb = { attempt_id: u(), survey_version: SURVEY.version, placement: 'demo_end', stage: 'ab', trigger: 'end', who: 'account', tmp, answers: { notify: 'no', nostalgia: 4, improve: 'bí mật' } };
     expect((await feedback(post('feedback', fb, cookie))).status).toBe(200);
     const ct = { kind: 'email', value: `ng.${sfx}@example.com`, agree: true, consent_version: CONSENT_VERSION, tmp, paid_packs: ['P1'] };
     expect(await (await contact(post('contact', ct, cookie))).json()).toEqual({ ok: true, duplicate: false });

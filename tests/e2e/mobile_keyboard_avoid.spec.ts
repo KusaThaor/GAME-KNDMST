@@ -161,12 +161,14 @@ for (const size of SIZES) {
       // Ô góp ý tự do chỉ hiện cho người đồng ý nghiên cứu (kỳ đo MVP, chủ dự án duyệt 05/12) → vào như tài khoản research.
       await page.addInitScript(() => localStorage.setItem('vku.identity', JSON.stringify({ mode: 'account', slot: '0123456789abcdef', research: true })));
       await toHub(page);
-      // Tài khoản đã xong bản thử: bảng nhận tin hiện trước → bỏ qua.
-      const skip = page.locator('[data-act="contact-skip"]');
-      if (await skip.isVisible({ timeout: 5_000 }).catch(() => false)) { await skip.click(); await page.waitForTimeout(400); }
       const form = await openFeedback(page);
+      // Bước 1 (Phần A): chọn "Không" rồi sang Phần B, nơi có ô góp ý.
+      await form.locator('[data-q="notify"] label:has(input[value="no"])').click();
+      await form.locator('[data-act="feedback-next"]').click();
+      await expect(form.locator('textarea[name="improve"]')).toBeVisible();
+      await page.waitForTimeout(300);
       for (const f of await fonts(page)) expect(f.px, `font ${f.name}`).toBeGreaterThanOrEqual(16);
-      const area = form.locator('textarea[name="comment"]'), send = form.locator('button[type="submit"]');
+      const area = form.locator('textarea[name="improve"]'), send = form.locator('[data-act="feedback-submit"]');
       const before = (await form.boundingBox())!;
       await area.tap();
       await area.fill('Hay lắm');

@@ -21,6 +21,8 @@ export type AuthRequest =
   | { action: 'signup'; username: string; password: string; consent: ConsentChoices; consent_version: string }
   | { action: 'login'; username: string; password: string }
   | { action: 'logout' }
+  /** Khách (không tài khoản) tick ô nghiên cứu: server cấp cookie `vku_g` mang một mã ngẫu nhiên. `research:false` = xóa cookie đó. */
+  | { action: 'guest'; research: boolean; consent_version: string }
   | { action: 'me' };
 /** `slot` = mã ô lưu trên máy (16 ký tự hex, băm từ mã tài khoản, không suy ngược được). Không bao giờ trả mã tài khoản cho trình duyệt. */
 export type AuthOk = { ok: true; session: { slot: string; research: boolean } | null };
@@ -57,14 +59,20 @@ export type ContactResponse = { ok: true; duplicate: boolean }
 export interface CounterRequest { c: CounterId; first: boolean; day_first?: boolean; src?: LinkSource }
 
 // ---------- khảo sát: POST /api/feedback ----------
+/** placement quyết định bộ câu hỏi: demo_end → bộ 'end', exit → bộ 'exit' (src/config/survey.ts). */
 export type SurveyPlacement = 'demo_end' | 'exit';
 export type AnswerValue = string | number | boolean | string[];
 export interface SurveyRequest {
   attempt_id: string;                       // UUID riêng của lần mở form — chống gửi trùng
   survey_version: string;
   placement: SurveyPlacement;
+  /** 'a' = chỉ Phần A (bỏ qua / đóng tab ở Phần B); 'ab' = đủ hai phần */
+  stage: 'a' | 'ab';
+  /** phiếu mở từ đâu: màn kết / nút Thoát trong Menu / hỏi lại khi người bỏ dở quay lại */
+  trigger: 'end' | 'menu' | 'return';
   who: 'account' | 'guest';
   tmp: string;
+  /** KHÔNG chứa Email/Zalo: liên hệ đi riêng qua /api/contact. */
   answers: Record<string, AnswerValue>;
 }
 

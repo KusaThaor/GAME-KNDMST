@@ -165,9 +165,9 @@ export async function deleteUser(c: Ctx, usernameRaw: string, yes: boolean): Pro
 }
 
 /** Số đếm của người research → dạng ẩn danh mà api/_lib/stats.ts vẫn đếm ra đúng như cũ (loại account dùng pd, u, paid_contact). Giữ mốc tới ngày. */
-export function anonymize(p: PersonDoc, nowMs: number): PersonDoc {
+export function anonymize(p: PersonDoc, nowMs: number, kind: 'account' | 'guest' = 'account'): PersonDoc {
   return {
-    ...newPerson('account', p.internal, Math.floor(nowMs / 86400_000) * 86400_000),
+    ...newPerson(kind, p.internal, Math.floor(nowMs / 86400_000) * 86400_000),
     first: p.first, secs: p.secs,
     pd: Object.fromEntries(Object.entries(p.secs).filter(([, s]) => s > 0).map(([d]) => [d, 1 as const])),
     areas: Object.fromEntries(Object.entries(p.areas).map(([k, a]) => [k, { ...a, u: a.n > 0 ? 1 : 0 }])),
@@ -199,6 +199,39 @@ export async function withdrawUser(c: Ctx, usernameRaw: string, yes: boolean): P
   const [b, f] = await Promise.all([col(c, 'batches').where('aid', '==', u.aid).get(), col(c, 'feedback').where('aid', '==', u.aid).get()]);
   c.out(`Còn lại: event_batches=${b.size}, feedback có mã=${f.size}`);
   c.out('Số đếm đã chuyển sang bản ghi ẩn danh, không nối về tài khoản được nữa. Muốn xóa cả tài khoản thì dùng user-delete.');
+  return b.size === 0 && f.size === 0 ? 0 : 1;
+}
+
+/**
+ * Rút đồng ý của KHÁCH đã tick ô theo dõi (không có tài khoản, chỉ có mã ngẫu nhiên; trên Sheet là `khach_` + 6 ký tự đầu).
+ * Giống withdrawUser: số đếm chuyển sang document ẩn danh (kiểu khách) để tổng không đổi; document theo mã chỉ còn cờ withdrawn
+ * (cookie vku_g cũ vẫn còn trên máy họ cho tới khi hết hạn; cờ này làm server đếm họ như khách thường); xóa event_batches; gỡ mã khỏi phiếu feedback.
+ */
+export async function withdrawGuest(c: Ctx, codeRaw: string, yes: boolean): Promise<number> {
+  header(c);
+  const prefix = codeRaw.trim().toLowerCase().replace(/^khach_/, '');
+  if (!/^[0-9a-f]{6,36}$/.test(prefix)) throw new AdminError('Mã khách không hợp lệ: nhập "khach_" cùng 6 ký tự đầu (hoặc cả mã) như hiện trên Sheet.');
+  const all = await col(c, 'people').get();
+  const hits = all.docs.filter((d) => d.id.startsWith(prefix) && d.data()?.kind === 'research');
+  if (hits.length === 0) throw new AdminError(`Không có khách nào mã "${prefix}" ở môi trường ${c.env}.`);
+  if (hits.length > 1) throw new AdminError(`Mã "${prefix}" khớp ${hits.length} người. Nhập dài hơn (thêm ký tự) cho tới khi chỉ còn một.`);
+  const doc = hits[0], aid = doc.id;
+  const owner = await col(c, 'accounts').where('aid', '==', aid).limit(1).get();
+  if (owner.size) throw new AdminError('Mã này thuộc một tài khoản, không phải khách. Dùng user-withdraw với tên đăng nhập.');
+  const [batches, feedback] = await Promise.all([col(c, 'batches').where('aid', '==', aid).get(), col(c, 'feedback').where('aid', '==', aid).get()]);
+  c.out(`Sẽ rút đồng ý của khách khach_${aid.slice(0, 6)}: tách số đếm khỏi mã, xóa ${batches.size} event_batches, gỡ mã khỏi ${feedback.size} phiếu feedback.`);
+  if (!yes) { c.out('CHẠY THỬ: chưa đổi gì. Thêm --yes để làm thật.'); return 0; }
+  const prev = doc.data() as PersonDoc;
+  const w = c.db.batch();
+  if (!prev.withdrawn && Object.keys(prev.first).length + Object.keys(prev.secs).length + Object.keys(prev.areas).length) {
+    w.set(col(c, 'people').doc(randomUUID()), { ...anonymize(prev, now(c), 'guest') });
+  }
+  w.set(col(c, 'people').doc(aid), { ...newPerson('research', !!prev.internal, now(c)), withdrawn: true });
+  await w.commit();
+  await deleteRefs(c, batches.docs.map((d) => d.ref));
+  for (const d of feedback.docs) await d.ref.update({ aid: c.deleteField });
+  const [b, f] = await Promise.all([col(c, 'batches').where('aid', '==', aid).get(), col(c, 'feedback').where('aid', '==', aid).get()]);
+  c.out(`Còn lại: event_batches=${b.size}, feedback có mã=${f.size}`);
   return b.size === 0 && f.size === 0 ? 0 : 1;
 }
 

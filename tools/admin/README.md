@@ -69,6 +69,14 @@ Lệnh bỏ dấu đồng ý nghiên cứu, xóa event thô, và gỡ mã tài k
 
 Người đó nên đăng xuất rồi đăng nhập lại. Nếu không, các lần chơi sau của họ có thể bị đếm lặp.
 
+**Rút đồng ý của khách** (chơi không tài khoản, đã tick ô theo dõi; trên Sheet hiện là `khach_` và 6 ký tự đầu của mã):
+
+```
+npm run admin -- guest-withdraw khach_abcdef --env production --yes
+```
+
+Cũng xóa event thô, gỡ mã khỏi phiếu khảo sát, chuyển số đếm sang một bản ghi khách ẩn danh (tổng không đổi). Không thêm `--yes` thì chỉ chạy thử. Nếu 6 ký tự khớp hai người, lệnh báo và bạn thêm ký tự cho tới khi chỉ còn một.
+
 **Xóa một liên hệ** theo Email hoặc số Zalo (chạy thử nếu không có `--yes`):
 
 ```

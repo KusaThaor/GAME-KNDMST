@@ -96,3 +96,34 @@ test('đã có identity thì không thấy màn chọn tài khoản', async ({ p
   await gameBooted(page);
   await expect(page.getByTestId('account-gate')).toHaveCount(0);
 });
+
+test('b2) khách tick ô theo dõi → Bỏ qua: /api/auth guest research:true, identity khách-nghiên-cứu sau khi tải lại, guest_start một lần', async ({ page }) => {
+  const log = await mockApi(page);
+  await page.goto('/');
+  await page.getByTestId('cta').click();
+  await readToEnd(page);
+  await expect(page.getByTestId('guest-research')).not.toBeChecked();          // KHÔNG tích sẵn
+  await page.locator('input[name=read]').check();
+  await page.locator('input[name=agree]').check();
+  await page.getByTestId('guest-research').check();
+  await page.getByTestId('consent-next').click();
+  await page.waitForURL(/play=1/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.consent') ?? 'null').r)).toBe(true);
+  await expect(page.getByTestId('account-gate')).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId('gate-skip').click();
+  await expect.poll(() => identity(page), { timeout: 30_000 }).toEqual({ mode: 'guest', research: true });
+  await expect(page.getByTestId('account-gate')).toHaveCount(0, { timeout: 60_000 });   // tải lại: identity đã có nên không hỏi lại
+  await gameBooted(page);
+  const auth = log.filter((l) => l.url === '/api/auth');
+  expect(auth).toHaveLength(2);                                   // lần 1 lúc Bỏ qua (cấp mã), lần 2 lúc game nạp lại (gia hạn cookie, giữ mã)
+  for (const a of auth) expect(a.body).toMatchObject({ action: 'guest', research: true });
+  expect(counters(log).filter((c) => c === 'guest_start')).toHaveLength(1);
+});
+
+test('b3) khách KHÔNG tick ô theo dõi: không gọi /api/auth, consent không có cờ r', async ({ page }) => {
+  const log = await mockApi(page);
+  await page.goto('/');
+  await acceptIntro(page);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.consent') ?? 'null').r)).toBeUndefined();
+  expect(log.some((l) => l.url === '/api/auth')).toBe(false);
+});

@@ -12,8 +12,16 @@ export function validConsent(): boolean {
   } catch { return false; }
 }
 
-export function writeConsent(): void {
-  try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, at: Date.now() })); } catch { /* bị chặn */ }
+/** Khách đã tick ô "theo dõi các bước chơi gắn với mã ngẫu nhiên" ở màn Trước khi chơi (đúng phiên bản chữ hiện tại)? */
+export function consentResearch(): boolean {
+  try {
+    const v = JSON.parse(localStorage.getItem(CONSENT_KEY) ?? 'null') as { v?: unknown; r?: unknown } | null;
+    return v?.v === CONSENT_VERSION && v.r === true;
+  } catch { return false; }
+}
+
+export function writeConsent(research = false): void {
+  try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, at: Date.now(), ...(research ? { r: true } : {}) })); } catch { /* bị chặn */ }
   try {
     if (sessionStorage.getItem(SRC_KEY) === null) {
       const s = new URLSearchParams(location.search).get('src') ?? '';

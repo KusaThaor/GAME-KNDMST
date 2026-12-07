@@ -28,12 +28,13 @@ const setFirst = (doc: PersonDoc, step: StepId, day: string, env: AppEnvironment
   if (!doc.first[step] && inScope(day, env)) doc.first[step] = day;
 };
 
-export interface TallyCtx { kind: PersonKind; internal: boolean; batchId: string; now: number; environment: AppEnvironment }
+export interface TallyCtx { kind: PersonKind; internal: boolean; batchId: string; now: number; environment: AppEnvironment; consent?: { version: string; at_ms: number } }
 
 /** Cộng một lô số đếm. Trả null nếu batch_id đã có trong 30 lô gần nhất (gửi lại) → không ghi gì. */
 export function applyTally(prev: PersonDoc | undefined, tally: Tally | undefined, ctx: TallyCtx): PersonDoc | null {
   if (prev?.batches.includes(ctx.batchId)) return null;
   const doc = copy(prev, ctx.kind, ctx.internal, ctx.now);
+  if (ctx.consent && ctx.kind === 'research' && !doc.consent) doc.consent = ctx.consent;
   if (!doc.src && tally?.src) doc.src = tally.src;          // nguồn chạm đầu: chỉ ghi lần đầu
   for (const b of tally?.buckets ?? []) {
     const day = vnDay(correctedMs(b.t, tally!.sent_at, ctx.now));

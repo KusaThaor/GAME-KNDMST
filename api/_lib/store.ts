@@ -19,6 +19,7 @@ export interface PersonDoc {
   batches: string[];                        // tối đa 30 batch_id gần nhất
   updated_ms: number;
   withdrawn?: boolean;                      // đã rút đồng ý nghiên cứu: server bỏ event thô
+  consent?: { version: string; at_ms: number };   // khách đồng ý nghiên cứu (không có tài khoản): bằng chứng đồng ý, lấy từ cookie ký
   src?: SrcId;                              // nguồn chạm đầu (threads|story|banbe|direct); chỉ ghi khi còn trống
 }
 
@@ -71,6 +72,9 @@ export interface Store {
   updatePerson(target: PersonTarget, apply: PersonApply, claim?: ClaimSpec): Promise<UpdateOutcome>;
   bumpDaily(day: string, inc: DailyDoc): Promise<void>;
   listPeople(): Promise<PersonDoc[]>;
+  /** Cho danh sách người chơi (tab riêng của Sheet): tài khoản theo tên đăng nhập, và `people` theo id document. */
+  listAccounts(): Promise<{ name: string; acc: Account }[]>;
+  listPeopleById(): Promise<Map<string, PersonDoc>>;
   listDaily(): Promise<Record<string, DailyDoc>>;
   getStatsCache(): Promise<CachedStats | null>;
   setStatsCache(c: CachedStats): Promise<void>;

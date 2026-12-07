@@ -130,3 +130,17 @@ export const sessionCookie = (req: Request, secret: string, s: Omit<Session, 'ex
   return cookieHeader(req, SESSION_COOKIE, signToken(secret, { aid: s.aid, res: s.res, int: s.int, exp }), (exp - now) / 1000);
 };
 export const clearSessionCookie = (req: Request): string => cookieHeader(req, SESSION_COOKIE, '', 0);
+
+// ---------- khách đồng ý nghiên cứu (vku_g): chỉ mang mã ngẫu nhiên + bằng chứng đồng ý. KHÔNG phải tài khoản: /api/progress, /api/contact không nhận cookie này. ----------
+export const GUEST_COOKIE = 'vku_g';
+export interface GuestSession { aid: string; cv: string; at: number; exp: number }
+export function readGuestSession(req: Request, secret: string, now: number): GuestSession | null {
+  const v = verifyToken(secret, readCookie(req, GUEST_COOKIE));
+  if (!v || typeof v.aid !== 'string' || !UUID_RE.test(v.aid) || typeof v.cv !== 'string' || typeof v.at !== 'number' || typeof v.exp !== 'number' || v.exp <= now) return null;
+  return { aid: v.aid, cv: v.cv, at: v.at, exp: v.exp };
+}
+export const guestCookie = (req: Request, secret: string, g: Omit<GuestSession, 'exp'>, now: number): string => {
+  const exp = sessionExpiry(now);
+  return cookieHeader(req, GUEST_COOKIE, signToken(secret, { aid: g.aid, cv: g.cv, at: g.at, exp }), (exp - now) / 1000);
+};
+export const clearGuestCookie = (req: Request): string => cookieHeader(req, GUEST_COOKIE, '', 0);
