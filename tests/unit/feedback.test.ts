@@ -3,15 +3,16 @@ import { cleanComment } from '../../api/feedback';
 import { makeFeedbackHandler, validateAnswers } from '../../api/_lib/feedback';
 import { signToken } from '../../api/_lib/http';
 import { memoryStore } from '../../api/_lib/memory';
-import { SURVEY } from '../../src/config/survey';
+import { SURVEY, surveyQuestions } from '../../src/config/survey';
+import { PRICE_PACKS } from '../../shared/packs';
 
 const SECRET = 'test-secret-'.padEnd(40, 'x');
 const NOW = Date.parse('2026-12-06T05:00:00Z');
 const AID = crypto.randomUUID();
 const cookie = (res: boolean) => `vku_s=${signToken(SECRET, { aid: AID, res, int: false, exp: NOW + 1e9 })}`;
-const answers = { nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01', recommend: false, comment: 'Liên hệ bạn@example.com hoặc (+84) 912-345-678.' };
+const answers = { notify: 'yes', nostalgia: 4, improve: 'Liên hệ bạn@example.com hoặc (+84) 912-345-678.' };
 const payload = (over: Record<string, unknown> = {}) => ({
-  attempt_id: crypto.randomUUID(), survey_version: SURVEY.version, placement: 'demo_end', who: 'account', tmp: crypto.randomUUID(), answers, ...over,
+  attempt_id: crypto.randomUUID(), survey_version: SURVEY.version, placement: 'demo_end', stage: 'ab', trigger: 'end', who: 'account', tmp: crypto.randomUUID(), answers, ...over,
 });
 const request = (data: unknown, headers: Record<string, string> = {}) => new Request('http://localhost/api/feedback', { method: 'POST', headers, body: JSON.stringify(data) });
 const make = () => { const store = memoryStore(); return { store, h: makeFeedbackHandler({ environment: 'test', store: () => store, now: () => NOW, secret: () => SECRET }) }; };
@@ -22,20 +23,57 @@ describe('cleanComment', () => {
   });
 });
 
+const V = (raw: unknown, set: 'end' | 'exit' = 'end', stage: 'a' | 'ab' = 'ab') => validateAnswers(raw, { set, stage, env: 'test' });
+const base = { notify: 'no', nostalgia: 3 };
+
+describe('SURVEY', () => {
+  it('nhãn gói khớp giá PRICE_PACKS (P1..P5 + none)', () => {
+    const q = SURVEY.questions.find((x) => x.id === 'pack')!;
+    if (q.type !== 'single') throw new Error('pack phải là single');
+    expect(q.options.map((o) => o.id)).toEqual([...PRICE_PACKS.map((p) => p.id), 'none']);
+    for (const p of PRICE_PACKS) {
+      const o = q.options.find((x) => x.id === p.id)!;
+      expect(o.label).toContain(p.title);
+      expect(o.label).toContain(`${String(p.price_vnd).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`);
+    }
+  });
+});
+
 describe('validateAnswers', () => {
-  it('nhận đáp án đúng, bỏ mã lạ, lọc chữ tự do', () => {
-    const a = validateAnswers({ ...answers, hack: 1 }, true, 'test')!;
-    expect(Object.keys(a).sort()).toEqual(['comment', 'favorite_page', 'nostalgia', 'play_again', 'recommend']);
-    expect(a.comment).not.toMatch(/example|912/);
+  it('nhận đáp án đúng, bỏ mã lạ, che SĐT/email', () => {
+    const a = V({ ...answers, hack: 1 })!;
+    expect(Object.keys(a).sort()).toEqual(['improve', 'nostalgia', 'notify']);
+    expect(a.improve).not.toMatch(/example|912/);
   });
-  it('bỏ câu text research_only khi không phải research', () => {
-    expect(validateAnswers(answers, false, 'test')).not.toHaveProperty('comment');
+  it('thiếu notify → null; stage a không cần nostalgia và bỏ Phần B', () => {
+    expect(V({ nostalgia: 3 })).toBeNull();
+    expect(V({ notify: 'yes', improve: 'x', feelings: 'y' }, 'end', 'a')).toEqual({ notify: 'yes' });
+    expect(V({ notify: 'yes' }, 'end', 'ab')).toBeNull();
   });
-  it.each([{ nostalgia: 0 }, { play_again: '5' }, { recommend: 'no' }, { favorite_page: 'tự nhập' }, { comment: 'a'.repeat(301) }, { nostalgia: undefined }])('từ chối đáp án sai %j', (patch) => {
-    expect(validateAnswers({ ...answers, ...patch }, true, 'test')).toBeNull();
+  it('pack bị bỏ khi pay_intent=free_only, giữ khi sure', () => {
+    expect(V({ ...base, pay_intent: 'free_only', pack: 'P1' })).toEqual({ ...base, pay_intent: 'free_only' });
+    expect(V({ ...base, pay_intent: 'sure', pack: 'P1' })).toMatchObject({ pack: 'P1' });
   });
-  it('thiếu câu bắt buộc → từ chối, kể cả phiếu gửi lúc thoát', () => {
-    expect(validateAnswers({ nostalgia: 3 }, false, 'test')).toBeNull();
+  it('multi: tối đa 2, exclusive, trùng, mã lạ', () => {
+    expect(V({ ...base, touching: ['story', 'hub', 'album'] })).toBeNull();
+    expect(V({ ...base, touching: ['none', 'story'] })).toBeNull();
+    expect(V({ ...base, touching: ['story', 'story'] })).toBeNull();
+    expect(V({ ...base, touching: [] })).toBeNull();
+    expect(V({ ...base, touching: ['none'] })).toMatchObject({ touching: ['none'] });
+  });
+  it('contact có mặt → null', () => {
+    expect(V({ ...base, contact: 'a@b.co' })).toBeNull();
+    expect(V({ ...base, contact: '' })).toBeNull();
+  });
+  it('bộ exit bỏ câu chỉ của end, giữ stop_reason', () => {
+    expect(V({ ...base, pay_intent: 'sure', pack: 'P1', feelings: 'x', stop_reason: 'chán' }, 'exit')).toEqual({ ...base, stop_reason: 'chán' });
+  });
+  it.each([{ nostalgia: 0 }, { nostalgia: 3.5 }, { nostalgia: '4' }, { notify: 'có' }, { price_ok: '39000' }, { price_ok: 1.5 }, { price_ok: 10_000_001 }, { improve: 'a'.repeat(501) }, { length: 'x' }])('từ chối đáp án sai %j', (patch) => {
+    expect(V({ ...base, ...patch })).toBeNull();
+  });
+  it('mọi câu của bộ end: giá trị hợp lệ đầu tiên được nhận', () => {
+    expect(surveyQuestions('end').length).toBeGreaterThan(5);
+    expect(V({ ...base, price_ok: 39000, length: 'ok', price_view: 'fair' })).toMatchObject({ price_ok: 39000 });
   });
 });
 
@@ -49,26 +87,38 @@ describe('POST /api/feedback', () => {
     expect(doc).toMatchObject({ survey_version: SURVEY.version, placement: 'demo_end', finished: true, kind: 'research', aid: AID, internal: false, created_ms: NOW });
     expect(store.people.get(AID)!.first.survey_end).toBe('2026-12-06');
   });
-  it('đã rút đồng ý mà cookie cũ còn ghi research: như người từ chối (không aid, không chữ tự do, giờ chỉ tới ngày)', async () => {
+  it('lưu stage/trigger; stage a vẫn đếm bước survey_end', async () => {
     const { store, h } = make();
-    store.people.set(AID, { kind: 'research', internal: false, first: {}, secs: {}, pd: {}, areas: {}, paid_contact: [], batches: [], updated_ms: 1, withdrawn: true });
-    const p = payload();
+    const p = payload({ stage: 'a', trigger: 'menu', answers: { notify: 'maybe', nostalgia: 2 } });
     expect((await h(request(p, { cookie: cookie(true) }))).status).toBe(200);
-    const d = store.cols.feedback.get(p.attempt_id)! as Record<string, unknown>;
-    expect(d).toMatchObject({ kind: 'account', created_ms: Date.parse('2026-12-06T00:00:00Z') });
-    expect(d).not.toHaveProperty('aid');
-    expect(d.answers).not.toHaveProperty('comment');
-    expect(store.people.get(AID)!.first).toEqual({});
+    expect(store.cols.feedback.get(p.attempt_id)).toMatchObject({ stage: 'a', trigger: 'menu', answers: { notify: 'maybe' } });
+    expect(store.people.get(AID)!.first.survey_end).toBe('2026-12-06');
   });
-  it('account từ chối nghiên cứu: không aid, không chữ tự do; guest cũng vậy', async () => {
+  it('từ chối: trigger/stage sai, demo_end + return, thiếu notify, contact, ab thiếu nostalgia', async () => {
     const { store, h } = make();
-    const a = payload({ placement: 'exit' }), g = payload({ who: 'guest' });
+    const c = { cookie: cookie(true) };
+    for (const over of [{ trigger: 'x' }, { stage: 'abc' }, { placement: 'demo_end', trigger: 'return' }, { answers: { nostalgia: 3 } }, { answers: { ...answers, contact: 'a@b.co' } }, { answers: { notify: 'no' } }]) {
+      expect((await h(request(payload(over), c))).status).toBe(400);
+    }
+    expect((await h(request(payload({ placement: 'demo_end', trigger: 'menu' }), c))).status).toBe(200);
+    expect((await h(request(payload({ placement: 'exit', trigger: 'return' }), c))).status).toBe(200);
+    expect(store.cols.feedback.size).toBe(2);
+  });
+  it('nhận body ~10 KB', async () => {
+    const { h } = make();
+    const big = 'a '.repeat(250).trim();
+    const r = await h(request(payload({ answers: { ...answers, improve: big, feelings: big, notify_reason: big }, pad: 'x'.repeat(9000) }), { cookie: cookie(true) }));
+    expect(r.status).toBe(200);
+  });
+  it('account từ chối nghiên cứu: không aid, chữ tự do bị che; guest cũng vậy', async () => {
+    const { store, h } = make();
+    const a = payload({ placement: 'exit', trigger: 'menu' }), g = payload({ who: 'guest' });
     expect((await h(request(a, { cookie: cookie(false) }))).status).toBe(200);
     expect((await h(request(g))).status).toBe(200);
     for (const id of [a.attempt_id, g.attempt_id]) {
       const d = store.cols.feedback.get(id)!;
       expect(d).not.toHaveProperty('aid');
-      expect(d.answers).not.toHaveProperty('comment');
+      expect(JSON.stringify(d.answers)).not.toMatch(/example|912/);
     }
     expect(store.people.get(a.tmp)!.first.survey_exit).toBe('2026-12-06');
     expect(store.people.get(g.tmp)!.kind).toBe('guest');
@@ -85,7 +135,7 @@ describe('POST /api/feedback', () => {
     const { store, h } = make();
     expect((await h(request(payload({ survey_version: 'cu' }), { cookie: cookie(true) }))).status).toBe(400);
     expect((await h(request(payload()))).status).toBe(401);
-    expect((await h(request({ ...payload(), pad: 'ế'.repeat(5000) }, { cookie: cookie(true) }))).status).toBe(413);
+    expect((await h(request({ ...payload(), pad: 'ế'.repeat(17000) }, { cookie: cookie(true) }))).status).toBe(413);
     expect((await h(request(payload(), { origin: 'https://other.example', cookie: cookie(true) }))).status).toBe(403);
     expect(store.cols.feedback.size).toBe(0);
   });

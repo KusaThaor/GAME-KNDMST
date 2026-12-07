@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { fadeIn } from '../../motion';
-import { ContactForm } from '../ContactForm';
 import { FeedbackForm } from '../FeedbackForm';
 import { useKeyboardAvoid } from '../keyboardAvoid';
 import type { UiActions, UiState } from '../store';
@@ -45,21 +44,14 @@ export function DayEndModal({ dayEnd, a }: { dayEnd: NonNullable<UiState['dayEnd
   );
 }
 
-export function FeedbackModal({ a, placement }: { a: UiActions; placement: 'demo_end' | 'exit' | 'exit_done' }) {
+export function FeedbackModal({ a, placement, intro }: { a: UiActions; placement: 'demo_end' | 'exit' | 'exit_done' | 'return'; intro?: string | null }) {
+  const kind = placement === 'demo_end' ? 'demo_end' : placement === 'exit_done' ? 'demo_end' : 'exit';
+  const trigger = placement === 'demo_end' ? 'end' : placement === 'return' ? 'return' : 'menu';
   return (
     <Pop class="g-card" testid="feedback">
-      <FeedbackForm placement={placement === 'exit' ? 'exit' : 'demo_end'} skip={a.feedbackSkip} submitted={a.feedbackSubmitted}
-        cancel={placement === 'demo_end' ? undefined : a.feedbackCancel} />
+      <FeedbackForm placement={kind} trigger={trigger} intro={intro ?? undefined} skip={a.feedbackSkip} submitted={a.feedbackSubmitted}
+        partADone={a.feedbackPartADone} paidPacks={a.paidPacks}
+        cancel={placement === 'exit' || placement === 'exit_done' ? a.feedbackCancel : undefined} />
     </Pop>
   );
 }
-
-/** Bảng nhận tin (Email/Zalo) sau màn kết bản thử; chỉ người có tài khoản. */
-export function ContactModal({ a }: { a: UiActions }) {
-  return (
-    <Pop class="g-card g-contact-card" testid="contact">
-      <ContactForm skip={a.contactSkip} submitted={a.contactSubmitted} paidPacks={a.paidPacks} />
-    </Pop>
-  );
-}
-

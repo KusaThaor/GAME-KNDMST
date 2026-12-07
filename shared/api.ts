@@ -59,14 +59,20 @@ export type ContactResponse = { ok: true; duplicate: boolean }
 export interface CounterRequest { c: CounterId; first: boolean; day_first?: boolean; src?: LinkSource }
 
 // ---------- khảo sát: POST /api/feedback ----------
+/** placement quyết định bộ câu hỏi: demo_end → bộ 'end', exit → bộ 'exit' (src/config/survey.ts). */
 export type SurveyPlacement = 'demo_end' | 'exit';
 export type AnswerValue = string | number | boolean | string[];
 export interface SurveyRequest {
   attempt_id: string;                       // UUID riêng của lần mở form — chống gửi trùng
   survey_version: string;
   placement: SurveyPlacement;
+  /** 'a' = chỉ Phần A (bỏ qua / đóng tab ở Phần B); 'ab' = đủ hai phần */
+  stage: 'a' | 'ab';
+  /** phiếu mở từ đâu: màn kết / nút Thoát trong Menu / hỏi lại khi người bỏ dở quay lại */
+  trigger: 'end' | 'menu' | 'return';
   who: 'account' | 'guest';
   tmp: string;
+  /** KHÔNG chứa Email/Zalo: liên hệ đi riêng qua /api/contact. */
   answers: Record<string, AnswerValue>;
 }
 

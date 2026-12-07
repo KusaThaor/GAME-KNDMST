@@ -252,11 +252,8 @@ export function createHubController(deps: HubControllerDeps) {
     }
   }
 
-  /** Sau màn kết: bảng nhận tin (chỉ người có tài khoản, một lần mỗi ô lưu) → khảo sát (nếu chưa gửi phiếu demo_end). */
-  function showDemoEndForms() {
-    if (readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG]) { ui.set({ contact: true }); return; }
-    showEndFeedback();
-  }
+  /** Sau màn kết: thẳng tới khảo sát 2 bước (Phần A có ô Email/Zalo cho người có tài khoản), nếu chưa gửi phiếu demo_end. */
+  function showDemoEndForms() { showEndFeedback(); }
   function showEndFeedback() {
     if (endFeedbackSent(save)) return;
     ui.set({ feedback: 'demo_end' });
@@ -285,8 +282,8 @@ export function createHubController(deps: HubControllerDeps) {
       save.flags['hub.demo_end_seen'] = true;
       bus.emit('save_requested', { reason: 'demo_end_seen' });
       showDemoEndForms();
-    } else if (save.public_demo_done && readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG] && !ui.get().contact && !ui.get().feedback) {
-      // Tải lại trang lúc bảng nhận tin đang mở (chưa gửi, chưa bỏ qua): lần vào phòng sau hiện lại.
+    } else if (save.public_demo_done && readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG] && !ui.get().feedback) {
+      // Tải lại trang lúc Phần A chưa xong (chưa gửi, chưa bỏ qua): lần vào phòng sau hiện lại.
       ui.set({ panel: null });
       showDemoEndForms();
     }

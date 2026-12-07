@@ -280,7 +280,6 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       return click('photo-keep') ? 'photo-keep' : 'wait';
     }
     if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
-    if (s.contact) return click('contact-skip') ? 'contact' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
     // Khoảng "Tự do di chuyển" sau mỗi đoạn trình diễn (29/11, 87e08fd): người thật dạo làm Side/Daily rồi mới bấm "Đi tiếp";
     // bot cũng làm hết việc phụ đang mở trước khi bấm, nếu không Trang 1 (mọi bước Main tự hiện) trôi qua mà Side/Daily thành "missed".

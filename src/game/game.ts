@@ -22,6 +22,9 @@ import { count, countSignupOpen } from '../landing/counters';
 import { consentResearch, validConsent } from '../landing/consentState';
 import { callAuth } from '../account/api';
 import { CONSENT_VERSION } from '../config/consent';
+import { SURVEY } from '../config/survey';
+import { RELEASES } from '../content/release';
+import { furthestPage, LAST_SEEN_FLAG, LAST_SEEN_THROTTLE_MS, RETURN_ASKED_FLAG, shouldAskReturn } from './runtime/returnSurvey';
 import { indexContent, type ContentIndex } from '../content/indexContent';
 import { CONTENT, contentConfig, packForSession } from '../content/pack';
 import type { Gender, MemoryDay } from '../content/types';
@@ -367,7 +370,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (s.camera) return;                                   // đang cầm máy ảnh: đóng máy trước
-      if (p === 'menu' ? (s.fade.on || s.profile || s.a2hsCard || s.feedback || s.contact || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.contact || s.photo)) return;
+      if (p === 'menu' ? (s.fade.on || s.profile || s.a2hsCard || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
       // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
       if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
@@ -404,7 +407,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     menuExit: () => {
       // R-P1: bấm Thoát ở bất kỳ đâu → lưu, hiện Form phản hồi (một lần mỗi bản lưu), xong form thì rời game.
       const s = ui.get();
-      if (s.feedback || s.contact || s.fade.on) return;
+      if (s.feedback || s.fade.on) return;
       if (s.panel) actions.closePanel();
       bus.emit('save_requested', { reason: 'exit' });
       // Đã xong bản thử → phiếu này là 'demo_end' về số liệu (và không hỏi lại nếu đã gửi); chưa xong → phiếu 'exit'.
@@ -416,27 +419,21 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     feedbackSubmitted: () => {
       const placement = ui.get().feedback;
       if (!placement) return;
-      ui.set({ feedback: false });
-      save.flags[placement === 'exit' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
+      ui.set({ feedback: false, feedbackIntro: null });
+      save.flags[placement === 'exit' || placement === 'return' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
       bus.emit('feedback_submitted', { feedback_id: crypto.randomUUID() });
-      if (placement !== 'demo_end') leaveGame();
+      if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
     feedbackSkip: () => {
       const placement = ui.get().feedback;
       if (!placement) return;
-      ui.set({ feedback: false });
-      bus.emit('feedback_skipped', { placement: placement === 'exit' ? 'exit' : 'demo_end' });
-      if (placement !== 'demo_end') leaveGame();
+      ui.set({ feedback: false, feedbackIntro: null });
+      bus.emit('feedback_skipped', { placement: placement === 'exit' || placement === 'return' ? 'exit' : 'demo_end' });
+      if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
     feedbackCancel: () => { if (ui.get().feedback === 'exit' || ui.get().feedback === 'exit_done') ui.set({ feedback: false }); },
-    // Bảng nhận tin: gửi hay bỏ qua đều đóng và ghi cờ (không ghi liên hệ), rồi tới khảo sát.
-    contactSubmitted: () => actions.contactSkip(),
-    contactSkip: () => {
-      if (!ui.get().contact) return;
-      ui.set({ contact: false });
-      save.flags[CONTACT_DONE_FLAG] = true; bus.emit('save_requested', { reason: 'contact_done' });
-      hubCtrl.showEndFeedback();
-    },
+    // Phần A xong (sang Phần B hoặc gửi riêng Phần A): không hỏi lại nhận tin ở lần vào phòng sau. Không ghi liên hệ.
+    feedbackPartADone: () => { save.flags[CONTACT_DONE_FLAG] = true; bus.emit('save_requested', { reason: 'contact_done' }); },
     // Nhớ gói giá người chơi đã bấm ô thanh toán (chỉ mã gói, gửi kèm liên hệ nếu họ để lại).
     payChoice: (packId) => {
       if (!PACK_IDS.includes(packId)) return;
@@ -452,7 +449,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     skipTutorial: dayCtrl.skipTutorial,
     toggleMap: () => {
       const s = ui.get();
-      if (s.mode !== 'day' || s.fade.on || s.profile || s.a2hsCard || s.minigame || s.feedback || s.contact || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
+      if (s.mode !== 'day' || s.fade.on || s.profile || s.a2hsCard || s.minigame || s.feedback || s.panel || s.photo || s.dayEnd || s.endPrompt) return;
       ui.set({ mapOpen: !s.mapOpen });
     },
     cameraOpen: openCamera,
@@ -579,6 +576,37 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   // đổi thiết bị giữa chừng: chữ đã dựng sẵn (mục tiêu, gợi ý hộp) có token theo máy → dựng lại để đổi theo
   input.onDeviceChange((d) => { setTextDevice(d); ui.set({ device: d }); if (ui.get().mode) { dayCtrl.refreshHud(); if (ui.get().mode === 'hub') hubCtrl.refreshPanels(); } });
   ui.set({ freeLook: !!save.settings.free_look, camOptions: camOpts, device: input.device, cosmetics: hubCtrl.currentCosmeticsView() });
+
+  // Hỏi lại người bỏ dở khi quay lại: chốt điều kiện NGAY khi mở game (trước khi mốc "lần cuối thấy" bị ghi đè).
+  const releasePages = RELEASES[__APP_ENV__].memory_day_ids;
+  let returnPending = shouldAskReturn(save, Date.now(), exitFeedbackSent(save), releasePages);
+  const touchLastSeen = (persist: boolean) => {
+    save.flags[LAST_SEEN_FLAG] = Date.now();
+    if (persist) store.persist(save);
+  };
+  touchLastSeen(false);
+  let lastSeenWritten = Date.now();
+  // Chỉ cập nhật trong bộ nhớ (autosave thường lệ mang theo); KHÔNG persist mỗi phút: với tài khoản, persist = đẩy
+  // /api/progress → tốn lượt ghi Firestore (Spark 20.000/ngày). Ghi xuống máy khi ẩn tab / đóng tab (bên dưới).
+  const tickLastSeen = () => {
+    if (!ui.get().mode || ui.get().fade.on || document.visibilityState !== 'visible') return;
+    const due = Date.now() - lastSeenWritten >= LAST_SEEN_THROTTLE_MS;
+    if (due) { lastSeenWritten = Date.now(); touchLastSeen(false); }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ui.get().mode) touchLastSeen(true); });
+  window.addEventListener('pagehide', () => { if (ui.get().mode) touchLastSeen(true); });
+  const tryAskReturn = () => {
+    if (!returnPending) return;
+    const s = ui.get();
+    if (!s.mode || s.feedback || s.narrator || s.titleCard || s.memoryBlur || s.mapOpen || queue.locked()) return;
+    returnPending = false;
+    save.flags[RETURN_ASKED_FLAG] = true;
+    const page = furthestPage(save, releasePages);
+    ui.set({ feedback: 'return', feedbackIntro: SURVEY.return_intro.replace('{page}', page > 0 ? `Trang ${page}` : 'Trang 1') });
+    bus.emit('save_requested', { reason: 'return_asked' });
+    bus.emit('feedback_shown', { placement: 'exit' });
+  };
+  setInterval(() => { tickLastSeen(); tryAskReturn(); }, 2000);
 
   const heartbeat = new ActivePlaytime({ now: () => performance.now(), onBeat: (ms) => tracker.track('active_heartbeat', { active_delta_ms: ms, memory_day_id: engine.dayId, step_id: engine.mainStep()?.step.id ?? null }) });
   input.onActivity(() => heartbeat.markInput());

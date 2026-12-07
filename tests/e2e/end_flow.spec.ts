@@ -1,5 +1,5 @@
 /**
- * Cuối game: màn kết bản thử → bảng nhận tin (chỉ tài khoản) → khảo sát; thoát giữa chừng / sau khi xong bản thử.
+ * Cuối game: màn kết bản thử → khảo sát 2 bước (Phần A có ô Email/Zalo cho tài khoản); thoát giữa chừng / sau khi xong bản thử.
  * /api/* được giả lập bằng page.route; liên hệ KHÔNG được lọt vào localStorage.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -43,83 +43,104 @@ async function spaceUntil(page: Page, sel: string) {
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
-test('tài khoản: màn kết → bảng nhận tin → khảo sát; liên hệ không vào localStorage', async ({ page }) => {
+const pick = (page: Page, q: string, v: string) => page.locator(`[data-testid="feedback"] [data-q="${q}"] label:has(input[value="${v}"])`).click();
+
+test('tài khoản: màn kết → Phần A (email) → /api/contact → Phần B; phiếu không chứa email', async ({ page }) => {
   test.setTimeout(240_000);
   const seen = await open(page, 'account');
-  await spaceUntil(page, '[data-testid="contact"]');
-  const box = page.locator('[data-testid="contact"]');
-  await expect(box).toContainText('Bạn muốn biết khi game ra bản chính thức?');
-  await expect(box.locator('input[name="agree"]')).not.toBeChecked();
-  await expect(box.locator('[data-act="contact-submit"]')).toBeDisabled();
-  await page.screenshot({ path: 'shots/contact_1366x768.png' });
-
-  await box.locator('input[name="contact"]').fill('khong-hop-le');
-  await box.locator('input[name="agree"]').check();
-  await box.locator('[data-act="contact-submit"]').click();
-  await expect(box.locator('[data-testid="contact-error"]')).toBeVisible();
-  expect(seen.contact).toEqual([]);
-
-  await box.locator('[data-act="contact-kind-zalo"]').click();
-  await box.locator('input[name="contact"]').fill('+84 912 345 678');
-  await box.locator('[data-act="contact-submit"]').click();
-  await expect(page.locator('[data-testid="feedback"]')).toBeVisible();
-  expect(seen.contact).toHaveLength(1);
-  expect(seen.contact[0]).toMatchObject({ kind: 'zalo', value: '0912345678', agree: true, paid_packs: [] });
-  expect(String(seen.contact[0].tmp)).toMatch(/^[0-9a-f-]{36}$/);
-  await expect(page.locator('[data-testid="contact"]')).toHaveCount(0);
-
+  await spaceUntil(page, '[data-testid="feedback"]');
   const form = page.locator('[data-testid="feedback"]');
-  await expect(form.locator('select')).toHaveCount(4);
-  await expect(form.locator('textarea[name="comment"]')).toBeVisible();    // research → có câu text
-  await page.screenshot({ path: 'shots/survey_1366x768.png' });
-  const sel = (name: string, v: string) => form.locator(`select[name="${name}"]`).selectOption(v);
-  await sel('nostalgia', '4'); await sel('play_again', '5'); await sel('recommend', 'yes');
-  await form.locator('select[name="favorite_page"]').selectOption({ index: 1 });
-  await form.locator('textarea[name="comment"]').fill('Hay lắm, liên hệ 0912345678');
-  await form.locator('button[type="submit"]').click();
+  await expect(page.locator('[data-testid="contact"]')).toHaveCount(0);
+  await expect(form.locator('input[name="contact"]')).toHaveCount(0);
+  await form.locator('[data-act="feedback-next"]').click();                // chưa chọn → báo lỗi, chưa sang Phần B
+  await expect(form.locator('[data-testid="feedback-error"]')).toBeVisible();
+  await pick(page, 'notify', 'yes');
+  await page.screenshot({ path: 'shots/survey_a_1366x768.png' });
+  await form.locator('input[name="contact"]').fill('khong-hop-le');
+  await form.locator('input[name="agree"]').check();
+  await form.locator('[data-act="feedback-next"]').click();
+  await expect(form.locator('[data-testid="feedback-error"]')).toBeVisible();
+  expect(seen.contact).toEqual([]);
+  await form.locator('input[name="contact"]').fill('Ten.Ban@Gmail.com');
+  await form.locator('[data-act="feedback-next"]').click();
+  await expect(form.locator('[data-q="nostalgia"]')).toBeVisible();
+  expect(seen.contact).toHaveLength(1);
+  expect(seen.contact[0]).toMatchObject({ kind: 'email', value: 'ten.ban@gmail.com', agree: true, paid_packs: [] });
+  expect(String(seen.contact[0].tmp)).toMatch(/^[0-9a-f-]{36}$/);
+  expect(seen.feedback).toEqual([]);
+  await page.screenshot({ path: 'shots/survey_b_1366x768.png' });
+  await form.locator('[data-q="nostalgia"] [data-star="4"]').click();
+  await form.locator('textarea[name="improve"]').fill('Hay lắm');
+  await form.locator('[data-act="feedback-submit"]').click();
   await expect(form).toHaveCount(0);
   expect(seen.feedback).toHaveLength(1);
-  expect(seen.feedback[0]).toMatchObject({ placement: 'demo_end', who: 'account', survey_version: expect.any(String) });
-  const ans = seen.feedback[0].answers as Record<string, unknown>;
-  expect(ans).toMatchObject({ nostalgia: 4, play_again: 5, recommend: true });
-  expect(String(ans.comment)).not.toContain('0912345678');
-
+  expect(seen.feedback[0]).toMatchObject({ placement: 'demo_end', stage: 'ab', trigger: 'end', who: 'account', survey_version: expect.any(String) });
+  expect(seen.feedback[0].answers).toMatchObject({ notify: 'yes', nostalgia: 4, improve: 'Hay lắm' });
+  expect(JSON.stringify(seen.feedback[0])).not.toContain('@');
+  expect(Object.keys(seen.feedback[0].answers as object)).not.toContain('contact');
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
-  expect(stored).not.toContain('0912345678');
-  expect(stored).not.toContain('912345678');
+  expect(stored).not.toContain('gmail.com');
 });
 
-test('tài khoản: Bỏ qua bảng nhận tin vẫn tới khảo sát, không gọi /api/contact', async ({ page }) => {
+test('tài khoản: chọn Không → không có ô liên hệ; Bỏ qua ở Phần A không gửi gì', async ({ page }) => {
   test.setTimeout(240_000);
   const seen = await open(page, 'account');
-  await spaceUntil(page, '[data-testid="contact"]');
-  await page.locator('[data-act="contact-skip"]').click();
-  await expect(page.locator('[data-testid="feedback"]')).toBeVisible();
+  await spaceUntil(page, '[data-testid="feedback"]');
+  const form = page.locator('[data-testid="feedback"]');
+  await pick(page, 'notify', 'maybe');
+  await expect(form.locator('input[name="contact"]')).toBeVisible();
+  await form.locator('input[name="contact"]').fill('0912345678');
+  await pick(page, 'notify', 'no');
+  await expect(form.locator('input[name="contact"]')).toHaveCount(0);
+  await pick(page, 'notify', 'yes');
+  await expect(form.locator('input[name="contact"]')).toHaveValue('');
+  await expect(form.locator('input[name="agree"]')).not.toBeChecked();
+  await form.locator('[data-act="feedback-skip"]').click();
+  await expect(form).toHaveCount(0);
   expect(seen.contact).toEqual([]);
+  expect(seen.feedback).toEqual([]);
 });
 
-test('khách: không có bảng nhận tin, khảo sát ẩn câu research_only; thoát sau khi xong bản thử tính là demo_end và không hỏi lại', async ({ page }) => {
+test('khách: chọn Có → chỉ có gợi ý tạo tài khoản, không ô nhập; Bỏ qua ở Phần B gửi đúng một phiếu stage a', async ({ page }) => {
   test.setTimeout(240_000);
   const seen = await open(page, 'guest');
   await spaceUntil(page, '[data-testid="feedback"]');
-  await expect(page.locator('[data-testid="contact"]')).toHaveCount(0);
-  await expect(page.locator('[data-testid="feedback"] textarea')).toHaveCount(0);
-  await page.locator('[data-act="feedback-skip"]').click();            // bỏ qua ở màn kết
-
-  await page.keyboard.press('Escape');
-  await page.locator('[data-act="menu-exit"]').click();                // chưa gửi phiếu demo_end → hỏi, có nút quay lại
   const form = page.locator('[data-testid="feedback"]');
-  await expect(form.locator('[data-act="feedback-cancel"]')).toBeVisible();
-  await form.locator('select[name="nostalgia"]').selectOption('3');
-  await form.locator('select[name="play_again"]').selectOption('3');
-  await form.locator('select[name="favorite_page"]').selectOption({ index: 1 });
-  await form.locator('select[name="recommend"]').selectOption('no');
-  await Promise.all([page.waitForURL((u) => !u.searchParams.has('play'), { timeout: 15_000 }), form.locator('button[type="submit"]').click()]);
+  await pick(page, 'notify', 'yes');
+  await expect(form.locator('[data-testid="feedback-guest-hint"]')).toBeVisible();
+  await expect(form.locator('input[name="contact"]')).toHaveCount(0);
+  await form.locator('[data-act="feedback-next"]').click();
+  await expect(form.locator('[data-q="nostalgia"]')).toBeVisible();
+  await form.locator('[data-act="feedback-skip"]').click();
+  await expect(form).toHaveCount(0);
+  expect(seen.contact).toEqual([]);
   expect(seen.feedback).toHaveLength(1);
-  expect(seen.feedback[0]).toMatchObject({ placement: 'demo_end', who: 'guest' });
+  expect(seen.feedback[0]).toMatchObject({ placement: 'demo_end', stage: 'a', trigger: 'end', who: 'guest', answers: { notify: 'yes' } });
+
+  // đã gửi phiếu demo_end → Thoát không hỏi lại
+  await page.keyboard.press('Escape');
+  await Promise.all([page.waitForURL((u) => !u.searchParams.has('play'), { timeout: 15_000 }), page.locator('[data-act="menu-exit"]').click()]);
+  expect(seen.feedback).toHaveLength(1);
 });
 
-test('thoát giữa chừng gửi phiếu exit, không chặn khảo sát demo_end sau đó', async ({ page }) => {
+test('khách: Bỏ qua ở màn kết, rồi Thoát từ Menu mở phiếu demo_end (trigger menu) và gửi đủ hai phần', async ({ page }) => {
+  test.setTimeout(240_000);
+  const seen = await open(page, 'guest');
+  await spaceUntil(page, '[data-testid="feedback"]');
+  await page.locator('[data-act="feedback-skip"]').click();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-act="menu-exit"]').click();
+  const form = page.locator('[data-testid="feedback"]');
+  await expect(form.locator('[data-act="feedback-cancel"]')).toBeVisible();
+  await pick(page, 'notify', 'no');
+  await form.locator('[data-act="feedback-next"]').click();
+  await form.locator('[data-q="nostalgia"] [data-star="3"]').click();
+  await Promise.all([page.waitForURL((u) => !u.searchParams.has('play'), { timeout: 15_000 }), form.locator('[data-act="feedback-submit"]').click()]);
+  expect(seen.feedback).toHaveLength(1);
+  expect(seen.feedback[0]).toMatchObject({ placement: 'demo_end', stage: 'ab', trigger: 'menu', who: 'guest' });
+});
+
+test('thoát giữa chừng gửi phiếu exit (bộ rút gọn), không chặn khảo sát demo_end sau đó', async ({ page }) => {
   test.setTimeout(240_000);
   const seen = await open(page, 'guest', '&hub=1&done=1');
   await expect.poll(() => page.evaluate(() => (window.__game!.state() as { mode: string | null }).mode), { timeout: 90_000 }).toBe('hub');
@@ -127,32 +148,26 @@ test('thoát giữa chừng gửi phiếu exit, không chặn khảo sát demo_e
   await page.keyboard.press('Escape');
   await page.locator('[data-act="menu-exit"]').click();
   const form = page.locator('[data-testid="feedback"]');
-  await form.locator('select[name="nostalgia"]').selectOption('2');
-  await form.locator('select[name="play_again"]').selectOption('2');
-  await form.locator('select[name="favorite_page"]').selectOption({ index: 1 });
-  await form.locator('select[name="recommend"]').selectOption('yes');
-  await Promise.all([page.waitForURL((u) => !u.searchParams.has('play'), { timeout: 15_000 }), form.locator('button[type="submit"]').click()]);
-  expect(seen.feedback[0]).toMatchObject({ placement: 'exit' });
+  await pick(page, 'notify', 'no');
+  await form.locator('[data-act="feedback-next"]').click();
+  await expect(form.locator('textarea[name="stop_reason"]')).toBeVisible();
+  await expect(form.locator('[data-q="pay_intent"]')).toHaveCount(0);
+  await form.locator('[data-q="nostalgia"] [data-star="2"]').click();
+  await Promise.all([page.waitForURL((u) => !u.searchParams.has('play'), { timeout: 15_000 }), form.locator('[data-act="feedback-submit"]').click()]);
+  expect(seen.feedback[0]).toMatchObject({ placement: 'exit', stage: 'ab', trigger: 'menu' });
 });
 
-test('844×390: bảng nhận tin và khảo sát vừa màn, nút ≥ 44px', async ({ page }) => {
+test('844×390: khảo sát (hai bước) nằm trong màn, cuộn được, nút ≥ 44px', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 844, height: 390 });
   await open(page, 'account');
-  await spaceUntil(page, '[data-testid="contact"]');
+  await spaceUntil(page, '[data-testid="feedback"]');
   await page.waitForTimeout(600);
-  const fits = async (sel: string) => {
-    const b = (await page.locator(sel).boundingBox())!;
-    expect(b.y).toBeGreaterThanOrEqual(0);
-    expect(b.y + b.height).toBeLessThanOrEqual(390.5);
-  };
-  await fits('[data-testid="contact"]');
-  expect((await page.locator('[data-act="contact-skip"]').boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-  await page.screenshot({ path: 'shots/contact_844x390.png' });
-  await page.locator('[data-act="contact-skip"]').click();
-  await expect(page.locator('[data-testid="feedback"]')).toBeVisible();
-  await page.waitForTimeout(600);
+  const card = page.locator('[data-testid="feedback"]');
+  const b = (await card.boundingBox())!;
+  expect(b.y).toBeGreaterThanOrEqual(0);
+  expect(b.y + b.height).toBeLessThanOrEqual(390.5);
+  expect(await card.evaluate((e) => getComputedStyle(e).overflowY)).not.toBe('visible');
+  for (const act of ['feedback-next', 'feedback-skip']) expect((await page.locator(`[data-act="${act}"]`).boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await page.screenshot({ path: 'shots/survey_844x390.png' });
-  const sc = await page.locator('[data-testid="feedback"]').evaluate((e) => e.scrollHeight <= e.clientHeight + 1 || getComputedStyle(e).overflowY !== 'visible');
-  expect(sc).toBe(true);
 });
