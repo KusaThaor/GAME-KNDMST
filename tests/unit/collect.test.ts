@@ -175,3 +175,35 @@ describe('POST /api/collect', () => {
     expect((await h(post(batch([], { tally: tally({ who: 'guest' }) })))).status).toBe(429);
   });
 });
+
+describe('POST /api/collect: khách đồng ý nghiên cứu (cookie vku_g)', () => {
+  const guestCookie = (over: Record<string, unknown> = {}) => `vku_g=${signToken(SECRET, { aid: AID, cv: 'v-test', at: T0 - 1000, exp: T0 + 1e9, ...over })}`;
+  it('who=guest + cookie vku_g hợp lệ → research: event thô, aid ngẫu nhiên, bằng chứng đồng ý', async () => {
+    const { store, h } = make();
+    const b = batch([ev()], { tally: tally({ who: 'guest' }) });
+    const r = await h(post(b, { cookie: guestCookie() }));
+    expect(await r.json()).toMatchObject({ ok: true, accepted: 1 });
+    expect(store.cols.event_batches.get(b.batch_id)).toMatchObject({ aid: AID });
+    const p = store.people.get(AID)!;
+    expect(p.kind).toBe('research');
+    expect(p.consent).toEqual({ version: 'v-test', at_ms: T0 - 1000 });
+  });
+  it('không cookie / cookie sai chữ ký / hết hạn → khách thường theo tmp, không event thô', async () => {
+    for (const cookie of [undefined, 'vku_g=abc.def', guestCookie({ exp: T0 - 1 }), `vku_g=${signToken('khac-'.padEnd(40, 'z'), { aid: AID, cv: 'v', at: 1, exp: T0 + 1e9 })}`]) {
+      const { store, h } = make();
+      const ty = tally({ who: 'guest' });
+      const r = await h(post(batch([ev()], { tally: ty }), cookie ? { cookie } : {}));
+      expect(await r.json()).toMatchObject({ ok: true, accepted: 0 });
+      expect(store.people.has(AID)).toBe(false);
+      expect(store.people.get(ty.tmp)!.kind).toBe('guest');
+      expect(store.cols.event_batches.size).toBe(0);
+    }
+  });
+  it('cookie vku_g không biến who=account thành research, và vku_s không thay được vku_g', async () => {
+    const { store, h } = make();
+    const r = await h(post(batch([ev()], { tally: tally() }), { cookie: guestCookie() }));   // who=account, chỉ có vku_g
+    expect(r.status).toBe(401);
+    expect(store.people.size).toBe(0);
+  });
+});
+

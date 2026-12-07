@@ -83,9 +83,9 @@ export class Tracker implements MeasureSink {
   constructor(private opts: TrackerOptions) {
     const id = opts.identity;
     this.who = id.mode === 'account' ? 'account' : 'guest';
-    this.research = id.mode === 'account' && id.research;
+    this.research = id.research === true;               // tài khoản đồng ý nghiên cứu, hoặc khách đã tick ô theo dõi (cookie vku_g do server cấp)
     this.rawOn = this.research || opts.rawEvents === true;
-    this.owner = id.mode === 'account' ? id.slot : 'guest';
+    this.owner = id.mode === 'account' ? id.slot : (id.research ? 'guest-r' : 'guest');
     this.endpoint = opts.endpoint ?? '/api/collect';
     this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
     this.now = opts.now ?? Date.now;

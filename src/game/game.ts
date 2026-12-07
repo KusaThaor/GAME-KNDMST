@@ -19,7 +19,9 @@ import { Tracker } from '../analytics/tracker';
 import { readIdentity, saveSuffix, writeIdentity, type Identity } from '../account/identity';
 import { attachProgressSync, bootSync, consumeCarryFlag, copyPhotos } from '../account/progressSync';
 import { count, countSignupOpen } from '../landing/counters';
-import { validConsent } from '../landing/consentState';
+import { consentResearch, validConsent } from '../landing/consentState';
+import { callAuth } from '../account/api';
+import { CONSENT_VERSION } from '../config/consent';
 import { indexContent, type ContentIndex } from '../content/indexContent';
 import { CONTENT, contentConfig, packForSession } from '../content/pack';
 import type { Gender, MemoryDay } from '../content/types';
@@ -100,6 +102,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const suffix = saveSuffix(identity);
   // Tài khoản: lấy bản mới nhất từ server (im lặng nếu lỗi) TRƯỚC khi đọc file lưu; khách không gọi gì.
   let carriedFromGuest = false;
+  // Khách đồng ý nghiên cứu: gia hạn/cấp lại cookie vku_g (giữ nguyên mã nếu còn hạn). Mất cookie mà không cấp lại thì máy chủ đếm như khách thường theo mã tạm của từng phiên → số bước bị đếm lặp.
+  if (identity.mode === 'guest' && identity.research) await callAuth({ action: 'guest', research: true, consent_version: CONSENT_VERSION });
   if (identity.mode === 'account') {
     await bootSync(identity);
     carriedFromGuest = consumeCarryFlag(identity);
@@ -313,16 +317,32 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   /** Rời game = về trang chủ (bỏ `?play=1`). Tiến trình đã lưu ở `save_requested`; analytics tự gửi nốt khi `pagehide`. */
   const leaveGame = () => { location.href = location.pathname; };
 
-  const actions: GameHandle['actions'] = {
-    a2hsClose: (stay) => { if (stay) a2hsRememberDismissed(); ui.set({ a2hsCard: false }); queue.signal('a2hs'); },
-    accountGateSkip: () => {
+  /** Chơi khách thường (chỉ đếm ẩn danh). */
+  const guestPlain = () => {
       // Chơi khách ngay trong phiên này: game đã chạy với identity khách (dòng `readIdentity() ?? guest`), chỉ cần ghi lại + đếm, không tải lại.
       const tmp = (() => { try { return sessionStorage.getItem('vku.tmp'); } catch { return null; } })();
       count('guest_start');
       writeIdentity({ mode: 'guest' });
       if (tmp) { try { sessionStorage.setItem('vku.tmp', tmp); } catch { /* bị chặn */ } }   // giữ mã tạm của lần chơi này (tracker đã nạp)
       ui.set({ accountGate: false }); queue.signal('gate');
+  };
+
+  const actions: GameHandle['actions'] = {
+    a2hsClose: (stay) => { if (stay) a2hsRememberDismissed(); ui.set({ a2hsCard: false }); queue.signal('a2hs'); },
+    accountGateSkip: () => {
+      // Khách đã tick ô theo dõi ở màn Trước khi chơi: xin server cấp mã (cookie vku_g), ghi identity khách-nghiên-cứu rồi tải lại để tracker chạy đúng chế độ ngay từ đầu.
+      // Server từ chối/mạng hỏng → rơi về khách thường (chỉ đếm ẩn danh), không báo lỗi.
+      if (consentResearch()) {
+        void (async () => {
+          const r = await callAuth({ action: 'guest', research: true, consent_version: CONSENT_VERSION });
+          if (r.ok) { count('guest_start'); writeIdentity({ mode: 'guest', research: true }); location.reload(); return; }
+          guestPlain();
+        })();
+        return;
+      }
+      guestPlain();
     },
+
     a2hsOpen: () => { if (ui.get().a2hsAvailable && !ui.get().a2hsCard) ui.set({ a2hsCard: 'menu' }); },
     next: () => queue.signal('next'),
     choose: (id) => queue.signal('choice', id),

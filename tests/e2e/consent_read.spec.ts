@@ -118,6 +118,8 @@ test('f) bàn phím: Tab tới vùng cuộn, End tới cuối, Tab tới ô, Spa
   await page.keyboard.press('Space');
   await page.keyboard.press('Tab'); await page.keyboard.press('Space');
   await expect(next(page)).toBeEnabled();
+  await page.keyboard.press('Tab');                                       // ô tùy chọn "theo dõi" (không tick)
+  await expect(page.getByTestId('guest-research')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(next(page)).toBeFocused();
   await page.keyboard.press('Enter');

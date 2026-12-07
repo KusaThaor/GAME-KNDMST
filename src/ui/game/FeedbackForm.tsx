@@ -19,7 +19,7 @@ export function FeedbackForm({ placement, skip, submitted, cancel }: { placement
   const [multi, setMulti] = useState<Record<string, string[]>>({});
   const pages = RELEASES[__APP_ENV__].memory_day_ids;
   const identity = readIdentity();
-  const research = identity?.mode === 'account' && identity.research;
+  const research = identity?.research === true;
   const questions = SURVEY.questions.filter((q) => q.type !== 'text' || !q.research_only || research);
 
   function collect(form: HTMLFormElement): Record<string, AnswerValue> | string {

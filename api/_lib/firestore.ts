@@ -108,6 +108,8 @@ export function firestoreStore(env: AppEnvironment): Store {
       await col(COLLECTIONS.daily).doc(day).set(data, { merge: true });
     },
     async listPeople() { return (await col(COLLECTIONS.people).get()).docs.map((d) => d.data() as PersonDoc); },
+    async listAccounts() { return (await col(COLLECTIONS.accounts).get()).docs.map((d) => ({ name: d.id, acc: d.data() as Account })); },
+    async listPeopleById() { return new Map((await col(COLLECTIONS.people).get()).docs.map((d) => [d.id, d.data() as PersonDoc] as const)); },
     async listDaily() { return Object.fromEntries((await col(COLLECTIONS.daily).get()).docs.map((d) => [d.id, d.data() as DailyDoc])); },
     async getStatsCache() { const s = await col(COLLECTIONS.cache).doc('stats').get(); return s.exists ? (s.data() as CachedStats) : null; },
     async setStatsCache(c) { await col(COLLECTIONS.cache).doc('stats').set(c); },

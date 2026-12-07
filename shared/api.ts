@@ -21,6 +21,8 @@ export type AuthRequest =
   | { action: 'signup'; username: string; password: string; consent: ConsentChoices; consent_version: string }
   | { action: 'login'; username: string; password: string }
   | { action: 'logout' }
+  /** Khách (không tài khoản) tick ô nghiên cứu: server cấp cookie `vku_g` mang một mã ngẫu nhiên. `research:false` = xóa cookie đó. */
+  | { action: 'guest'; research: boolean; consent_version: string }
   | { action: 'me' };
 /** `slot` = mã ô lưu trên máy (16 ký tự hex, băm từ mã tài khoản, không suy ngược được). Không bao giờ trả mã tài khoản cho trình duyệt. */
 export type AuthOk = { ok: true; session: { slot: string; research: boolean } | null };

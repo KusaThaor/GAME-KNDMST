@@ -1,6 +1,6 @@
 import { LIMITS, validateBatch, type AppEnvironment, type CollectBatch } from '../../shared/events.js';
 import { applyTally } from './people.js';
-import { isQuotaError, isTeamMachine, json, originAllowed, readJson, readSession, sessionSecret, type Deps } from './http.js';
+import { isQuotaError, isTeamMachine, json, originAllowed, readGuestSession, readJson, readSession, sessionSecret, type Deps } from './http.js';
 
 /** Document `event_batches` — CHỈ người research mới có. */
 export interface StoredBatch {
@@ -41,7 +41,10 @@ export function makeCollectHandler(deps: CollectDeps) {
     const secret = (deps.secret ?? sessionSecret)();
     const session = secret ? readSession(req, secret, t) : null;
     if (who === 'account' && !session) return secret ? json(401, { ok: false, error: 'session_required' }) : json(503, { ok: false, error: 'unavailable' });
-    const research = who === 'account' && !!session?.res;
+    // Khách đồng ý nghiên cứu: cookie `vku_g` (mã ngẫu nhiên). Cookie không có/hết hạn/đã đổi phiên bản đồng ý → đếm như khách thường.
+    const guest = who === 'guest' && secret ? readGuestSession(req, secret, t) : null;
+    const research = (who === 'account' && !!session?.res) || !!guest;
+    const aid = research ? (guest?.aid ?? session!.aid) : null;
     const internal = !!secret && (!!session?.int || isTeamMachine(req, secret, t));
     const tmp = b.tally?.tmp ?? null;
 
@@ -51,13 +54,13 @@ export function makeCollectHandler(deps: CollectDeps) {
       return json(503, { ok: false, error: 'storage_not_configured' });
     }
     try {
-      const out = await store.updatePerson({ aid: research ? session!.aid : null, tmp, who }, (prev, kind) => {
+      const out = await store.updatePerson({ aid, tmp, who }, (prev, kind) => {
         if (kind !== 'research' && !b.tally) return null;
-        const doc = applyTally(prev, b.tally, { kind, internal, batchId: b.batch_id, now: t, environment: deps.environment });
+        const doc = applyTally(prev, b.tally, { kind, internal, batchId: b.batch_id, now: t, environment: deps.environment, ...(guest ? { consent: { version: guest.cv, at_ms: guest.at } } : {}) });
         if (!doc) return null;
         const keep = kind === 'research' && b.events.length > 0;
         const stored: StoredBatch = {
-          batch_id: b.batch_id, aid: session?.aid ?? '', environment: deps.environment, build_version: b.build_version,
+          batch_id: b.batch_id, aid: aid ?? '', environment: deps.environment, build_version: b.build_version,
           server_build: deps.serverBuild, release_stage: b.release_stage, server_received_ms: t,
           first_client_time: b.events.map((e) => e.client_time).sort()[0] ?? '', event_count: b.events.length,
           dropped_count: v.dropped.length, events: b.events,

@@ -4,7 +4,7 @@
  * Chủ dự án đã điền tên nhóm, email, ngày xóa (06/12/2026). Chỗ còn [..] thì bản build production báo lỗi (xem vite.config.ts).
  * Server cũng đọc file này → không import gì.
  */
-export const CONSENT_VERSION = '2026-12-07.1';
+export const CONSENT_VERSION = '2026-12-07.2';
 
 export const CONSENT_FILL = {
   group: 'Memoria',
@@ -38,7 +38,7 @@ export const NOTICE: { title: string; intro: readonly string[]; sections: readon
         'Lựa chọn đồng ý của bạn và thời điểm bạn đồng ý.',
       ],
       after: [
-        'Nếu bạn đồng ý chia sẻ dữ liệu nghiên cứu, chúng mình sẽ thu thập được: các bước bạn đã chơi, thời gian chơi, các nút bấm (button) và đồ vật bạn bấm trong game, bảng giá bạn xem và xem bao lâu, câu trả lời khảo sát, gắn với tài khoản của bạn.',
+        'Nếu bạn đồng ý chia sẻ dữ liệu nghiên cứu, chúng mình sẽ thu thập được: các bước bạn đã chơi, thời gian chơi, các nút bấm (button) và đồ vật bạn bấm trong game, bảng giá bạn xem và xem bao lâu, câu trả lời khảo sát, gắn với tài khoản của bạn. Nếu bạn chơi không tài khoản và tick ô đồng ý theo dõi, dữ liệu này gắn với một mã ngẫu nhiên lưu trên trình duyệt của bạn (không có tên, không nối được sang thiết bị khác).',
         'Nếu bạn có mong muốn chơi bản hoàn chỉnh, bạn có thể để lại Email hoặc số Zalo ở cuối game, chúng mình sẽ rất vui nếu bạn có nhu cầu muốn chơi bản hoàn chỉnh.',
         'Nhà cung cấp máy chủ sẽ xử lý địa chỉ IP để vận hành và chống phá hoại; nhóm không lưu IP.',
         'Nhóm không yêu cầu họ tên thật, giấy tờ tùy thân, thông tin ngân hàng, vị trí, danh bạ hay ảnh trên máy của bạn.',
@@ -103,6 +103,7 @@ export const INTRO_CONSENT = {
   read: 'Mình đã đọc phần giới thiệu dự án và thông báo xử lý dữ liệu.',
   agree: 'Mình đồng ý để nhóm xử lý dữ liệu chơi theo thông báo trên, theo Nghị định 13/2023/NĐ-CP.',
   missing: 'Bạn cần tích cả hai ô trên để tiếp tục.',
+  research: '(Tùy chọn) Mình đồng ý để nhóm sử dụng dữ liệu để phân tích ẩn danh.',
   next: 'Tiếp tục',
 } as const;
 

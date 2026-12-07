@@ -7,7 +7,7 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { CONSENT_VERSION } from '../../src/config/consent.js';
 import { PASSWORD_MAX, PASSWORD_MIN, normalizeUsername, usernameProblem, type AuthError, type AuthResponse } from '../../shared/api.js';
 import { vnDay } from '../../shared/metrics.js';
-import { clearSessionCookie, isQuotaError, isTeamMachine, json, originAllowed, readJson, readSession, sessionCookie, sessionSecret, slotOf, type Deps } from './http.js';
+import { clearGuestCookie, clearSessionCookie, guestCookie, isQuotaError, isTeamMachine, json, originAllowed, readGuestSession, readJson, readSession, sessionCookie, sessionSecret, slotOf, type Deps } from './http.js';
 import { LOCK_AFTER, LOCK_MS, type Account } from './store.js';
 
 const BODY_LIMIT = 2048;
@@ -50,7 +50,15 @@ export function makeAuthHandler(deps: Deps) {
     const ok = (session: { slot: string; research: boolean } | null, cookies: string[] = []) => json(200, { ok: true, session } satisfies AuthResponse, cookies);
 
     try {
-      if (b.action === 'logout') return ok(null, [clearSessionCookie(req)]);
+      if (b.action === 'logout') return ok(null, [clearSessionCookie(req), clearGuestCookie(req)]);
+      if (b.action === 'guest') {
+        // Khách tick ô "theo dõi các bước chơi gắn với mã ngẫu nhiên". Không ghi gì vào Firestore: chỉ ký cookie.
+        if (b.consent_version !== CONSENT_VERSION) return fail('consent_outdated');
+        if (b.research !== true) return ok(null, [clearGuestCookie(req)]);
+        const keep = readGuestSession(req, secret, t);
+        const g = keep && keep.cv === CONSENT_VERSION ? keep : { aid: crypto.randomUUID(), cv: CONSENT_VERSION, at: t };
+        return ok(null, [guestCookie(req, secret, { aid: g.aid, cv: g.cv, at: g.at }, t)]);
+      }
       if (b.action === 'me') {
         const s = readSession(req, secret, t);
         return ok(s ? { slot: slotOf(secret, s.aid), research: s.res } : null);
