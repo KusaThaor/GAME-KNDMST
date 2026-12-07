@@ -40,6 +40,8 @@ Tab "Dữ liệu tự động" (một dòng mỗi ngày VN; ngày chưa tới đ
 
 Cột D, E, F, G, T của Daily_Log (impression Threads, giới thiệu bạn bè, người xem story, tổng impression, số ca phỏng vấn) nhập tay, không có trong máy chủ.
 
+Tab "Giữ chân" (tùy chọn; `?view=retention`): cột A ngày vào đầu (`first.enter`), B người mới, C/D/E D1 đủ hạn / quay lại / %, F/G/H D7 đủ hạn / quay lại / %. Dòng cuối "Cả kỳ". Quay lại = `secs[ngày đầu + N] ≥ 60`. Chỉ người `research`; bỏ nội bộ và người đã rút đồng ý.
+
 Tab "Dữ liệu gói giá": D iews (chung cho 5 gói, KHÔNG cộng 5 dòng), E seconds (luôn trống), F payers (người bấm thanh toán gói này), G payers_contact (cùng người đó có để lại liên hệ), H clicks (lượt CHỌN gói, chưa phải thanh toán), I checkouts (lượt bấm ô thanh toán), J checkout_share (I của gói ÷ tổng I của 5 gói; trống nếu chưa ai bấm).
 ## A. Thử trên bản sao trước
 

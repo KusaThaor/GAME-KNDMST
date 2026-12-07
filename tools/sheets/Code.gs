@@ -7,6 +7,7 @@
  *   "Dữ liệu gói giá" : D..J của dòng có mã gói P1..P5 (dòng 2–6); D..H như cũ, I..J (checkouts, checkout_share) nối thêm
  *   "Dữ liệu khu vực" : A..F từ dòng 2 tới tối đa dòng 200 (cột G trở đi là công thức của bạn)
  *   "Khảo sát" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD2001: dòng 1 là tiêu đề, mỗi phiếu khảo sát một dòng (chỉ ngày, không có tên người, không có Email/Zalo).
+ *   "Giữ chân" : TÙY CHỌN (không có tab thì bỏ qua). A1:H21: giữ chân D1/D7 của người có mã, chỉ số gộp theo ngày vào đầu.
  *   "Danh sách người chơi" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD1001: dòng 1 là tiêu đề, mỗi tài khoản một dòng. Có tên đăng nhập → chỉ chia sẻ Sheet cho người được phân công.
  *
  * Cài đặt (Project Settings → Script Properties): STATS_URL, STATS_KEY. Chỉ trên bản sao để thử: ALLOW_TEST = 1.
@@ -17,6 +18,8 @@ var TAB_PACK = 'Dữ liệu gói giá';
 var TAB_AREA = 'Dữ liệu khu vực';
 var TAB_PLAYERS = 'Danh sách người chơi';   // TÙY CHỌN: không có tab này thì bỏ qua
 var TAB_SURVEY = 'Khảo sát';              // TÙY CHỌN: không có tab này thì bỏ qua
+var TAB_RETENTION = 'Giữ chân';          // TÙY CHỌN: không có tab này thì bỏ qua
+var RETENTION_MAX = 20;               // số dòng tối đa (10 ngày + dòng Cả kỳ)
 var SURVEY_MAX = 2000;                // số phiếu tối đa ghi được (dòng 2..2001)
 var PLAYERS_MAX = 1000;               // số tài khoản tối đa ghi được (dòng 2..1001)
 var PLAYERS_COLS_MAX = 30;
@@ -200,6 +203,31 @@ function kiemTraKhaoSat_(data, choPhepTest) {
   return data;
 }
 
+/** Kiểm tra phản hồi ?view=retention. */
+function kiemTraGiuChan_(data, choPhepTest) {
+  if (!data || typeof data !== 'object' || data.ok !== true) throw loi_('Máy chủ không trả bảng giữ chân (không "ok").');
+  if (data.environment !== 'production' && data.environment !== 'test') throw loi_('Bảng giữ chân không ghi rõ môi trường.');
+  if (data.environment !== 'production' && !choPhepTest) throw loi_('Bảng giữ chân là của môi trường "' + data.environment + '", không phải số thật. Chưa ghi gì.');
+  if (!Array.isArray(data.columns) || data.columns.length < 1 || data.columns.length > PLAYERS_COLS_MAX) throw loi_('Bảng giữ chân: số cột không hợp lệ.');
+  if (!Array.isArray(data.rows) || data.rows.length > RETENTION_MAX) throw loi_('Bảng giữ chân: số dòng không hợp lệ.');
+  for (var i = 0; i < data.rows.length; i++) {
+    var r = data.rows[i];
+    if (!Array.isArray(r) || r.length !== data.columns.length) throw loi_('Bảng giữ chân: dòng ' + (i + 1) + ' sai số cột.');
+    for (var j = 0; j < r.length; j++) if (typeof r[j] !== 'string' && !laSo_(r[j])) throw loi_('Bảng giữ chân: dòng ' + (i + 1) + ' có ô sai dạng.');
+  }
+  return data;
+}
+
+/** Kế hoạch ghi tab giữ chân: tiêu đề + các dòng, rồi xóa phần dư tới dòng RETENTION_MAX + 1. */
+function lapKeHoachGiuChan_(data) {
+  var cols = data.columns.length, n = data.rows.length;
+  var cell = function (v) { return typeof v === 'string' ? vanBan_(v) : v; };
+  var values = [data.columns.map(cell)].concat(data.rows.map(function (r) { return r.map(cell); }));
+  var plan = [{ tab: TAB_RETENTION, row: 1, col: 1, rows: n + 1, cols: cols, values: values }];
+  if (RETENTION_MAX - n > 0) plan.push({ tab: TAB_RETENTION, row: n + 2, col: 1, rows: RETENTION_MAX - n, cols: PLAYERS_COLS_MAX, clear: true });
+  return plan;
+}
+
 /** Kế hoạch ghi tab khảo sát: tiêu đề + các phiếu, rồi xóa phần còn dư tới dòng SURVEY_MAX + 1. */
 function lapKeHoachKhaoSat_(data) {
   var cols = data.columns.length, n = data.rows.length;
@@ -305,11 +333,22 @@ function thucHien_(boQuaNeuBan) {
         });
       } catch (eSv) { loiSv = eSv; }
     }
+    var shRt = ss.getSheetByName(TAB_RETENTION), loiRt = null;      // tab tùy chọn, như tab khảo sát
+    if (shRt) {
+      try {
+        var dataRt = kiemTraGiuChan_(layDuLieu_(ts.url + (ts.url.indexOf('?') < 0 ? '?' : '&') + 'view=retention', ts.key), ts.choPhepTest);
+        lapKeHoachGiuChan_(dataRt).forEach(function (w) {
+          var rg = shRt.getRange(w.row, w.col, w.rows, w.cols);
+          if (w.clear) rg.clearContent(); else rg.setValues(w.values);
+        });
+      } catch (eRt) { loiRt = eRt; }
+    }
     SpreadsheetApp.flush();
     var t = gio_();
     PropertiesService.getScriptProperties().setProperty('LAST_OK', t);
     if (loiPl) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_PLAYERS + '" chưa cập nhật được: ' + loiPl.message);
     if (loiSv) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_SURVEY + '" chưa cập nhật được: ' + loiSv.message);
+    if (loiRt) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_RETENTION + '" chưa cập nhật được: ' + loiRt.message);
     return t;
   } finally {
     lock.releaseLock();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeStatsHandler, buildStats } from '../../api/_lib/stats';
+import { makeStatsHandler, buildStats, buildRetention } from '../../api/_lib/stats';
 import { memoryStore } from '../../api/_lib/memory';
 import { newPerson } from '../../api/_lib/people';
 import type { PersonDoc } from '../../api/_lib/store';
@@ -211,5 +211,38 @@ describe('GET /api/stats?view=survey', () => {
   it('không lộ mã người, Email/Zalo hay giờ phút', async () => {
     const text = await (await run([doc({ answers: { notify: 'yes', contact: 'a@b.vn' } })])).text();
     for (const secret of ['SECRET-AID', 'aid', 'T05:30', '05:30']) expect(text).not.toContain(secret);
+  });
+});
+
+describe('buildRetention (D1/D7, người có mã)', () => {
+  const D = (n: number) => `2026-12-${String(6 + n).padStart(2, '0')}`;           // D(0)=06/12
+  const r = (over: Partial<PersonDoc>) => person('research', { first: { enter: D(0) }, ...over });
+  const NOW8 = Date.parse('2026-12-14T05:00:00Z');                                  // 14/12: D1 và D7 của ngày 06/12 đã đủ hạn
+  it('đếm quay lại khi ngày N có chơi ≥ 60 giây; < 60 giây thì không', () => {
+    const people = [r({ secs: { [D(0)]: 300, [D(1)]: 60, [D(7)]: 61 } }), r({ secs: { [D(0)]: 300, [D(1)]: 59 } }), r({ secs: { [D(0)]: 10 } })];
+    const j = buildRetention(people, NOW8, 'production');
+    expect(j.rows[0]).toEqual(['06/12/2026', 3, 3, 1, 33.3, 3, 1, 33.3]);
+    expect(j.rows[j.rows.length - 1][0]).toBe('Cả kỳ');
+  });
+  it('chưa tới ngày thì chưa tính: ô "—", không đưa vào mẫu', () => {
+    const j = buildRetention([r({ secs: { [D(0)]: 300 } })], NOW, 'production');   // hôm nay 07/12: D1 đủ hạn, D7 chưa
+    expect(j.rows[0]).toEqual(['06/12/2026', 1, 1, 0, 0, 0, 0, '—']);
+    expect(j.rows[1][1]).toBe(0);                                                  // ngày 07/12: chưa ai vào đầu
+    expect(j.rows[2]).toEqual(['08/12/2026', '—', 0, 0, '—', 0, 0, '—']);          // ngày chưa tới
+  });
+  it('chỉ người research, bỏ nội bộ, bỏ người rút đồng ý, bỏ vào ngoài kỳ; không có mã người trong kết quả', () => {
+    const people = [r({}), person('account', { first: { enter: D(0) } }), person('guest', { first: { enter: D(0) } }), r({ internal: true }), r({ withdrawn: true }), r({ first: { enter: '2026-12-01' } })];
+    const j = buildRetention(people, NOW8, 'production');
+    expect(j.rows[0][1]).toBe(1);
+    expect(j.rows.every((x) => x.length === j.columns.length)).toBe(true);
+  });
+  it('qua handler: sai khóa 404, đúng khóa trả bảng', async () => {
+    const store = memoryStore();
+    store.people.set('p', r({ secs: { [D(0)]: 100, [D(1)]: 100 } }));
+    const call = (key: string) => makeStatsHandler({ environment: 'production', store: () => store, now: () => NOW, statsKey: () => 'k' })(new Request('https://htx.test/api/stats?view=retention', { headers: { 'x-stats-key': key } }));
+    expect((await call('sai')).status).toBe(404);
+    const j = await (await call('k')).json();
+    expect(j.ok).toBe(true);
+    expect(j.rows[0]).toEqual(['06/12/2026', 1, 1, 1, 100, 0, 0, '—']);
   });
 });
