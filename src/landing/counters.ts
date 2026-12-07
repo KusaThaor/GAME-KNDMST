@@ -24,31 +24,45 @@ export function landingCountable(search = location.search): boolean {
   return !(standaloneMode() || p.get('src') === 'homescreen' || p.get('from') === 'inapp');
 }
 
-/** Lần đầu trên máy này cho bộ đếm `c` ? Đồng thời ghi cờ. */
-function firstTime(c: CounterId): boolean {
-  try {
-    if (localStorage.getItem(flagKey(c))) return false;
-    localStorage.setItem(flagKey(c), '1');
-  } catch { /* bị chặn: coi như lần đầu mỗi lần */ }
-  return true;
+/** Cờ đã đếm? Đọc thôi, KHÔNG ghi (chỉ ghi sau khi server nhận, xem `count`). Bị chặn localStorage: coi như chưa có. */
+function hasFlag(k: string): boolean {
+  try { return !!localStorage.getItem(k); } catch { return false; }
+}
+function setFlag(k: string): void {
+  try { localStorage.setItem(k, '1'); } catch { /* bị chặn: lần sau coi như lần đầu */ }
 }
 
-/** Lần đầu trong NGÀY (giờ VN) trên máy này cho bộ đếm `c`. Cờ `vku.c.<c>.<YYYY-MM-DD>`. */
-function firstOfDay(c: CounterId): boolean {
-  const k = `${flagKey(c)}.${vnDay(Date.now())}`;
-  try {
-    if (localStorage.getItem(k)) return false;
-    localStorage.setItem(k, '1');
-  } catch { /* bị chặn: coi như lần đầu mỗi lần */ }
-  return true;
-}
+/** Cờ theo NGÀY (giờ VN): `vku.c.<c>.<YYYY-MM-DD>`. */
+const dayFlagKey = (c: CounterId) => `${flagKey(c)}.${vnDay(Date.now())}`;
 
-export function count(c: CounterId): void {
+/** Khóa cờ đang có yêu cầu "lần đầu" bay trên đường: lượt gọi đồng thời gửi first=false để không đếm đúp người. */
+const inFlight = new Set<string>();
+
+/**
+ * Gửi một lượt đếm. Cờ `vku.c.*` chỉ được ghi SAU khi server trả 2xx: mạng hỏng thì lần sau vẫn là "lần đầu".
+ * Trả Promise (không bao giờ từ chối) để test chờ được; chỗ gọi trong game cứ gọi `count` rồi bỏ qua.
+ */
+export async function countNow(c: CounterId): Promise<void> {
   // Mở lại từ trình duyệt nhúng: người này đã bấm CTA ở đó rồi (lời mời chỉ hiện sau CTA) → không đếm lần hai.
   if (c === 'cta' && new URLSearchParams(location.search).get('from') === 'inapp') return;
-  const first = firstTime(c);
-  postCounter(c, first, c === 'landing' ? linkSource() : undefined, undefined, c === 'landing' ? firstOfDay(c) : undefined);
+  const fk = flagKey(c);
+  const first = !hasFlag(fk) && !inFlight.has(fk);
+  const dk = c === 'landing' ? dayFlagKey(c) : null;
+  const dayFirst = dk === null ? undefined : !hasFlag(dk) && !inFlight.has(dk);
+  if (first) inFlight.add(fk);
+  if (dk !== null && dayFirst) inFlight.add(dk);
+  let ok = false;
+  try { ok = await postCounter(c, first, c === 'landing' ? linkSource() : undefined, undefined, dayFirst); } finally {
+    // Chỉ gỡ khóa do CHÍNH lượt này đặt (lượt đồng thời không-đầu-tiên không được gỡ khóa của lượt kia).
+    if (first) inFlight.delete(fk);
+    if (dk !== null && dayFirst) inFlight.delete(dk);
+  }
+  if (!ok) return;
+  if (first) setFlag(fk);
+  if (dk !== null && dayFirst) setFlag(dk);
 }
+
+export function count(c: CounterId): void { void countNow(c); }
 
 let landingSent = false;
 /** Một lần mỗi lần tải trang. */
