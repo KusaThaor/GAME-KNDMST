@@ -23,8 +23,8 @@ Firestore là nơi giữ bản gốc. Sheet chỉ là bảng xem số, mất She
 1. Mở https://drive.google.com, bấm **Mới → Tải tệp lên**, chọn `Vung-Ky-Uc-Metrics-MOI-v3.xlsx` (nằm ở Desktop/GAME).
 2. Bấm đúp file vừa tải lên, bấm **Mở bằng Google Trang tính**, rồi **Tệp → Lưu dưới dạng Google Trang tính**.
 3. File mẫu đã có sẵn các tab. **Không đổi tên tab**:
-   `Dữ liệu tự động`, `Dữ liệu gói giá`, `Dữ liệu khu vực`, `Danh sách người chơi`, `Khảo sát`.
-   (Hai tab cuối tùy chọn: không có tab thì script bỏ qua, nhưng bạn sẽ không có danh sách người chơi và khảo sát.)
+   `Dữ liệu tự động`, `Dữ liệu gói giá`, `Dữ liệu khu vực`, `Danh sách người chơi`, `Khảo sát`, `Giữ chân`.
+   (Ba tab cuối tùy chọn: không có tab thì script bỏ qua, nhưng bạn sẽ không có danh sách người chơi và khảo sát.)
 
 ### Bước 2. Dán script
 1. Trong Sheet: **Tiện ích mở rộng → Apps Script**.
@@ -54,6 +54,8 @@ Tải lại trang Sheet, bấm menu **Vùng Ký Ức → Cập nhật số liệ
 | Dữ liệu khu vực | Lượt bấm và giây xem từng khu |
 | Danh sách người chơi | Mỗi tài khoản một dòng, có **tên đăng nhập**. Hành vi từng người chỉ có với người đồng ý nghiên cứu |
 | **Khảo sát** | Mỗi phiếu khảo sát một dòng: ngày, cuối game hay bỏ dở, làm hết hay chỉ Phần A, loại người chơi, và 12 cột đáp án (đã đổi ra chữ, chọn nhiều thì cách nhau dấu `;`). **Không có tên, không có Email/Zalo, không có giờ** |
+
+| **Giữ chân** | Mỗi dòng là một ngày vào đầu (06–15/12) và dòng **Cả kỳ**: số người mới, và số người quay lại sau 1 ngày (D1), sau 7 ngày (D7) cùng tỉ lệ %. "Quay lại" = ngày đó có chơi **từ 60 giây trở lên**. Ô "—" là chưa tới ngày hoặc chưa có ai. **Chỉ tính người có mã** (tài khoản đồng ý nghiên cứu + khách đã tick ô theo dõi), không tính khách không tick. Không có tên, không có mã người |
 
 Bảng đối chiếu từng cột và bảng lỗi: `tools/sheets/README.md`.
 

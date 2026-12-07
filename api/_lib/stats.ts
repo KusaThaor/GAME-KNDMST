@@ -4,6 +4,7 @@
  * NGOẠI LỆ có chủ ý: `?view=players` (buildPlayers) trả danh sách tài khoản kèm tên đăng nhập, cùng khóa x-stats-key.
  * Hành vi từng người chỉ có với tài khoản ĐỒNG Ý nghiên cứu; người từ chối/khách không có dữ liệu theo người (xem docs/MEASUREMENT_MVP.md).
  * `?view=survey` (buildSurvey): mỗi phiếu khảo sát một dòng, không tên đăng nhập, không mã người, chỉ ngày.
+ * `?view=retention` (buildRetention): giữ chân D1/D7 theo ngày vào đầu, chỉ số gộp, không mã người.
  * Không bao giờ có Email/Zalo, mật khẩu, mã tài khoản (aid) ở đây.
  */
 import type { AppEnvironment } from '../../shared/events.js';
@@ -170,6 +171,31 @@ export function buildSurvey(docs: readonly FeedbackDoc[], now: number, env: AppE
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: SURVEY_COLUMNS, rows };
 }
 
+/** Tab "Giữ chân": D1/D7 của người CÓ MÃ (research: tài khoản đồng ý nghiên cứu + khách đã tick). Chỉ số gộp theo ngày vào đầu; không mã người.
+ *  Ngày 0 = ngày `first.enter`. "Quay lại" = ngày 0 + N có chơi ≥ RETURN_MIN_SECS giây. Chưa tới ngày đó thì chưa tính (ô "—"). */
+export const RETENTION_MIN_SECS = 60;
+export const RETENTION_COLUMNS = ['Ngày vào đầu', 'Người mới (có mã)', 'D1: đủ hạn', 'D1: quay lại', 'D1: tỉ lệ %', 'D7: đủ hạn', 'D7: quay lại', 'D7: tỉ lệ %'] as const;
+export interface RetentionResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
+
+export function buildRetention(people: readonly PersonDoc[], now: number, env: AppEnvironment): RetentionResponse {
+  const today = vnDay(now);
+  const days = Array.from({ length: PERIOD_DAYS }, (_, i) => addDays(MEASURE_PERIOD.start, i));
+  const cohort = people.filter((p) => p.kind === 'research' && !p.internal && !p.withdrawn && !!p.first.enter && days.includes(p.first.enter));
+  const rate = (back: number, due: number): number | string => (due > 0 ? round1((back / due) * 100) : '—');
+  const rows: (string | number)[][] = [];
+  const tot = { n: 0, d1: 0, d1b: 0, d7: 0, d7b: 0 };
+  for (const day of days) {
+    const mine = cohort.filter((p) => p.first.enter === day);
+    const back = (n: number) => (addDays(day, n) <= today ? mine.filter((p) => (p.secs[addDays(day, n)] ?? 0) >= RETENTION_MIN_SECS).length : 0);
+    const due1 = addDays(day, 1) <= today ? mine.length : 0, due7 = addDays(day, 7) <= today ? mine.length : 0;
+    const b1 = back(1), b7 = back(7);
+    tot.n += mine.length; tot.d1 += due1; tot.d1b += b1; tot.d7 += due7; tot.d7b += b7;
+    rows.push([dmy(day), day > today ? '—' : mine.length, due1, b1, rate(b1, due1), due7, b7, rate(b7, due7)]);
+  }
+  rows.push(['Cả kỳ', tot.n, tot.d1, tot.d1b, rate(tot.d1b, tot.d1), tot.d7, tot.d7b, rate(tot.d7b, tot.d7)]);
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: RETENTION_COLUMNS, rows };
+}
+
 export function makeStatsHandler(deps: Deps) {
   const now = deps.now ?? Date.now;
   const statsKey = deps.statsKey ?? (() => process.env.STATS_KEY || null);
@@ -192,6 +218,14 @@ export function makeStatsHandler(deps: Deps) {
         return json(200, buildSurvey(await deps.store().listFeedback(), now(), deps.environment));
       } catch (err) {
         console.error('[stats.survey] failed', (err as Error).name);
+        return json(isQuotaError(err) ? 429 : 503, { ok: false });
+      }
+    }
+    if (params.get('view') === 'retention') {
+      try {
+        return json(200, buildRetention(await deps.store().listPeople(), now(), deps.environment));
+      } catch (err) {
+        console.error('[stats.retention] failed', (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
       }
     }
