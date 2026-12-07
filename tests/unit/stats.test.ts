@@ -179,3 +179,37 @@ describe('GET /api/stats?view=players', () => {
     expect(JSON.stringify(rows)).not.toContain(gid);
   });
 });
+
+describe('GET /api/stats?view=survey', () => {
+  const doc = (over: Record<string, unknown> = {}) => ({
+    survey_version: 'mvp-2026-12-07', placement: 'demo_end', finished: true, kind: 'research', internal: false, created_ms: Date.parse('2026-12-07T05:30:00Z'),
+    stage: 'ab', trigger: 'end', aid: 'SECRET-AID', answers: { notify: 'yes', nostalgia: 4, touching: ['story', 'hub'], pack: 'P2', price_ok: 39000, improve: 'Hay' }, ...over,
+  });
+  const run = async (docs: Record<string, unknown>[], key = 'k') => {
+    const store = memoryStore();
+    docs.forEach((d, i) => store.cols.feedback.set(`f${i}`, d));
+    return makeStatsHandler({ environment: 'production', store: () => store, now: () => NOW, statsKey: () => 'k' })(
+      new Request('https://htx.test/api/stats?view=survey', { headers: { 'x-stats-key': key } }));
+  };
+
+  it('sai khóa → 404', async () => { expect((await run([doc()], 'sai')).status).toBe(404); });
+  it('mỗi phiếu một dòng: ngày, loại, nguồn, đủ/chỉ phần A, đáp án đổi ra chữ; bỏ phiếu nội bộ', async () => {
+    const j = await (await run([doc(), doc({ internal: true }), doc({ placement: 'exit', trigger: 'return', stage: 'a', kind: 'guest', answers: { notify: 'no' } })])).json();
+    expect(j.ok).toBe(true);
+    expect(j.rows).toHaveLength(2);
+    expect(j.rows.every((r: unknown[]) => r.length === j.columns.length)).toBe(true);
+    const col = (name: string) => j.columns.indexOf(name);
+    const r = j.rows[0];
+    expect(r.slice(0, 6)).toEqual(['07/12/2026', 'Cuối game', 'Màn kết', 'Cả hai phần', 'Tài khoản/khách đồng ý nghiên cứu', 'mvp-2026-12-07']);
+    expect(r[col('Muốn nhận thông báo')]).toBe('Có, mình muốn nhận thông báo');
+    expect(r[col('Gợi nhớ kỷ niệm (sao 1–5)')]).toBe(4);
+    expect(r[col('Chi tiết chạm cảm xúc')]).toBe('Cốt truyện và các đoạn hội thoại gợi nhớ kỷ niệm cũ; Phòng Hub 2026');
+    expect(r[col('Gói hấp dẫn nhất')]).toBe('Hộp Tem Thanh Xuân, 49.000đ (gói sưu tầm, trang trí gắn với album)');
+    expect(r[col('Giá thấy hợp lý (đ)')]).toBe(39000);
+    expect(j.rows[1].slice(1, 5)).toEqual(['Thoát / bỏ dở', 'Hỏi lại khi quay lại', 'Chỉ Phần A', 'Khách không đồng ý nghiên cứu']);
+  });
+  it('không lộ mã người, Email/Zalo hay giờ phút', async () => {
+    const text = await (await run([doc({ answers: { notify: 'yes', contact: 'a@b.vn' } })])).text();
+    for (const secret of ['SECRET-AID', 'aid', 'T05:30', '05:30']) expect(text).not.toContain(secret);
+  });
+});

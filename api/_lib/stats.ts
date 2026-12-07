@@ -3,13 +3,15 @@
  * `buildStats` THUẦN (không đụng Firestore). Kết quả chỉ chứa số: không liên hệ, tên đăng nhập, mã người nào.
  * NGOẠI LỆ có chủ ý: `?view=players` (buildPlayers) trả danh sách tài khoản kèm tên đăng nhập, cùng khóa x-stats-key.
  * Hành vi từng người chỉ có với tài khoản ĐỒNG Ý nghiên cứu; người từ chối/khách không có dữ liệu theo người (xem docs/MEASUREMENT_MVP.md).
+ * `?view=survey` (buildSurvey): mỗi phiếu khảo sát một dòng, không tên đăng nhập, không mã người, chỉ ngày.
  * Không bao giờ có Email/Zalo, mật khẩu, mã tài khoản (aid) ở đây.
  */
 import type { AppEnvironment } from '../../shared/events.js';
 import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
+import { SURVEY } from '../../src/config/survey.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
-import type { Account, DailyDoc, PersonDoc } from './store.js';
+import type { Account, DailyDoc, FeedbackDoc, PersonDoc } from './store.js';
 
 const PERIOD_DAYS = 10;
 const BIG_COLLECTION = 1500;
@@ -135,6 +137,39 @@ export function buildPlayers(accounts: readonly { name: string; acc: Account }[]
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: PLAYER_COLUMNS, rows: list.map((x) => x.row) };
 }
 
+/** Tab "Khảo sát": mỗi phiếu một dòng. KHÔNG có tên đăng nhập, mã người, Email/Zalo, giờ phút (chỉ ngày). Bỏ phiếu nội bộ. */
+export const SURVEY_SHORT: Readonly<Record<string, string>> = {
+  notify: 'Muốn nhận thông báo', notify_reason: 'Vì sao (nhận / không nhận)', stop_reason: 'Vì sao dừng giữa chừng', feelings: 'Cảm xúc, ấn tượng',
+  nostalgia: 'Gợi nhớ kỷ niệm (sao 1–5)', touching: 'Chi tiết chạm cảm xúc', length: 'Độ dài bản chơi', pay_intent: 'Sẵn sàng chi trả',
+  pack: 'Gói hấp dẫn nhất', price_view: 'Mức giá dự kiến', price_ok: 'Giá thấy hợp lý (đ)', improve: 'Vướng mắc, góp ý',
+};
+const SURVEY_ANSWER_IDS = SURVEY.questions.filter((q) => q.type !== 'contact').map((q) => q.id);
+export const SURVEY_COLUMNS = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id] ?? id)] as const;
+export interface SurveyResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
+
+const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở' };
+const TRIGGER_LABEL: Record<string, string> = { end: 'Màn kết', menu: 'Nút Thoát', return: 'Hỏi lại khi quay lại' };
+const KIND_LABEL: Record<string, string> = { research: 'Tài khoản/khách đồng ý nghiên cứu', account: 'Tài khoản không đồng ý nghiên cứu', guest: 'Khách không đồng ý nghiên cứu' };
+
+export function buildSurvey(docs: readonly FeedbackDoc[], now: number, env: AppEnvironment): SurveyResponse {
+  const optionLabel = (qid: string, v: string): string => {
+    const q = SURVEY.questions.find((x) => x.id === qid);
+    return q && (q.type === 'single' || q.type === 'multi') ? (q.options.find((o) => o.id === v)?.label ?? v) : v;
+  };
+  const cell = (qid: string, v: unknown): string | number => {
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string') return optionLabel(qid, v);
+    if (Array.isArray(v)) return v.map((x) => optionLabel(qid, String(x))).join('; ');
+    return '';
+  };
+  const list = docs.filter((d) => !d.internal).sort((x, y) => x.created_ms - y.created_ms);
+  const rows = list.map((d) => [
+    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '', d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : '',
+    KIND_LABEL[d.kind] ?? d.kind, d.survey_version, ...SURVEY_ANSWER_IDS.map((id) => cell(id, d.answers?.[id])),
+  ]);
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: SURVEY_COLUMNS, rows };
+}
+
 export function makeStatsHandler(deps: Deps) {
   const now = deps.now ?? Date.now;
   const statsKey = deps.statsKey ?? (() => process.env.STATS_KEY || null);
@@ -149,6 +184,14 @@ export function makeStatsHandler(deps: Deps) {
         return json(200, buildPlayers(accounts, people, now(), deps.environment));
       } catch (err) {
         console.error('[stats.players] failed', (err as Error).name);
+        return json(isQuotaError(err) ? 429 : 503, { ok: false });
+      }
+    }
+    if (params.get('view') === 'survey') {
+      try {
+        return json(200, buildSurvey(await deps.store().listFeedback(), now(), deps.environment));
+      } catch (err) {
+        console.error('[stats.survey] failed', (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
       }
     }

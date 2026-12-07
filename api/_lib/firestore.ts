@@ -1,7 +1,7 @@
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import type { AppEnvironment } from '../../shared/events.js';
-import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type PersonDoc, type ProgressDoc, type Store } from './store.js';
+import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type FeedbackDoc, type PersonDoc, type ProgressDoc, type Store } from './store.js';
 
 /** Tên collection (bỏ tiền tố môi trường). Giữ ổn định — dashboard và CSV dựa vào đây. */
 export const COLLECTIONS = {
@@ -110,6 +110,7 @@ export function firestoreStore(env: AppEnvironment): Store {
     async listPeople() { return (await col(COLLECTIONS.people).get()).docs.map((d) => d.data() as PersonDoc); },
     async listAccounts() { return (await col(COLLECTIONS.accounts).get()).docs.map((d) => ({ name: d.id, acc: d.data() as Account })); },
     async listPeopleById() { return new Map((await col(COLLECTIONS.people).get()).docs.map((d) => [d.id, d.data() as PersonDoc] as const)); },
+    async listFeedback() { return (await col(COLLECTIONS.feedback).get()).docs.map((d) => d.data() as FeedbackDoc); },
     async listDaily() { return Object.fromEntries((await col(COLLECTIONS.daily).get()).docs.map((d) => [d.id, d.data() as DailyDoc])); },
     async getStatsCache() { const s = await col(COLLECTIONS.cache).doc('stats').get(); return s.exists ? (s.data() as CachedStats) : null; },
     async setStatsCache(c) { await col(COLLECTIONS.cache).doc('stats').set(c); },
