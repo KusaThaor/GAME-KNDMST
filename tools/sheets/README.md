@@ -1,7 +1,7 @@
 # Đưa số liệu vào Google Sheet
 
 File `Code.gs` tự lấy số liệu từ máy chủ và điền vào Sheet của bạn.
-Nó chỉ ghi vào 3 vùng (và tab "Danh sách người chơi" nếu bạn tạo). Công thức của bạn không bị đụng tới.
+Nó chỉ ghi vào 3 vùng (và các tab "Danh sách người chơi", "Khảo sát" nếu bạn tạo). Công thức của bạn không bị đụng tới.
 
 | Tab | Vùng được ghi |
 |---|---|
@@ -9,6 +9,7 @@ Nó chỉ ghi vào 3 vùng (và tab "Danh sách người chơi" nếu bạn tạ
 | Dữ liệu gói giá | Cột D đến J (D–H như cũ, I–J nối thêm), đúng dòng có mã gói P1 đến P5 (dòng 2 đến 6) |
 | Dữ liệu khu vực | Cột A đến F, từ dòng 2 đến dòng 200 (cột G trở đi là của bạn) |
 | Danh sách người chơi (tùy chọn) | Cột A đến AD, dòng 1 đến 1001: tiêu đề và mỗi tài khoản một dòng (có tên đăng nhập, chỉ người đồng ý nghiên cứu mới có hành vi). Không có tab này thì bỏ qua. Chỉ chia sẻ Sheet cho người được phân công |
+| Khảo sát (tùy chọn) | Cột A đến AD, dòng 1 đến 2001: tiêu đề và mỗi phiếu khảo sát một dòng (ngày, loại phiếu, nguồn mở, đã làm Phần A hay cả hai, loại người chơi, bản câu hỏi, 12 cột đáp án). Không có tên, mã người, giờ, Email/Zalo. Không có tab này thì bỏ qua |
 
 Cần có sẵn: địa chỉ số liệu (`STATS_URL`, dạng `https://…/api/stats`) và khóa (`STATS_KEY`). `STATS_KEY` là chuỗi bạn đã dán vào Vercel ([docs/HUONG_DAN_MO_BAN_DO.md](../../docs/HUONG_DAN_MO_BAN_DO.md)): bản sao để thử dùng khóa **Preview**, file thật dùng khóa **Production**.
 Đừng gửi khóa qua chat hay email công khai.
