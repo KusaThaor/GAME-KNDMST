@@ -157,3 +157,33 @@ function readInt(r: Response): boolean {
   const p = r.headers.getSetCookie()[0].split('=')[1].split('.')[0];
   return JSON.parse(Buffer.from(p, 'base64url').toString()).int;
 }
+
+describe('POST /api/auth: khách đồng ý nghiên cứu (vku_g)', () => {
+  const guest = (research: boolean, version: string = CONSENT_VERSION) => ({ action: 'guest', research, consent_version: version });
+  it('research:true → cookie vku_g HttpOnly, KHÔNG tạo tài khoản, không đặt vku_s; gọi lại giữ nguyên mã', async () => {
+    const { store, h } = setup();
+    const r = await h(post(guest(true)));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, session: null });
+    const cookies = r.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toMatch(/^vku_g=.+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+/);
+    expect(store.accounts.size).toBe(0);
+    const again = await h(post(guest(true), { cookie: cookieOf(r) }));
+    expect(cookieOf(again)).toBe(cookieOf(r));                         // cùng aid, cùng chữ ký (cùng giờ)
+  });
+  it('research:false xóa cookie; sai phiên bản đồng ý → consent_outdated, không đặt cookie', async () => {
+    const { h } = setup();
+    const r = await h(post(guest(false)));
+    expect(r.headers.getSetCookie()[0]).toMatch(/^vku_g=; .*Max-Age=0/);
+    const old = await h(post(guest(true, '2026-12-07.1')));
+    expect(old.status).toBe(400);
+    expect(await old.json()).toMatchObject({ error: 'consent_outdated' });
+    expect(old.headers.getSetCookie()).toHaveLength(0);
+  });
+  it('đăng xuất xóa cả vku_s lẫn vku_g', async () => {
+    const { h } = setup();
+    const r = await h(post({ action: 'logout' }));
+    expect(r.headers.getSetCookie().map((c) => c.split('=')[0]).sort()).toEqual(['vku_g', 'vku_s']);
+  });
+});

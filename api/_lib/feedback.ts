@@ -7,7 +7,7 @@ import { RELEASES } from '../../src/content/release.js';
 import { cleanComment } from '../../shared/comment.js';
 import { isUuid, type AppEnvironment } from '../../shared/events.js';
 import type { AnswerValue } from '../../shared/api.js';
-import { isQuotaError, isTeamMachine, json, originAllowed, readJson, readSession, sessionSecret, type Deps } from './http.js';
+import { isQuotaError, isTeamMachine, json, originAllowed, readGuestSession, readJson, readSession, sessionSecret, type Deps } from './http.js';
 import { applyServerStep } from './people.js';
 
 const BODY_LIMIT = 4096;
@@ -68,7 +68,9 @@ export function makeFeedbackHandler(deps: Deps) {
     const secret = (deps.secret ?? sessionSecret)();
     const session = secret ? readSession(req, secret, t) : null;
     if (b.who === 'account' && !session) return secret ? fail(401, 'session_required') : fail(503, 'unavailable');
-    const research = b.who === 'account' && !!session?.res;
+    const guest = b.who === 'guest' && secret ? readGuestSession(req, secret, t) : null;
+    const research = (b.who === 'account' && !!session?.res) || !!guest;
+    const researchAid = guest?.aid ?? session?.aid ?? '';
     const answers = validateAnswers(b.answers, research, deps.environment);
     if (!answers) return fail(400, 'bad_answers');
     const internal = !!secret && (!!session?.int || isTeamMachine(req, secret, t));
@@ -76,7 +78,7 @@ export function makeFeedbackHandler(deps: Deps) {
 
     try {
       const out = await deps.store().updatePerson(
-        { aid: research ? session!.aid : null, tmp: b.tmp.toLowerCase(), who },
+        { aid: research ? researchAid : null, tmp: b.tmp.toLowerCase(), who },
         (prev, kind, claim) => {
           if (claim === 'dup') return null;
           // đã rút đồng ý nhưng cookie cũ còn ghi research: bỏ luôn ô góp ý tự do
@@ -85,7 +87,7 @@ export function makeFeedbackHandler(deps: Deps) {
           const data: Record<string, unknown> = {
             survey_version: SURVEY.version, placement, finished: placement === 'demo_end', kind, answers: kept, internal,
             created_ms: kind === 'research' ? t : Math.floor(t / 86400_000) * 86400_000,   // phiếu ẩn danh chỉ giữ tới ngày, khỏi nối với giờ để lại liên hệ
-            ...(kind === 'research' ? { aid: session!.aid } : {}),         // người không research tuyệt đối không có aid
+            ...(kind === 'research' ? { aid: researchAid } : {}),         // người không research tuyệt đối không có aid
           };
           return { doc, writes: [{ col: 'feedback', id: attemptId, data }] };
         },

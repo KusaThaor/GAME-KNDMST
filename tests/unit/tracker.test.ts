@@ -236,6 +236,26 @@ describe('Tracker: gửi lại và lỗi', () => {
   });
 });
 
+describe('Tracker: khách đồng ý nghiên cứu (mode guest + research)', () => {
+  const GUEST_R: Identity = { mode: 'guest', research: true };
+  it('gửi who=guest, có event thô, không dùng cờ đã đếm, hàng đợi ở localStorage với chủ riêng', async () => {
+    const { t, sent } = setup(GUEST_R);
+    t.track('page_started', { page_id: 'd.g06.01' }); t.step('enter');
+    await t.flush();
+    expect(sent.every((b) => validateBatch(b).ok)).toBe(true);
+    expect(sent.find((b) => b.tally)?.tally?.who).toBe('guest');
+    expect(sent.some((b) => b.events.some((e) => e.name === 'page_started'))).toBe(true);
+    expect(local.getItem('vku.seen')).toBeNull();                         // server chống lặp theo mã cookie
+  });
+  it('khách thường không có event thô và hàng đợi của hai loại khách không lẫn nhau', async () => {
+    const r = setup(GUEST_R, {}, ['net', 'net', 'net']);
+    r.t.step('enter'); await r.t.flush();
+    const plain = setup(GUEST); plain.t.step('page1'); await plain.t.flush();
+    expect(plain.sent.every((b) => b.events.length === 0)).toBe(true);
+    expect(plain.sent.some((b) => JSON.stringify(b).includes('"enter"'))).toBe(false);
+  });
+});
+
 describe('dọn khóa cũ và ô lưu riêng', () => {
   it('cleanLegacyAnalytics xóa ba khóa cũ', () => {
     for (const k of ['htx.consent', 'htx.visitor_id', 'htx.queue']) local.setItem(k, 'x');

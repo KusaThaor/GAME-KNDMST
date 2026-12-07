@@ -19,6 +19,7 @@ export interface PersonDoc {
   batches: string[];                        // tối đa 30 batch_id gần nhất
   updated_ms: number;
   withdrawn?: boolean;                      // đã rút đồng ý nghiên cứu: server bỏ event thô
+  consent?: { version: string; at_ms: number };   // khách đồng ý nghiên cứu (không có tài khoản): bằng chứng đồng ý, lấy từ cookie ký
   src?: SrcId;                              // nguồn chạm đầu (threads|story|banbe|direct); chỉ ghi khi còn trống
 }
 

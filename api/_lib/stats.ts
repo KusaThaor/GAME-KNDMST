@@ -105,22 +105,34 @@ export interface PlayersResponse { ok: true; environment: AppEnvironment; genera
 
 const dmy = (day: string | undefined): string => (day && DAY_RE.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '');
 
-/** Mỗi tài khoản (bỏ nội bộ) một dòng, sắp theo ngày tạo. Hành vi chỉ điền cho người đồng ý nghiên cứu và chưa rút; người khác để trống. */
+/** Mỗi tài khoản (bỏ nội bộ) một dòng, rồi tới khách đồng ý nghiên cứu ("khach_" + 6 ký tự đầu của mã ngẫu nhiên; không có tên đăng nhập). Sắp theo ngày tạo/đồng ý.
+ *  Hành vi chỉ điền cho người đồng ý nghiên cứu và chưa rút; người khác để trống. */
 export function buildPlayers(accounts: readonly { name: string; acc: Account }[], people: ReadonlyMap<string, PersonDoc>, now: number, env: AppEnvironment): PlayersResponse {
-  const rows = [...accounts].filter((a) => !a.acc.internal).sort((x, y) => x.acc.created_ms - y.acc.created_ms || (x.name < y.name ? -1 : 1)).map(({ name, acc }) => {
+  const behaviour = (p: PersonDoc | null): (string | number)[] => {
+    const f = (step: string) => dmy(p?.first[step]);
+    const secs = p ? Object.values(p.secs).reduce((a, v) => a + v, 0) : 0;
+    const daysPlayed = p ? Object.values(p.secs).filter((v) => v > 0).length : 0;
+    const packs = p ? PACK_IDS.filter((id) => (p.areas[`pay.${id}`]?.n ?? 0) > 0).join(', ') : '';
+    return [p ? (p.src ?? 'direct') : '', f('enter'), f('page1'), f('page2'), f('page3'), f('page4'),
+      f('price_view'), f('pay_click'), f('contact'), f('survey_end'), f('survey_exit'), p && secs > 0 ? round1(secs / 60) : '', p && daysPlayed > 0 ? daysPlayed : '', packs];
+  };
+  const aids = new Set(accounts.map((a) => a.acc.aid));
+  const list: { at: number; name: string; row: (string | number)[] }[] = [];
+  for (const { name, acc } of accounts) {
+    if (acc.internal) continue;
     const p = people.get(acc.aid);
     const asked = acc.consent.research === true;
     const withdrawn = !!p?.withdrawn;
     const tracked = asked && !withdrawn && p?.kind === 'research' && !p.internal ? p : null;
-    const consentText = !asked ? 'Không' : withdrawn ? 'Đã rút' : 'Có';
-    const f = (step: string) => dmy(tracked?.first[step]);
-    const secs = tracked ? Object.values(tracked.secs).reduce((a, v) => a + v, 0) : 0;
-    const daysPlayed = tracked ? Object.values(tracked.secs).filter((v) => v > 0).length : 0;
-    const packs = tracked ? PACK_IDS.filter((id) => (tracked.areas[`pay.${id}`]?.n ?? 0) > 0).join(', ') : '';
-    return [name, dmy(vnDay(acc.created_ms)), consentText, tracked ? (tracked.src ?? 'direct') : '', f('enter'), f('page1'), f('page2'), f('page3'), f('page4'),
-      f('price_view'), f('pay_click'), f('contact'), f('survey_end'), f('survey_exit'), tracked && secs > 0 ? round1(secs / 60) : '', tracked && daysPlayed > 0 ? daysPlayed : '', packs];
-  });
-  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: PLAYER_COLUMNS, rows };
+    list.push({ at: acc.created_ms, name, row: [name, dmy(vnDay(acc.created_ms)), !asked ? 'Không' : withdrawn ? 'Đã rút' : 'Có', ...behaviour(tracked)] });
+  }
+  for (const [id, p] of people) {                                   // khách đồng ý nghiên cứu: người research không thuộc tài khoản nào
+    if (aids.has(id) || p.kind !== 'research' || p.internal || p.withdrawn) continue;
+    const at = p.consent?.at_ms ?? p.updated_ms, name = `khach_${id.slice(0, 6)}`;
+    list.push({ at, name, row: [name, dmy(vnDay(at)), 'Có (khách)', ...behaviour(p)] });
+  }
+  list.sort((x, y) => x.at - y.at || (x.name < y.name ? -1 : 1));
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: PLAYER_COLUMNS, rows: list.map((x) => x.row) };
 }
 
 export function makeStatsHandler(deps: Deps) {

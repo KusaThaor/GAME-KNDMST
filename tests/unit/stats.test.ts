@@ -165,4 +165,17 @@ describe('GET /api/stats?view=players', () => {
     expect(JSON.parse(text).rows[3]).toEqual(['dung', '06/12/2026', 'Có', ...Array(14).fill('')]);
     for (const secret of ['aid1', 'aid2', 'aid5', 'a@b.vn', 'scrypt', '"hash"']) expect(text).not.toContain(secret);
   });
+  it('khách đồng ý nghiên cứu: một dòng khach_xxxxxx, có hành vi, không có tên đăng nhập; khách thường và nội bộ không có dòng', async () => {
+    const store = setup();
+    const gid = 'abcdef12-0000-4000-8000-000000000000';
+    store.people.set(gid, person('research', { src: 'story', consent: { version: 'v', at_ms: Date.parse('2026-12-07T01:00:00Z') }, first: { enter: DAY2, page1: DAY2 }, secs: { [DAY2]: 90 } }));
+    store.people.set('khach-thuong', person('guest', { first: { enter: DAY1 } }));
+    store.people.set('noi-bo', person('research', { internal: true, first: { enter: DAY1 } }));
+    const rows = (await (await run(store)).json()).rows;
+    const r = rows.find((x: string[]) => x[0].startsWith('khach_'));
+    expect(r).toEqual(['khach_abcdef', '07/12/2026', 'Có (khách)', 'story', '07/12/2026', '07/12/2026', '', '', '', '', '', '', '', '', 1.5, 1, '']);
+    expect(rows).toHaveLength(5);
+    expect(rows[rows.length - 1][0]).toBe('khach_abcdef');           // sắp theo ngày tạo/đồng ý
+    expect(JSON.stringify(rows)).not.toContain(gid);
+  });
 });

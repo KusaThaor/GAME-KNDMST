@@ -14,7 +14,7 @@ export async function flushCurrent(current: Identity | null = readIdentity()): P
 /** Gửi nốt số đếm của người đang chơi rồi mới xóa identity (và phiên trên server nếu là tài khoản). */
 export async function signOut(current: Identity | null): Promise<void> {
   await flushCurrent(current);
-  if (current?.mode === 'account') await callAuth({ action: 'logout' });
+  if (current?.mode === 'account' || current?.research) await callAuth({ action: 'logout' });   // xóa cả cookie khách đồng ý nghiên cứu
   writeIdentity(null);
 }
 
