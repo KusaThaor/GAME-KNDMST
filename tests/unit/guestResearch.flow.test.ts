@@ -34,7 +34,7 @@ describe('khách đồng ý nghiên cứu: thu đủ dữ liệu tracking', () =
     await h.collect(post('collect', batch('11111111-1111-4111-8111-111111111111', ['enter', 'page1'], { 'price.topup': { n: 2, s: 10, u: 0 } }, 120), c));
     // phiên 2 (tải lại trang → mã tạm mới, đồng hồ chạy tiếp) lặp lại bước enter/page1 và thêm page2, thanh toán
     await h.collect(post('collect', batch('22222222-2222-4222-8222-222222222222', ['enter', 'page1', 'page2', 'pay_click'], { 'pay.P2': { n: 1, s: 0, u: 0 } }, 60), c));
-    const fb = await h.feedback(post('feedback', { attempt_id: crypto.randomUUID(), survey_version: SURVEY.version, placement: 'demo_end', who: 'guest', tmp: '22222222-2222-4222-8222-222222222222', answers: { nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01', recommend: true } }, c));
+    const fb = await h.feedback(post('feedback', { attempt_id: crypto.randomUUID(), survey_version: SURVEY.version, placement: 'demo_end', stage: 'ab', trigger: 'end', who: 'guest', tmp: '22222222-2222-4222-8222-222222222222', answers: { notify: 'no', nostalgia: 4, improve: 'bí mật' } }, c));
     expect((await fb.json()).ok).toBe(true);
 
     const s = await getStats(h);

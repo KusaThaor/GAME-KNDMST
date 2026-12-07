@@ -57,7 +57,7 @@ async function send(p: Person, steps: StepId[], areas: Areas = {}, src?: SrcId, 
 const sendContact = (p: Person, packs: string[], value = `ng${nameSeq}.${Math.random().toString(36).slice(2, 8)}@example.com`) =>
   contact(post('contact', { kind: 'email', value, agree: true, consent_version: CONSENT_VERSION, tmp: p.tmp, paid_packs: packs }, p.cookie));
 const sendSurvey = (p: Person, placement: 'demo_end' | 'exit', attempt = uid()) =>
-  feedback(post('feedback', { attempt_id: attempt, survey_version: SURVEY.version, placement, who: p.who, tmp: p.tmp, answers: { nostalgia: 4, play_again: 5, favorite_page: 'd.g06.01', recommend: true } }, p.cookie));
+  feedback(post('feedback', { attempt_id: attempt, survey_version: SURVEY.version, placement, stage: 'ab', trigger: placement === 'exit' ? 'menu' : 'end', who: p.who, tmp: p.tmp, answers: { notify: 'no', nostalgia: 4, improve: 'bí mật' } }, p.cookie));
 
 // ---------- chụp số liệu ----------
 const COLS = ['link', 'landing_u', 'enter', 'page1', 'page2', 'page3', 'page4', 'minutes', 'price_view', 'pay_click', 'contact', 'survey_end', 'survey_exit', 'threads', 'story', 'banbe',
