@@ -24,6 +24,19 @@ const collectErrors = (page: Page) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   return errors;
 };
+/** Event thô chỉ được gửi khi là tài khoản nghiên cứu (eb28c62); gieo danh tính TRƯỚC khi tải trang, một lần mỗi tab. */
+async function researchAccount(page: Page) {
+  await page.addInitScript((id) => {
+    if (!sessionStorage.getItem('e2e.identity')) {
+      sessionStorage.setItem('e2e.identity', '1');
+      localStorage.setItem('vku.identity', JSON.stringify(id));
+    }
+  }, { mode: 'account', slot: '0123456789abcdef', research: true });
+  // tài khoản thì game đồng bộ tiến độ (#29): server test không có /api/progress → đứng thay, trả "chưa có bản lưu" để khỏi dính lỗi 503 vào console
+  await page.route('**/api/progress', (r) => r.request().method() === 'GET'
+    ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, save: null, rev: 0, updated_at: 0 }) })
+    : r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"rev":1,"updated_at":1}' }));
+}
 async function captureCollect(page: Page) {
   const batches: CollectBatch[] = [];
   await page.route('**/api/collect', async (route) => {
@@ -859,6 +872,7 @@ test.describe('S2 Chặng 2 — đi lại, va chạm, khu, camera bị che, ản
   test('ca 2: đi bộ từ sân qua hành lang → khu đổi, tên khu hiện, đúng 1 event zone_entered (chỉ memory_day_id + zone_id)', async ({ page }) => {
     test.setTimeout(240_000);
     const errors = collectErrors(page);
+    await researchAccount(page);                                          // zone_entered là event thô → chỉ đi theo tài khoản nghiên cứu
     const batches = await captureCollect(page);
     await openDay(page);
     await page.evaluate(([f]) => window.__game!.teleport(3, -16, f), [FACE.north]);

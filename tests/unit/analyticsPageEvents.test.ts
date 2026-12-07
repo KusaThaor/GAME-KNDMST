@@ -45,6 +45,9 @@ describe('event theo GDD v1.0 §5.1 (page_*, minigame_*, hub_opened, end_message
     expect(t.of('minigame_started')[0]).toEqual(mg);
     expect(t.of('minigame_finished')[0]).toMatchObject({ game_id: 'caro', result: 'win', duration_s: 120 });
     expect(t.of('hub_opened')[0]).toEqual({ page_id: 'd.g07.03' });
+    // game phát hub_opened { page_id: null } mỗi lần vào phòng 2026 (hubController.mount)
+    t.bus.emit('hub_opened', { page_id: null });
+    expect(t.of('hub_opened')[1]).toEqual({ page_id: null });
   });
 
   it('end_message_sent chỉ gửi sắc thái (deep), không gửi nội dung', () => {

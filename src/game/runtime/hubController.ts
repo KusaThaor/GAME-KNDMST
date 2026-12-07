@@ -303,6 +303,7 @@ export function createHubController(deps: HubControllerDeps) {
     view.setScene(hubScene.scene, hubScene.camera);
     ui.set({ mode: 'hub', inReplay: false, canEndDay: false, panel: null, dayEnd: null, fade: { on: false, label: '' }, cosmetics: currentCosmeticsView() });
     bus.emit('hub_entered', { first });
+    bus.emit('hub_opened', { page_id: null }); // một lần mỗi lần vào phòng 2026 (mount chỉ gọi từ goHub/khởi động)
     if (flow.state === 'to_hub') flow.dispatch('scene_ready');
     void queue.enqueue(hubSettle);
   }

@@ -5,7 +5,7 @@ Trong kỳ đo chỉ sửa lỗi, không đổi định nghĩa số, mã khu v�
 
 | Lần | Giờ lên | Commit trên `main` | Đổi gì | Ảnh hưởng số liệu nào | Ai duyệt | Kiểm sau khi lên |
 |---|---|---|---|---|---|---|
-| 1 | *(chưa lên)* | | Bản đo đầu tiên: game Mốc 1, landing, tài khoản, đo số | Mọi cột bắt đầu từ lần này | *(chờ chủ dự án)* | |
+| 1 | 07/12/2026 khoảng 07:04 | `ed39656` | Bản đo đầu tiên: game Mốc 1, landing, tài khoản, đo số. Gồm dev đến PR #31 (landing, tài khoản, đồng bộ tiến độ) + 4 sửa Căn cứ: đồi xa không lấn Căn cứ, camera không chui cây, đồ trang trí không rung, đồ đặt lên bàn | Mọi cột bắt đầu từ lần này | Chủ dự án (đẩy theo yêu cầu trong phiên) | |
 
 ## Sự cố trong kỳ đo
 Ghi cả lúc không phải do mình (hết hạn mức Firestore, Vercel lỗi…), vì nó giải thích chỗ số bị hụt.

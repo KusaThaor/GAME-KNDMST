@@ -11,7 +11,8 @@ const frame = (page: Page) => page.evaluate(() => window.__game!.stats().frame);
 /** Số lượt vẽ trong `ms` mili giây. */
 const drawnIn = async (page: Page, ms = 400) => { const a = await frame(page); await page.waitForTimeout(ms); return (await frame(page)) - a; };
 const expectStopped = (page: Page, where: string) => expect.poll(() => drawnIn(page), { message: `${where}: cảnh phải ngừng vẽ`, timeout: 10_000 }).toBe(0);
-const expectLive = async (page: Page, where: string) => expect(await drawnIn(page, 500), `${where}: cảnh phải đang vẽ`).toBeGreaterThan(3);
+/** Chỉ cần chứng minh cảnh ĐÃ vẽ lại (không đo tốc độ): máy chậm/swiftshader chỉ vài khung mỗi giây nên poll tới khi có ít nhất một khung mới. */
+const expectLive = (page: Page, where: string) => expect.poll(() => drawnIn(page, 500), { message: `${where}: cảnh phải đang vẽ`, timeout: 15_000 }).toBeGreaterThan(0);
 
 /** Ảnh đang thấy trên canvas chính (giấu hết giao diện): độ lệch chuẩn độ sáng; canvas trắng/đen đều ≈ 0. */
 async function canvasDetail(page: Page): Promise<number> {
