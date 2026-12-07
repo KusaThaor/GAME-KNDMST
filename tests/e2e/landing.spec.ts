@@ -93,7 +93,7 @@ test('Chơi ngay: đếm cta + notice, thông báo cuộn được, hai ô khôn
 
 test('Tiếp tục: đếm consent, ghi vku.consent + vku.src, vào /?play=1', async ({ page }) => {
   const log = await mockApi(page);
-  await page.goto('/?src=story');
+  await page.goto('/?src=facebook');
   await page.getByTestId('cta').click();
   await readToEnd(page);
   await page.locator('input[name=read]').check(); await page.locator('input[name=agree]').check();
@@ -101,7 +101,7 @@ test('Tiếp tục: đếm consent, ghi vku.consent + vku.src, vào /?play=1', a
   await page.waitForURL(/play=1/);
   expect(counters(log).map((c) => c.c)).toEqual(['landing', 'cta', 'notice', 'consent']);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.consent')!))).toMatchObject({ v: CONSENT_VERSION });
-  expect(await page.evaluate(() => sessionStorage.getItem('vku.src'))).toBe('story');
+  expect(await page.evaluate(() => sessionStorage.getItem('vku.src'))).toBe('facebook');
 });
 
 test('đăng nhập → Chưa có tài khoản → Tạo tài khoản: nút khóa tới khi tích đủ, gửi đúng body, ghi identity, vào /?play=1', async ({ page }) => {

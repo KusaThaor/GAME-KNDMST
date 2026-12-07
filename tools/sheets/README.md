@@ -20,7 +20,7 @@ Tab "Dữ liệu tự động" (một dòng mỗi ngày VN; ngày chưa tới đ
 
 | Cột tab "Dữ liệu tự động" | Trường | Cột Daily_Log lấy từ đây |
 |---|---|---|
-| B | alues[0] tổng lượt bấm 3 link theo dõi (threads+story+banbe) | H Lượt bấm link |
+| B | alues[0] tổng lượt bấm 3 link theo dõi (threads+facebook+banbe) | H Lượt bấm link |
 | C | alues[1] landing_u: số lần mở landing là LẦN ĐẦU trên máy đó (trọn đời, không theo ngày) | không dùng cho cột I |
 | D | alues[2] người VÀO GAME (irst.enter), kể cả khách | J Số lượt sign up (User) |
 | E, F, G, H | alues[3..6] xong Trang 1, 2, 3, 4 | K, L, M, N |
@@ -30,7 +30,7 @@ Tab "Dữ liệu tự động" (một dòng mỗi ngày VN; ngày chưa tới đ
 | L | alues[10] người để lại Email/Zalo hợp lệ (contact) | R |
 | M | alues[11] khảo sát cuối game (survey_end) | S |
 | N | alues[12] khảo sát khi thoát (survey_exit), TÁCH RIÊNG, không cộng vào S | không có cột Daily_Log |
-| O, P, Q | alues[13..15] lượt bấm link threads, story, banbe | chia nhỏ H |
+| O, P, Q | alues[13..15] lượt bấm link threads, facebook, banbe | chia nhỏ H |
 | R | alues[16] signup_n: tài khoản tạo mới trong ngày | không có |
 | S, T | alues[17..18] cta_n, cta_u: lượt / lần đầu bấm "Chơi ngay" | không có |
 | U | alues[19] consent_u: lần đầu tick đủ và bấm Tiếp tục | không có |

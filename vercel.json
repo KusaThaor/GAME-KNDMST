@@ -8,7 +8,8 @@
     { "source": "/chinh-sach-du-lieu", "destination": "/index.html" },
     { "source": "/dieu-khoan", "destination": "/index.html" },
     { "source": "/threads", "destination": "/api/go?s=threads" },
-    { "source": "/story", "destination": "/api/go?s=story" },
+    { "source": "/facebook", "destination": "/api/go?s=facebook" },
+    { "source": "/story", "destination": "/api/go?s=facebook" },
     { "source": "/banbe", "destination": "/api/go?s=banbe" },
     { "source": "/team", "destination": "/api/go?s=team" }
   ],

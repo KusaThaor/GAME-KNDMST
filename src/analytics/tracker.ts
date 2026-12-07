@@ -266,7 +266,7 @@ export class Tracker implements MeasureSink {
     if (IMMEDIATE.has(name)) void this.flush();
   }
 
-  /** Nguồn chạm đầu: landing ghi sessionStorage['vku.src'] (threads|story|banbe|direct). Thiếu/lạ → 'direct'. */
+  /** Nguồn chạm đầu: landing ghi sessionStorage['vku.src'] (threads|facebook|banbe|direct). Thiếu/lạ → 'direct'. */
   private src(): SrcId {
     const ss = store('session');
     const v = ss ? safeGet(ss, K.src) : null;

@@ -60,9 +60,9 @@ const sendSurvey = (p: Person, placement: 'demo_end' | 'exit', attempt = uid()) 
   feedback(post('feedback', { attempt_id: attempt, survey_version: SURVEY.version, placement, stage: 'ab', trigger: placement === 'exit' ? 'menu' : 'end', who: p.who, tmp: p.tmp, answers: { notify: 'no', nostalgia: 4, improve: 'bí mật' } }, p.cookie));
 
 // ---------- chụp số liệu ----------
-const COLS = ['link', 'landing_u', 'enter', 'page1', 'page2', 'page3', 'page4', 'minutes', 'price_view', 'pay_click', 'contact', 'survey_end', 'survey_exit', 'threads', 'story', 'banbe',
+const COLS = ['link', 'landing_u', 'enter', 'page1', 'page2', 'page3', 'page4', 'minutes', 'price_view', 'pay_click', 'contact', 'survey_end', 'survey_exit', 'threads', 'facebook', 'banbe',
   'signup_n', 'cta_n', 'cta_u', 'consent_u', 'guest_start_u', 'landing_d', 'checkouts'] as const;
-const DAILY_KEYS = ['click_threads', 'click_story', 'click_banbe', 'landing_n', 'landing_u', 'landing_d', 'cta_n', 'cta_u', 'notice_n', 'notice_u', 'consent_n', 'consent_u',
+const DAILY_KEYS = ['click_threads', 'click_facebook', 'click_banbe', 'landing_n', 'landing_u', 'landing_d', 'cta_n', 'cta_u', 'notice_n', 'notice_u', 'consent_n', 'consent_u',
   'signup_open_n', 'signup_open_u', 'guest_start_n', 'guest_start_u', 'signup_n'] as const;
 type Snap = Record<string, number>;
 async function snap(): Promise<Snap> {
@@ -126,7 +126,7 @@ describe('Fixture đo MVP: chênh lệch từng tình huống', () => {
 
   it('4. replay màn 4: page4 lần hai của cùng một người không đổi gì', async () => {
     const g = guest();
-    await send(g, ['enter', 'page1', 'page2', 'page3', 'page4'], {}, 'story');
+    await send(g, ['enter', 'page1', 'page2', 'page3', 'page4'], {}, 'facebook');
     await runCase('4 replay màn 4', async () => { await send(g, ['page4']); await send(g, ['page4']); }, {});
   });
 
@@ -187,9 +187,9 @@ describe('Fixture đo MVP: chênh lệch từng tình huống', () => {
     await counter('consent');
     await counter('signup_open');
     const p = await account(true);
-    await send(p, ['enter'], {}, 'story');
+    await send(p, ['enter'], {}, 'facebook');
   }, {
-    'col.consent_u': 1, 'col.signup_n': 1, 'col.enter': 1, 'sources.story': 1,
+    'col.consent_u': 1, 'col.signup_n': 1, 'col.enter': 1, 'sources.facebook': 1,
     'daily.consent_n': 1, 'daily.consent_u': 1, 'daily.signup_open_n': 1, 'daily.signup_open_u': 1, 'daily.signup_n': 1,
     'area.landing.consent.clicks': 1, 'area.landing.consent.people': 1, 'area.landing.signup_open.clicks': 1, 'area.landing.signup_open.people': 1,
     'area.landing.signup.clicks': 1, 'area.landing.signup.people': 1,

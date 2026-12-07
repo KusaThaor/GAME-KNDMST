@@ -1,6 +1,6 @@
 /**
  * /api/go:
- *  - GET  ?s=threads|story|banbe  → đếm 1 lượt rồi 302 tới /?src=… (rewrite từ /threads, /story, /banbe)
+ *  - GET  ?s=threads|facebook|banbe  → đếm 1 lượt rồi 302 tới /?src=… (rewrite từ /threads, /facebook, /banbe (/story cũ vẫn chạy, tính vào facebook))
  *  - GET  ?s=team&k=…             → đánh dấu máy của nhóm bằng cookie ký `vku_t` (rewrite từ /team)
  *  - POST CounterRequest          → bộ đếm landing / CTA / bảng thông báo / chơi thử
  * Không lưu IP, User-Agent hay cookie vào đâu cả: chỉ cộng số vào document `daily`.
@@ -22,7 +22,7 @@ export const isRobot = (req: Request): boolean => {
 const COUNTER_FIELDS: Record<CounterId, [n: keyof DailyDoc, u: keyof DailyDoc]> = {
   landing: ['landing_n', 'landing_u'], cta: ['cta_n', 'cta_u'], notice: ['notice_n', 'notice_u'], consent: ['consent_n', 'consent_u'], signup_open: ['signup_open_n', 'signup_open_u'], guest_start: ['guest_start_n', 'guest_start_u'],
 };
-const LINK_FIELD: Record<LinkSource, keyof DailyDoc> = { threads: 'click_threads', story: 'click_story', banbe: 'click_banbe' };
+const LINK_FIELD: Record<LinkSource, keyof DailyDoc> = { threads: 'click_threads', facebook: 'click_facebook', banbe: 'click_banbe' };
 
 const page = (status: number, text: string, cookies: string[] = []): Response => {
   const h = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
