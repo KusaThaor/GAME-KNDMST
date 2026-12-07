@@ -16,9 +16,14 @@ const makeData = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const makePlayers = (over: Record<string, unknown> = {}) => ({
+  ok: true, environment: 'production', generated_at: '2026-12-07T00:00:00Z', columns: ['Tên đăng nhập', 'Ngày tạo', 'Phút chơi'],
+  rows: [['an_nhien', '06/12/2026', 12], ['=HYPERLINK("x")', '07/12/2026', '']], ...over,
+});
+
 interface Opts {
   props?: Record<string, string>; status?: number; body?: unknown; rawBody?: string; fetchThrows?: number; statuses?: number[];
-  autoA?: Cell[]; packA?: string[][]; missingTab?: string; lockBusy?: boolean; triggers?: { fn: string }[]; ss_tz?: string;
+  withPlayers?: boolean; playersBody?: unknown; autoA?: Cell[]; packA?: string[][]; missingTab?: string; lockBusy?: boolean; triggers?: { fn: string }[]; ss_tz?: string;
 }
 function harness(o: Opts = {}) {
   const props: Record<string, string> = { STATS_URL: 'https://example.test/api/stats', STATS_KEY: KEY, ...(o.props ?? {}) };
@@ -43,7 +48,7 @@ function harness(o: Opts = {}) {
       };
     },
   });
-  const tabs = ['Dữ liệu tự động', 'Dữ liệu gói giá', 'Dữ liệu khu vực'].filter((t) => t !== o.missingTab);
+  const tabs = ['Dữ liệu tự động', 'Dữ liệu gói giá', 'Dữ liệu khu vực', ...(o.withPlayers ? ['Danh sách người chơi'] : [])].filter((t) => t !== o.missingTab);
   const ss = {
     getSheetByName: (n: string) => (tabs.includes(n) ? sheetFor(n) : null),
     getSpreadsheetTimeZone: () => o.ss_tz ?? TZ,
@@ -64,7 +69,7 @@ function harness(o: Opts = {}) {
         const i = calls++;
         if (i < (o.fetchThrows ?? 0)) throw new Error('network');
         const status = o.statuses ? o.statuses[Math.min(i, o.statuses.length - 1)] : (o.status ?? 200);
-        return { getResponseCode: () => status, getContentText: () => o.rawBody ?? JSON.stringify(o.body ?? makeData()) };
+        return { getResponseCode: () => status, getContentText: () => o.rawBody ?? JSON.stringify(url.includes('view=players') ? (o.playersBody ?? makePlayers()) : (o.body ?? makeData())) };
       },
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props[k] ?? null, setProperty: (k: string, v: string) => { props[k] = v; } }) },
@@ -77,7 +82,7 @@ function harness(o: Opts = {}) {
     Utilities: { sleep: (ms: number) => { sleeps.push(ms); }, formatDate: fmt },
   };
   const names = Object.keys(globals);
-  const exportsList = ['caiDat', 'capNhatSoLieu', 'capNhatTuDong', 'onOpen', 'kiemTraPhanHoi_', 'chuanHoaNgay_', 'mapNgay_', 'mapGoi_', 'lapKeHoach_', 'vanBan_'];
+  const exportsList = ['kiemTraNguoiChoi_', 'lapKeHoachNguoiChoi_', 'caiDat', 'capNhatSoLieu', 'capNhatTuDong', 'onOpen', 'kiemTraPhanHoi_', 'chuanHoaNgay_', 'mapNgay_', 'mapGoi_', 'lapKeHoach_', 'vanBan_'];
   const api = new Function(...names, `${SRC}\nreturn { ${exportsList.join(', ')} };`)(...Object.values(globals));
   return { api, props, writes, fetches, toasts, alerts, sleeps, triggers, deleted, created, menu, fmt };
 }
@@ -87,6 +92,7 @@ function allowed(w: Write): boolean {
   const end = w.row + w.rows - 1, endC = w.col + w.cols - 1;
   if (w.tab === 'Dữ liệu tự động') return w.op === 'set' && w.row >= 2 && end <= 11 && w.rows === 1 && w.col === 2 && endC === 24;
   if (w.tab === 'Dữ liệu gói giá') return w.op === 'set' && w.row >= 2 && end <= 6 && w.rows === 1 && w.col === 4 && endC === 10;
+  if (w.tab === 'Danh sách người chơi') return w.row >= 1 && w.row + w.rows - 1 <= 1001 && w.col === 1 && w.col + w.cols - 1 <= 30;
   if (w.tab === 'Dữ liệu khu vực') return w.row >= 2 && end <= 200 && w.col === 1 && endC === 6;
   return false;
 }
@@ -305,3 +311,38 @@ describe('Code.gs: hàm thuần', () => {
   });
 });
 
+
+describe('Code.gs: tab Danh sách người chơi (tùy chọn)', () => {
+  it('không có tab → không gọi thêm, không ghi thêm', () => {
+    const h = harness();
+    h.api.capNhatTuDong();
+    expect(h.fetches).toHaveLength(1);
+    expect(h.writes.some((w) => w.tab === 'Danh sách người chơi')).toBe(false);
+  });
+  it('có tab → gọi ?view=players cùng khóa trong header, ghi tiêu đề + dòng, chặn công thức, xóa phần dư', () => {
+    const h = harness({ withPlayers: true });
+    h.api.capNhatTuDong();
+    expect(h.fetches).toHaveLength(2);
+    expect(h.fetches[1].url).toBe('https://example.test/api/stats?view=players');
+    expect(h.fetches[1].opts.headers['x-stats-key']).toBe(KEY);
+    expect(h.fetches[1].url).not.toContain(KEY);
+    const w = h.writes.filter((x) => x.tab === 'Danh sách người chơi');
+    expect(w.every(allowed)).toBe(true);
+    expect(w[0]).toMatchObject({ op: 'set', row: 1, col: 1, rows: 3, cols: 3 });
+    expect(w[0].values).toEqual([['Tên đăng nhập', 'Ngày tạo', 'Phút chơi'], ['an_nhien', '06/12/2026', 12], [`'=HYPERLINK("x")`, '07/12/2026', '']]);
+    expect(w[1]).toMatchObject({ op: 'clear', row: 4, col: 1, rows: 998, cols: 30 });
+  });
+  it('phản hồi hỏng → số liệu chính vẫn ghi, rồi báo lỗi rõ', () => {
+    const h = harness({ withPlayers: true, playersBody: makePlayers({ rows: [['chi_mot_o']] }) });
+    expect(() => h.api.capNhatTuDong()).toThrow(/Số liệu chính đã cập nhật.*Danh sách người chơi.*sai số cột/);
+    expect(h.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(true);
+    expect(h.writes.some((x) => x.tab === 'Danh sách người chơi')).toBe(false);
+    expect(h.props.LAST_OK).toBeTruthy();
+  });
+  it('quá 1000 tài khoản hoặc bản thử không có ALLOW_TEST → từ chối, không ghi', () => {
+    const many = Array.from({ length: 1001 }, (_, i) => [`u${i}`, 'x', 1]);
+    expect(() => harness().api.kiemTraNguoiChoi_(makePlayers({ rows: many }), false)).toThrow(/1001 tài khoản/);
+    expect(() => harness().api.kiemTraNguoiChoi_(makePlayers({ environment: 'test' }), false)).toThrow(/không phải số thật/);
+    expect(harness().api.kiemTraNguoiChoi_(makePlayers({ environment: 'test' }), true).rows).toHaveLength(2);
+  });
+});

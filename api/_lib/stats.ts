@@ -1,12 +1,15 @@
 /**
  * GET /api/stats — số liệu cho Google Apps Script. Định nghĩa từng ô: docs/MEASUREMENT_MVP.md mục 5.
  * `buildStats` THUẦN (không đụng Firestore). Kết quả chỉ chứa số: không liên hệ, tên đăng nhập, mã người nào.
+ * NGOẠI LỆ có chủ ý: `?view=players` (buildPlayers) trả danh sách tài khoản kèm tên đăng nhập, cùng khóa x-stats-key.
+ * Hành vi từng người chỉ có với tài khoản ĐỒNG Ý nghiên cứu; người từ chối/khách không có dữ liệu theo người (xem docs/MEASUREMENT_MVP.md).
+ * Không bao giờ có Email/Zalo, mật khẩu, mã tài khoản (aid) ở đây.
  */
 import type { AppEnvironment } from '../../shared/events.js';
 import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
-import type { DailyDoc, PersonDoc } from './store.js';
+import type { Account, DailyDoc, PersonDoc } from './store.js';
 
 const PERIOD_DAYS = 10;
 const BIG_COLLECTION = 1500;
@@ -96,13 +99,48 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), days: out, packs, areas, viewers, sources };
 }
 
+export const PLAYER_COLUMNS = ['Tên đăng nhập', 'Ngày tạo', 'Đồng ý nghiên cứu', 'Nguồn vào', 'Ngày vào game', 'Ngày xong màn 1', 'Ngày xong màn 2', 'Ngày xong màn 3', 'Ngày xong màn 4',
+  'Ngày xem bảng giá', 'Ngày bấm thanh toán', 'Ngày để lại Email/Zalo', 'Ngày khảo sát cuối game', 'Ngày khảo sát khi thoát', 'Phút chơi', 'Số ngày chơi', 'Gói đã bấm thanh toán'] as const;
+export interface PlayersResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
+
+const dmy = (day: string | undefined): string => (day && DAY_RE.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '');
+
+/** Mỗi tài khoản (bỏ nội bộ) một dòng, sắp theo ngày tạo. Hành vi chỉ điền cho người đồng ý nghiên cứu và chưa rút; người khác để trống. */
+export function buildPlayers(accounts: readonly { name: string; acc: Account }[], people: ReadonlyMap<string, PersonDoc>, now: number, env: AppEnvironment): PlayersResponse {
+  const rows = [...accounts].filter((a) => !a.acc.internal).sort((x, y) => x.acc.created_ms - y.acc.created_ms || (x.name < y.name ? -1 : 1)).map(({ name, acc }) => {
+    const p = people.get(acc.aid);
+    const asked = acc.consent.research === true;
+    const withdrawn = !!p?.withdrawn;
+    const tracked = asked && !withdrawn && p?.kind === 'research' && !p.internal ? p : null;
+    const consentText = !asked ? 'Không' : withdrawn ? 'Đã rút' : 'Có';
+    const f = (step: string) => dmy(tracked?.first[step]);
+    const secs = tracked ? Object.values(tracked.secs).reduce((a, v) => a + v, 0) : 0;
+    const daysPlayed = tracked ? Object.values(tracked.secs).filter((v) => v > 0).length : 0;
+    const packs = tracked ? PACK_IDS.filter((id) => (tracked.areas[`pay.${id}`]?.n ?? 0) > 0).join(', ') : '';
+    return [name, dmy(vnDay(acc.created_ms)), consentText, tracked ? (tracked.src ?? 'direct') : '', f('enter'), f('page1'), f('page2'), f('page3'), f('page4'),
+      f('price_view'), f('pay_click'), f('contact'), f('survey_end'), f('survey_exit'), tracked && secs > 0 ? round1(secs / 60) : '', tracked && daysPlayed > 0 ? daysPlayed : '', packs];
+  });
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: PLAYER_COLUMNS, rows };
+}
+
 export function makeStatsHandler(deps: Deps) {
   const now = deps.now ?? Date.now;
   const statsKey = deps.statsKey ?? (() => process.env.STATS_KEY || null);
   return async function GET(req: Request): Promise<Response> {
     const want = statsKey(), given = req.headers.get('x-stats-key');
     if (!want || !given || !safeEqual(given, want)) return json(404, { ok: false });
-    const start = new URL(req.url).searchParams.get('start') ?? undefined;
+    const params = new URL(req.url).searchParams;
+    if (params.get('view') === 'players') {
+      try {
+        const store = deps.store();
+        const [accounts, people] = await Promise.all([store.listAccounts(), store.listPeopleById()]);
+        return json(200, buildPlayers(accounts, people, now(), deps.environment));
+      } catch (err) {
+        console.error('[stats.players] failed', (err as Error).name);
+        return json(isQuotaError(err) ? 429 : 503, { ok: false });
+      }
+    }
+    const start = params.get('start') ?? undefined;
     const custom = deps.environment === 'test' && !!start;          // ?start= không đi qua bộ nhớ đệm
     const t = now();
     try {

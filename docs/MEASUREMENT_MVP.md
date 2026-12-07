@@ -52,6 +52,7 @@ Mọi POST kiểm Origin giống `api/_lib/collect.ts`. Không ghi body, cookie,
 - `POST /api/contact`: chỉ người có cookie tài khoản. Trùng liên hệ → `duplicate: true`, không tạo thêm, vẫn tính bước `contact` một lần cho người đó. Mỗi tài khoản tối đa 3 liên hệ.
 - `POST /api/feedback`: kiểm câu trả lời theo `SURVEY`; câu `text` có `research_only` bị bỏ nếu không phải `research`; chữ tự do đi qua `cleanComment`. Ghi phiếu và bước `survey_end`/`survey_exit` cùng transaction.
 - `GET /api/stats`: khóa ở header `x-stats-key`, so sánh hằng thời gian, sai → 404. Chỉ trả `StatsResponse`. Nhớ 10 phút; hơn 1.500 document `people` thì nhớ 3 giờ. `?start=YYYY-MM-DD` chỉ nhận ở môi trường test.
+- `GET /api/stats?view=players` (cùng khóa, không nhớ đệm): mỗi tài khoản (bỏ nội bộ) một dòng, có **tên đăng nhập** (chủ dự án duyệt 07/12/2026). Hành vi từng người (ngày đạt từng bước, phút chơi, gói bấm thanh toán) chỉ điền cho tài khoản **đồng ý nghiên cứu và chưa rút**; người từ chối/đã rút chỉ có tên, ngày tạo, trạng thái. Khách không có dòng. Không có Email/Zalo, mật khẩu, mã tài khoản. Apps Script ghi vào tab tùy chọn "Danh sách người chơi".
 
 ## 5. Định nghĩa cột "Dữ liệu tự động"
 Bỏ mọi thứ `internal`. Ngày chưa tới (giờ VN) → mọi ô `null`. Ngày đã tới mà không có ai → 0 (riêng phút TB và `checkouts` theo ngày → `null`).

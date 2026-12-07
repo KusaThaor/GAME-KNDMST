@@ -71,6 +71,9 @@ export interface Store {
   updatePerson(target: PersonTarget, apply: PersonApply, claim?: ClaimSpec): Promise<UpdateOutcome>;
   bumpDaily(day: string, inc: DailyDoc): Promise<void>;
   listPeople(): Promise<PersonDoc[]>;
+  /** Cho danh sách người chơi (tab riêng của Sheet): tài khoản theo tên đăng nhập, và `people` theo id document. */
+  listAccounts(): Promise<{ name: string; acc: Account }[]>;
+  listPeopleById(): Promise<Map<string, PersonDoc>>;
   listDaily(): Promise<Record<string, DailyDoc>>;
   getStatsCache(): Promise<CachedStats | null>;
   setStatsCache(c: CachedStats): Promise<void>;

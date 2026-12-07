@@ -2,10 +2,11 @@
  * Vùng Ký Ức — kéo số liệu từ /api/stats vào Google Sheet.
  * Dán nguyên file này vào Apps Script của Sheet (xem README.md cùng thư mục).
  *
- * Script CHỈ ghi vào đúng 3 vùng này, không đụng ô nào khác (công thức của bạn nằm ở đó):
+ * Script CHỈ ghi vào đúng các vùng này, không đụng ô nào khác (công thức của bạn nằm ở đó):
  *   "Dữ liệu tự động" : B..X của dòng có ngày khớp (cột A, dòng 2–11); B..Q như cũ, R..X là cột nối thêm
  *   "Dữ liệu gói giá" : D..J của dòng có mã gói P1..P5 (dòng 2–6); D..H như cũ, I..J (checkouts, checkout_share) nối thêm
  *   "Dữ liệu khu vực" : A..F từ dòng 2 tới tối đa dòng 200 (cột G trở đi là công thức của bạn)
+ *   "Danh sách người chơi" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD1001: dòng 1 là tiêu đề, mỗi tài khoản một dòng. Có tên đăng nhập → chỉ chia sẻ Sheet cho người được phân công.
  *
  * Cài đặt (Project Settings → Script Properties): STATS_URL, STATS_KEY. Chỉ trên bản sao để thử: ALLOW_TEST = 1.
  */
@@ -13,6 +14,9 @@
 var TAB_AUTO = 'Dữ liệu tự động';
 var TAB_PACK = 'Dữ liệu gói giá';
 var TAB_AREA = 'Dữ liệu khu vực';
+var TAB_PLAYERS = 'Danh sách người chơi';   // TÙY CHỌN: không có tab này thì bỏ qua
+var PLAYERS_MAX = 1000;               // số tài khoản tối đa ghi được (dòng 2..1001)
+var PLAYERS_COLS_MAX = 30;
 var TZ_DEFAULT = 'Asia/Ho_Chi_Minh';
 var MEASURE_YEAR = 2026;
 var DAY_COUNT = 10;                   // 06/12 → 15/12
@@ -161,6 +165,32 @@ function lapKeHoach_(data, dongNgay, dongGoi) {
   return plan;
 }
 
+/** Kiểm tra phản hồi ?view=players. Sai chỗ nào → ném lỗi tiếng Việt. */
+function kiemTraNguoiChoi_(data, choPhepTest) {
+  if (!data || typeof data !== 'object' || data.ok !== true) throw loi_('Máy chủ không trả danh sách người chơi (không "ok").');
+  if (data.environment !== 'production' && data.environment !== 'test') throw loi_('Danh sách người chơi không ghi rõ môi trường.');
+  if (data.environment !== 'production' && !choPhepTest) throw loi_('Danh sách người chơi là của môi trường "' + data.environment + '", không phải số thật. Chưa ghi gì.');
+  if (!Array.isArray(data.columns) || data.columns.length < 1 || data.columns.length > PLAYERS_COLS_MAX) throw loi_('Danh sách người chơi: số cột không hợp lệ.');
+  if (!Array.isArray(data.rows)) throw loi_('Danh sách người chơi: thiếu các dòng.');
+  if (data.rows.length > PLAYERS_MAX) throw loi_('Có ' + data.rows.length + ' tài khoản, nhiều hơn chỗ trong tab "' + TAB_PLAYERS + '" (' + PLAYERS_MAX + ' dòng). Chưa ghi gì.');
+  for (var i = 0; i < data.rows.length; i++) {
+    var r = data.rows[i];
+    if (!Array.isArray(r) || r.length !== data.columns.length) throw loi_('Danh sách người chơi: dòng ' + (i + 1) + ' sai số cột.');
+    for (var j = 0; j < r.length; j++) if (typeof r[j] !== 'string' && !laSo_(r[j])) throw loi_('Danh sách người chơi: dòng ' + (i + 1) + ' có ô sai dạng.');
+  }
+  return data;
+}
+
+/** Kế hoạch ghi tab người chơi: tiêu đề + các dòng, rồi xóa phần còn dư tới dòng PLAYERS_MAX + 1. */
+function lapKeHoachNguoiChoi_(data) {
+  var cols = data.columns.length, n = data.rows.length;
+  var cell = function (v) { return typeof v === 'string' ? vanBan_(v) : v; };
+  var values = [data.columns.map(cell)].concat(data.rows.map(function (r) { return r.map(cell); }));
+  var plan = [{ tab: TAB_PLAYERS, row: 1, col: 1, rows: n + 1, cols: cols, values: values }];
+  if (PLAYERS_MAX - n > 0) plan.push({ tab: TAB_PLAYERS, row: n + 2, col: 1, rows: PLAYERS_MAX - n, cols: PLAYERS_COLS_MAX, clear: true });
+  return plan;
+}
+
 // ---------------------------------------------------------------- nói chuyện với Google ----------
 
 function thongSo_() {
@@ -226,9 +256,20 @@ function thucHien_(boQuaNeuBan) {
       var range = tabs[w.tab].getRange(w.row, w.col, w.rows, w.cols);
       if (w.clear) range.clearContent(); else range.setValues(w.values);
     });
+    var shPl = ss.getSheetByName(TAB_PLAYERS), loiPl = null;      // tab tùy chọn; lỗi ở đây KHÔNG làm mất phần số liệu chính ở trên
+    if (shPl) {
+      try {
+        var dataPl = kiemTraNguoiChoi_(layDuLieu_(ts.url + (ts.url.indexOf('?') < 0 ? '?' : '&') + 'view=players', ts.key), ts.choPhepTest);
+        lapKeHoachNguoiChoi_(dataPl).forEach(function (w) {
+          var rg = shPl.getRange(w.row, w.col, w.rows, w.cols);
+          if (w.clear) rg.clearContent(); else rg.setValues(w.values);
+        });
+      } catch (ePl) { loiPl = ePl; }
+    }
     SpreadsheetApp.flush();
     var t = gio_();
     PropertiesService.getScriptProperties().setProperty('LAST_OK', t);
+    if (loiPl) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_PLAYERS + '" chưa cập nhật được: ' + loiPl.message);
     return t;
   } finally {
     lock.releaseLock();
