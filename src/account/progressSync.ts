@@ -13,7 +13,7 @@ export interface PickResult { action: 'use_server' | 'push_local' | 'none'; conf
 
 export const SYNC_PREFIX = 'htx.sync.';
 export const CONFLICT_SUFFIX = '.conflict';
-/** Cờ sessionStorage: "mang tiến trình khách sang tài khoản vừa tạo" (đặt khi mở hộp tạo tài khoản trong Menu). */
+/** Cờ sessionStorage: "mang tiến trình khách sang tài khoản vừa tạo" (Menu bật khi mở hộp; SignupForm bật cho mọi đường tạo tài khoản khi máy có tiến độ khách). */
 export const CARRY_FLAG = 'htx.carry.guest';
 export const DEBOUNCE_MS = 20_000;
 export const BOOT_TIMEOUT_MS = 4000;

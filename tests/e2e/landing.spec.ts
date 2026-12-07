@@ -110,7 +110,7 @@ test('đăng nhập → Chưa có tài khoản → Tạo tài khoản: nút khó
   await page.evaluate(() => localStorage.setItem('htx.save', '{}'));
   await page.getByTestId('login').click();
   await page.getByTestId('to-signup').click();
-  await expect(page.getByTestId('fresh-start')).toContainText('chơi lại từ đầu');
+  await expect(page.getByTestId('fresh-start')).toContainText('chuyển vào tài khoản mới');
   await expect(page.locator('input[name=age16]')).toHaveCount(0);
   await page.locator('#su-user').fill('  Be_Mit ');
   await page.locator('#su-pass').fill('matkhau123');
@@ -128,6 +128,25 @@ test('đăng nhập → Chưa có tài khoản → Tạo tài khoản: nút khó
   expect(auth).toMatchObject({ action: 'signup', username: 'be_mit', consent: { age16: true, account: true, research: false }, consent_version: CONSENT_VERSION });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('vku.identity')!))).toEqual({ mode: 'account', slot: SLOT, research: true });
   expect(counters(log).some((c) => c.c === 'guest_start')).toBe(false);
+});
+
+test('tạo tài khoản lỗi → gỡ cờ chép tiến độ khách; máy không có tiến độ khách → không bật cờ, không hiện dòng chuyển', async ({ page }) => {
+  await mockApi(page, () => ({ status: 409, body: { ok: false, error: 'username_taken' } }));
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('htx.save', '{}'));
+  await page.getByTestId('login').click();
+  await page.getByTestId('to-signup').click();
+  await page.locator('#su-user').fill('be_mit'); await page.locator('#su-pass').fill('matkhau123');
+  await readToEnd(page);
+  await page.locator('input[name=age16]').check(); await page.locator('input[name=account]').check();
+  await page.getByTestId('signup-submit').click();
+  await expect(page.getByTestId('auth-error')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('htx.carry.guest'))).toBeNull();
+  await page.evaluate(() => localStorage.removeItem('htx.save'));
+  await page.reload();
+  await page.getByTestId('login').click();
+  await page.getByTestId('to-signup').click();
+  await expect(page.getByTestId('fresh-start')).toHaveCount(0);
 });
 
 test('lỗi auth hiện tiếng Việt: locked nói số phút, username_taken', async ({ page }) => {
