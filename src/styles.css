@@ -1567,7 +1567,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 /* Khảo sát 2 bước (FeedbackForm) + lỗi form */
 .g-form-error { margin: 0; color: #9d1c1c; font-weight: 700; }
 .g-contact-agree { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; font-weight: 600; min-height: 44px; }
-.g-contact-agree input { flex: none; width: 24px; height: 24px; margin: 2px 0 0; pointer-events: auto; }
+.g-contact-agree input { flex: none; width: 24px; height: 24px; margin: 2px 0 0; pointer-events: auto; accent-color: var(--ink); }
 .g-card:has(.g-survey) { width: min(620px, calc(100% - 24px)); max-width: none; max-height: calc(100% - 24px); }
 .g-survey { display: grid; gap: 8px; min-width: 0; }
 .g-survey h2 { margin: 0; }
@@ -1584,7 +1584,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-survey input[type="text"], .g-survey input[type="number"], .g-survey textarea { min-height: 44px; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 16px; font-weight: 600; max-width: 100%; width: 100%; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); pointer-events: auto; }
 .g-survey textarea { min-height: 72px; resize: vertical; }
 .g-survey-contact { gap: 8px; }
-.g-survey-contact > label { display: grid; gap: 4px; }
+.g-survey-contact > label:not(.g-contact-agree) { display: grid; gap: 4px; }
 .g-survey-num { display: flex; align-items: center; gap: 8px; }
 .g-survey-num input { max-width: 220px; }
 .g-survey-unit { font-weight: 800; }
@@ -1598,7 +1598,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 @media (max-height: 500px) {
   .g-card:has(.g-survey) { width: min(760px, calc(100% - 24px)); max-height: calc(100% - 12px); padding: 12px 16px; }
   .g-survey-fields { grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 8px; }
-  .g-survey-fields > :is(.g-row, .g-form-error, .g-hint, .g-survey-contact, .g-survey-q:has(textarea), .g-survey-q:has(.g-stars), .g-survey-q:has(.g-survey-num)) { grid-column: 1 / -1; }
+  .g-survey-fields > :is(fieldset.g-survey-q, .g-row, .g-form-error, .g-hint, .g-survey-contact, .g-survey-q:has(textarea), .g-survey-q:has(.g-stars), .g-survey-q:has(.g-survey-num)) { grid-column: 1 / -1; }
   .g-contact-agree { font-size: 13px; }
 }
 
@@ -3115,5 +3115,3 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui[data-device="touch"] .g-placed-sticker-del { display: grid; width: 44px; height: 44px; min-width: 44px; min-height: 44px; top: -22px; right: -22px; padding: 0; background: transparent; border: 0; box-shadow: none; }
 .g-ui[data-device="touch"] .g-placed-sticker-del::after { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #d8332a; border: 1.5px solid #fff; z-index: -1; }
 .g-ui[data-device="touch"] .g-placed-sticker-del { color: #fff; font-size: 15px; position: absolute; z-index: 5; }
-
-}
