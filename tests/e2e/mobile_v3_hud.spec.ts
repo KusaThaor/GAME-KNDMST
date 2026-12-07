@@ -99,7 +99,7 @@ async function checkCard(page: Page, step: string) {
 }
 
 test('hướng dẫn đầu cảnh: thẻ và hình chỉ ở cả ba bước, mọi cỡ máy, chữ ×1 và ×1,3', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(900_000);
   await openTutorial(page);
   const card = page.locator('[data-testid="key-hint"]');
   await checkCard(page, 'run');
@@ -123,18 +123,18 @@ test('hướng dẫn đầu cảnh: thẻ và hình chỉ ở cả ba bước, m
   }
   await applyTextZoom(page, 1);
 
-  // kẹt 30 giây mới có nút "Qua bước này": né mọi thứ ở mọi cỡ, rồi bấm bằng tay thật
+  // kẹt 30 giây (THEO GIỜ GAME, kẹp dt ≤ 0,1 s/khung → ở 2–4 fps của swiftshader là tới ~150 s thật) mới có nút "Qua bước này": né mọi thứ ở mọi cỡ, rồi bấm bằng tay thật
   await page.setViewportSize({ width: 900, height: 370 });
   const skip = page.locator('[data-act="tutorial-skip"]');
   const stepNow = () => card.getAttribute('data-step');
   if ((await stepNow()) === 'run') {
-    await expect(skip).toBeVisible({ timeout: 60_000 });
+    await expect(skip).toBeVisible({ timeout: 240_000 });
     await checkCard(page, 'run');
     await skip.tap();
   }
   await expect(card).toHaveAttribute('data-step', 'photo', { timeout: 20_000 });
   await checkCard(page, 'photo');
-  await expect(skip).toBeVisible({ timeout: 60_000 });
+  await expect(skip).toBeVisible({ timeout: 240_000 });
   await skip.tap();
   await expect(card).toHaveAttribute('data-step', 'look', { timeout: 20_000 });
   await checkCard(page, 'look');

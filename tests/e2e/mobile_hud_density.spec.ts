@@ -200,7 +200,7 @@ test('mật độ HUD: trong Ngày — bình thường, rồi bảng việc mở
 });
 
 test('mật độ HUD: thẻ hướng dẫn đầu Ngày', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const errors = collectErrors(page);
   await open(page, '&day=d.g06.01');
   await expect(page.locator('[data-testid="key-hint"]')).toBeVisible({ timeout: 90_000 });
@@ -212,8 +212,9 @@ test('mật độ HUD: thẻ hướng dẫn đầu Ngày', async ({ page }) => {
       expect.soft(box.height, `thẻ hướng dẫn ${vp.width}×${vp.height}: cao ≤ 64`).toBeLessThanOrEqual(64.5);
     }
   }
-  // đứng yên ~30 s → hiện nút "Bỏ qua": chạm được ≥ 44, không đè HUD khác, tổng che vẫn ≤ 20%
-  await expect(page.locator('[data-act="tutorial-skip"]')).toBeVisible({ timeout: 90_000 });
+  // đứng yên ~30 s THEO GIỜ GAME → hiện nút "Bỏ qua": chạm được ≥ 44, không đè HUD khác, tổng che vẫn ≤ 20%
+  // (giờ game bị kẹp dt ≤ 0,1 s/khung nên ở 2–4 fps của swiftshader phải chờ tới ~150 s thật)
+  await expect(page.locator('[data-act="tutorial-skip"]')).toBeVisible({ timeout: 240_000 });
   for (const vp of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
     await check(page, 'huong-dan-bo-qua', vp);
     const skip = (await page.locator('[data-act="tutorial-skip"]').boundingBox())!;
