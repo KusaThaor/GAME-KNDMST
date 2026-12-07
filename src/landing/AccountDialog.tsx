@@ -173,8 +173,22 @@ async function enter(r: Extract<AuthResponse, { ok: true }>): Promise<boolean> {
   return true;
 }
 
-/** Cờ do progressSync.ts bật khi tạo tài khoản từ Menu game: tiến độ khách được chép sang tài khoản mới. */
-const carryGuest = (): boolean => { try { return sessionStorage.getItem('htx.carry.guest') === '1'; } catch { return false; } };
+/**
+ * Cờ "mang tiến độ khách sang tài khoản vừa tạo" (= CARRY_FLAG trong account/progressSync.ts; viết lại chuỗi để bundle landing
+ * không kéo core/save). MenuModal bật sẵn khi mở hộp; SignupForm bật thêm cho mọi đường khác (landing, bảng Đăng ký trong game)
+ * nếu máy có tiến độ khách. game.ts → consumeCarryFlag chép khi ô tài khoản còn trống.
+ */
+const CARRY_KEY = 'htx.carry.guest';
+const carryGuest = (): boolean => { try { return sessionStorage.getItem(CARRY_KEY) === '1'; } catch { return false; } };
+/** Bật cờ trước khi gửi đăng ký; trả hàm hoàn tác (đăng ký lỗi → trả cờ về như cũ). */
+function armCarry(): () => void {
+  let before: string | null = null;
+  try {
+    before = sessionStorage.getItem(CARRY_KEY);
+    if (hasGuestSave()) sessionStorage.setItem(CARRY_KEY, '1');
+  } catch { return () => {}; }
+  return () => { try { if (before === null) sessionStorage.removeItem(CARRY_KEY); else sessionStorage.setItem(CARRY_KEY, before); } catch { /* */ } };
+}
 
 function SignupForm({ onClose, onLogin }: { onClose: () => void; onLogin: () => void }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState('');
@@ -200,17 +214,17 @@ function SignupForm({ onClose, onLogin }: { onClose: () => void; onLogin: () => 
     if (usernameProblem(name)) { setError(authMessage('bad_username')); document.getElementById('su-user')?.focus(); return; }
     if (pass.length < PASSWORD_MIN || pass.length > PASSWORD_MAX) { setError(authMessage('bad_password')); document.getElementById('su-pass')?.focus(); return; }
     setError(''); setBusy(true);
+    const undoCarry = armCarry();
     const r = await callAuth({ action: 'signup', username: name, password: pass, consent: { age16, account, research }, consent_version: CONSENT_VERSION });
     if (r.ok && await enter(r)) return;
+    undoCarry();
     setBusy(false);
     setError(r.ok ? authMessage('unavailable') : authMessage(r.error, r.retry_after_s));
   };
 
   return (
       <form class="lp-form" onSubmit={submit} noValidate>
-        {carryGuest()
-          ? <p class="lp-info" data-testid="fresh-start">Tiến độ đang chơi trên máy này sẽ được chuyển vào tài khoản mới.</p>
-          : hasGuestSave() && <p class="lp-info" data-testid="fresh-start">Máy này đang có tiến trình chơi thử. Tài khoản mới sẽ chơi lại từ đầu.</p>}
+        {(carryGuest() || hasGuestSave()) && <p class="lp-info" data-testid="fresh-start">Tiến độ đang chơi trên máy này sẽ được chuyển vào tài khoản mới.</p>}
         <UsernameField id="su-user" value={user} onInput={setUser} hint={SIGNUP_HINTS.username} autoComplete="username" />
         <PasswordField id="su-pass" label="Mật khẩu" value={pass} onInput={setPass} autoComplete="new-password" hint={`${SIGNUP_HINTS.password} ${SIGNUP_HINTS.no_recovery}`} />
         <NoticeBox />
