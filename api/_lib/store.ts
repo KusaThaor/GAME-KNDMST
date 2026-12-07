@@ -62,6 +62,12 @@ export interface CachedStats { at_ms: number; ttl_ms: number; body: unknown }
 export interface ProgressDoc { save: string; rev: number; updated_at: number }
 export type PutProgressOutcome = { status: 'ok'; rev: number; updated_at: number } | { status: 'conflict'; current: ProgressDoc | null };
 
+/** Phiếu khảo sát như ghi bởi api/_lib/feedback.ts. `aid` có thể có nhưng KHÔNG bao giờ đưa ra Sheet. */
+export interface FeedbackDoc {
+  survey_version: string; placement: 'demo_end' | 'exit'; finished: boolean; kind: string; internal: boolean; created_ms: number;
+  stage?: 'a' | 'ab'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
+}
+
 export interface Store {
   getAccount(name: string): Promise<Account | null>;
   /** Tạo tài khoản (không ghi đè); cộng daily.signup_n khi `countSignupOn` có ngày. */
@@ -76,6 +82,8 @@ export interface Store {
   listAccounts(): Promise<{ name: string; acc: Account }[]>;
   listPeopleById(): Promise<Map<string, PersonDoc>>;
   listDaily(): Promise<Record<string, DailyDoc>>;
+  /** Cho tab "Khảo sát" của Sheet: mọi phiếu trong collection feedback (không có Email/Zalo). */
+  listFeedback(): Promise<FeedbackDoc[]>;
   getStatsCache(): Promise<CachedStats | null>;
   setStatsCache(c: CachedStats): Promise<void>;
   getProgress(aid: string): Promise<ProgressDoc | null>;

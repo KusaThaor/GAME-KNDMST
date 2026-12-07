@@ -16,6 +16,11 @@ const makeData = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const makeSurvey = (over: Record<string, unknown> = {}) => ({
+  ok: true, environment: 'production', generated_at: '2026-12-07T00:00:00Z', columns: ['Ngày', 'Loại phiếu', 'Góp ý'],
+  rows: [['07/12/2026', 'Cuối game', 'Hay'], ['07/12/2026', 'Thoát / bỏ dở', '=HYPERLINK("x")']], ...over,
+});
+
 const makePlayers = (over: Record<string, unknown> = {}) => ({
   ok: true, environment: 'production', generated_at: '2026-12-07T00:00:00Z', columns: ['Tên đăng nhập', 'Ngày tạo', 'Phút chơi'],
   rows: [['an_nhien', '06/12/2026', 12], ['=HYPERLINK("x")', '07/12/2026', '']], ...over,
@@ -23,7 +28,7 @@ const makePlayers = (over: Record<string, unknown> = {}) => ({
 
 interface Opts {
   props?: Record<string, string>; status?: number; body?: unknown; rawBody?: string; fetchThrows?: number; statuses?: number[];
-  withPlayers?: boolean; playersBody?: unknown; autoA?: Cell[]; packA?: string[][]; missingTab?: string; lockBusy?: boolean; triggers?: { fn: string }[]; ss_tz?: string;
+  withPlayers?: boolean; withSurvey?: boolean; playersBody?: unknown; surveyBody?: unknown; autoA?: Cell[]; packA?: string[][]; missingTab?: string; lockBusy?: boolean; triggers?: { fn: string }[]; ss_tz?: string;
 }
 function harness(o: Opts = {}) {
   const props: Record<string, string> = { STATS_URL: 'https://example.test/api/stats', STATS_KEY: KEY, ...(o.props ?? {}) };
@@ -48,7 +53,7 @@ function harness(o: Opts = {}) {
       };
     },
   });
-  const tabs = ['Dữ liệu tự động', 'Dữ liệu gói giá', 'Dữ liệu khu vực', ...(o.withPlayers ? ['Danh sách người chơi'] : [])].filter((t) => t !== o.missingTab);
+  const tabs = ['Dữ liệu tự động', 'Dữ liệu gói giá', 'Dữ liệu khu vực', ...(o.withPlayers ? ['Danh sách người chơi'] : []), ...(o.withSurvey ? ['Khảo sát'] : [])].filter((t) => t !== o.missingTab);
   const ss = {
     getSheetByName: (n: string) => (tabs.includes(n) ? sheetFor(n) : null),
     getSpreadsheetTimeZone: () => o.ss_tz ?? TZ,
@@ -69,7 +74,7 @@ function harness(o: Opts = {}) {
         const i = calls++;
         if (i < (o.fetchThrows ?? 0)) throw new Error('network');
         const status = o.statuses ? o.statuses[Math.min(i, o.statuses.length - 1)] : (o.status ?? 200);
-        return { getResponseCode: () => status, getContentText: () => o.rawBody ?? JSON.stringify(url.includes('view=players') ? (o.playersBody ?? makePlayers()) : (o.body ?? makeData())) };
+        return { getResponseCode: () => status, getContentText: () => o.rawBody ?? JSON.stringify(url.includes('view=players') ? (o.playersBody ?? makePlayers()) : url.includes('view=survey') ? (o.surveyBody ?? makeSurvey()) : (o.body ?? makeData())) };
       },
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props[k] ?? null, setProperty: (k: string, v: string) => { props[k] = v; } }) },
@@ -82,7 +87,7 @@ function harness(o: Opts = {}) {
     Utilities: { sleep: (ms: number) => { sleeps.push(ms); }, formatDate: fmt },
   };
   const names = Object.keys(globals);
-  const exportsList = ['kiemTraNguoiChoi_', 'lapKeHoachNguoiChoi_', 'caiDat', 'capNhatSoLieu', 'capNhatTuDong', 'onOpen', 'kiemTraPhanHoi_', 'chuanHoaNgay_', 'mapNgay_', 'mapGoi_', 'lapKeHoach_', 'vanBan_'];
+  const exportsList = ['kiemTraNguoiChoi_', 'lapKeHoachNguoiChoi_', 'kiemTraKhaoSat_', 'lapKeHoachKhaoSat_', 'caiDat', 'capNhatSoLieu', 'capNhatTuDong', 'onOpen', 'kiemTraPhanHoi_', 'chuanHoaNgay_', 'mapNgay_', 'mapGoi_', 'lapKeHoach_', 'vanBan_'];
   const api = new Function(...names, `${SRC}\nreturn { ${exportsList.join(', ')} };`)(...Object.values(globals));
   return { api, props, writes, fetches, toasts, alerts, sleeps, triggers, deleted, created, menu, fmt };
 }
@@ -338,6 +343,31 @@ describe('Code.gs: tab Danh sách người chơi (tùy chọn)', () => {
     expect(h.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(true);
     expect(h.writes.some((x) => x.tab === 'Danh sách người chơi')).toBe(false);
     expect(h.props.LAST_OK).toBeTruthy();
+  });
+  it('không có tab Khảo sát → không gọi ?view=survey', () => {
+    const h = harness();
+    h.api.capNhatTuDong();
+    expect(h.fetches.some((f) => f.url.includes('view=survey'))).toBe(false);
+  });
+  it('có tab Khảo sát → gọi ?view=survey cùng khóa trong header, ghi tiêu đề + phiếu, chặn công thức, xóa phần dư', () => {
+    const h = harness({ withSurvey: true });
+    h.api.capNhatTuDong();
+    const f = h.fetches.find((x) => x.url.includes('view=survey'))!;
+    expect(f.url).toBe('https://example.test/api/stats?view=survey');
+    expect(f.opts.headers['x-stats-key']).toBe(KEY);
+    const w = h.writes.filter((x) => x.tab === 'Khảo sát');
+    expect(w[0]).toMatchObject({ op: 'set', row: 1, col: 1, rows: 3, cols: 3 });
+    expect(w[0].values).toEqual([['Ngày', 'Loại phiếu', 'Góp ý'], ['07/12/2026', 'Cuối game', 'Hay'], ['07/12/2026', 'Thoát / bỏ dở', `'=HYPERLINK("x")`]]);
+    expect(w[1]).toMatchObject({ op: 'clear', row: 4, col: 1, rows: 1998, cols: 30 });
+  });
+  it('phản hồi khảo sát hỏng hoặc quá 2000 phiếu → số liệu chính vẫn ghi, báo lỗi, không ghi tab Khảo sát', () => {
+    const h = harness({ withSurvey: true, surveyBody: makeSurvey({ rows: [['chi_mot_o']] }) });
+    expect(() => h.api.capNhatTuDong()).toThrow(/Số liệu chính đã cập nhật.*Khảo sát.*sai số cột/);
+    expect(h.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(true);
+    expect(h.writes.some((x) => x.tab === 'Khảo sát')).toBe(false);
+    const many = Array.from({ length: 2001 }, () => ['x', 'y', 'z']);
+    expect(() => harness().api.kiemTraKhaoSat_(makeSurvey({ rows: many }), false)).toThrow(/2001 phiếu/);
+    expect(() => harness().api.kiemTraKhaoSat_(makeSurvey({ environment: 'test' }), false)).toThrow(/không phải số thật/);
   });
   it('quá 1000 tài khoản hoặc bản thử không có ALLOW_TEST → từ chối, không ghi', () => {
     const many = Array.from({ length: 1001 }, (_, i) => [`u${i}`, 'x', 1]);
