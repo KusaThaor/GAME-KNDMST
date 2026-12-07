@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BATCH_MAX, csvCell, deleteContact, deleteUser, exportContacts, isInsideRoot, purge, showUser, withdrawUser, type Batch, type Col, type Ctx, type Db, type Query, type Ref, type Snap } from '../../tools/admin/commands';
+import { BATCH_MAX, csvCell, deleteContact, deleteUser, exportContacts, isInsideRoot, purge, showUser, withdrawGuest, withdrawUser, type Batch, type Col, type Ctx, type Db, type Query, type Ref, type Snap } from '../../tools/admin/commands';
 import { HELP, parseArgs, run } from '../../tools/admin/cli';
 import { buildStats } from '../../api/_lib/stats';
 import type { PersonDoc } from '../../api/_lib/store';
@@ -200,6 +200,41 @@ describe('admin: user-withdraw', () => {
     f.store.get(`${P}people`)!.delete('aid-1');
     await withdrawUser(c, 'mai', true);
     expect(f.get(`${P}people`, 'aid-1')).toMatchObject({ withdrawn: true, first: {}, batches: [], paid_contact: [] });
+  });
+});
+
+describe('admin: guest-withdraw', () => {
+  const GID = 'abcdef12-0000-4000-8000-000000000000';
+  const seedGuest = (f: ReturnType<typeof setup>['f']) => {
+    seedUser(f);
+    f.put(`${P}people`, GID, { kind: 'research', internal: false, first: { enter: '2026-12-07', page1: '2026-12-07' }, secs: { '2026-12-07': 90 }, pd: {}, areas: { 'price.topup': { n: 1, s: 5, u: 0 } }, paid_contact: [], batches: ['x'], updated_ms: 5 });
+    f.put(`${P}event_batches`, 'gb1', { aid: GID });
+    f.put(`${P}feedback`, 'gf1', { aid: GID, answers: {} });
+  };
+  it('chạy thử không đổi gì; --yes: withdrawn, xóa event_batches, gỡ aid khỏi feedback, số đếm sang bản ghi khách ẩn danh', async () => {
+    const { f, c } = setup();
+    seedGuest(f);
+    expect(await withdrawGuest(c, 'khach_abcdef', false)).toBe(0);
+    expect(f.get(`${P}people`, GID)!.withdrawn).toBeUndefined();
+    expect(await withdrawGuest(c, 'KHACH_ABCDEF', true)).toBe(0);
+    expect(f.get(`${P}people`, GID)).toMatchObject({ withdrawn: true, first: {}, secs: {}, areas: {} });
+    expect(f.get(`${P}event_batches`, 'gb1')).toBeUndefined();
+    expect('aid' in f.get(`${P}feedback`, 'gf1')!).toBe(false);
+    const anon = [...f.store.get(`${P}people`)!].find(([id]) => id !== GID && id !== 'aid-1')!;
+    expect(anon[1]).toMatchObject({ kind: 'guest', first: { enter: '2026-12-07' } });
+    expect(JSON.stringify(anon)).not.toContain(GID);
+    expect(await withdrawGuest(c, 'khach_abcdef', true)).toBe(0);      // làm lại không nhân đôi
+    expect(f.size(`${P}people`)).toBe(3);
+  });
+  it('mã sai, không có, trùng, hoặc là của tài khoản → lỗi rõ, không đổi gì', async () => {
+    const { f, c } = setup();
+    seedGuest(f);
+    await expect(withdrawGuest(c, 'xyz', true)).rejects.toThrow(/không hợp lệ/);
+    await expect(withdrawGuest(c, 'khach_ffffff', true)).rejects.toThrow(/Không có khách/);
+    f.put(`${P}people`, 'abcdef99-0000-4000-8000-000000000000', { kind: 'research', internal: false, first: {}, secs: {}, pd: {}, areas: {}, paid_contact: [], batches: [], updated_ms: 1 });
+    await expect(withdrawGuest(c, 'khach_abcdef', true)).rejects.toThrow(/khớp 2 người/);
+    await expect(withdrawGuest(c, 'aid-1', true)).rejects.toThrow();     // 'aid-1' không phải hex → từ chối
+    expect(f.get(`${P}people`, GID)!.withdrawn).toBeUndefined();
   });
 });
 

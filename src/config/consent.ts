@@ -103,7 +103,7 @@ export const INTRO_CONSENT = {
   read: 'Mình đã đọc phần giới thiệu dự án và thông báo xử lý dữ liệu.',
   agree: 'Mình đồng ý để nhóm xử lý dữ liệu chơi theo thông báo trên, theo Nghị định 13/2023/NĐ-CP.',
   missing: 'Bạn cần tích cả hai ô trên để tiếp tục.',
-  research: '(Tùy chọn) Mình đồng ý để nhóm theo dõi các bước mình chơi, gắn với một mã ngẫu nhiên (không có tên) để nghiên cứu. Không tick thì nhóm chỉ đếm ẩn danh.',
+  research: '(Tùy chọn) Mình đồng ý để nhóm sử dụng dữ liệu để phân tích ẩn danh.',
   next: 'Tiếp tục',
 } as const;
 

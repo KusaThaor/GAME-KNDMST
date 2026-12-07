@@ -102,6 +102,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const suffix = saveSuffix(identity);
   // Tài khoản: lấy bản mới nhất từ server (im lặng nếu lỗi) TRƯỚC khi đọc file lưu; khách không gọi gì.
   let carriedFromGuest = false;
+  // Khách đồng ý nghiên cứu: gia hạn/cấp lại cookie vku_g (giữ nguyên mã nếu còn hạn). Mất cookie mà không cấp lại thì máy chủ đếm như khách thường theo mã tạm của từng phiên → số bước bị đếm lặp.
+  if (identity.mode === 'guest' && identity.research) await callAuth({ action: 'guest', research: true, consent_version: CONSENT_VERSION });
   if (identity.mode === 'account') {
     await bootSync(identity);
     carriedFromGuest = consumeCarryFlag(identity);

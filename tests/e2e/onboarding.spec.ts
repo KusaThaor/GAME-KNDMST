@@ -115,8 +115,8 @@ test('b2) khách tick ô theo dõi → Bỏ qua: /api/auth guest research:true, 
   await expect(page.getByTestId('account-gate')).toHaveCount(0, { timeout: 60_000 });   // tải lại: identity đã có nên không hỏi lại
   await gameBooted(page);
   const auth = log.filter((l) => l.url === '/api/auth');
-  expect(auth).toHaveLength(1);
-  expect(auth[0].body).toMatchObject({ action: 'guest', research: true });
+  expect(auth).toHaveLength(2);                                   // lần 1 lúc Bỏ qua (cấp mã), lần 2 lúc game nạp lại (gia hạn cookie, giữ mã)
+  for (const a of auth) expect(a.body).toMatchObject({ action: 'guest', research: true });
   expect(counters(log).filter((c) => c === 'guest_start')).toHaveLength(1);
 });
 
