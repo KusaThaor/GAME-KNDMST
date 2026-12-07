@@ -1,5 +1,6 @@
 /**
  * GET /api/health — kiểm tra nhanh cấu hình, KHÔNG đọc/ghi database và KHÔNG lộ khóa bí mật.
+ * `session`/`stats` chỉ báo đã đặt hay chưa (SESSION_SECRET ≥ 32 ký tự; STATS_KEY có giá trị), không bao giờ trả giá trị.
  */
 import { serverBuild, serverEnvironment } from './_lib/firestore.js';
 
@@ -15,8 +16,10 @@ export function GET(): Response {
       projectId = sa.project_id ?? null;
     } catch { firebase = 'unreadable'; }
   }
+  const session: 'configured' | 'missing' = (process.env.SESSION_SECRET ?? '').length >= 32 ? 'configured' : 'missing';
+  const stats: 'configured' | 'missing' = process.env.STATS_KEY ? 'configured' : 'missing';
   return new Response(
-    JSON.stringify({ ok: true, environment: serverEnvironment(), server_build: serverBuild(), firebase, project_id: projectId }),
+    JSON.stringify({ ok: true, environment: serverEnvironment(), server_build: serverBuild(), firebase, project_id: projectId, session, stats }),
     { headers: { 'content-type': 'application/json; charset=utf-8' } },
   );
 }

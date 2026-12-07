@@ -18,10 +18,14 @@ export async function callAuth(req: AuthRequest, fetchImpl: typeof fetch = fetch
   }
 }
 
-/** Bộ đếm trước khi chọn cách chơi (landing, cta, notice, consent, signup_open, guest_start). Gửi rồi quên: lỗi cũng không báo người chơi. */
-export function postCounter(c: CounterId, first: boolean, src?: LinkSource, fetchImpl: typeof fetch = fetch.bind(globalThis), dayFirst?: boolean): void {
+/**
+ * Bộ đếm trước khi chọn cách chơi (landing, cta, notice, consent, signup_open, guest_start). Lỗi không báo người chơi, không ném lỗi.
+ * Trả về `true` khi server trả 2xx (đã đếm); lỗi mạng/4xx/5xx → `false` để chỗ gọi quyết định có ghi cờ "đã đếm" hay không.
+ */
+export async function postCounter(c: CounterId, first: boolean, src?: LinkSource, fetchImpl: typeof fetch = fetch.bind(globalThis), dayFirst?: boolean): Promise<boolean> {
   const body: CounterRequest = { c, first, ...(dayFirst === undefined ? {} : { day_first: dayFirst }), ...(src ? { src } : {}) };
   try {
-    void fetchImpl('/api/go', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true, credentials: 'same-origin' }).catch(() => undefined);
-  } catch { /* */ }
+    const res = await fetchImpl('/api/go', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true, credentials: 'same-origin' });
+    return res.ok;
+  } catch { return false; }
 }

@@ -30,7 +30,7 @@ export interface GameEvents {
   /** Minigame (GDD 02 §1.1, §5.1). `game_id`: caro | sudoku | bottle | boat | ... (khung thật chưa có — hiện chỉ phát từ thẻ giả). */
   minigame_started: { game_id: string; context: MinigameContext; page_id: string | null; opponent_id: string | null; difficulty: string | null };
   minigame_finished: { game_id: string; context: MinigameContext; page_id: string | null; opponent_id: string | null; difficulty: string | null; result: MinigameResult; duration_s: number; stars: number | null; hints_used: number | null; score: number | null };
-  /** Mở Bảng trò chơi ở Căn cứ (Khu Vui Chơi). Chưa có nơi phát — khung Khu Vui Chơi chưa làm. */
+  /** Vào phòng 2026 (Hub): phát một lần mỗi lần `hubController.mount()`. (Tên cũ GDD: mở Bảng trò chơi ở Căn cứ — Khu Vui Chơi đã cắt.) */
   hub_opened: { page_id: string | null };
   photo_attempt: { step_id: string | null; mode: PhotoMode | 'free'; retry_index: number } & PhotoCriteria;
   photo_kept: { step_id: string | null; mode: PhotoMode | 'free'; retry_index: number } & PhotoCriteria;

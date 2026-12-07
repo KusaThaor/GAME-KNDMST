@@ -70,6 +70,12 @@ async function playAs(page: Page, ident: Ident) {
       localStorage.setItem('vku.identity', JSON.stringify(id));
     }
   }, ident);
+  // tài khoản thì game đồng bộ tiến độ (#29): server test không có /api/progress → đứng thay, trả "chưa có bản lưu" để khỏi dính lỗi 503 vào console
+  if (ident.mode === 'account') {
+    await page.route('**/api/progress', (r) => r.request().method() === 'GET'
+      ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, save: null, rev: 0, updated_at: 0 }) })
+      : r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"rev":1,"updated_at":1}' }));
+  }
 }
 const researchAccount = (page: Page) => playAs(page, { mode: 'account', slot: SLOT, research: true });
 
@@ -451,11 +457,12 @@ test.describe('phần khung game', () => {
   });
 
   test('Hub → Ngày → Hub 3 vòng: không rò bộ nhớ rõ rệt (F3)', async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(600_000);
     const errors = collectErrors(page);
     await captureCollect(page);
     await openGame(page, '&day=d.g07.03&step=q_m1_main_05.s05');
-    await drive(page, { optional: false }, (_l, s) => s.mode === 'hub' && s.days['d.g07.03'] === 'completed' && s.ui.feedback);
+    // swiftshader chỉ 2–4 fps nhưng bot vẫn tiến triển → cho hẳn 400 s thay vì 150 s mặc định
+    await drive(page, { optional: false }, (_l, s) => s.mode === 'hub' && s.days['d.g07.03'] === 'completed' && s.ui.feedback, { maxMs: 400_000 });
     await page.locator('[data-act="feedback-skip"]').click();
 
     const cdp = await page.context().newCDPSession(page);
