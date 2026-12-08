@@ -10,6 +10,7 @@
 import type { AppEnvironment } from '../../shared/events.js';
 import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
 import { SURVEY } from '../../src/config/survey.js';
+import { buildExtra } from './extraStats.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
 import type { Account, DailyDoc, FeedbackDoc, PersonDoc } from './store.js';
@@ -23,7 +24,7 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 const round1 = (v: number): number => Math.round(v * 10) / 10;
 
-export function buildStats(people: readonly PersonDoc[], daily: Record<string, DailyDoc>, now: number, env: AppEnvironment, start?: string): StatsResponse {
+export function buildStats(people: readonly PersonDoc[], daily: Record<string, DailyDoc>, now: number, env: AppEnvironment, start?: string, feedback: readonly FeedbackDoc[] = []): StatsResponse {
   // `start` chỉ nhận ở môi trường test (để thử với ngày hôm nay).
   const first = env === 'test' && start && DAY_RE.test(start) ? start : MEASURE_PERIOD.start;
   const days = Array.from({ length: PERIOD_DAYS }, (_, i) => addDays(first, i));
@@ -99,7 +100,9 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
   const guestSecs = guests.reduce((a, p) => a + days.reduce((x, d) => x + (p.secs[d] ?? 0), 0), 0);
   areas.push({ area: GUEST, code: 'guest.time', label: 'Thời gian chơi (giây)', clicks: 0, people: 0, seconds: round1(guestSecs) });
 
-  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), days: out, packs, areas, viewers, sources };
+  const more = buildExtra(people, daily, feedback, days, today);
+  areas.push(...more.areas);                                        // nối ở CUỐI: dòng cũ không xê dịch
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), days: out, packs, areas, viewers, sources, extra: more.extra };
 }
 
 export const PLAYER_COLUMNS = ['Tên đăng nhập', 'Ngày tạo', 'Đồng ý nghiên cứu', 'Nguồn vào', 'Ngày vào game', 'Ngày xong màn 1', 'Ngày xong màn 2', 'Ngày xong màn 3', 'Ngày xong màn 4',
@@ -240,8 +243,8 @@ export function makeStatsHandler(deps: Deps) {
         const c = await store.getStatsCache();
         if (c && t - c.at_ms >= 0 && t - c.at_ms < c.ttl_ms) return json(200, c.body);
       }
-      const [people, daily] = await Promise.all([store.listPeople(), store.listDaily()]);
-      const body = buildStats(people, daily, t, deps.environment, start);
+      const [people, daily, feedback] = await Promise.all([store.listPeople(), store.listDaily(), store.listFeedback()]);
+      const body = buildStats(people, daily, t, deps.environment, start, feedback);
       if (!custom) await store.setStatsCache({ at_ms: t, ttl_ms: people.length > BIG_COLLECTION ? TTL_BIG_MS : TTL_NORMAL_MS, body });
       return json(200, body);
     } catch (err) {

@@ -1,6 +1,8 @@
 /**
  * POST /api/feedback — phiếu khảo sát. Câu hỏi lấy từ SURVEY (src/config/survey.ts); server kiểm từng đáp án theo định nghĩa đó.
  * Ghi phiếu và bước survey_end / survey_exit cùng một transaction. Phiếu chỉ mang `aid` khi người đó là research.
+ * Form lưu Phần A (stage 'a') ngay khi người chơi bấm Tiếp tục, rồi gửi 'ab' với CÙNG attempt_id: phiếu 'a' được cập nhật tại chỗ,
+ * phiếu 'ab' không bao giờ bị ghi đè.
  */
 import { SURVEY, PREVIOUS_VERSION, setOfPlacement, surveyQuestionsOf, surveyVisible, type SurveySet, type SurveyStage } from '../../src/config/survey.js';
 import { cleanComment } from '../../shared/comment.js';
@@ -10,6 +12,9 @@ import { isQuotaError, isTeamMachine, json, originAllowed, readGuestSession, rea
 import { applyServerStep } from './people.js';
 
 const BODY_LIMIT = 16384;
+const VN_MS = 7 * 3600_000;
+/** 00:00 giờ Việt Nam của ngày chứa `t` (giữ đúng ngày VN, không giữ giờ). */
+const vnDayStart = (t: number): number => Math.floor((t + VN_MS) / 86400_000) * 86400_000 - VN_MS;
 
 /**
  * Trả đáp án đã làm sạch, hoặc null nếu sai. Mã câu lạ bị bỏ; câu không thuộc bộ phiếu bị bỏ; Phần B bị bỏ khi stage 'a';
@@ -89,17 +94,21 @@ export function makeFeedbackHandler(deps: Deps) {
     try {
       const out = await deps.store().updatePerson(
         { aid: research ? researchAid : null, tmp: b.tmp.toLowerCase(), who },
-        (prev, kind, claim) => {
-          if (claim === 'dup') return null;
-          const doc = applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
+        (prev, kind, claim, [old]) => {
           const data: Record<string, unknown> = {
             survey_version: b.survey_version, placement, finished: placement === 'demo_end', kind, stage, trigger, answers, internal,
-            created_ms: kind === 'research' ? t : Math.floor(t / 86400_000) * 86400_000,   // phiếu ẩn danh chỉ giữ tới ngày, khỏi nối với giờ để lại liên hệ
+            created_ms: kind === 'research' ? t : vnDayStart(t),          // phiếu ẩn danh chỉ giữ tới ngày, khỏi nối với giờ để lại liên hệ
             ...(kind === 'research' ? { aid: researchAid } : {}),         // người không research tuyệt đối không có aid
           };
+          if (claim === 'dup') {
+            const upgrade = !!old && old.stage === 'a' && old.placement === placement && old.aid === data.aid
+              && (stage === 'ab' || JSON.stringify(old.answers) !== JSON.stringify(answers));
+            return upgrade ? { writes: [{ col: 'feedback', id: attemptId, data: { ...data, created_ms: old.created_ms, internal: internal || old.internal === true } }] } : null;
+          }
+          const doc = applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
           return { doc, writes: [{ col: 'feedback', id: attemptId, data }] };
         },
-        { col: 'feedback', id: attemptId },
+        { col: 'feedback', ids: [attemptId] },
       );
       return json(200, { ok: true, duplicate: out.status === 'duplicate' });
     } catch (err) {

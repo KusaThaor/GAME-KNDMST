@@ -95,8 +95,15 @@ export async function exportContacts(c: Ctx, file: string): Promise<number> {
   if (isInsideRoot(file, c.root)) throw new AdminError(`Không ghi file vào trong thư mục dự án (${c.root}). Hãy chọn nơi khác.`);
   const snap = await col(c, 'contacts').get();
   const rows = snap.docs.map((d) => d.data() ?? {}).sort((a, b) => (a.agreed_ms ?? 0) - (b.agreed_ms ?? 0));
-  const lines = [['Loại', 'Liên hệ', 'Giờ đồng ý (giờ VN)', 'Phiên bản đồng ý', 'Nội bộ'].join(',')];
-  for (const r of rows) lines.push([r.kind, r.value, vnTime(r.agreed_ms), r.consent_version, r.internal ? 'có' : 'không'].map(csvCell).join(','));
+  // "Mã người": Email và Zalo của cùng một người chung mã (bản ghi cũ không có thì mỗi dòng là một người).
+  const leads = new Map<string, number>();
+  const leadNo = (r: Record<string, unknown>, i: number): number => {
+    const key = typeof r.lead === 'string' ? r.lead : `#${i}`;
+    if (!leads.has(key)) leads.set(key, leads.size + 1);
+    return leads.get(key)!;
+  };
+  const lines = [['Loại', 'Liên hệ', 'Giờ đồng ý (giờ VN)', 'Phiên bản đồng ý', 'Nội bộ', 'Người chơi', 'Mã người'].join(',')];
+  rows.forEach((r, i) => lines.push([r.kind, r.value, vnTime(r.agreed_ms), r.consent_version, r.internal ? 'có' : 'không', r.who === 'guest' ? 'khách' : 'tài khoản', leadNo(r, i)].map(csvCell).join(',')));
   safeWrite(c, file, `\uFEFF${lines.join('\r\n')}\r\n`);
   c.out(`Đã xuất ${rows.length} liên hệ ra ${resolve(file)}. File này chứa dữ liệu thật: đừng gửi lên nơi công khai.`);
   return rows.length;

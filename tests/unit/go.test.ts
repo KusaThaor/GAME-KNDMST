@@ -32,9 +32,9 @@ describe('GET /api/go', () => {
     expect((await h.GET(get('facebook', { 'user-agent': UA, 'sec-purpose': 'prefetch' }))).status).toBe(302);
     expect((await h.HEAD(get('facebook', { 'user-agent': UA }, 'HEAD'))).status).toBe(302);
     expect((await h.GET(get('facebook', {}))).status).toBe(302);
-    expect(store.daily.size).toBe(0);
+    expect(store.daily.get('2026-12-07')).toEqual({ click_robot: bots.length + 3 });   // đếm riêng, không vào lượt bấm
     await h.GET(get('facebook'));
-    expect(store.daily.get('2026-12-07')).toEqual({ click_facebook: 1 });
+    expect(store.daily.get('2026-12-07')).toEqual({ click_robot: bots.length + 3, click_facebook: 1 });
   });
   it('máy nhóm (vku_t) không được đếm', async () => {
     const { store, h } = make();
@@ -67,7 +67,8 @@ describe('POST /api/go', () => {
     await h.POST(post({ c: 'landing', first: true }));
     await h.POST(post({ c: 'landing', first: false }));
     await h.POST(post({ c: 'guest_start', first: true }));
-    expect(store.daily.get('2026-12-07')).toEqual({ landing_n: 2, landing_u: 1, guest_start_n: 1, guest_start_u: 1 });
+    // post() không gửi User-Agent → đánh dấu thêm landing_u_robot, landing_u vẫn tính
+    expect(store.daily.get('2026-12-07')).toEqual({ landing_n: 2, landing_u: 1, landing_u_direct: 1, landing_u_robot: 1, guest_start_n: 1, guest_start_u: 1 });
   });
   it('mã lạ → 400; production thiếu Origin → 403; máy nhóm không đếm', async () => {
     const { store, h } = make(undefined, 'production');

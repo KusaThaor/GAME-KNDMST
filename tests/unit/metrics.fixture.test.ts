@@ -27,7 +27,7 @@ const contact = makeContactHandler(deps), feedback = makeFeedbackHandler(deps), 
 
 const uid = () => crypto.randomUUID();
 const post = (path: string, body: unknown, cookie?: string) => new Request(`https://htx.test/api/${path}`, {
-  method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
+  method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile Safari/537.36', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
 });
 const cookieOf = (r: Response) => r.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
 
@@ -109,6 +109,7 @@ describe('Fixture đo MVP: chênh lệch từng tình huống', () => {
     'col.landing_u': 1, 'col.landing_d': 1, 'col.cta_n': 1, 'col.cta_u': 1,
     'daily.landing_n': 1, 'daily.landing_u': 1, 'daily.landing_d': 1, 'daily.cta_n': 1, 'daily.cta_u': 1,
     'area.landing.visit.clicks': 1, 'area.landing.visit.people': 1, 'area.landing.cta.clicks': 1, 'area.landing.cta.people': 1,
+    'area.landing.src.direct.clicks': 1, 'area.landing.src.direct.people': 1,
   }));
 
   it('2. tạo tài khoản nhưng chưa vào game', () => runCase('2 có tài khoản, chưa vào game', async () => { await signup(true); }, {
@@ -158,7 +159,7 @@ describe('Fixture đo MVP: chênh lệch từng tình huống', () => {
 
   it('8. gửi khảo sát khi thoát: survey_exit +1, survey_end không đổi', () => runCase('8 khảo sát khi thoát', async () => {
     expect((await (await sendSurvey(guest(), 'exit')).json())).toEqual({ ok: true, duplicate: false });
-  }, { 'col.survey_exit': 1, 'area.guest.survey_exit.clicks': 1, 'area.guest.survey_exit.people': 1 }));
+  }, { 'col.survey_exit': 1, 'area.guest.survey_exit.clicks': 1, 'area.guest.survey_exit.people': 1, 'area.notify.exit.no.clicks': 1, 'area.notify.exit.no.people': 1 }));
 
   it('9. bấm Chơi ngay rồi bỏ ở màn tick Nghị định 13 (có notice, không consent, không enter)', () => runCase('9 bỏ ở màn Nghị định', async () => {
     await counter('landing', { day_first: true });
@@ -169,6 +170,7 @@ describe('Fixture đo MVP: chênh lệch từng tình huống', () => {
     'daily.landing_n': 1, 'daily.landing_u': 1, 'daily.landing_d': 1, 'daily.cta_n': 1, 'daily.cta_u': 1, 'daily.notice_n': 1, 'daily.notice_u': 1,
     'area.landing.visit.clicks': 1, 'area.landing.visit.people': 1, 'area.landing.cta.clicks': 1, 'area.landing.cta.people': 1,
     'area.landing.notice.clicks': 1, 'area.landing.notice.people': 1,
+    'area.landing.src.direct.clicks': 1, 'area.landing.src.direct.people': 1,
   }));
 
   it('10. tick xong rồi Bỏ qua: vào game như khách (signup_n không đổi)', () => runCase('10 tick xong, Bỏ qua', async () => {
@@ -214,7 +216,7 @@ describe('Fixture đo MVP: chênh lệch từng tình huống', () => {
     const attempt = uid();
     await runCase('khảo sát cuối game lần đầu', async () => {
       expect(await (await sendSurvey(g, 'demo_end', attempt)).json()).toEqual({ ok: true, duplicate: false });
-    }, { 'col.survey_end': 1, 'area.guest.survey_end.clicks': 1, 'area.guest.survey_end.people': 1 });
+    }, { 'col.survey_end': 1, 'area.guest.survey_end.clicks': 1, 'area.guest.survey_end.people': 1, 'area.notify.end.no.clicks': 1, 'area.notify.end.no.people': 1 });
     await runCase('khảo sát cùng attempt_id lần hai', async () => {
       expect(await (await sendSurvey(g, 'demo_end', attempt)).json()).toEqual({ ok: true, duplicate: true });
     }, {});

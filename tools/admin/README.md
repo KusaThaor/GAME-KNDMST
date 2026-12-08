@@ -31,7 +31,7 @@ Xem danh sách lệnh: `npm run admin -- --help`
 
 ## 3. Các lệnh
 
-**Xuất liên hệ** (Email, Zalo) ra file Excel/CSV. Chọn nơi lưu **ngoài thư mục game**:
+**Xuất liên hệ** (Email, Zalo, của cả tài khoản và khách; cột "Mã người" giống nhau = cùng một người) ra file Excel/CSV. Chọn nơi lưu **ngoài thư mục game**:
 
 ```
 npm run admin -- contacts --env production --out C:\Users\Admin\Desktop\lien-he.csv

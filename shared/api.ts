@@ -44,19 +44,21 @@ export function normalizeEmail(v: string): string | null {
   return ok ? e : null;
 }
 export interface ContactRequest {
-  kind: ContactKind;
-  value: string;
+  /** Khách cũng được gửi (từ 09/12). Ít nhất một trong hai ô. */
+  who: 'account' | 'guest';
+  email?: string;
+  zalo?: string;
   agree: true;
   consent_version: string;
   tmp: string;                              // mã tạm của lần chơi (dùng khi không đồng ý nghiên cứu)
   paid_packs: string[];                     // gói đã bấm ô thanh toán trên máy này
 }
 export type ContactResponse = { ok: true; duplicate: boolean }
-  | { ok: false; error: 'bad_request' | 'bad_contact' | 'agree_required' | 'account_required' | 'unavailable' | 'origin_not_allowed' };
+  | { ok: false; error: 'bad_request' | 'bad_contact' | 'agree_required' | 'rate_limited' | 'unavailable' | 'origin_not_allowed' };
 
 // ---------- bộ đếm trước khi chọn cách chơi: POST /api/go ----------
 /** first = lần đầu trên trình duyệt này; day_first = lần đầu trong ngày VN (chỉ dùng cho 'landing' → landing_d). */
-export interface CounterRequest { c: CounterId; first: boolean; day_first?: boolean; src?: LinkSource }
+export interface CounterRequest { c: CounterId; first: boolean; day_first?: boolean; src?: LinkSource | 'unknown'; nostore?: boolean }
 
 // ---------- khảo sát: POST /api/feedback ----------
 /** placement quyết định bộ câu hỏi: demo_end → bộ 'end', exit → bộ 'exit' (src/config/survey.ts). */

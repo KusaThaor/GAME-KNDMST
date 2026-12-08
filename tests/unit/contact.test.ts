@@ -16,9 +16,8 @@ const post = (b: unknown, headers: Record<string, string> = {}) => new Request('
 const make = () => { const store = memoryStore(); return { store, h: makeContactHandler({ environment: 'test', store: () => store, now: () => NOW, secret: () => SECRET }) }; };
 
 describe('POST /api/contact', () => {
-  it('cần cookie tài khoản; thiếu đồng ý / liên hệ sai bị từ chối', async () => {
+  it('thiếu đồng ý / liên hệ sai bị từ chối', async () => {
     const { store, h } = make();
-    expect((await h(post(body()))).status).toBe(401);
     expect(await (await h(post(body({ agree: false }), { cookie: cookie(false) }))).json()).toMatchObject({ error: 'agree_required' });
     expect(await (await h(post(body({ value: 'khong-phai-email' }), { cookie: cookie(false) }))).json()).toMatchObject({ error: 'bad_contact' });
     expect(await (await h(post(body({ kind: 'zalo', value: '123' }), { cookie: cookie(false) }))).json()).toMatchObject({ error: 'bad_contact' });
@@ -44,15 +43,16 @@ describe('POST /api/contact', () => {
     expect(store.cols.contacts.size).toBe(1);
     expect(store.people.get(AID)!.first.contact).toBe('2026-12-06');   // research: theo aid
   });
-  it('Zalo chuẩn hóa +84; tối đa 3 liên hệ mỗi tài khoản', async () => {
+  it('Zalo chuẩn hóa +84; tối đa 4 liên hệ mỗi tài khoản', async () => {
     const { store, h } = make();
     await h(post(body({ kind: 'zalo', value: '+84 912 345 678' }), { cookie: cookie(false) }));
     expect([...store.cols.contacts.values()][0].value).toBe('0912345678');
     await h(post(body(), { cookie: cookie(false) }));
     await h(post(body({ value: 'b@example.com' }), { cookie: cookie(false) }));
-    const r4 = await h(post(body({ value: 'c@example.com' }), { cookie: cookie(false) }));
-    expect(r4.status).toBe(400);
-    expect(store.cols.contacts.size).toBe(3);
+    await h(post(body({ value: 'c@example.com' }), { cookie: cookie(false) }));
+    const r5 = await h(post(body({ value: 'd@example.com' }), { cookie: cookie(false) }));
+    expect(r5.status).toBe(400);
+    expect(store.cols.contacts.size).toBe(4);
   });
   it('mọi document trừ contacts/accounts không chứa aid của người từ chối nghiên cứu', async () => {
     const { store, h } = make();
