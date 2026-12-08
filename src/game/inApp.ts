@@ -33,6 +33,13 @@ export function detectInApp(ua: string, touchPoints = 0): InApp | null {
   return platform && app ? { app, platform } : null;
 }
 
+/** Địa chỉ mở lại trang này ở trình duyệt ngoài: thêm from=inapp (không đếm landing/CTA lần nữa), giữ src và play. */
+export function externalUrl(href: string): string {
+  const u = new URL(href);
+  u.hash = ''; u.searchParams.set('from', 'inapp');
+  return u.toString();
+}
+
 /**
  * Link Android mở đúng trang này bằng Chrome. Máy không có Chrome thì quay về `browser_fallback_url` (chính trang này).
  * Bỏ phần `#…`: cú pháp intent dùng dấu # cho riêng nó.

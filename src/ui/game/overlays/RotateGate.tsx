@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import '../../../styles/mobile-gate.css';
 import { INAPP, ROTATE_FALLBACK_MS, ROTATE_GATE, ROTATE_GATE_SETTLE_MS } from '../../../config/mobile';
 import { enterFullscreen, fullscreenSupported } from '../../../game/fullscreen';
-import { chromeIntentUrl, currentInApp, dismissInApp, inAppCardOpen, inAppDismissed, watchInApp, type InApp } from '../../../game/inApp';
+import { chromeIntentUrl, currentInApp, dismissInApp, externalUrl, inAppCardOpen, inAppDismissed, watchInApp, type InApp } from '../../../game/inApp';
 import { resetTouch } from '../../../game/touchReset';
 import { Pop } from './NoticeModal';
 
@@ -35,7 +35,7 @@ const swallow = (e: Event) => e.stopPropagation();
 
 /** Lời mời mở bằng Chrome/Safari: dùng chung cho màn nhắc xoay (cầm dọc) và thẻ đầu game (cầm ngang). */
 function InAppHint({ inApp }: { inApp: InApp }) {
-  const link = inApp.platform === 'android' ? chromeIntentUrl(location.href) : null;
+  const link = inApp.platform === 'android' ? chromeIntentUrl(externalUrl(location.href)) : null;
   const text = INAPP[inApp.platform];
   return (
     <div class="g-inapp" data-testid="inapp-hint" data-app={inApp.app} data-platform={inApp.platform}>

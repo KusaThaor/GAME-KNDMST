@@ -7,6 +7,7 @@
  *   "Dữ liệu gói giá" : D..J của dòng có mã gói P1..P5 (dòng 2–6); D..H như cũ, I..J (checkouts, checkout_share) nối thêm
  *   "Dữ liệu khu vực" : A..F từ dòng 2 tới tối đa dòng 200 (cột G trở đi là công thức của bạn)
  *   "Khảo sát" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD2001: dòng 1 là tiêu đề, mỗi phiếu khảo sát một dòng (chỉ ngày, không có tên người, không có Email/Zalo).
+ *   "Số liệu bổ sung" : TÙY CHỌN (caiDat tự tạo). A1:W12: theo ngày + cả kỳ: Có/Có thể/Không, Email/Zalo, NPS, Landing_u theo nguồn.
  *   "Giữ chân" : TÙY CHỌN (không có tab thì bỏ qua). A1:H21: giữ chân D1/D7 của người có mã, chỉ số gộp theo ngày vào đầu.
  *   "Danh sách người chơi" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD1001: dòng 1 là tiêu đề, mỗi tài khoản một dòng. Có tên đăng nhập → chỉ chia sẻ Sheet cho người được phân công.
  *
@@ -19,6 +20,8 @@ var TAB_AREA = 'Dữ liệu khu vực';
 var TAB_PLAYERS = 'Danh sách người chơi';   // TÙY CHỌN: không có tab này thì bỏ qua
 var TAB_SURVEY = 'Khảo sát';              // TÙY CHỌN: không có tab này thì bỏ qua
 var TAB_RETENTION = 'Giữ chân';          // TÙY CHỌN: không có tab này thì bỏ qua
+var TAB_EXTRA = 'Số liệu bổ sung';       // TÙY CHỌN: lấy từ data.extra của phản hồi chính (không gọi thêm máy chủ)
+var EXTRA_MAX = 20;                   // số dòng tối đa (10 ngày + dòng Cả kỳ)
 var RETENTION_MAX = 20;               // số dòng tối đa (10 ngày + dòng Cả kỳ)
 var SURVEY_MAX = 2000;                // số phiếu tối đa ghi được (dòng 2..2001)
 var PLAYERS_MAX = 1000;               // số tài khoản tối đa ghi được (dòng 2..1001)
@@ -218,6 +221,23 @@ function kiemTraGiuChan_(data, choPhepTest) {
   return data;
 }
 
+/** data.extra = {columns, rows:[{cells}]} → kế hoạch ghi tab bổ sung. */
+function lapKeHoachBoSung_(extra) {
+  if (!extra || !Array.isArray(extra.columns) || extra.columns.length < 1 || extra.columns.length > PLAYERS_COLS_MAX
+    || !Array.isArray(extra.rows) || extra.rows.length > EXTRA_MAX) throw loi_('Bảng bổ sung: số cột hoặc số dòng không hợp lệ.');
+  var cols = extra.columns.length;
+  var cell = function (v) {
+    if (typeof v === 'string') return vanBan_(v);
+    if (!laSo_(v)) throw loi_('Bảng bổ sung: có ô sai dạng.');
+    return v;
+  };
+  var values = [extra.columns.map(cell)].concat(extra.rows.map(function (r) {
+    if (!r || !Array.isArray(r.cells) || r.cells.length !== cols) throw loi_('Bảng bổ sung: có dòng sai số cột.');
+    return r.cells.map(cell);
+  }));
+  return [{ tab: TAB_EXTRA, row: 1, col: 1, rows: values.length, cols: cols, values: values }];
+}
+
 /** Kế hoạch ghi tab giữ chân: tiêu đề + các dòng, rồi xóa phần dư tới dòng RETENTION_MAX + 1. */
 function lapKeHoachGiuChan_(data) {
   var cols = data.columns.length, n = data.rows.length;
@@ -313,6 +333,12 @@ function thucHien_(boQuaNeuBan) {
       var range = tabs[w.tab].getRange(w.row, w.col, w.rows, w.cols);
       if (w.clear) range.clearContent(); else range.setValues(w.values);
     });
+    var shEx = ss.getSheetByName(TAB_EXTRA), loiEx = null;
+    if (shEx && data.extra) {
+      try {
+        lapKeHoachBoSung_(data.extra).forEach(function (w) { shEx.getRange(w.row, w.col, w.rows, w.cols).setValues(w.values); });
+      } catch (eEx) { loiEx = eEx; }
+    }
     var shPl = ss.getSheetByName(TAB_PLAYERS), loiPl = null;      // tab tùy chọn; lỗi ở đây KHÔNG làm mất phần số liệu chính ở trên
     if (shPl) {
       try {
@@ -346,6 +372,7 @@ function thucHien_(boQuaNeuBan) {
     SpreadsheetApp.flush();
     var t = gio_();
     PropertiesService.getScriptProperties().setProperty('LAST_OK', t);
+    if (loiEx) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_EXTRA + '" chưa cập nhật được: ' + loiEx.message);
     if (loiPl) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_PLAYERS + '" chưa cập nhật được: ' + loiPl.message);
     if (loiSv) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_SURVEY + '" chưa cập nhật được: ' + loiSv.message);
     if (loiRt) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_RETENTION + '" chưa cập nhật được: ' + loiRt.message);
@@ -384,6 +411,7 @@ function caiDat() {
   var ts = thongSo_();                                  // kiểm STATS_URL / STATS_KEY
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   layTab_(ss, TAB_AUTO); layTab_(ss, TAB_PACK); layTab_(ss, TAB_AREA);
+  [TAB_EXTRA, TAB_SURVEY].forEach(function (n) { if (!ss.getSheetByName(n)) ss.insertSheet(n); });   // chỉ tạo tab còn thiếu, không đụng tab đã có
   var t = thucHien_(false);                             // lần cập nhật đầu tiên làm Google hỏi quyền
   ScriptApp.getProjectTriggers().forEach(function (tr) {
     if (tr.getHandlerFunction() === HANDLER_AUTO) ScriptApp.deleteTrigger(tr);   // chỉ xóa lịch của chính script này

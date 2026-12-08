@@ -2,7 +2,7 @@
  * Giao diện lưu trữ của các API đo MVP. Bản thật: firestore.ts. Bản bộ nhớ (unit test, dev): memory.ts.
  * Mọi thao tác "đọc rồi ghi" đều nằm TRONG một phương thức → bản thật chạy bằng transaction, không lách được khi gửi song song.
  */
-import type { PersonKind, SrcId, Who } from '../../shared/metrics.js';
+import type { LandingSrcId, PersonKind, SrcId, Who } from '../../shared/metrics.js';
 import type { ConsentChoices } from '../../shared/api.js';
 
 export interface AreaTotals { n: number; s: number; u: number }
@@ -38,7 +38,8 @@ export interface Account {
 export type DailyDoc = Partial<Record<
   'click_threads' | 'click_story' | 'click_facebook' | 'click_banbe' | 'landing_n' | 'landing_u' | 'cta_n' | 'cta_u'
   | 'notice_n' | 'notice_u' | 'guest_start_n' | 'guest_start_u' | 'signup_n'
-  | 'consent_n' | 'consent_u' | 'signup_open_n' | 'signup_open_u' | 'landing_d', number>>;
+  | 'consent_n' | 'consent_u' | 'signup_open_n' | 'signup_open_u' | 'landing_d'
+  | `landing_u_${LandingSrcId}` | 'landing_u_robot' | 'landing_u_nostore' | 'click_robot' | 'click_error', number>>;
 
 /** Document ghi kèm trong cùng transaction với `people`. */
 export interface DocWrite { col: 'event_batches' | 'feedback' | 'contacts'; id: string; data: Record<string, unknown> }
@@ -48,10 +49,14 @@ export interface PersonTarget {
   tmp: string | null;
   who: Who;               // loại dùng khi rơi về tmp (không research, hoặc đã rút đồng ý)
 }
-/** Kiểm tra document "chủ" trước khi ghi: có rồi → 'dup'; chưa có → 'new' (kèm giới hạn số document theo aid). */
-export interface ClaimSpec { col: DocWrite['col']; id: string; limit?: { aid: string; max: number } }
-export type ApplyResult = { doc: PersonDoc; writes: DocWrite[] } | null;   // null = không ghi gì (trùng)
-export type PersonApply = (prev: PersonDoc | undefined, kind: PersonKind, claim: 'new' | 'dup' | null) => ApplyResult;
+/**
+ * Đọc các document "chủ" trước khi ghi: tất cả đã có → 'dup', còn thiếu → 'new'.
+ * `limits`: không cho số document có `field == value` vượt `max` sau khi thêm các document còn thiếu.
+ */
+export interface ClaimSpec { col: DocWrite['col']; ids: string[]; limits?: { field: string; value: string; max: number }[] }
+export type ApplyResult = { doc?: PersonDoc; writes: DocWrite[] } | null;   // null = không ghi gì (trùng); thiếu doc = không đụng `people`
+/** `existing` = nội dung hiện có của từng id trong `claim.ids` (undefined = chưa có). */
+export type PersonApply = (prev: PersonDoc | undefined, kind: PersonKind, claim: 'new' | 'dup' | null, existing: (Record<string, unknown> | undefined)[]) => ApplyResult;
 export interface UpdateOutcome { status: 'applied' | 'duplicate' | 'limit'; kind: PersonKind; claim: 'new' | 'dup' | null }
 
 export type ReserveOutcome = { status: 'ok'; fails: number } | { status: 'locked'; retry_after_s: number } | { status: 'missing' };

@@ -41,6 +41,7 @@ function harness(o: Opts = {}) {
   const fetches: { url: string; opts: any }[] = [];
   const toasts: string[] = [], alerts: string[] = [];
   const sleeps: number[] = [];
+  const inserted: string[] = [];
   const triggers = (o.triggers ?? []).map((t) => ({ fn: t.fn, getHandlerFunction() { return this.fn; } }));
   const deleted: unknown[] = [], created: string[] = [];
   const autoA = o.autoA ?? Array.from({ length: 10 }, (_, i) => new Date(Date.UTC(2026, 11, 5 + i, 17, 0, 0)));   // 00:00 giờ VN
@@ -63,6 +64,7 @@ function harness(o: Opts = {}) {
     getSheetByName: (n: string) => (tabs.includes(n) ? sheetFor(n) : null),
     getSpreadsheetTimeZone: () => o.ss_tz ?? TZ,
     toast: (m: string) => { toasts.push(m); },
+    insertSheet: (n: string) => { tabs.push(n); inserted.push(n); return sheetFor(n); },
   };
   const ui = { ButtonSet: { OK: 'OK' }, alert: (...a: string[]) => { alerts.push(a.join('|')); }, createMenu: (t: string) => ({ addItem: (l: string, f: string) => ({ addToUi: () => { menu.push([t, l, f]); } }) }) };
   const menu: string[][] = [];
@@ -94,7 +96,7 @@ function harness(o: Opts = {}) {
   const names = Object.keys(globals);
   const exportsList = ['kiemTraNguoiChoi_', 'lapKeHoachNguoiChoi_', 'kiemTraKhaoSat_', 'lapKeHoachKhaoSat_', 'kiemTraGiuChan_', 'lapKeHoachGiuChan_', 'caiDat', 'capNhatSoLieu', 'capNhatTuDong', 'onOpen', 'kiemTraPhanHoi_', 'chuanHoaNgay_', 'mapNgay_', 'mapGoi_', 'lapKeHoach_', 'vanBan_'];
   const api = new Function(...names, `${SRC}\nreturn { ${exportsList.join(', ')} };`)(...Object.values(globals));
-  return { api, props, writes, fetches, toasts, alerts, sleeps, triggers, deleted, created, menu, fmt };
+  return { api, props, writes, fetches, toasts, alerts, sleeps, triggers, deleted, created, menu, fmt, inserted, tabs };
 }
 
 /** Các vùng được phép ghi. */
@@ -182,6 +184,24 @@ describe('Code.gs: ghi đúng chỗ', () => {
     const none = harness({ body: mk(0) });
     none.api.capNhatTuDong();
     expect(none.writes.filter((w) => w.tab === 'Dữ liệu khu vực')).toEqual([{ tab: 'Dữ liệu khu vực', op: 'clear', row: 2, col: 1, rows: 199, cols: 6 }]);
+  });
+});
+
+describe('Code.gs: tab "Số liệu bổ sung"', () => {
+  const extra = { columns: ['Ngày', 'Cuối game: Có'], rows: [{ cells: ['06/12/2026', 2] }, { cells: ['Cả kỳ', '=1+1'] }] };
+  it('caiDat tạo tab còn thiếu rồi ghi từ data.extra, không gọi thêm view nào cho nó', () => {
+    const h = harness({ body: makeData({ extra }), surveyBody: makeSurvey() });
+    h.api.caiDat();
+    expect(h.inserted).toEqual(['Số liệu bổ sung', 'Khảo sát']);
+    const w = h.writes.filter((x) => x.tab === 'Số liệu bổ sung');
+    expect(w).toEqual([{ tab: 'Số liệu bổ sung', op: 'set', row: 1, col: 1, rows: 3, cols: 2, values: [['Ngày', 'Cuối game: Có'], ['06/12/2026', 2], ['Cả kỳ', "'=1+1"]] }]);
+    expect(h.fetches.map((f) => f.url).filter((u) => u.includes('view='))).toEqual(['https://example.test/api/stats?view=survey']);
+  });
+  it('máy chủ cũ không có extra, hoặc Sheet không có tab: bỏ qua', () => {
+    const h = harness();
+    h.api.capNhatTuDong();
+    expect(h.writes.some((x) => x.tab === 'Số liệu bổ sung')).toBe(false);
+    expect(h.inserted).toEqual([]);
   });
 });
 

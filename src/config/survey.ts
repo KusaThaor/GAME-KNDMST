@@ -36,11 +36,11 @@ export type SurveyQuestion = Base & (
   /** Câu mở: server che SĐT/email (cleanComment) và cắt theo max_length. Mọi người đều thấy (chủ dự án chốt 07/12). */
   | { type: 'text'; max_length: number; placeholder: string }
   /**
-   * Câu 1b: Email/Zalo. Chỉ người có tài khoản thấy. Giá trị KHÔNG BAO GIỜ nằm trong phiếu:
+   * Câu 1b: Email và Zalo, hai ô riêng, KHÔNG bắt buộc, cả tài khoản và khách đều thấy (từ 09/12). Giá trị KHÔNG BAO GIỜ nằm trong phiếu:
    * form gửi riêng qua POST /api/contact (collection `contacts`); server /api/feedback từ chối phiếu có mã câu này.
    * Ô đồng ý dùng nguyên CONTACT_TEXT.agree (src/config/consent.ts) → không phải đổi CONSENT_VERSION.
    */
-  | { type: 'contact'; account_only: true; max_length: number; placeholder: string; guest_hint: string }
+  | { type: 'contact'; max_length: number; email_label: string; email_placeholder: string; zalo_label: string; zalo_placeholder: string }
 );
 
 const BOTH: readonly SurveySet[] = ['end', 'exit'];
@@ -74,11 +74,10 @@ export const SURVEY: {
       ],
     },
     {
-      id: 'contact', type: 'contact', part: 'a', sets: BOTH, required: true, account_only: true,
+      id: 'contact', type: 'contact', part: 'a', sets: BOTH, required: false,
       show_if: { q: 'notify', in: ['yes', 'maybe'] },
-      label: 'Bạn để lại email hoặc Zalo để tụi mình báo tin nhé:',
-      max_length: 120, placeholder: 'ten@gmail.com hoặc 0912345678',
-      guest_hint: 'Bạn đang chơi không tài khoản. Muốn nhận tin, hãy tạo tài khoản trong Menu rồi để lại Email/Zalo.',
+      label: 'Bạn để lại email hoặc Zalo để tụi mình báo tin nhé (không bắt buộc):',
+      max_length: 120, email_label: 'Email', email_placeholder: 'ten@gmail.com', zalo_label: 'Số điện thoại Zalo', zalo_placeholder: '0912345678',
     },
     // ---------- Phần B ----------
     {
@@ -184,7 +183,7 @@ export function surveyQuestions(set: SurveySet, part?: SurveyPart): SurveyQuesti
   return SURVEY.questions.filter((q) => q.sets.includes(set) && (part === undefined || q.part === part));
 }
 
-/** Câu `q` có đang hiện với các đáp án hiện tại không (chỉ xét show_if; account_only xét riêng). */
+/** Câu `q` có đang hiện với các đáp án hiện tại không (theo show_if). */
 export function surveyVisible(q: SurveyQuestion, answers: Readonly<Record<string, unknown>>): boolean {
   if (!q.show_if) return true;
   const v = answers[q.show_if.q];

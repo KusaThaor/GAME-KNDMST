@@ -37,15 +37,18 @@ export function memoryStore(): MemoryStore {
       if (target.aid && s.people.get(target.aid)?.withdrawn) { kind = target.who; id = target.tmp; }
       if (!id) return { status: 'duplicate', kind, claim: null };
       let claimState: 'new' | 'dup' | null = null;
+      let existing: (Record<string, unknown> | undefined)[] = [];
       if (claim) {
         const col = s.cols[claim.col];
-        claimState = col.has(claim.id) ? 'dup' : 'new';
-        if (claimState === 'new' && claim.limit && [...col.values()].filter((d) => d.aid === claim.limit!.aid).length >= claim.limit.max) return { status: 'limit', kind, claim: claimState };
+        existing = claim.ids.map((x) => { const d = col.get(x); return d ? structuredClone(d) : undefined; });
+        const missing = existing.filter((d) => !d).length;
+        claimState = missing ? 'new' : 'dup';
+        if (missing && claim.limits?.some((l) => [...col.values()].filter((d) => d[l.field] === l.value).length + missing > l.max)) return { status: 'limit', kind, claim: claimState };
       }
       const prev = s.people.get(id);
-      const out = apply(prev ? structuredClone(prev) : undefined, kind, claimState);
+      const out = apply(prev ? structuredClone(prev) : undefined, kind, claimState, existing);
       if (!out) return { status: 'duplicate', kind, claim: claimState };
-      s.people.set(id, structuredClone(out.doc));
+      if (out.doc) s.people.set(id, structuredClone(out.doc));
       for (const w of out.writes) s.cols[w.col].set(w.id, structuredClone(w.data));
       return { status: 'applied', kind, claim: claimState };
     },

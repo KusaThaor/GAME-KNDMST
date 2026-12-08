@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 type Log = { url: string; body: Record<string, unknown> }[];
 const logOf = (page: Page) => page.evaluate(() => (window as unknown as { __survey: { log: Log } }).__survey.log);
+/** Phiếu đủ hai phần (Phần A đã được gửi riêng lúc bấm Tiếp tục). */
+const fullOf = async (page: Page) => (await logOf(page)).filter((e) => e.body.stage === 'ab');
 const eventsOf = (page: Page) => page.evaluate(() => (window as unknown as { __survey: { events: string[] } }).__survey.events);
 async function lab(page: Page, q: string) {
   await page.goto(`/?lab=survey&${q}`);
@@ -28,7 +30,7 @@ test('thang 1–10: radiogroup, phím mũi tên đổi điểm, bắt buộc', a
   await expect(group.getByRole('radio', { name: '3 trên 10' })).toBeVisible();
   await f.locator('[data-act="feedback-submit"]').click();                 // chưa chấm → lỗi, chưa gửi
   await expect(f.locator('[data-testid="feedback-error"]')).toBeVisible();
-  expect(await logOf(page)).toEqual([]);
+  expect(await fullOf(page)).toEqual([]);
   await group.locator('[data-score="2"]').click();
   await page.keyboard.press('ArrowRight');
   await expect(group.locator('[data-score="3"]')).toHaveAttribute('aria-checked', 'true');
@@ -41,8 +43,8 @@ test('thang 1–10: radiogroup, phím mũi tên đổi điểm, bắt buộc', a
   await expect(rec.locator('[role="radio"]')).toHaveCount(10);
   await rec.locator('[data-score="8"]').click();
   await f.locator('[data-act="feedback-submit"]').click();
-  await expect.poll(async () => (await logOf(page)).length).toBe(1);
-  expect((await logOf(page))[0].body).toMatchObject({ stage: 'ab', trigger: 'end', placement: 'demo_end', answers: { nostalgia10: 9, recommend: 8 } });
+  await expect.poll(async () => (await fullOf(page)).length).toBe(1);
+  expect((await fullOf(page))[0].body).toMatchObject({ stage: 'ab', trigger: 'end', placement: 'demo_end', answers: { nostalgia10: 9, recommend: 8 } });
 });
 
 test('nhiều lựa chọn: tối đa 2, "Chưa có điểm nào" loại trừ các mục khác', async ({ page }) => {
@@ -75,8 +77,8 @@ test('pay_intent = free_only ẩn "pack" và xóa đáp án; số tiền là inp
   await num.fill('39000');
   await f.locator('[data-q="nostalgia10"] [data-score="5"]').click();
   await f.locator('[data-act="feedback-submit"]').click();
-  await expect.poll(async () => (await logOf(page)).length).toBe(1);
-  const a = (await logOf(page))[0].body.answers as Record<string, unknown>;
+  await expect.poll(async () => (await fullOf(page)).length).toBe(1);
+  const a = (await fullOf(page))[0].body.answers as Record<string, unknown>;
   expect(a).toMatchObject({ pay_intent: 'free_only', price_ok: 39000, nostalgia10: 5 });
   expect(a).not.toHaveProperty('pack');
 });
@@ -110,8 +112,8 @@ test('phiếu hỏi lại: có dòng mở đầu, bộ exit, trigger return', as
   await expect(f.locator('textarea[name="stop_reason"]')).toBeVisible();
   await f.locator('[data-q="nostalgia10"] [data-score="1"]').click();
   await f.locator('[data-act="feedback-submit"]').click();
-  await expect.poll(async () => (await logOf(page)).length).toBe(1);
-  expect((await logOf(page))[0].body).toMatchObject({ placement: 'exit', trigger: 'return', stage: 'ab' });
+  await expect.poll(async () => (await fullOf(page)).length).toBe(1);
+  expect((await fullOf(page))[0].body).toMatchObject({ placement: 'exit', trigger: 'return', stage: 'ab' });
 });
 
 test.describe('hỏi lại khi quay lại (game thật)', () => {
@@ -152,4 +154,15 @@ test.describe('hỏi lại khi quay lại (game thật)', () => {
     await expect(form).toHaveCount(0);                                      // lần tải sau không hỏi lại
     await ctx.close();
   });
+});
+
+test('mở lại phiếu trong cùng tab (huỷ rồi Thoát lại, tải lại): dùng lại attempt_id, không thành phiếu thứ hai', async ({ page }) => {
+  const f = await lab(page, 'set=exit&who=guest');
+  await toStep2(f, 'yes');
+  await expect.poll(async () => (await logOf(page)).length).toBe(1);
+  const first = (await logOf(page))[0].body.attempt_id;
+  await page.reload();
+  await toStep2(page.locator('[data-testid="feedback"]'), 'no');
+  await expect.poll(async () => (await logOf(page)).length).toBe(1);
+  expect((await logOf(page))[0].body.attempt_id).toBe(first);
 });
