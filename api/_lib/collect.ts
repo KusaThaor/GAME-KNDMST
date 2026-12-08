@@ -27,20 +27,26 @@ export interface CollectDeps extends Deps { serverBuild: string }
 export function makeCollectHandler(deps: CollectDeps) {
   const now = deps.now ?? Date.now;
   return async function POST(req: Request): Promise<Response> {
-    if (!originAllowed(req, deps.environment)) return json(403, { ok: false, error: 'origin_not_allowed' });
+    // Ghi một dòng cho mỗi lần từ chối 4xx: chỉ trạng thái và số đếm, không id người/cookie/IP/UA/body.
+    const reject = (status: number, error: string, extra: { who?: string; events?: number; tally?: boolean } = {}, payload: Record<string, unknown> = { ok: false, error }) => {
+      console.warn('[collect] reject', { status, error, who: extra.who ?? null, events: extra.events ?? null, tally: extra.tally ?? null, build: deps.serverBuild });
+      return json(status, payload);
+    };
+    if (!originAllowed(req, deps.environment)) return reject(403, 'origin_not_allowed');
     const body = await readJson(req, LIMITS.maxBodyBytes);
-    if (!body.ok) return json(body.status, { ok: false, error: body.status === 413 ? 'body_too_large' : 'bad_json' });
+    if (!body.ok) return reject(body.status, body.status === 413 ? 'body_too_large' : 'bad_json');
 
     const v = validateBatch(body.value);
-    if (!v.ok || !v.batch) return json(400, { ok: false, error: v.error, dropped: v.dropped.slice(0, 20) });
+    if (!v.ok || !v.batch) return reject(400, v.error ?? 'bad_batch', {}, { ok: false, error: v.error, dropped: v.dropped.slice(0, 20) });
     const b = v.batch;
     const t = now();
 
     // Danh tính chỉ lấy từ cookie ký. `who` của trình duyệt chỉ cho biết có đăng nhập hay không.
-    const who = b.tally?.who ?? 'account';
     const secret = (deps.secret ?? sessionSecret)();
     const session = secret ? readSession(req, secret, t) : null;
-    if (who === 'account' && !session) return secret ? json(401, { ok: false, error: 'session_required' }) : json(503, { ok: false, error: 'unavailable' });
+    // Lô chỉ có events (không tally) thì không biết `who`: có cookie khách hợp lệ → khách, ngược lại → account.
+    const who = b.tally?.who ?? (!session && secret && readGuestSession(req, secret, t) ? 'guest' : 'account');
+    if (who === 'account' && !session) return secret ? reject(401, 'session_required', { who, events: b.events.length, tally: !!b.tally }) : json(503, { ok: false, error: 'unavailable' });
     // Khách đồng ý nghiên cứu: cookie `vku_g` (mã ngẫu nhiên). Cookie không có/hết hạn/đã đổi phiên bản đồng ý → đếm như khách thường.
     const guest = who === 'guest' && secret ? readGuestSession(req, secret, t) : null;
     const research = (who === 'account' && !!session?.res) || !!guest;

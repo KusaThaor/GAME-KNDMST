@@ -79,6 +79,8 @@ export class Tracker implements MeasureSink {
   private timer: ReturnType<typeof setInterval> | null = null;
   private attemptId: string | null = null;
   private stopped = false;
+  private droppedCount = 0;
+  private guestRetryAt = 0;
 
   constructor(private opts: TrackerOptions) {
     const id = opts.identity;
@@ -107,6 +109,14 @@ export class Tracker implements MeasureSink {
   }
 
   get isStopped(): boolean { return this.stopped; }
+  /** Số lô/event bị bỏ không gửi được (chỉ trong bộ nhớ, để debug; không lưu, không gửi đi). */
+  get dropped(): number { return this.droppedCount; }
+
+  private drop(reason: string, events: number, steps: readonly string[], status?: number, batches = 1) {
+    this.droppedCount += Math.max(batches, events > 0 ? 1 : 0);
+    console.warn('[tracker] drop', { reason, ...(status !== undefined ? { status } : {}), events, steps: [...new Set(steps)] });
+  }
+  private stepsOf(b: CollectBatch): string[] { return (b.tally?.buckets ?? []).flatMap((x) => x.steps); }
   setAttempt(id: string | null) { this.attemptId = id; }
 
   // ---------- mã tạm, cờ đã đếm, hàng đợi ----------
@@ -130,7 +140,8 @@ export class Tracker implements MeasureSink {
   /**
    * Cờ chỉ GHI XUỐNG MÁY (localStorage) sau khi server trả 2xx cho lô mang chúng (hoặc khi sendBeacon nhận lô lúc đóng tab).
    * `this.seen` là bản trong bộ nhớ, dùng để không gửi trùng trong phiên; `this.committed` là bản đã được ack.
-   * Lô bị bỏ (400/403/413/401, tràn hàng đợi) → cờ không được ghi → lần chơi sau gửi lại bước đó.
+   * Lô bị bỏ (400/403/413/401, tràn hàng đợi) → cờ không được ghi, NHƯNG bước page1–4 chỉ phát MỘT lần nên bước nằm trong lô bị bỏ là mất hẳn,
+   * không có lần gửi lại (chỉ còn dấu vết ở console.warn '[tracker] drop' và bộ đếm `dropped`).
    */
   private saveSeen() { const ls = store('local'); if (ls && !this.research) safeSet(ls, this.seenKey, JSON.stringify(this.committed)); }
 
@@ -177,7 +188,11 @@ export class Tracker implements MeasureSink {
   }
 
   /** Xóa hết hàng đợi trên máy (đăng xuất, hoặc server bảo không còn phiên). */
-  private clearQueue() {
+  private clearQueue(reason = 'clear') {
+    const n = this.pending.length;
+    const ev = this.pending.reduce((a, b) => a + b.events.length, 0) + this.events.length;
+    const steps = [...this.pending.flatMap((b) => this.stepsOf(b)), ...this.buckets.flatMap((b) => b.steps)];
+    if (n || ev || this.buckets.length) this.drop(reason, ev, steps, undefined, n);
     this.pending = []; this.events = []; this.buckets = []; this.areaSec = {};
     if (this.queueStore) { try { this.queueStore.removeItem(K.queue); } catch { /* */ } }
   }
@@ -247,7 +262,7 @@ export class Tracker implements MeasureSink {
       visitor_id: this.tmp, session_id: this.sessionId(), attempt_id: this.attemptId,
       ...(props && Object.keys(props).length ? { props } : {}),
     });
-    if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    if (this.events.length > MAX_EVENTS) { const cut = this.events.length - MAX_EVENTS; this.events.splice(0, cut); this.drop('events_overflow', cut, [], undefined, 0); }
   }
 
   track(name: EventName, props?: Record<string, PropValue>) {
@@ -284,15 +299,21 @@ export class Tracker implements MeasureSink {
     this.buckets = [];
     this.pending.push({
       batch_id: uuid(), build_version: this.buildVersion, release_stage: this.opts.releaseStage, events,
-      ...(buckets.length ? { tally: { who: this.who, tmp: this.tmp, sent_at: new Date(this.now()).toISOString(), buckets, src: this.src() } } : {}),
+      // Lô chỉ có events (buckets: []) vẫn mang tally.who, nếu không server mặc định 'account' và khách bị 401. Chỉ làm với người nghiên cứu
+      // (chỉ họ có events); người không research mà gửi tally rỗng sẽ khiến server tạo document người rỗng.
+      ...(buckets.length || this.research ? { tally: { who: this.who, tmp: this.tmp, sent_at: new Date(this.now()).toISOString(), buckets, src: this.src() } } : {}),
     });
-    if (this.pending.length > MAX_PENDING) this.pending.splice(0, this.pending.length - MAX_PENDING);
+    if (this.pending.length > MAX_PENDING) {
+      const cut = this.pending.splice(0, this.pending.length - MAX_PENDING);
+      this.drop('queue_overflow', cut.reduce((a, b) => a + b.events.length, 0), cut.flatMap((b) => this.stepsOf(b)), undefined, cut.length);
+    }
     this.persist();
   }
 
   /** Gửi hết số đếm đang có. Trả kết quả lô cuối (để test và trang kiểm tra hiển thị). */
   flush(): Promise<FlushResult | null> {
     if (this.stopped) return Promise.resolve(null);
+    if (this.now() < this.guestRetryAt) return Promise.resolve(null);   // khách vừa bị 401: chờ rồi mới thử lại, không gửi liên tục
     // đang gửi: chờ kết quả; chỉ gửi tiếp phần mới phát sinh nếu lần vừa rồi thành công (lỗi thì để lần flush sau thử lại)
     if (this.inflight) return this.inflight.then((r) => (r?.ok && (this.buckets.length || this.events.length) ? this.flush() : r));
     // Còn lô treo thì gửi lô đó trước, chưa đóng gói thêm: mất mạng lâu cũng không dồn quá MAX_PENDING rồi rơi mất bước.
@@ -311,9 +332,17 @@ export class Tracker implements MeasureSink {
       last = await this.sendOne(batch);
       const s = last.status;
       if (last.ok) this.commitFlags(batch.tally?.buckets ?? []);   // chỉ khi server nhận 2xx mới ghi cờ xuống máy
-      if (last.ok || s === 400 || s === 403 || s === 413) { this.pending.shift(); this.persist(); continue; }
-      if (s === 401) {                              // mất phiên đăng nhập: bỏ hết, ngừng gửi, game vẫn chơi
-        this.stopped = true; this.clearQueue();
+      if (last.ok) { this.pending.shift(); this.persist(); continue; }
+      if (s === 400 || s === 403 || s === 413) {
+        this.drop(`http_${s}`, batch.events.length, this.stepsOf(batch), s);
+        this.pending.shift(); this.persist(); continue;
+      }
+      if (s === 401) {
+        if (this.who === 'guest') {                 // cookie khách có thể chưa có/hết hạn: giữ lô, thử lại ở lần flush sau (sau khoảng chờ)
+          this.guestRetryAt = this.now() + (this.opts.retryMs ?? 30_000);
+          break;
+        }
+        this.stopped = true; this.clearQueue('http_401');   // tài khoản mất phiên: bỏ hết, ngừng gửi, game vẫn chơi
         break;
       }
       break;                                        // lỗi mạng/5xx: giữ lô nguyên vẹn, lần flush sau gửi lại
@@ -356,7 +385,7 @@ export class Tracker implements MeasureSink {
   }
 
   /** Bỏ hết số đếm chưa gửi và ngừng hẳn (đăng xuất). */
-  discard() { this.stopped = true; this.clearQueue(); this.dispose(); }
+  discard() { this.stopped = true; this.clearQueue('discard'); this.dispose(); }
 
   dispose() { if (this.timer) clearInterval(this.timer); this.timer = null; }
 }
