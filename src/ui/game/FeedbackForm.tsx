@@ -200,7 +200,7 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
     </fieldset>;
   };
 
-  const stars = (q: SurveyQuestion & Q<'stars'>) => {
+  const scale = (q: SurveyQuestion & Q<'scale'>) => {
     const cur = typeof answers[q.id] === 'number' ? (answers[q.id] as number) : 0;
     const vals = Array.from({ length: q.max - q.min + 1 }, (_, i) => q.min + i);
     const onKey = (e: KeyboardEvent) => {
@@ -209,15 +209,15 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
       e.preventDefault();
       const n = Math.min(q.max, Math.max(q.min, (cur || (d > 0 ? q.min - 1 : q.max + 1)) + d));
       setAnswer(q.id, n);
-      queueMicrotask(() => (document.querySelector(`[data-q="${q.id}"] [data-star="${n}"]`) as HTMLElement | null)?.focus());
+      queueMicrotask(() => (document.querySelector(`[data-q="${q.id}"] [data-score="${n}"]`) as HTMLElement | null)?.focus());
     };
     return <div key={q.id} class="g-survey-q" data-q={q.id}>
       <div class="g-survey-label" id={`lbl-${q.id}`}>{q.label}</div>
-      <div class="g-stars" role="radiogroup" aria-labelledby={`lbl-${q.id}`} onKeyDown={onKey as never}>
-        {vals.map((n) => <button key={n} type="button" role="radio" aria-checked={cur === n} aria-label={`${n} sao`} data-star={n}
-          tabIndex={cur === n || (!cur && n === q.min) ? 0 : -1} class={n <= cur ? 'on' : ''} onClick={() => setAnswer(q.id, n)}>{n <= cur ? '★' : '☆'}</button>)}
+      <div class="g-scale" role="radiogroup" aria-labelledby={`lbl-${q.id}`} onKeyDown={onKey as never}>
+        {vals.map((n) => <button key={n} type="button" role="radio" aria-checked={cur === n} aria-label={`${n} trên ${q.max}`} data-score={n}
+          tabIndex={cur === n || (!cur && n === q.min) ? 0 : -1} class={n === cur ? 'on' : ''} onClick={() => setAnswer(q.id, n)}>{n}</button>)}
       </div>
-      <div class="g-stars-labels"><span>{q.low_label}</span><span>{q.high_label}</span></div>
+      <div class="g-scale-labels"><span>{q.min} · {q.low_label}</span><span>{q.max} · {q.high_label}</span></div>
     </div>;
   };
 
@@ -245,7 +245,7 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
     switch (q.type) {
       case 'single': return single(q, q.id === 'notify' ? 'g-survey-big' : '');
       case 'multi': return multi(q);
-      case 'stars': return stars(q);
+      case 'scale': return scale(q);
       case 'number': return numberQ(q);
       case 'text': return textQ(q);
       case 'contact': return null;

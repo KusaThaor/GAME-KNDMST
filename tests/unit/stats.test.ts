@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { makeStatsHandler, buildStats, buildRetention } from '../../api/_lib/stats';
+import { makeStatsHandler, buildStats, buildRetention, SURVEY_SHORT } from '../../api/_lib/stats';
+import { SURVEY } from '../../src/config/survey';
 import { memoryStore } from '../../api/_lib/memory';
 import { newPerson } from '../../api/_lib/people';
 import type { PersonDoc } from '../../api/_lib/store';
@@ -183,7 +184,7 @@ describe('GET /api/stats?view=players', () => {
 describe('GET /api/stats?view=survey', () => {
   const doc = (over: Record<string, unknown> = {}) => ({
     survey_version: 'mvp-2026-12-07', placement: 'demo_end', finished: true, kind: 'research', internal: false, created_ms: Date.parse('2026-12-07T05:30:00Z'),
-    stage: 'ab', trigger: 'end', aid: 'SECRET-AID', answers: { notify: 'yes', nostalgia: 4, touching: ['story', 'hub'], pack: 'P2', price_ok: 39000, improve: 'Hay' }, ...over,
+    stage: 'ab', trigger: 'end', aid: 'SECRET-AID', answers: { notify: 'yes', nostalgia: 4, nostalgia10: 9, recommend: 8, touching: ['story', 'hub'], pack: 'P2', price_ok: 39000, improve: 'Hay' }, ...over,
   });
   const run = async (docs: Record<string, unknown>[], key = 'k') => {
     const store = memoryStore();
@@ -202,7 +203,11 @@ describe('GET /api/stats?view=survey', () => {
     const r = j.rows[0];
     expect(r.slice(0, 6)).toEqual(['07/12/2026', 'Cuối game', 'Màn kết', 'Cả hai phần', 'Tài khoản/khách đồng ý nghiên cứu', 'mvp-2026-12-07']);
     expect(r[col('Muốn nhận thông báo')]).toBe('Có, mình muốn nhận thông báo');
-    expect(r[col('Gợi nhớ kỷ niệm (sao 1–5)')]).toBe(4);
+    expect(r[col('Gợi nhớ kỷ niệm (sao 1–5, trước 09/12)')]).toBe(4);
+    expect(r[col('Gợi nhớ kỷ niệm (1–10)')]).toBe(9);
+    expect(r[col('Sẵn lòng giới thiệu (1–10)')]).toBe(8);
+    expect(j.columns.slice(-2)).toEqual(['Gợi nhớ kỷ niệm (1–10)', 'Sẵn lòng giới thiệu (1–10)']);
+    for (const q of SURVEY.questions) if (q.type !== 'contact') expect(SURVEY_SHORT[q.id]).toBeTruthy();
     expect(r[col('Chi tiết chạm cảm xúc')]).toBe('Cốt truyện và các đoạn hội thoại gợi nhớ kỷ niệm cũ; Phòng Hub 2026');
     expect(r[col('Gói hấp dẫn nhất')]).toBe('Hộp Tem Thanh Xuân, 49.000đ (gói sưu tầm, trang trí gắn với album)');
     expect(r[col('Giá thấy hợp lý (đ)')]).toBe(39000);
