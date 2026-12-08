@@ -72,6 +72,9 @@ export const COUNTER_IDS = ['landing', 'cta', 'notice', 'consent', 'signup_open'
 export type CounterId = (typeof COUNTER_IDS)[number];
 export const LINK_SOURCES = ['threads', 'facebook', 'banbe'] as const;
 export type LinkSource = (typeof LINK_SOURCES)[number];
+/** Nguồn của một Landing_u (document daily: landing_u_<nguồn>, có từ bản 09/12). */
+export const LANDING_SRC_IDS = [...LINK_SOURCES, 'direct', 'unknown'] as const;
+export type LandingSrcId = (typeof LANDING_SRC_IDS)[number];
 
 /** n = lượt, s = giây, u = 1 nếu là lần ĐẦU trên máy này (để đếm người khi không có mã). */
 export interface AreaDelta { n: number; s: number; u: 0 | 1 }
@@ -163,10 +166,13 @@ export interface StatsPack {
 }
 export interface StatsArea { area: string; code: string; label: string; clicks: number; people: number; seconds: number }   // cột A..F
 export interface StatsSources { threads: number; facebook: number; banbe: number; direct: number }
+/** Bảng "Số liệu bổ sung". Dòng là object (không phải mảng lồng mảng) vì phản hồi được cache trong Firestore. */
+export interface StatsExtra { columns: string[]; rows: { cells: (string | number)[] }[] }
 export interface StatsResponse {
   ok: true; environment: 'test' | 'production'; generated_at: string; days: StatsDay[]; packs: StatsPack[]; areas: StatsArea[];
   /** Số người (đã vào game trong kỳ) từng mở bảng giá — mẫu số thật của `packs[].views`. */
   viewers: number;
+  extra: StatsExtra;
   /** Người vào game trong kỳ theo nguồn chạm đầu. Thiếu `src` (dữ liệu/ bản cũ) tính vào `direct`. */
   sources: StatsSources;
 }

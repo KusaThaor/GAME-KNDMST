@@ -6,7 +6,7 @@ import { callAuth } from '../account/api';
 import { writeIdentity } from '../account/identity';
 import { CONSENT_BOXES, CONSENT_BUTTONS, CONSENT_VERSION, NOTICE, SIGNUP_HINTS } from '../config/consent';
 import { INAPP } from '../config/mobile';
-import { chromeIntentUrl, dismissInApp, type InApp } from '../game/inApp';
+import { chromeIntentUrl, dismissInApp, externalUrl, type InApp } from '../game/inApp';
 import { PASSWORD_MAX, PASSWORD_MIN, normalizeUsername, usernameProblem, type AuthResponse } from '../../shared/api';
 import { Envelope } from './Deco';
 import { authMessage } from './messages';
@@ -278,19 +278,12 @@ export function LoginDialog({ onClose, onSignup }: { onClose: () => void; onSign
   );
 }
 
-/** Link mở lại chính landing này trong Chrome/Safari: thêm from=inapp (không đếm landing lần nữa), giữ src. */
-export function externalUrl(): string {
-  const u = new URL(location.href);
-  u.hash = ''; u.searchParams.set('from', 'inapp');
-  return u.toString();
-}
-
 /** Lời mời mở bằng Chrome/Safari, hiện TRƯỚC khi tạo tài khoản (tài khoản/tiến trình ở trình duyệt nhúng không theo sang). */
 export function InAppDialog({ inApp, onContinue, onClose }: { inApp: InApp; onContinue: () => void; onClose: () => void }) {
   const text = INAPP[inApp.platform];
-  const link = inApp.platform === 'android' ? chromeIntentUrl(externalUrl()) : null;
+  const link = inApp.platform === 'android' ? chromeIntentUrl(externalUrl(location.href)) : null;
   const [copied, setCopied] = useState(false);
-  const copy = async () => { try { await navigator.clipboard.writeText(externalUrl()); setCopied(true); } catch { /* không có quyền: đã có hướng dẫn bên trên */ } };
+  const copy = async () => { try { await navigator.clipboard.writeText(externalUrl(location.href)); setCopied(true); } catch { /* không có quyền: đã có hướng dẫn bên trên */ } };
   return (
     <Modal id="inapp" title={text.title} onClose={onClose}>
       <div class="lp-form" data-app={inApp.app} data-platform={inApp.platform}>

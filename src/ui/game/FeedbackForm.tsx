@@ -11,7 +11,23 @@ type Stage = 'a' | 'ab';
 type Trigger = 'end' | 'menu' | 'return';
 type Q<T extends SurveyQuestion['type']> = Extract<SurveyQuestion, { type: T }>;
 
-const CONTACT_HINT = 'Nhập Email hợp lệ (ten@gmail.com) hoặc số Zalo di động Việt Nam (0912345678).';
+const EMAIL_HINT = 'Email chưa đúng (ví dụ ten@gmail.com). Sửa lại hoặc để trống ô này.';
+const ZALO_HINT = 'Số Zalo chưa đúng (số di động Việt Nam, ví dụ 0912345678). Sửa lại hoặc để trống ô này.';
+
+/**
+ * Một mã phiếu cho mỗi (lần chơi trong tab, loại phiếu): Phần A đã lưu sớm, nên mở lại phiếu (huỷ rồi Thoát lại, tải lại trang)
+ * phải cập nhật đúng phiếu cũ chứ không thành người thứ hai. Đổi cách chơi thì `tmp` đổi → mã mới.
+ */
+function attemptFor(placement: string): string {
+  const key = `vku.survey.${getTmp()}.${placement}`;
+  try {
+    const old = sessionStorage.getItem(key);
+    if (old) return old;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem(key, id);
+    return id;
+  } catch { return crypto.randomUUID(); }
+}
 
 /** Bỏ đáp án của câu đang ẩn (show_if) — gọi sau mỗi lần đổi đáp án. */
 function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers {
@@ -26,7 +42,8 @@ function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers 
 
 /**
  * Khảo sát cuối game, 2 bước, dựng từ SURVEY (src/config/survey.ts).
- * Bước 1 = Phần A (nhận thông báo; người có tài khoản để lại Email/Zalo → POST /api/contact RIÊNG, không vào phiếu).
+ * Bước 1 = Phần A (nhận thông báo; ai chọn Có / Có thể cũng để lại được Email/Zalo → POST /api/contact RIÊNG, không vào phiếu).
+ * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); gửi Phần B dùng cùng attempt_id nên server cập nhật đúng phiếu đó.
  * Bước 2 = Phần B. `placement` là loại phiếu về số liệu, `trigger` là phiếu mở từ đâu.
  */
 export function FeedbackForm({ placement, trigger, intro, skip, submitted, cancel, partADone, paidPacks }: {
@@ -39,28 +56,30 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
   const all = [...qa, ...qb];
   const identity = readIdentity();
   const isAccount = identity?.mode === 'account';
-  const [attemptId] = useState(() => crypto.randomUUID());
+  const [attemptId] = useState(() => attemptFor(placement));
   const [step, setStep] = useState<1 | 2>(1);
   const [answers, setAnswers] = useState<Answers>({});
-  const [contact, setContact] = useState('');                  // KHÔNG đi vào answers, không ghi log
+  const [email, setEmail] = useState('');                      // Email/Zalo KHÔNG đi vào answers, không ghi log
+  const [zalo, setZalo] = useState('');
   const [agree, setAgree] = useState(false);
+  const [contactFailed, setContactFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const posting = useRef(false);
-  const sent = useRef(false);                                  // đã có phiếu nào tới server chưa (beacon không gửi lại)
+  const sent = useRef(false);                                  // đã có phiếu nào tới server chưa (pagehide không gửi lại)
+  const savedA = useRef('');                                   // đáp án Phần A server đã nhận
   const contactSent = useRef('');                              // giá trị đã gửi /api/contact thành công
   const latest = useRef<Answers>(answers);
   latest.current = answers;
 
   const contactQ = qa.find((q): q is SurveyQuestion & Q<'contact'> => q.type === 'contact');
-  const showContactField = !!contactQ && surveyVisible(contactQ, answers) && isAccount;
-  const showGuestHint = !!contactQ && surveyVisible(contactQ, answers) && !isAccount;
+  const showContactField = !!contactQ && surveyVisible(contactQ, answers);
 
   const setAnswer = (id: string, v: AnswerValue | undefined) => {
     const next = { ...answers };
     if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete next[id]; else next[id] = v;
     const pruned = prune(all, next);
-    if (id === 'notify' && !(v === 'yes' || v === 'maybe')) { setContact(''); setAgree(false); setError(''); }   // chọn "Không": xóa cả ô và dấu tick
+    if (id === 'notify' && !(v === 'yes' || v === 'maybe')) { setEmail(''); setZalo(''); setAgree(false); setContactFailed(false); setError(''); }   // chọn "Không": xóa cả ô và dấu tick
     setAnswers(pruned);
   };
 
@@ -99,7 +118,20 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
     } catch { setError('Chưa gửi được. Hãy kiểm tra kết nối rồi thử lại.'); return false; }
   }
 
-  // Đóng tab ở bước 2: gửi nốt Phần A một lần (server dedupe theo attempt_id).
+  /** Lưu Phần A ngay khi người chơi xác nhận. Không chặn, không báo lỗi: hỏng thì lúc gửi Phần B / đóng tab gửi lại. */
+  async function savePartA(a: Answers): Promise<void> {
+    const key = JSON.stringify(a);
+    if (savedA.current === key) return;
+    try {
+      const response = await fetch('/api/feedback', {
+        method: 'POST', keepalive: true, referrerPolicy: 'no-referrer',
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor('a', a)),
+      });
+      if (response.ok && (await response.json().catch(() => null))?.ok === true) { savedA.current = key; sent.current = true; }
+    } catch { /* bỏ qua */ }
+  }
+
+  // Đóng tab ở bước 2 khi Phần A chưa tới được server: gửi nốt một lần (server dedupe theo attempt_id).
   useEffect(() => {
     if (step !== 2) return;
     const onHide = () => {
@@ -119,37 +151,39 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
     return () => window.removeEventListener('pagehide', onHide);
   }, [step]);
 
-  async function postContact(value: string): Promise<boolean> {
-    const isEmail = value.includes('@');
-    const clean = isEmail ? normalizeEmail(value) : normalizeZalo(value);
-    if (!clean) { setError(CONTACT_HINT); return false; }
-    if (contactSent.current === clean) return true;
+  async function postContact(mail: string | null, phone: string | null): Promise<boolean> {
+    const key = `${mail ?? ''}|${phone ?? ''}`;
+    if (contactSent.current === key) return true;
     try {
-      const body: ContactRequest = { kind: isEmail ? 'email' : 'zalo', value: clean, agree: true, consent_version: CONSENT_VERSION, tmp: getTmp(), paid_packs: paidPacks?.() ?? [] };
+      const body: ContactRequest = { who: isAccount ? 'account' : 'guest', ...(mail ? { email: mail } : {}), ...(phone ? { zalo: phone } : {}), agree: true, consent_version: CONSENT_VERSION, tmp: getTmp(), paid_packs: paidPacks?.() ?? [] };
       const response = await fetch('/api/contact', {
         method: 'POST', signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer',
         headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
       });
       const res = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
-      if (res?.ok === true) { contactSent.current = clean; return true; }
-      setError(res?.error === 'bad_contact' ? CONTACT_HINT : 'Chưa gửi được Email/Zalo. Bạn có thể thử lại hoặc bấm Bỏ qua.');
-    } catch { setError('Chưa gửi được Email/Zalo, có thể do mạng. Bạn có thể thử lại hoặc bấm Bỏ qua.'); }
+      if (res?.ok === true) { contactSent.current = key; return true; }
+      setError('Chưa gửi được Email/Zalo. Bạn có thể thử lại, hoặc tiếp tục mà không gửi.');
+    } catch { setError('Chưa gửi được Email/Zalo, có thể do mạng. Bạn có thể thử lại, hoặc tiếp tục mà không gửi.'); }
+    setContactFailed(true);
     return false;
   }
+
+  const goPartB = () => { setError(''); setContactFailed(false); partADone?.(); setStep(2); };
 
   async function next() {
     if (posting.current) return;
     setError('');
     if (!answers.notify) { setError('Bạn chọn một đáp án giúp nhóm nhé.'); return; }
-    const value = showContactField ? contact.trim() : '';
-    // Câu 1b bắt buộc khi hiện (chủ dự án 07/12): không muốn để lại thì chọn "Không" hoặc Bỏ qua.
-    if (showContactField && !value) { setError('Bạn để lại Email hoặc Zalo nhé. Không muốn thì chọn "Không" ở câu trên.'); return; }
-    if (value && !agree) { setError('Hãy tick đồng ý nhận tin nếu muốn để lại Email/Zalo, hoặc xóa ô này.'); return; }
+    const rawMail = showContactField ? email.trim() : '', rawPhone = showContactField ? zalo.trim() : '';
+    const mail = rawMail ? normalizeEmail(rawMail) : null, phone = rawPhone ? normalizeZalo(rawPhone) : null;
+    if (rawMail && !mail) { setError(EMAIL_HINT); return; }
+    if (rawPhone && !phone) { setError(ZALO_HINT); return; }
+    if ((mail || phone) && !agree) { setError('Hãy tick đồng ý nhận tin nếu muốn để lại Email/Zalo, hoặc để trống hai ô.'); return; }
     posting.current = true; setBusy(true);
     try {
-      if (value && !(await postContact(value))) return;
-      partADone?.();
-      setStep(2);
+      void savePartA(partAAnswers());
+      if ((mail || phone) && !(await postContact(mail, phone))) return;
+      goPartB();
     } finally { posting.current = false; setBusy(false); }
   }
 
@@ -164,7 +198,8 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
   async function skipPartB() {
     if (posting.current) return;
     posting.current = true; setBusy(true); setError('');
-    try { if (await postFeedback('a', partAAnswers())) submitted(); else skip(); } finally { posting.current = false; setBusy(false); }
+    const a = partAAnswers();
+    try { if (savedA.current === JSON.stringify(a) || await postFeedback('a', a)) submitted(); else skip(); } finally { posting.current = false; setBusy(false); }
   }
 
   // ---------- trình bày từng loại câu ----------
@@ -256,16 +291,20 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
   const stepA = <>
     {qa.map(field)}
     {showContactField && cq && <div class="g-survey-q g-survey-contact" data-q="contact">
-      <label>{cq.label}
-        <input name="contact" type="text" inputMode="email" autoComplete="off" autoCapitalize="off" spellcheck={false} maxLength={cq.max_length}
-          placeholder={cq.placeholder} value={contact} onInput={(e) => { setContact(e.currentTarget.value); setError(''); }} />
+      <div class="g-survey-label">{cq.label}</div>
+      <label>{cq.email_label}
+        <input name="email" type="text" inputMode="email" autoComplete="off" autoCapitalize="off" spellcheck={false} maxLength={cq.max_length}
+          placeholder={cq.email_placeholder} value={email} onInput={(e) => { setEmail(e.currentTarget.value); setError(''); }} />
+      </label>
+      <label>{cq.zalo_label}
+        <input name="zalo" type="text" inputMode="tel" autoComplete="off" spellcheck={false} maxLength={20}
+          placeholder={cq.zalo_placeholder} value={zalo} onInput={(e) => { setZalo(e.currentTarget.value); setError(''); }} />
       </label>
       <label class="g-contact-agree">
         <input type="checkbox" name="agree" checked={agree} onChange={(e) => setAgree(e.currentTarget.checked)} />
         <span>{CONTACT_TEXT.agree}</span>
       </label>
     </div>}
-    {showGuestHint && cq && <p class="g-hint" data-testid="feedback-guest-hint" data-q="contact">{cq.guest_hint}</p>}
   </>;
 
   return <form class="g-survey" data-step={step} onSubmit={(e) => { e.preventDefault(); void (step === 1 ? next() : submitAll()); }}>
@@ -279,6 +318,7 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
         {step === 1
           ? <button class="primary" type="submit" data-act="feedback-next">{busy ? 'Đang gửi…' : 'Tiếp tục tới khảo sát'}</button>
           : <button class="primary" type="submit" data-act="feedback-submit">{busy ? 'Đang gửi…' : 'Gửi khảo sát'}</button>}
+        {step === 1 && contactFailed && <button type="button" data-act="contact-skip" onClick={goPartB}>Tiếp tục, không gửi liên hệ</button>}
         {step === 2 && <button type="button" data-act="feedback-back" onClick={() => { setError(''); setStep(1); }}>Quay lại</button>}
         <button type="button" data-act="feedback-skip" onClick={() => { if (step === 1) skip(); else void skipPartB(); }}>Bỏ qua</button>
         {cancel && <button type="button" data-act="feedback-cancel" onClick={cancel}>Quay lại chơi</button>}

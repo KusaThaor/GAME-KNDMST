@@ -73,7 +73,7 @@ describe('buildStats', () => {
     for (const c of ['landing.visit', 'landing.consent', 'landing.signup_open']) expect(s.areas.some((a) => a.code === c)).toBe(true);
   });  it('kết quả không chứa liên hệ, tên đăng nhập, mã người', () => {
     const json = JSON.stringify(s);
-    expect(Object.keys(s).sort()).toEqual(['areas', 'days', 'environment', 'generated_at', 'ok', 'packs', 'sources', 'viewers']);
+    expect(Object.keys(s).sort()).toEqual(['areas', 'days', 'environment', 'extra', 'generated_at', 'ok', 'packs', 'sources', 'viewers']);
     expect(json).not.toMatch(/"(aid|tmp|username|value|email|zalo)"/i);
   });
   it('?start chỉ nhận ở môi trường test', () => {

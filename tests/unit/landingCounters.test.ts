@@ -10,7 +10,7 @@ describe('landing counters: cờ ghi sau khi server nhận', () => {
   };
   beforeEach(() => {
     store = new Map(); calls = [];
-    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } });
     vi.stubGlobal('location', { search: '?src=threads' });
   });
   afterEach(() => { vi.unstubAllGlobals(); });

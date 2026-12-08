@@ -5,6 +5,11 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { makeCollectHandler } from '../../api/_lib/collect';
+import { makeContactHandler } from '../../api/_lib/contact';
+import { makeFeedbackHandler } from '../../api/_lib/feedback';
+import { makeStatsHandler } from '../../api/_lib/stats';
+import { CONSENT_VERSION } from '../../src/config/consent';
+import { SURVEY } from '../../src/config/survey';
 import { signToken } from '../../api/_lib/http';
 import { COLLECTIONS, colName, firestoreStore, getDb } from '../../api/_lib/firestore';
 
@@ -33,5 +38,44 @@ describe.skipIf(!enabled)('Firestore (emulator): collect', () => {
     const person = (await getDb().collection(colName('test', COLLECTIONS.people)).doc(aid).get()).data()!;
     expect(person.areas.shop).toEqual({ n: 1, s: 2, u: 1 });          // gửi lại không cộng đôi
     expect(person.secs[Object.keys(person.secs)[0]]).toBe(5);
+  });
+});
+
+describe.skipIf(!enabled)('Firestore (emulator): liên hệ, phiếu A→AB, /api/stats', () => {
+  const deps = { store: () => firestoreStore('test'), environment: 'test' as const, secret: () => SECRET, statsKey: () => 'sk' };
+  const post = (path: string, body: unknown) => new Request(`http://localhost/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const col = (name: keyof typeof COLLECTIONS) => getDb().collection(colName('test', COLLECTIONS[name]));
+
+  it('khách để lại Email + Zalo: hai document, một lead; gửi lại là duplicate; quá giới hạn bị chặn', async () => {
+    const h = makeContactHandler(deps);
+    const tmp = u(), mail = `${u().slice(0, 8)}@example.com`;
+    const body = { who: 'guest', email: mail, zalo: `091${String(Date.now()).slice(-7)}`, agree: true, consent_version: CONSENT_VERSION, tmp, paid_packs: [] };
+    expect(await (await h(post('contact', body))).json()).toEqual({ ok: true, duplicate: false });
+    expect(await (await h(post('contact', body))).json()).toEqual({ ok: true, duplicate: true });
+    const docs = (await col('contacts').where('value', '==', mail).get()).docs;
+    expect(docs).toHaveLength(1);
+    expect((await col('contacts').where('lead', '==', docs[0].data().lead).get()).size).toBe(2);
+    expect((await col('people').doc(tmp).get()).data()!.first.contact).toBeTruthy();
+    const over = await h(post('contact', { ...body, email: `a-${mail}`, zalo: '', }));
+    expect(over.status).toBe(200);
+    const over2 = await h(post('contact', { ...body, email: `b-${mail}`, zalo: '' }));
+    expect(over2.status).toBe(200);
+    expect((await h(post('contact', { ...body, email: `c-${mail}`, zalo: '' }))).status).toBe(400);
+  });
+
+  it('phiếu a rồi ab cùng attempt_id là một document; /api/stats ghi được cache (không mảng lồng mảng)', async () => {
+    const f = makeFeedbackHandler(deps);
+    const form = { attempt_id: u(), survey_version: SURVEY.version, placement: 'demo_end', stage: 'a', trigger: 'end', who: 'guest', tmp: u(), answers: { notify: 'yes' } };
+    expect(await (await f(post('feedback', form))).json()).toEqual({ ok: true, duplicate: false });
+    expect(await (await f(post('feedback', { ...form, stage: 'ab', answers: { notify: 'yes', nostalgia10: 8, recommend: 9 } }))).json()).toEqual({ ok: true, duplicate: false });
+    expect((await col('feedback').doc(form.attempt_id).get()).data()).toMatchObject({ stage: 'ab', answers: { recommend: 9 } });
+    await col('cache').doc('stats').delete();
+    const stats = makeStatsHandler(deps);
+    const get = () => stats(new Request('http://localhost/api/stats', { headers: { 'x-stats-key': 'sk' } }));
+    const first = await get();
+    expect(first.status).toBe(200);
+    expect((await col('cache').doc('stats').get()).exists).toBe(true);
+    expect((await first.json()).extra.rows).toHaveLength(11);
+    expect((await get()).status).toBe(200);                                  // đọc lại từ cache
   });
 });

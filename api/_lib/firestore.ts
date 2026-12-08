@@ -88,17 +88,20 @@ export function firestoreStore(env: AppEnvironment): Store {
         }
         if (!id) return { status: 'duplicate' as const, kind, claim: null };
         let claimState: 'new' | 'dup' | null = null;
+        let existing: (Record<string, unknown> | undefined)[] = [];
         if (claim) {
           const c = col(claim.col);
-          claimState = (await tx.get(c.doc(claim.id))).exists ? 'dup' : 'new';
-          if (claimState === 'new' && claim.limit) {
-            const q = await tx.get(c.where('aid', '==', claim.limit.aid).limit(claim.limit.max));
-            if (q.size >= claim.limit.max) return { status: 'limit' as const, kind, claim: claimState };
+          existing = (await Promise.all(claim.ids.map((x) => tx.get(c.doc(x))))).map((d) => d.data());
+          const missing = existing.filter((d) => !d).length;
+          claimState = missing ? 'new' : 'dup';
+          for (const l of missing ? claim.limits ?? [] : []) {
+            const q = await tx.get(c.where(l.field, '==', l.value).limit(l.max));
+            if (q.size + missing > l.max) return { status: 'limit' as const, kind, claim: claimState };
           }
         }
-        const out = apply(snap?.exists ? (snap.data() as PersonDoc) : undefined, kind, claimState);
+        const out = apply(snap?.exists ? (snap.data() as PersonDoc) : undefined, kind, claimState, existing);
         if (!out) return { status: 'duplicate' as const, kind, claim: claimState };
-        tx.set(people.doc(id), out.doc);
+        if (out.doc) tx.set(people.doc(id), out.doc);
         for (const w of out.writes) tx.set(col(w.col).doc(w.id), w.data);
         return { status: 'applied' as const, kind, claim: claimState };
       });

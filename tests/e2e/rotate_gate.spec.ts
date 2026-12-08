@@ -194,7 +194,7 @@ test.describe('trình duyệt nhúng Android (Zalo)', () => {
     await expect(hint(page)).toContainText('Mở bằng Chrome để ẩn thanh địa chỉ và chơi toàn màn hình');
     await expect(hint(page)).toHaveAttribute('data-app', 'zalo');
     const href = await page.locator('[data-act="inapp-open"]').getAttribute('href');
-    const url = page.url();
+    const url = `${page.url()}&from=inapp`;                        // from=inapp: Chrome không đếm lại người này
     expect(href).toBe(`intent://${url.slice('http://'.length)}#Intent;scheme=http;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`);
     await page.locator('[data-act="inapp-close"]').tap();
     await expect(hint(page)).toHaveCount(0);
