@@ -2,7 +2,7 @@
  * POST /api/feedback — phiếu khảo sát. Câu hỏi lấy từ SURVEY (src/config/survey.ts); server kiểm từng đáp án theo định nghĩa đó.
  * Ghi phiếu và bước survey_end / survey_exit cùng một transaction. Phiếu chỉ mang `aid` khi người đó là research.
  */
-import { SURVEY, setOfPlacement, surveyQuestions, surveyVisible, type SurveySet, type SurveyStage } from '../../src/config/survey.js';
+import { SURVEY, PREVIOUS_VERSION, setOfPlacement, surveyQuestionsOf, surveyVisible, type SurveySet, type SurveyStage } from '../../src/config/survey.js';
 import { cleanComment } from '../../shared/comment.js';
 import { isUuid, type AppEnvironment } from '../../shared/events.js';
 import type { AnswerValue } from '../../shared/api.js';
@@ -15,12 +15,12 @@ const BODY_LIMIT = 16384;
  * Trả đáp án đã làm sạch, hoặc null nếu sai. Mã câu lạ bị bỏ; câu không thuộc bộ phiếu bị bỏ; Phần B bị bỏ khi stage 'a';
  * câu ẩn theo show_if bị bỏ (không phải lỗi). Câu `contact` có mặt → từ chối (Email/Zalo chỉ đi qua /api/contact).
  */
-export function validateAnswers(raw: unknown, opts: { set: SurveySet; stage: SurveyStage; env: AppEnvironment }): Record<string, AnswerValue> | null {
+export function validateAnswers(raw: unknown, opts: { set: SurveySet; stage: SurveyStage; env: AppEnvironment; version?: string }): Record<string, AnswerValue> | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const input = raw as Record<string, unknown>;
   if (SURVEY.questions.some((q) => q.type === 'contact' && q.id in input)) return null;
   const out: Record<string, AnswerValue> = {};
-  for (const q of surveyQuestions(opts.set)) {
+  for (const q of surveyQuestionsOf(opts.version ?? SURVEY.version, opts.set)) {
     if (q.type === 'contact') continue;
     if (opts.stage === 'a' && q.part === 'b') continue;
     if (!surveyVisible(q, out)) continue;
@@ -38,7 +38,7 @@ export function validateAnswers(raw: unknown, opts: { set: SurveySet; stage: Sur
           || !v.every((x) => typeof x === 'string' && q.options.some((o) => o.id === x))) return null;
         if (q.exclusive && v.includes(q.exclusive) && v.length > 1) return null;
         out[q.id] = v as string[]; break;
-      case 'stars':
+      case 'scale':
         if (typeof v !== 'number' || !Number.isInteger(v) || v < q.min || v > q.max) return null;
         out[q.id] = v; break;
       case 'number':
@@ -70,7 +70,7 @@ export function makeFeedbackHandler(deps: Deps) {
     if (!body.ok) return fail(body.status, body.status === 413 ? 'body_too_large' : 'bad_json');
     const b = body.value as Record<string, unknown> | null;
     if (b && typeof b === 'object') ctx = { placement: b.placement === 'demo_end' || b.placement === 'exit' ? b.placement : undefined, who: b.who === 'account' || b.who === 'guest' ? b.who : undefined };
-    if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || b.survey_version !== SURVEY.version
+    if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || (b.survey_version !== SURVEY.version && b.survey_version !== PREVIOUS_VERSION)
       || (b.placement !== 'demo_end' && b.placement !== 'exit') || (b.stage !== 'a' && b.stage !== 'ab')
       || (b.trigger !== 'end' && b.trigger !== 'menu' && b.trigger !== 'return') || (b.placement === 'demo_end' && b.trigger === 'return') || (b.who !== 'account' && b.who !== 'guest')) return fail(400, 'bad_request');
 
@@ -81,7 +81,7 @@ export function makeFeedbackHandler(deps: Deps) {
     const guest = b.who === 'guest' && secret ? readGuestSession(req, secret, t) : null;
     const research = (b.who === 'account' && !!session?.res) || !!guest;
     const researchAid = guest?.aid ?? session?.aid ?? '';
-    const answers = validateAnswers(b.answers, { set: setOfPlacement(b.placement), stage: b.stage, env: deps.environment });
+    const answers = validateAnswers(b.answers, { set: setOfPlacement(b.placement), stage: b.stage, env: deps.environment, version: b.survey_version });
     if (!answers) return fail(400, 'bad_answers');
     const internal = !!secret && (!!session?.int || isTeamMachine(req, secret, t));
     const placement = b.placement, stage = b.stage, trigger = b.trigger, who = b.who, attemptId = b.attempt_id.toLowerCase();
@@ -93,7 +93,7 @@ export function makeFeedbackHandler(deps: Deps) {
           if (claim === 'dup') return null;
           const doc = applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
           const data: Record<string, unknown> = {
-            survey_version: SURVEY.version, placement, finished: placement === 'demo_end', kind, stage, trigger, answers, internal,
+            survey_version: b.survey_version, placement, finished: placement === 'demo_end', kind, stage, trigger, answers, internal,
             created_ms: kind === 'research' ? t : Math.floor(t / 86400_000) * 86400_000,   // phiếu ẩn danh chỉ giữ tới ngày, khỏi nối với giờ để lại liên hệ
             ...(kind === 'research' ? { aid: researchAid } : {}),         // người không research tuyệt đối không có aid
           };

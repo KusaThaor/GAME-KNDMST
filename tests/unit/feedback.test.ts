@@ -3,14 +3,14 @@ import { cleanComment } from '../../api/feedback';
 import { makeFeedbackHandler, validateAnswers } from '../../api/_lib/feedback';
 import { signToken } from '../../api/_lib/http';
 import { memoryStore } from '../../api/_lib/memory';
-import { SURVEY, surveyQuestions } from '../../src/config/survey';
+import { PREVIOUS_VERSION, SURVEY, surveyQuestions } from '../../src/config/survey';
 import { PRICE_PACKS } from '../../shared/packs';
 
 const SECRET = 'test-secret-'.padEnd(40, 'x');
 const NOW = Date.parse('2026-12-06T05:00:00Z');
 const AID = crypto.randomUUID();
 const cookie = (res: boolean) => `vku_s=${signToken(SECRET, { aid: AID, res, int: false, exp: NOW + 1e9 })}`;
-const answers = { notify: 'yes', nostalgia: 4, improve: 'Liên hệ bạn@example.com hoặc (+84) 912-345-678.' };
+const answers = { notify: 'yes', nostalgia10: 4, improve: 'Liên hệ bạn@example.com hoặc (+84) 912-345-678.' };
 const payload = (over: Record<string, unknown> = {}) => ({
   attempt_id: crypto.randomUUID(), survey_version: SURVEY.version, placement: 'demo_end', stage: 'ab', trigger: 'end', who: 'account', tmp: crypto.randomUUID(), answers, ...over,
 });
@@ -24,7 +24,7 @@ describe('cleanComment', () => {
 });
 
 const V = (raw: unknown, set: 'end' | 'exit' = 'end', stage: 'a' | 'ab' = 'ab') => validateAnswers(raw, { set, stage, env: 'test' });
-const base = { notify: 'no', nostalgia: 3 };
+const base = { notify: 'no', nostalgia10: 3 };
 
 describe('SURVEY', () => {
   it('nhãn gói khớp giá PRICE_PACKS (P1..P5 + none)', () => {
@@ -42,11 +42,11 @@ describe('SURVEY', () => {
 describe('validateAnswers', () => {
   it('nhận đáp án đúng, bỏ mã lạ, che SĐT/email', () => {
     const a = V({ ...answers, hack: 1 })!;
-    expect(Object.keys(a).sort()).toEqual(['improve', 'nostalgia', 'notify']);
+    expect(Object.keys(a).sort()).toEqual(['improve', 'nostalgia10', 'notify']);
     expect(a.improve).not.toMatch(/example|912/);
   });
-  it('thiếu notify → null; stage a không cần nostalgia và bỏ Phần B', () => {
-    expect(V({ nostalgia: 3 })).toBeNull();
+  it('thiếu notify → null; stage a không cần nostalgia10 và bỏ Phần B', () => {
+    expect(V({ nostalgia10: 3 })).toBeNull();
     expect(V({ notify: 'yes', improve: 'x', feelings: 'y' }, 'end', 'a')).toEqual({ notify: 'yes' });
     expect(V({ notify: 'yes' }, 'end', 'ab')).toBeNull();
   });
@@ -68,7 +68,7 @@ describe('validateAnswers', () => {
   it('bộ exit bỏ câu chỉ của end, giữ stop_reason', () => {
     expect(V({ ...base, pay_intent: 'sure', pack: 'P1', feelings: 'x', stop_reason: 'chán' }, 'exit')).toEqual({ ...base, stop_reason: 'chán' });
   });
-  it.each([{ nostalgia: 0 }, { nostalgia: 3.5 }, { nostalgia: '4' }, { notify: 'có' }, { price_ok: '39000' }, { price_ok: 1.5 }, { price_ok: 10_000_001 }, { improve: 'a'.repeat(501) }, { length: 'x' }])('từ chối đáp án sai %j', (patch) => {
+  it.each([{ nostalgia10: 0 }, { nostalgia10: 3.5 }, { nostalgia10: '4' }, { notify: 'có' }, { price_ok: '39000' }, { price_ok: 1.5 }, { price_ok: 10_000_001 }, { improve: 'a'.repeat(501) }, { length: 'x' }])('từ chối đáp án sai %j', (patch) => {
     expect(V({ ...base, ...patch })).toBeNull();
   });
   it('mọi câu của bộ end: giá trị hợp lệ đầu tiên được nhận', () => {
@@ -89,20 +89,37 @@ describe('POST /api/feedback', () => {
   });
   it('lưu stage/trigger; stage a vẫn đếm bước survey_end', async () => {
     const { store, h } = make();
-    const p = payload({ stage: 'a', trigger: 'menu', answers: { notify: 'maybe', nostalgia: 2 } });
+    const p = payload({ stage: 'a', trigger: 'menu', answers: { notify: 'maybe', nostalgia10: 2 } });
     expect((await h(request(p, { cookie: cookie(true) }))).status).toBe(200);
     expect(store.cols.feedback.get(p.attempt_id)).toMatchObject({ stage: 'a', trigger: 'menu', answers: { notify: 'maybe' } });
     expect(store.people.get(AID)!.first.survey_end).toBe('2026-12-06');
   });
-  it('từ chối: trigger/stage sai, demo_end + return, thiếu notify, contact, ab thiếu nostalgia', async () => {
+  it('từ chối: trigger/stage sai, demo_end + return, thiếu notify, contact, ab thiếu nostalgia10', async () => {
     const { store, h } = make();
     const c = { cookie: cookie(true) };
-    for (const over of [{ trigger: 'x' }, { stage: 'abc' }, { placement: 'demo_end', trigger: 'return' }, { answers: { nostalgia: 3 } }, { answers: { ...answers, contact: 'a@b.co' } }, { answers: { notify: 'no' } }]) {
+    for (const over of [{ trigger: 'x' }, { stage: 'abc' }, { placement: 'demo_end', trigger: 'return' }, { answers: { nostalgia10: 3 } }, { answers: { ...answers, contact: 'a@b.co' } }, { answers: { notify: 'no' } }]) {
       expect((await h(request(payload(over), c))).status).toBe(400);
     }
     expect((await h(request(payload({ placement: 'demo_end', trigger: 'menu' }), c))).status).toBe(200);
     expect((await h(request(payload({ placement: 'exit', trigger: 'return' }), c))).status).toBe(200);
     expect(store.cols.feedback.size).toBe(2);
+  });
+  it('thang 1–10: nhận 10, từ chối 11; recommend không bắt buộc và không thuộc bộ exit', () => {
+    expect(V({ notify: 'no', nostalgia10: 10, recommend: 10 })).toMatchObject({ nostalgia10: 10, recommend: 10 });
+    expect(V({ ...base, nostalgia10: 11 })).toBeNull();
+    expect(V({ ...base, recommend: 11 })).toBeNull();
+    expect(V({ ...base, recommend: 7 }, 'exit')).not.toHaveProperty('recommend');
+  });
+  it('tab mở trước lúc cập nhật (bản 07/12) vẫn gửi được, giữ đúng mã và bản cũ', async () => {
+    const { store, h } = make();
+    const c = { cookie: cookie(true) };
+    const p = payload({ survey_version: PREVIOUS_VERSION, answers: { notify: 'no', nostalgia: 5, recommend: 9 } });
+    expect((await h(request(p, c))).status).toBe(200);
+    const d = store.cols.feedback.get(p.attempt_id)!;
+    expect(d.survey_version).toBe(PREVIOUS_VERSION);
+    expect(d.answers).toEqual({ notify: 'no', nostalgia: 5 });
+    expect((await h(request(payload({ survey_version: PREVIOUS_VERSION, answers: { notify: 'no', nostalgia: 6 } }), c))).status).toBe(400);
+    expect((await h(request(payload({ survey_version: 'mvp-2026-12-01' }), c))).status).toBe(400);
   });
   it('nhận body ~10 KB', async () => {
     const { h } = make();

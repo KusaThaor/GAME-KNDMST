@@ -1,5 +1,5 @@
 /**
- * Câu hỏi khảo sát (bộ của chủ dự án gửi 07/12/2026). Form (FeedbackForm) và server (api/_lib/feedback.ts) cùng đọc file này.
+ * Câu hỏi khảo sát (bộ của chủ dự án gửi 07/12/2026, sửa 09/12/2026). Form (FeedbackForm) và server (api/_lib/feedback.ts) cùng đọc file này.
  * Đổi câu hỏi thì đổi `version`. Chữ câu hỏi/đáp án là NGUYÊN VĂN chủ dự án duyệt; mã (`id`) cố định, đừng đổi trong kỳ đo.
  * Server cũng đọc file này → không import gì.
  *
@@ -31,7 +31,7 @@ export type SurveyQuestion = Base & (
   | { type: 'single'; options: readonly SurveyOption[] }
   /** `exclusive`: chọn mã này thì bỏ mọi mục khác (và ngược lại). */
   | { type: 'multi'; options: readonly SurveyOption[]; max_choices: number; exclusive?: string }
-  | { type: 'stars'; min: 1; max: 5; low_label: string; high_label: string }
+  | { type: 'scale'; min: 1; max: number; low_label: string; high_label: string }
   | { type: 'number'; min: number; max: number; unit: string; placeholder: string }
   /** Câu mở: server che SĐT/email (cleanComment) và cắt theo max_length. Mọi người đều thấy (chủ dự án chốt 07/12). */
   | { type: 'text'; max_length: number; placeholder: string }
@@ -57,7 +57,7 @@ export const SURVEY: {
   text_note: string;
   questions: readonly SurveyQuestion[];
 } = {
-  version: 'mvp-2026-12-07',
+  version: 'mvp-2026-12-09',
   title: { end: 'Phản hồi sau khi chơi', exit: 'Trước khi bạn đi' },
   part_title: { a: 'Nhận thông báo', b: 'Khảo sát sau khi chơi' },
   return_intro: 'Lần trước bạn dừng ở {page}. Cho nhóm hỏi vài câu ngắn nhé.',
@@ -94,9 +94,15 @@ export const SURVEY: {
       label: 'Khi chơi game này, bạn có cảm xúc hoặc suy nghĩ gì? Điều gì để lại ấn tượng nhất với bạn (nếu có)?', placeholder: 'Không bắt buộc',
     },
     {
-      id: 'nostalgia', type: 'stars', part: 'b', sets: BOTH, required: true, min: 1, max: 5,
+      // mã mới vì đổi thang 5 → 10: không trộn với điểm `nostalgia` đã thu từ 07/12
+      id: 'nostalgia10', type: 'scale', part: 'b', sets: BOTH, required: true, min: 1, max: 10,
       label: 'Bản chơi thử gợi lại kỷ niệm tuổi học trò của bạn ở mức nào?',
       low_label: 'Không gợi lại', high_label: 'Gợi lại rất rõ',
+    },
+    {
+      id: 'recommend', type: 'scale', part: 'b', sets: END, required: false, min: 1, max: 10,
+      label: 'Bạn sẵn lòng giới thiệu Memoria cho một người bạn ở mức nào?',
+      low_label: 'Không giới thiệu', high_label: 'Chắc chắn giới thiệu',
     },
     {
       id: 'touching', type: 'multi', part: 'b', sets: END, required: false, max_choices: 2, exclusive: 'none',
@@ -161,6 +167,17 @@ export const SURVEY: {
     },
   ],
 };
+
+/** Bản câu hỏi liền trước: tab game mở trước lúc cập nhật vẫn gửi được phiếu (server nhận cả hai). */
+export const PREVIOUS_VERSION = 'mvp-2026-12-07';
+
+/** Câu của bộ `set` theo đúng bản người chơi đang thấy. Bản trước: điểm kỷ niệm 1–5 (`nostalgia`), chưa có câu giới thiệu. */
+export function surveyQuestionsOf(version: string, set: SurveySet): SurveyQuestion[] {
+  const now = surveyQuestions(set);
+  if (version !== PREVIOUS_VERSION) return now;
+  return now.filter((q) => q.id !== 'recommend')
+    .map((q) => (q.type === 'scale' && q.id === 'nostalgia10' ? { ...q, id: 'nostalgia', max: 5 } : q));
+}
 
 /** Các câu của một bộ phiếu và một phần, theo đúng thứ tự trong SURVEY. */
 export function surveyQuestions(set: SurveySet, part?: SurveyPart): SurveyQuestion[] {
