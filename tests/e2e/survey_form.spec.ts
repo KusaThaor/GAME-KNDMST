@@ -17,28 +17,32 @@ const toStep2 = async (f: ReturnType<Page['locator']>, notify = 'no') => {
     await f.locator(`[data-q="notify"] input[value="${notify}"]`).check({ force: true, timeout: 2000 });
   }).toPass({ timeout: 15000 });
   await f.locator('[data-act="feedback-next"]').click();
-  await expect(f.locator('[data-q="nostalgia"]')).toBeVisible();
+  await expect(f.locator('[data-q="nostalgia10"]')).toBeVisible();
 };
 
-test('sao: radiogroup, phím mũi tên đổi điểm, bắt buộc', async ({ page }) => {
+test('thang 1–10: radiogroup, phím mũi tên đổi điểm, bắt buộc', async ({ page }) => {
   const f = await lab(page, 'set=end&who=guest');
   await toStep2(f);
-  const group = f.locator('[data-q="nostalgia"] [role="radiogroup"]');
-  await expect(group.locator('[role="radio"]')).toHaveCount(5);
-  await expect(group.getByRole('radio', { name: '3 sao' })).toBeVisible();
+  const group = f.locator('[data-q="nostalgia10"] [role="radiogroup"]');
+  await expect(group.locator('[role="radio"]')).toHaveCount(10);
+  await expect(group.getByRole('radio', { name: '3 trên 10' })).toBeVisible();
   await f.locator('[data-act="feedback-submit"]').click();                 // chưa chấm → lỗi, chưa gửi
   await expect(f.locator('[data-testid="feedback-error"]')).toBeVisible();
   expect(await logOf(page)).toEqual([]);
-  await group.locator('[data-star="2"]').click();
+  await group.locator('[data-score="2"]').click();
   await page.keyboard.press('ArrowRight');
-  await expect(group.locator('[data-star="3"]')).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-  await expect(group.locator('[data-star="5"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(group.locator('[data-score="3"]')).toHaveAttribute('aria-checked', 'true');
+  await group.locator('[data-score="10"]').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(group.locator('[data-score="10"]')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('ArrowLeft');
-  await expect(group.locator('[data-star="4"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(group.locator('[data-score="9"]')).toHaveAttribute('aria-checked', 'true');
+  const rec = f.locator('[data-q="recommend"] [role="radiogroup"]');
+  await expect(rec.locator('[role="radio"]')).toHaveCount(10);
+  await rec.locator('[data-score="8"]').click();
   await f.locator('[data-act="feedback-submit"]').click();
   await expect.poll(async () => (await logOf(page)).length).toBe(1);
-  expect((await logOf(page))[0].body).toMatchObject({ stage: 'ab', trigger: 'end', placement: 'demo_end', answers: { nostalgia: 4 } });
+  expect((await logOf(page))[0].body).toMatchObject({ stage: 'ab', trigger: 'end', placement: 'demo_end', answers: { nostalgia10: 9, recommend: 8 } });
 });
 
 test('nhiều lựa chọn: tối đa 2, "Chưa có điểm nào" loại trừ các mục khác', async ({ page }) => {
@@ -69,11 +73,11 @@ test('pay_intent = free_only ẩn "pack" và xóa đáp án; số tiền là inp
   await expect(num).toHaveAttribute('type', 'number'); await expect(num).toHaveAttribute('inputmode', 'numeric');
   await expect(num).toHaveAttribute('step', '1000');
   await num.fill('39000');
-  await f.locator('[data-q="nostalgia"] [data-star="5"]').click();
+  await f.locator('[data-q="nostalgia10"] [data-score="5"]').click();
   await f.locator('[data-act="feedback-submit"]').click();
   await expect.poll(async () => (await logOf(page)).length).toBe(1);
   const a = (await logOf(page))[0].body.answers as Record<string, unknown>;
-  expect(a).toMatchObject({ pay_intent: 'free_only', price_ok: 39000, nostalgia: 5 });
+  expect(a).toMatchObject({ pay_intent: 'free_only', price_ok: 39000, nostalgia10: 5 });
   expect(a).not.toHaveProperty('pack');
 });
 
@@ -104,7 +108,7 @@ test('phiếu hỏi lại: có dòng mở đầu, bộ exit, trigger return', as
   await expect(f.locator('[data-act="feedback-cancel"]')).toHaveCount(0);
   await toStep2(f);
   await expect(f.locator('textarea[name="stop_reason"]')).toBeVisible();
-  await f.locator('[data-q="nostalgia"] [data-star="1"]').click();
+  await f.locator('[data-q="nostalgia10"] [data-score="1"]').click();
   await f.locator('[data-act="feedback-submit"]').click();
   await expect.poll(async () => (await logOf(page)).length).toBe(1);
   expect((await logOf(page))[0].body).toMatchObject({ placement: 'exit', trigger: 'return', stage: 'ab' });

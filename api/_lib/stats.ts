@@ -141,11 +141,13 @@ export function buildPlayers(accounts: readonly { name: string; acc: Account }[]
 /** Tab "Khảo sát": mỗi phiếu một dòng. KHÔNG có tên đăng nhập, mã người, Email/Zalo, giờ phút (chỉ ngày). Bỏ phiếu nội bộ. */
 export const SURVEY_SHORT: Readonly<Record<string, string>> = {
   notify: 'Muốn nhận thông báo', notify_reason: 'Vì sao (nhận / không nhận)', stop_reason: 'Vì sao dừng giữa chừng', feelings: 'Cảm xúc, ấn tượng',
-  nostalgia: 'Gợi nhớ kỷ niệm (sao 1–5)', touching: 'Chi tiết chạm cảm xúc', length: 'Độ dài bản chơi', pay_intent: 'Sẵn sàng chi trả',
+  nostalgia: 'Gợi nhớ kỷ niệm (sao 1–5, trước 09/12)', touching: 'Chi tiết chạm cảm xúc', length: 'Độ dài bản chơi', pay_intent: 'Sẵn sàng chi trả',
   pack: 'Gói hấp dẫn nhất', price_view: 'Mức giá dự kiến', price_ok: 'Giá thấy hợp lý (đ)', improve: 'Vướng mắc, góp ý',
+  nostalgia10: 'Gợi nhớ kỷ niệm (1–10)', recommend: 'Sẵn lòng giới thiệu (1–10)',
 };
-const SURVEY_ANSWER_IDS = SURVEY.questions.filter((q) => q.type !== 'contact').map((q) => q.id);
-export const SURVEY_COLUMNS = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id] ?? id)] as const;
+// Thứ tự cột = thứ tự khóa trong SURVEY_SHORT: câu mới thêm ở CUỐI để cột cũ trên Sheet không xê dịch; mã đã bỏ khỏi form vẫn giữ cột.
+const SURVEY_ANSWER_IDS = Object.keys(SURVEY_SHORT);
+export const SURVEY_COLUMNS = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id])] as const;
 export interface SurveyResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
 
 const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở' };
