@@ -57,13 +57,19 @@ export function validateAnswers(raw: unknown, opts: { set: SurveySet; stage: Sur
 
 export function makeFeedbackHandler(deps: Deps) {
   const now = deps.now ?? Date.now;
-  const fail = (status: number, error: string) => json(status, { ok: false, error });
   return async function POST(req: Request): Promise<Response> {
+    // ctx riêng từng request (các request chạy đồng thời không được dùng chung)
+    let ctx: { placement?: unknown; who?: unknown } = {};
+    const fail = (status: number, error: string) => {
+      if (status >= 400 && status < 500) console.warn('[feedback] reject', { status, error, placement: ctx.placement ?? null, who: ctx.who ?? null });   // không ghi id/cookie/IP/UA/body
+      return json(status, { ok: false, error });
+    };
     if (req.method !== 'POST') return fail(405, 'method_not_allowed');
     if (!originAllowed(req, deps.environment)) return fail(403, 'origin_not_allowed');
     const body = await readJson(req, BODY_LIMIT);
     if (!body.ok) return fail(body.status, body.status === 413 ? 'body_too_large' : 'bad_json');
     const b = body.value as Record<string, unknown> | null;
+    if (b && typeof b === 'object') ctx = { placement: b.placement === 'demo_end' || b.placement === 'exit' ? b.placement : undefined, who: b.who === 'account' || b.who === 'guest' ? b.who : undefined };
     if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || b.survey_version !== SURVEY.version
       || (b.placement !== 'demo_end' && b.placement !== 'exit') || (b.stage !== 'a' && b.stage !== 'ab')
       || (b.trigger !== 'end' && b.trigger !== 'menu' && b.trigger !== 'return') || (b.placement === 'demo_end' && b.trigger === 'return') || (b.who !== 'account' && b.who !== 'guest')) return fail(400, 'bad_request');

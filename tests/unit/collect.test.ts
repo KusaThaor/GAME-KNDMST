@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { validateBatch } from '../../shared/events';
 import { makeCollectHandler } from '../../api/_lib/collect';
 import { memoryStore } from '../../api/_lib/memory';
@@ -207,3 +207,46 @@ describe('POST /api/collect: khách đồng ý nghiên cứu (cookie vku_g)', ()
   });
 });
 
+
+describe('POST /api/collect: lô chỉ có events (không tally)', () => {
+  const guestCookie = () => `vku_g=${signToken(SECRET, { aid: AID, cv: 'v-test', at: T0 - 1000, exp: T0 + 1e9 })}`;
+  it('khách có cookie vku_g → 200, lưu event, người ghi kind research', async () => {
+    const { store, h } = make();
+    const b = batch([ev(), ev()]);
+    const r = await h(post(b, { cookie: guestCookie() }));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ ok: true, accepted: 2 });
+    expect(store.cols.event_batches.get(b.batch_id)).toMatchObject({ aid: AID, event_count: 2 });
+    expect(store.people.get(AID)!.kind).toBe('research');
+    expect(store.people.get(AID)!.consent).toEqual({ version: 'v-test', at_ms: T0 - 1000 });
+  });
+  it('không cookie nào → vẫn 401', async () => {
+    const { store, h } = make();
+    const r = await h(post(batch([ev()])));
+    expect(r.status).toBe(401);
+    expect(store.people.size).toBe(0);
+  });
+  it('account có session → 200 như cũ', async () => {
+    const { store, h } = make();
+    const b = batch([ev()]);
+    const r = await h(post(b, { cookie: session(true) }));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ ok: true, accepted: 1 });
+    expect(store.cols.event_batches.has(b.batch_id)).toBe(true);
+  });
+  it('log reject có status, không lộ cookie hay id người', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { h } = make();
+      const cookie = guestCookie().replace('vku_g=', 'vku_s=') + 'x';
+      const r = await h(post(batch([ev()]), { cookie }));
+      expect(r.status).toBe(401);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const text = JSON.stringify(warn.mock.calls[0]);
+      expect(text).toContain('[collect] reject');
+      expect(warn.mock.calls[0][1]).toMatchObject({ status: 401, error: 'session_required', who: 'account', events: 1, tally: false, build: 'abc1234' });
+      expect(text).not.toContain(cookie.split('=')[1]);
+      expect(text).not.toContain(AID);
+    } finally { warn.mockRestore(); }
+  });
+});
