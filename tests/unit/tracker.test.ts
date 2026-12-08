@@ -277,3 +277,75 @@ describe('dọn khóa cũ và ô lưu riêng', () => {
     expect(kv.getItem('htx.save')).not.toBeNull();
   });
 });
+
+describe('Tracker: dữ liệu bị bỏ và 401 của khách', () => {
+  const GUEST_R: Identity = { mode: 'guest', research: true } as Identity;
+  afterEach(() => vi.restoreAllMocks());
+
+  it('khách nghiên cứu: lô chỉ có event vẫn mang tally.who=guest, buckets rỗng', async () => {
+    const { t, sent } = setup(GUEST_R);
+    t.track('page_started', { page_id: 'p' });
+    await t.flush();
+    expect(sent[0].events).toHaveLength(1);
+    expect(sent[0].tally?.who).toBe('guest');
+    expect(sent[0].tally?.buckets).toEqual([]);
+    expect(validateBatch(sent[0]).ok).toBe(true);
+  });
+
+  it('lô bị 400 → console.warn drop (không có id người) và tăng dropped', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { t } = setup(GUEST, {}, [400]);
+    t.step('enter');
+    await t.flush();
+    expect(t.dropped).toBe(1);
+    const call = warn.mock.calls.find((c) => c[0] === '[tracker] drop')!;
+    expect(call[1]).toMatchObject({ reason: 'http_400', status: 400, events: 0, steps: ['enter'] });
+    expect(JSON.stringify(call[1])).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+  });
+
+  it('discard khi còn lô treo → warn và tăng dropped', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { t } = setup(GUEST, {}, ['net', 'net', 'net']);
+    t.step('enter');
+    await t.flush();
+    t.discard();
+    expect(t.dropped).toBe(1);
+    expect(warn).toHaveBeenCalledWith('[tracker] drop', expect.objectContaining({ reason: 'discard', steps: ['enter'] }));
+  });
+
+  it('khách gặp 401: giữ hàng đợi, không dừng; flush sau (fetch 200) gửi được', async () => {
+    const { t, sent } = setup(GUEST, {}, [401]);
+    t.step('enter');
+    await t.flush();
+    expect(t.isStopped).toBe(false);
+    expect(t.dropped).toBe(0);
+    await t.flush();
+    expect(sent).toHaveLength(2);
+    expect(sent[1].batch_id).toBe(sent[0].batch_id);
+    expect(sent[1].tally?.buckets[0].steps).toEqual(['enter']);
+  });
+
+  it('khách bị 401 liên tục: chờ khoảng retryMs, không gửi lại ngay', async () => {
+    let now = 1_000_000;
+    const { t, fetchImpl } = setup(GUEST, { retryMs: 5000, now: () => now }, [401, 401]);
+    t.step('enter');
+    await t.flush();
+    await t.flush();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    now += 5001;
+    await t.flush();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('tài khoản gặp 401: vẫn dừng và xóa hàng đợi, có warn', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { t, fetchImpl } = setup(ACCOUNT, {}, [401]);
+    t.step('enter');
+    await t.flush();
+    expect(t.isStopped).toBe(true);
+    expect(t.dropped).toBe(1);
+    expect(warn).toHaveBeenCalledWith('[tracker] drop', expect.objectContaining({ reason: 'http_401' }));
+    await t.flush();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

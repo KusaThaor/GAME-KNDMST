@@ -15,6 +15,7 @@ Ghi cả lúc không phải do mình (hết hạn mức Firestore, Vercel lỗi�
 
 | Từ | Đến | Chuyện gì | Cột bị ảnh hưởng |
 |---|---|---|---|
+| 07/12/2026 khoảng 10:41 (`b416e3b`) | ngày deploy: … | **07/12/2026: khách đồng ý nghiên cứu mất số liệu (401 ở `/api/collect`).** Lô chỉ có event, không có tally, nên server coi người gửi là người có tài khoản và trả 401; tracker gặp 401 thì dừng và xóa hàng đợi. Khách tick "phân tích ẩn danh" bị mất phần dữ liệu sau. Khách không tick và tài khoản không bị. Phiếu khảo sát vẫn ghi được. Trên Sheet: dòng `khach_…` trong khoảng này có ngày vào game và có thể có khảo sát, nhưng trống cột màn và trống phút chơi; ô "Tỷ lệ hoàn thành khảo sát" ngày 07/12 ra 1/0 cũng do lỗi này. Không điền bù; khi tính phễu khách thì loại khoảng thời gian này. Sửa: server coi lô không có tally là khách nếu có cookie khách; ghi log khi từ chối; tracker ghi lý do khi bỏ lô và không xóa hàng đợi của khách khi gặp 401. | Với khách tick: page1–4, phút chơi, khu vực (gồm bảng giá/Tiệm), event thô sau lô đầu. Phễu khách. Ô "Tỷ lệ hoàn thành khảo sát" ngày 07/12. Phiếu khảo sát và tài khoản không bị |
 
 ## Quay lại bản trước
 Vercel → dự án `kndmst` → Deployments → chọn bản trước → **Instant Rollback**. Dữ liệu Firestore không mất.
