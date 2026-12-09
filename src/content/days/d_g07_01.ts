@@ -182,7 +182,7 @@ export const quests: Quest[] = [
         require_paper_boats: true,
         album_entry_id: 'alb.d.g07.01.01',
         objective: 'Chụp đủ năm chiếc thuyền giấy trước khi đua',
-        prompt: 'Bấm chụp khi đủ năm chiếc thuyền trong khung',
+        prompt: 'Canh đủ năm chiếc thuyền rồi bấm Chụp',
         stage: [
           { cue: 'prop', actor: 'player', prop: 'camera', at: 'start' },
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_peace', at: 'end' },

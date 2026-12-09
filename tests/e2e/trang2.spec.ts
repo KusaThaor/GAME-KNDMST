@@ -46,8 +46,22 @@ for (const [choice, gender] of [['draw', 'male'], ['fold', 'female']] as const) 
     }
     await game.locator('[data-act="minigame-done"]').click();
     await playUntil(page, gender, 'q_m1_main_02.s07');
-    await page.locator('[data-act="photo-start"]').click();
+    await expect(page.getByTestId('boat-camera-frame')).toBeVisible();
+    const drag = async (from: number, to: number) => {
+      await page.mouse.move(from, 180);
+      await page.mouse.down();
+      await page.mouse.move(to, 180, { steps: 8 });
+      await page.mouse.up();
+    };
+    const shutter = page.locator('[data-act="photo-start"]');
     const preview = page.getByTestId('photo-preview');
+    await drag(200, 700);
+    await shutter.click();
+    await expect(preview.locator('[data-mark="false"]')).toContainText('Đủ năm chiếc thuyền');
+    await expect(preview.getByRole('button', { name: 'Giữ ảnh này' })).toBeDisabled();
+    await preview.getByRole('button', { name: 'Chụp lại' }).click();
+    await drag(700, 200);
+    await shutter.click();
     await expect(preview.locator('[data-mark="true"]')).toHaveText('● Đủ năm chiếc thuyền');
     await preview.getByRole('button', { name: 'Giữ ảnh này' }).click();
     await playUntil(page, gender, 'q_m1_main_02.s04');

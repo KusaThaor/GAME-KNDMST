@@ -2,6 +2,11 @@
  * Điều phối chụp ảnh trong Ngày ký ức: đếm ngược, tự sướng nhiều tấm, chọn/chụp lại,
  * cache URL ảnh từ IndexedDB và máy ảnh ảo tự chụp dự phòng khi bước hoàn thành.
  */
+import { Euler, MathUtils } from 'three';
+import { LOOK_SENSITIVITY } from '../../config/camera';
+import { PHOTO_MODE_CONFIG } from '../../config/photoMode';
+import { fitFrame, liveFov } from '../../systems/photoFraming';
+import type { GameInput } from '../input';
 import { paperBoatsInFrame } from '../../world/props/m1/paperBoats';
 import { CRITERIA_LABELS, PHOTO_CONFIG, photoQuality } from '../../config/photo';
 import type { ContentIndex } from '../../content/indexContent';
@@ -116,6 +121,7 @@ export interface PhotoRunnerDeps {
   album: AlbumModel;
   photos: PhotoStore;
   view: GameView;
+  input: Pick<GameInput, 'lookMode' | 'releasePointer' | 'setLookMode' | 'takeLook'>;
   ui: UiStore;
   queue: PresentationQueue;
   style: ArtStyle | undefined;
@@ -124,11 +130,58 @@ export interface PhotoRunnerDeps {
 }
 
 export function createPhotoRunner(deps: PhotoRunnerDeps) {
-  const { idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene, getCurrentDay } = deps;
+  const { idx, save, bus, engine, album, photos, view, input, ui, queue, style, getDayScene, getCurrentDay } = deps;
   const photoUrls = new Map<string, string>();
   let photoPosed = false;
   let photoPicked = 0;
   let activePhotoFacing: number | null = null;
+
+  /** Giữ ống kính ở vị trí cạnh rãnh, dùng cùng cách kéo/zoom và tỉ lệ khung với Máy ảnh. */
+  async function aimAtBoats(scene: DayScene, lens: DayScene['camera']) {
+    const canvas = view.stage.renderer.domElement;
+    const viewport = canvas.parentElement ?? canvas;
+    const aim = new Euler().setFromQuaternion(lens.quaternion, 'YXZ');
+    const prevMode = input.lookMode;
+    input.releasePointer();
+    input.setLookMode('free');
+    input.takeLook();
+    lens.aspect = PHOTO_CONFIG.jpeg.width / PHOTO_CONFIG.jpeg.height;
+    lens.updateProjectionMatrix();
+    const tick = () => {
+      const photo = ui.get().photo;
+      if (photo?.phase !== 'ready') return;
+      const { clientWidth: width, clientHeight: height } = viewport;
+      const frame = fitFrame(width, height, lens.aspect, { x: width * 0.16, y: height * 0.16 });
+      const blocked = ui.get().fade.on || !!ui.get().panel || !!ui.get().mapOpen;
+      const look = blocked ? null : input.takeLook();
+      if (look) {
+        aim.y -= look.dx * LOOK_SENSITIVITY.yaw;
+        aim.x = MathUtils.clamp(aim.x + look.dy * LOOK_SENSITIVITY.pitch, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+        lens.quaternion.setFromEuler(aim);
+        if (look.zoom) {
+          lens.fov = MathUtils.clamp(lens.fov + look.zoom * PHOTO_MODE_CONFIG.wheel_step_deg, PHOTO_MODE_CONFIG.min_fov, PHOTO_MODE_CONFIG.max_fov);
+          lens.updateProjectionMatrix();
+        }
+      }
+      scene.camera.quaternion.copy(lens.quaternion);
+      const fov = liveFov(lens.fov, height, frame.height);
+      if (scene.camera.fov !== fov) {
+        scene.camera.fov = fov;
+        scene.camera.updateProjectionMatrix();
+      }
+      if (photo.aimFrame?.width !== frame.width || photo.aimFrame?.height !== frame.height) {
+        ui.set({ photo: { ...photo, aimFrame: frame } });
+      }
+    };
+    tick();
+    queue.addTicker(tick);
+    try {
+      return await queue.wait('photo_start');
+    } finally {
+      queue.deleteTicker(tick);
+      input.setLookMode(prevMode);
+    }
+  }
 
   async function runPhoto(s: Extract<Step, { kind: 'photo' }>, alive: () => boolean): Promise<void> {
     const scene = getDayScene(), day = getCurrentDay();
@@ -175,7 +228,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
               marks: [], phase: 'ready', seconds: s.mode === 'timer' ? PHOTO_CONFIG.timer_seconds : 0,
             },
           });
-          const started = await queue.wait('photo_start');
+          const started = s.require_paper_boats ? await aimAtBoats(scene, cam) : await queue.wait('photo_start');
           scene.lockCamera(null);                           // hẹn giờ: về góc thứ ba để chạy vào vòng sáng
           if (started === CANCEL || !alive()) return;
           if (s.mode === 'timer') {
@@ -200,10 +253,6 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
           }
         }
         const shotCam = aimed(n);
-        if (s.require_paper_boats) {
-          shotCam.aspect = PHOTO_CONFIG.jpeg.width / PHOTO_CONFIG.jpeg.height;
-          shotCam.updateProjectionMatrix();
-        }
         const inZone = spot ? Math.hypot(scene.playerPosition.x - spot.center[0], scene.playerPosition.z - spot.center[1]) <= spot.radius : true;
         if (s.mode === 'timer' && inZone && activePhotoFacing !== null) scene.setPlayerFacing?.(activePhotoFacing);
         const criteria: PhotoCriteria = {

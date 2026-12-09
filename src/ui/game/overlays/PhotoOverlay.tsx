@@ -4,6 +4,22 @@ import { Kbd } from '../Kbd';
 import { touchPress } from '../touchPress';
 
 export function PhotoOverlay({ photo, touch, a }: { photo: NonNullable<UiState['photo']>; touch: boolean; a: UiActions }) {
+  if (photo.phase === 'ready' && photo.aimFrame) {
+    const { width, height } = photo.aimFrame;
+    return (
+      <div class="g-boat-camera" data-testid="photo-ready">
+        <div class="g-cam-frame" data-testid="boat-camera-frame" style={{ width: `${width}px`, height: `${height}px` }}>
+          <i class="g-cam-grid" />
+          <i class="g-cam-corners" />
+          <i class="g-cam-reticle" />
+        </div>
+        <p>{touch ? 'Kéo màn hình để canh đủ 5 thuyền' : 'Giữ và kéo chuột để canh đủ 5 thuyền'}</p>
+        <div class="g-cam-shoot">
+          <button type="button" class="g-cam-shutter" data-act="photo-start" aria-label="Chụp" {...touchPress(a.photoStart)}><i>Chụp</i></button>
+        </div>
+      </div>
+    );
+  }
   if (photo.phase === 'ready') {
     const readyPrompt = photo.prompt ?? (photo.mode === 'timer'
       ? (photo.hidePose

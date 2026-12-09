@@ -183,7 +183,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     idx, save, engine, ui, introId, profile, fmt, getDayScene: dayCtrl.scene, refreshHud: dayCtrl.refreshHud,
     runPhoto: (s, alive) => photo.runPhoto(s, alive), runMinigame, hooks: stepHooks,
   });
-  photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay });
+  photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, input, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay });
   const setCursor = (cursor: string) => { view.stage.renderer.domElement.style.cursor = cursor; };
   const hubCtrl = createHubController({
     idx, save, bus, engine, album, hub, flow, ui, input, view, queue, photo, introId, introDone, profile, fmt, setPrompt, setCursor, refreshHud: dayCtrl.refreshHud, goDay,
@@ -359,7 +359,10 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endPrompt: (answer) => { ui.set({ endPrompt: null }); engine.answerEndPrompt(answer); dayCtrl.refreshHud(); },
     continueDayEnd: () => { if (!ui.get().dayEnd) return; ui.set({ dayEnd: null }); flow.dispatch('continue'); void goHub(); },
     endDayNow: () => engine.requestEndDay(),
-    photoStart: () => queue.signal('photo_start'), photoPose: photo.pose,
+    photoStart: () => {
+      const s = ui.get();
+      if (s.photo?.phase === 'ready' && !s.panel && !s.mapOpen && !s.fade.on) queue.signal('photo_start');
+    }, photoPose: photo.pose,
     photoKeep: () => queue.signal('photo_decide', 'keep'), photoRetry: () => queue.signal('photo_decide', 'retry'), photoPick: photo.pick,
     // Đang cầm máy ảnh thì không cho cốt truyện chạy tiếp (kể cả khi lệnh tới từ nút/phím sót lại).
     freeContinue: () => { if (!photoMode.active()) queue.continueFree(); }, interact,
