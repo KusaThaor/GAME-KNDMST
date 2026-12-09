@@ -243,6 +243,14 @@ export interface UiState {
   freePhotos?: FreePhotosView | null;
   /** Tab đang mở trong Album: ảnh/sổ cốt truyện, hay ảnh tự chụp. */
   albumTab?: 'story' | 'free';
+  /** GDD §11: trang Album cần mở thẳng (page_id, vd. 'page.d.g06.01'); panel đọc một lần rồi xóa. */
+  albumPage?: string | null;
+  /** GDD §11.1: nhịp hướng dẫn hai phần Album đang hiện (1, 2, 3); null = không hướng dẫn. */
+  albumTour?: 1 | 2 | 3 | null;
+  /** GDD §11: đang đọc mẩu giấy mật lệnh (ID hiện vật). */
+  noteViewer?: string | null;
+  /** GDD §8: đồng hồ về lớp trễ trên HUD — giây tới lần trừ kế, số xu đã trừ. */
+  lateTimer?: { next_s: number; lost: number } | null;
   /** Câu báo kết quả khi tải/chia sẻ một ảnh trong tab ảnh tự chụp. */
   albumMessage?: string | null;
   /** Đã nhận ô ảnh mở rộng từ Tiệm Ký Ức chưa. */

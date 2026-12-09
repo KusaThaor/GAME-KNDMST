@@ -140,6 +140,14 @@ export interface SaveState {
   unlocked_cosmetics?: string[];
   /** Ví tiền tệ (Xu Kỷ Niệm & Tem Thanh Xuân). */
   wallet?: { coin: number; stamp: number };
+  /**
+   * GDD Trang 1 v0.4 §13 (trường mới, không đổi SAVE_VERSION): sổ lượt minigame.
+   * `seq` tăng mỗi lượt Kho; `play` tăng mỗi lượt chơi Trang mới (khóa thưởng theo lượt);
+   * `rewarded[runKey]` = đã cộng thưởng lượt đó; `fails[stepKey]` = số lần thua của bước đang dở.
+   */
+  mg_runs?: { seq: number; play: Record<string, number>; rewarded: Record<string, 1>; fails: Record<string, number> };
+  /** GDD §8: phạt về lớp trễ của bước đang dở — ms chơi chủ động đã tích lũy, số kỳ (phút) đã trừ. */
+  late?: { step_key: string; ms: number; applied: number } | null;
   relationships: Record<string, RelationshipState>;
   pde_done: string[];
   phone: Record<string, PhoneMessage[]>;
