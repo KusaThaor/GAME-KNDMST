@@ -63,6 +63,8 @@ export interface BoxView {
 export interface AlbumEntryView {
   id: string; slot_type: string; owned: boolean; text: string | null; url: string | null; isPhoto: boolean;
   variants: number; selected: number;
+  /** GDD §11: ô chỉ giữ tấm đã xác nhận (bước photo `keep: 'selected'`) → không hiện tab "Ảnh 1/2/3". */
+  keepSelected?: boolean;
 }
 export interface PlacedStickerView {
   id: string; kind: string; x: number; y: number; rotate: number;
@@ -247,6 +249,8 @@ export interface UiState {
   albumPage?: string | null;
   /** GDD §11.1: nhịp hướng dẫn hai phần Album đang hiện (1, 2, 3); null = không hướng dẫn. */
   albumTour?: 1 | 2 | 3 | null;
+  /** GDD §11: lời hồi tưởng phát một lần ở lần mở Album đầu sau Trang 1 (hiện trong dải hướng dẫn); null = không. */
+  albumRecall?: string | null;
   /** GDD §11: đang đọc mẩu giấy mật lệnh (ID hiện vật). */
   noteViewer?: string | null;
   /** GDD §8: đồng hồ về lớp trễ trên HUD — giây tới lần trừ kế, số xu đã trừ. */
@@ -386,6 +390,13 @@ export interface UiActions {
   /** Mở Album thẳng vào tab ảnh tự chụp (đóng máy ảnh trước). */
   openPhotoAlbum(): void;
   albumTab(tab: 'story' | 'free'): void;
+  /** GDD §11.1: "Bỏ qua hướng dẫn" — kết thúc hướng dẫn Album, về Trang 1. */
+  albumTourSkip(): void;
+  /** Album đã mở tới `albumPage` → xóa yêu cầu. */
+  albumPageShown(): void;
+  /** GDD §11: mở / đóng trình đọc mẩu giấy (ID hiện vật). */
+  noteOpen(id: string): void;
+  noteClose(): void;
   freePhotoDelete(id: string): void;
   freePhotoDownload(id: string, decorated?: DecoratedPhoto): void;
   freePhotoShare(id: string, decorated?: DecoratedPhoto): void;

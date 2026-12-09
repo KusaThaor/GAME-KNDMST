@@ -42,6 +42,7 @@ import { mountGameUi } from '../ui/game/GameUi';
 import { createUiStore, type DecoratedPhoto, type UiActions, type UiState, type UiStore } from '../ui/game/store';
 import { createInput, type GameInput } from './input';
 import { createDayController } from './runtime/dayController';
+import { createAlbumTourRuntime } from './runtime/albumTourRuntime';
 import { CONTACT_DONE_FLAG, createHubController, endFeedbackSent, exitFeedbackSent, FEEDBACK_END_FLAG, FEEDBACK_EXIT_FLAG } from './runtime/hubController';
 import { PACK_IDS } from '../../shared/packs';
 import { createMinigameRunner } from './runtime/minigameRunner';
@@ -185,6 +186,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   });
   photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay });
   const setCursor = (cursor: string) => { view.stage.renderer.domElement.style.cursor = cursor; };
+  const albumTour = createAlbumTourRuntime({ save, bus, ui });          // GDD §11/§11.1: hồi tưởng + hướng dẫn hai phần Album
   const hubCtrl = createHubController({
     idx, save, bus, engine, album, hub, flow, ui, input, view, queue, photo, introId, introDone, profile, fmt, setPrompt, setCursor, refreshHud: dayCtrl.refreshHud, goDay,
     photoMode: () => photoMode,
@@ -375,10 +377,11 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
       if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
       if (p !== 'album') { gallery.close(); ui.set({ albumTab: 'story' }); }
+      else albumTour.beforeOpen(s.mode);
       ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
       if (p === 'album' && ui.get().albumTab === 'free') void gallery.open();
     },
-    closePanel: () => { gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null }); hubCtrl.onClosePanel(); },
+    closePanel: () => { gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null, ...albumTour.closed }); hubCtrl.onClosePanel(); },
     openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, openRulebook: () => hubCtrl.openRulebook(actions.openPanel), albumFlip: hubCtrl.albumFlip, albumSelect: hubCtrl.albumSelect,
     albumPlaceSticker: hubCtrl.albumPlaceSticker, albumMoveSticker: hubCtrl.albumMoveSticker, albumRemoveSticker: hubCtrl.albumRemoveSticker,
     albumSetStyle: hubCtrl.albumSetStyle, albumBuyIap: hubCtrl.albumBuyIap, albumResetIap: hubCtrl.albumResetIap,
@@ -484,7 +487,15 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     albumTab(tab) {
       ui.set({ albumTab: tab, albumMessage: null });
       if (tab === 'free') void gallery.open(); else gallery.close();
+      albumTour.onTab(tab);
     },
+    albumTourSkip() {
+      albumTour.skip();
+      if (ui.get().albumTab !== 'story') { ui.set({ albumTab: 'story', albumMessage: null }); gallery.close(); }
+    },
+    albumPageShown: () => ui.set({ albumPage: null }),
+    noteOpen: (id) => ui.set({ noteViewer: id }),
+    noteClose: () => ui.set({ noteViewer: null }),
     freePhotoDelete: (id) => { ui.set({ albumMessage: null }); void gallery.remove(id); },
     freePhotoDownload(id, decorated) {
       const p = freePhoto(id, decorated);
