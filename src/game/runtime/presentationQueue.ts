@@ -103,7 +103,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
         ui.set({
           narrator: null,
           dialogue: {
-            who: speakerName(l.speaker, idx, profile()),
+            who: l.name_override ?? speakerName(l.speaker, idx, profile()),
             color: chr?.ui_color ?? '#3a2c26',
             text: fmt(l.text),
             speakerId: l.speaker,
@@ -207,7 +207,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
         pauseBeforeNext = false;
         return;
       }
-      if (pauseBeforeNext && next.step.kind !== 'free') {
+      if (pauseBeforeNext && engine.dayId !== 'd.g07.01' && next.step.kind !== 'free') {
         ui.set({ free: { text: 'Tự do di chuyển · Bấm nút hoặc Đi tiếp khi sẵn sàng' } });
         return;
       }

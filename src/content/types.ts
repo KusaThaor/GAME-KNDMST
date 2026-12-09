@@ -35,6 +35,8 @@ export type Condition =
 // ---------- Hội thoại ----------
 export interface DialogueLine {
   speaker: ActorRef | 'narrator';
+  /** Nhãn hiện trước khi nhân vật tự giới thiệu. */
+  name_override?: string;
   /** Có thể chứa `{player_name}` và `{g:<khi nam>|<khi nữ>}`. */
   text: string;
   /** Dòng có điều kiện (callback). Khi điều kiện không đạt → dùng `fallback`; fallback rỗng = bỏ dòng. */
@@ -154,7 +156,7 @@ export type Step =
       /** R-D0: hiện bộ đếm "đã gom/count" trên HUD (mặc định true khi có lines_by_target). */
       show_counter?: boolean })
   | (StepBase & { kind: 'place'; item: string; target: string })
-  | (StepBase & { kind: 'photo'; mode: PhotoMode; camera_id: string; subjects: ActorRef[]; album_entry_id: string; stand_zone?: StandZone; /** handheld: số lần chụp rồi chọn 1 (mặc định 1) */ shots?: number;
+  | (StepBase & { kind: 'photo'; mode: PhotoMode; camera_id: string; subjects: ActorRef[]; require_paper_boats?: boolean; album_entry_id: string; stand_zone?: StandZone; /** handheld: số lần chụp rồi chọn 1 (mặc định 1) */ shots?: number;
       /** R-D6: thoại phát TRƯỚC khi hiện khung ngắm (như `intro_lines` của minigame). */
       intro_lines?: DialogueLine[];
       /** R-D0: một câu phát ngay SAU lần bấm chụp đầu tiên (chỉ ở lượt chụp đầu; Trang 1 dùng). */

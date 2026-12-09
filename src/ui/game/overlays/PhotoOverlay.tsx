@@ -41,7 +41,7 @@ export function PhotoOverlay({ photo, touch, a }: { photo: NonNullable<UiState['
           : <div class="g-marks"><span class="ok">Điểm ảnh: {chosen.score}</span></div>)}
         <div class="g-row">
           <button data-act="photo-retry" onClick={a.photoRetry}>Chụp lại cả {photo.picks.length} tấm</button>
-          <button class="primary" data-act="photo-keep" onClick={a.photoKeep}>Giữ ảnh này</button>
+          <button class="primary" data-act="photo-keep" disabled={photo.keepDisabled} onClick={a.photoKeep}>Giữ ảnh này</button>
         </div>
       </Pop>
     );
@@ -74,7 +74,7 @@ export function PhotoOverlay({ photo, touch, a }: { photo: NonNullable<UiState['
           : <div class="g-marks"><span class="ok">Điểm ảnh: {photo.score}</span></div>}
         <div class="g-row">
           <button data-act="photo-retry" onClick={a.photoRetry}>Chụp lại</button>
-          <button class="primary" data-act="photo-keep" onClick={a.photoKeep}>Giữ ảnh này</button>
+          <button class="primary" data-act="photo-keep" disabled={photo.keepDisabled} onClick={a.photoKeep}>Giữ ảnh này</button>
         </div>
       </Pop>
     );

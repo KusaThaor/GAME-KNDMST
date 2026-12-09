@@ -81,7 +81,7 @@ describe('minigame: luật bàn phím giữ nguyên, bản cảm ứng chỉ ch�
     mg_boat: ['Chọn kiểu gấp, rồi giữ chuột (hoặc Space) cho thanh lực chạy; thả lúc kim ở vùng xanh.', 'Lái bằng A/D, ←/→ hoặc giữ chuột kéo trái/phải để tránh rác và xoáy nước.', 'Đụng rác 3 lần là thuyền lật. Về đích không lật là thắng.'],
     mg_wipe_board: ['Giữ chuột trái và di chuột để lau bảng (bàn phím: giữ Space, di bằng phím mũi tên).', 'Lau sạch 90% bảng là xong.', 'Xong trong 10 giây: 3 sao · trong 16 giây: 2 sao.'],
     mg_footbag: ['Quả cầu bay tới, vòng quanh điểm rơi thu nhỏ dần.', 'Bấm Space hoặc click khi vòng trùng vòng đích.', 'Chuyền 10 lượt liên tiếp là thắng; hụt 3 lần là thua.'],
-    mg_fold_boat: ['Vuốt dọc theo đường nét đứt (hoặc bấm Space/Enter) để gấp tờ giấy thành chiếc thuyền.', 'Chọn một điều ước, rồi giữ chuột kéo tô theo nét chữ mờ trên cánh buồm (hoặc giữ Space).', 'Không có thua — tô rõ điều ước lên buồm là thuyền sẵn sàng xuống nước.'],
+    mg_fold_boat: ['Vuốt dọc theo đường nét đứt (hoặc bấm Space/Enter) để gấp tờ giấy thành chiếc thuyền.', 'Chọn một câu để ghi lên buồm, rồi giữ chuột kéo tô theo nét chữ mờ trên cánh buồm (hoặc giữ Space).', 'Không có thua — tô rõ câu đã chọn lên buồm là thuyền sẵn sàng xuống nước.'],
     mg_noodle: ['Giữ chuột trên gói mì và lắc qua lại tới khi thanh Vụn đầy.', 'Kéo gói gia vị thả vào bịch, rồi giữ chuột lắc bịch tới khi thanh Đều vị đầy.', 'Bàn phím: giữ Space, bấm ←/→ để lắc; Enter thả gia vị. Xong trong 6 giây: 3 sao.'],
   };
   for (const [id, old] of Object.entries(OLD)) {

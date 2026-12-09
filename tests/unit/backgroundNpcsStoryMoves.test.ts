@@ -19,6 +19,7 @@ import { CONTENT, contentConfig } from '../../src/content/pack';
 import type { MemoryDay, StageCue } from '../../src/content/types';
 import { EventBus } from '../../src/core/eventBus';
 import { buildDayScene, type DayScene } from '../../src/game/scenes/dayScene';
+import { paperBoatsInFrame } from '../../src/world/props/m1/paperBoats';
 import { readAsset } from '../../scripts/world-cli';
 
 const idx = indexContent(CONTENT, contentConfig('test'));
@@ -45,7 +46,7 @@ async function runMoves(ds: DayScene, pending: Promise<void>): Promise<void> {
  */
 const KNOWN_MISSES = ['q_m1_main_05.s06: NPC_A → spot.thcs.base_table'];
 /** Số cue `move` trong chuỗi chính của từng Trang (Trang 3 không có). */
-const MOVE_COUNT: Record<string, number> = { 'd.g06.01': 1, 'd.g07.01': 2, 'd.g07.02': 0, 'd.g07.03': 5 };
+const MOVE_COUNT: Record<string, number> = { 'd.g06.01': 1, 'd.g07.01': 0, 'd.g07.02': 0, 'd.g07.03': 5 };
 
 describe('NPC nền không làm kẹt đường đi của cảnh truyện (4 Trang)', () => {
   for (const dayId of Object.keys(MOVE_COUNT)) {
@@ -58,6 +59,12 @@ describe('NPC nền không làm kẹt đường đi của cảnh truyện (4 Tra
       const misses: string[] = [];
       let moves = 0;
       try {
+        if (dayId === 'd.g07.01') {
+          const shot = ds.cameraFor(day.cameras[0])!;
+          expect(paperBoatsInFrame(ds.scene, shot)).toBe(true);
+          shot.rotateY(Math.PI / 2);
+          expect(paperBoatsInFrame(ds.scene, shot)).toBe(false);
+        }
         for (const step of steps) {
           bus.emit('step_activated', { step_id: step.id } as never);
           for (const cue of ordered(step.stage ?? [])) {

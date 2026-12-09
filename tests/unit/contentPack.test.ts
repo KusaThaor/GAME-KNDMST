@@ -42,8 +42,13 @@ describe('gói nội dung trong repo', () => {
     expect(d1.daily_pool).toEqual(['q_m1_ai_daily_01']);
 
     const d2 = idx.days.get('d.g07.01')!;
-    expect(idx.quests.get(d2.main_chain[0])!.steps).toHaveLength(6);   // R-D5: bỏ bước choice s03 trùng — điều ước chọn trong trò gấp thuyền s06
-    expect(idx.quests.get(d2.main_chain[0])!.steps.some((s) => s.kind === 'choice')).toBe(false);
+    const d2Steps = idx.quests.get(d2.main_chain[0])!.steps;
+    expect(d2Steps.map((s) => s.kind)).toEqual([
+      'cutscene', 'talk', 'talk', 'choice', 'talk', 'minigame', 'photo', 'minigame', 'cutscene', 'cutscene',
+    ]);
+    expect(d2Steps[3]).toMatchObject({ options: [{ id: 'draw' }, { id: 'fold' }] });
+    expect(d2Steps[4]).toMatchObject({ with: 'NPC_D' });
+    expect(d2Steps[6]).toMatchObject({ require_paper_boats: true, album_entry_id: 'alb.d.g07.01.01' });
     expect(d2.side_quests).toEqual(['q_m1_ai_side_03']);
     expect(d2.daily_pool).toHaveLength(0);
 

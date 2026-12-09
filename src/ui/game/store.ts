@@ -95,6 +95,7 @@ export interface PhoneView {
 }
 export interface PhotoView {
   phase: 'ready' | 'countdown' | 'preview' | 'pick';
+  keepDisabled?: boolean;
   mode: string; seconds: number; posed: boolean;
   url: string | null; marks: { label: string; ok: boolean }[]; score: number; display: 'marks' | 'score';
   /** Chụp nhiều lần (N-14): lần đang chụp (đếm từ 1) / tổng số lần. */

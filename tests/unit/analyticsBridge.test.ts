@@ -58,12 +58,16 @@ function playAll(t: ReturnType<typeof setup>) {
 
   hub.openArtifact('art_m1_02');
   e.startDay('d.g07.01');
+  e.complete('q_m1_main_02.s08');
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_02.s01');
   e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_02.s02');
+  e.complete('q_m1_main_02.s09', { option_id: 'draw' });
+  e.trigger('interact', 'NPC_D'); e.complete('q_m1_main_02.s10');
   e.recordMinigameChoice('q_m1_main_02.s06', 'friendship');   // R-D5: điều ước chọn trong trò gấp thuyền
   e.complete('q_m1_main_02.s06');
   e.complete('q_m1_main_02.s07');
-  e.trigger('interact', 'itr.thcs.gutter'); e.complete('q_m1_main_02.s04');
+  e.complete('q_m1_main_02.s04');
+  e.complete('q_m1_main_02.s11');
   e.complete('q_m1_main_02.s05');
   e.answerEndPrompt('leave');
   e.enterHub(); hub.refresh(); hub.runPdes();
