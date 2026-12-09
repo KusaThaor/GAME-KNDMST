@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { RULEBOOK_CONFIG } from '../../../config/rulebook';
+import { NOTE_TEXT, NOTE_VIEWERS } from '../../../config/albumTour';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
 import { Kbd } from '../Kbd';
@@ -144,6 +145,10 @@ export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
               <div><b>{x.name}</b><span class="tag">{ART_LABEL[x.state]}</span>{x.action && <p>{x.hook}</p>}</div>
               {x.action === 'first' && <button class="primary" data-act={`open-${x.id}`} onClick={() => a.openArtifact(x.id)}>Nhớ lại</button>}
               {x.action === 'replay' && <button data-act={`open-${x.id}`} onClick={() => a.openArtifact(x.id)}>Xem lại ký ức</button>}
+              {/* GDD §11: đọc lại mẩu giấy (chỉ xem, không chạy lại Trang) — có sau khi Trang của kỷ vật đã xong */}
+              {NOTE_VIEWERS[x.id] && (x.state === 'on_shelf' || x.state === 'visited') && (
+                <button data-act={`note-read-${x.id}`} onClick={() => a.noteOpen(x.id)}>{NOTE_TEXT.read}</button>
+              )}
             </div>
           ))}
         </section>

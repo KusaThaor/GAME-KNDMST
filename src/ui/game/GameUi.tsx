@@ -28,6 +28,7 @@ import { Box3dBar, BoxPanel } from './panels/BoxPanel';
 import { JournalPanel } from './panels/JournalPanel';
 import { MenuModal } from './panels/MenuModal';
 import { MinigameVaultPanel } from './panels/MinigameVaultPanel';
+import { NoteViewer } from './panels/NoteViewer';
 import { PhonePanel } from './panels/PhonePanel';
 import { ProfileCard } from './panels/ProfileCard';
 import { RoomDecorPanel } from './panels/RoomDecorPanel';
@@ -98,6 +99,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.panel === 'vault' && <MinigameVaultPanel s={s} a={a} />}
       {s.shopDemo && s.panel === 'shop' && <ShopDemoPanel s={s} a={a} />}
       {s.panel === 'menu' && <MenuModal s={s} a={a} />}
+      {s.noteViewer && (s.panel === 'box' || s.panel === 'album') && <NoteViewer id={s.noteViewer} a={a} />}
       {s.feedback && <FeedbackModal a={a} placement={s.feedback} intro={s.feedbackIntro} />}
       {s.a2hsCard && <AddToHomeCard from={s.a2hsCard} a={a} />}
       {s.accountGate && <AccountGate a={a} />}
