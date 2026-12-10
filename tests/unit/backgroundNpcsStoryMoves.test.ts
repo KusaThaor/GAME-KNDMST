@@ -45,7 +45,7 @@ async function runMoves(ds: DayScene, pending: Promise<void>): Promise<void> {
  */
 const KNOWN_MISSES = ['q_m1_main_05.s06: NPC_A → spot.thcs.base_table'];
 /** Số cue `move` trong chuỗi chính của từng Trang (Trang 3 không có). */
-const MOVE_COUNT: Record<string, number> = { 'd.g06.01': 1, 'd.g07.01': 2, 'd.g07.02': 0, 'd.g07.03': 5 };
+const MOVE_COUNT: Record<string, number> = { 'd.g06.01': 0, 'd.g07.01': 2, 'd.g07.02': 0, 'd.g07.03': 5 };
 
 describe('NPC nền không làm kẹt đường đi của cảnh truyện (4 Trang)', () => {
   for (const dayId of Object.keys(MOVE_COUNT)) {

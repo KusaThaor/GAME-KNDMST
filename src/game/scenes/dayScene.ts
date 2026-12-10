@@ -30,7 +30,7 @@ import { WORLD_MANIFESTS } from '../../world/maps';
 import { clouds, skyDome } from '../../world/sky';
 import { ZoneTracker, type TravelEvent } from '../../world/travel';
 import { CollisionWorld } from '../../world/collision';
-import type { ColliderShape, WorldManifest, WorldProblem } from '../../world/types';
+import type { ColliderShape, ExtraCollider, WorldManifest, WorldProblem } from '../../world/types';
 import { DECOR_SETS, DEFAULT_DECOR, DEFAULT_LIGHTING, LIGHTING_PRESETS, assetDecorSet, applySchoolDecor } from '../../world/variants';
 import { loadWorld, World, WORLD_EXTRAS, WorldLoadError } from '../../world/world';
 import { disposeScene } from '../view';
@@ -179,6 +179,16 @@ export interface DayScene {
   markerSpot(id: string): MarkerSpot | null;
   /** Di chuyển actor ('player' hoặc 'NPC_*') mượt tới marker, tránh vật cản đơn giản. */
   moveActor(actor: string, toMarkerId: string, pace?: 'walk' | 'run', opts?: MoveActorOptions): Promise<void>;
+  /** Như `moveActor` nhưng tới tọa độ (x, z) — dùng khi dẫn đường theo tuyến (guideRunner). */
+  moveActorToPoint(actor: string, x: number, z: number, pace?: 'walk' | 'run', opts?: MoveActorOptions): Promise<void>;
+  /** Dừng actor đang tự đi (nếu có) và cho đứng yên (NPC: motion idle, cập nhật vật cản). */
+  stopActor(actor: string): void;
+  /** Mở/đóng cửa khóa được (`MemoryDay.closed_doors`): bật/tắt vật cản + mô hình cửa. ID không có trong Ngày này → bỏ qua. */
+  setDoorOpen(id: string, open: boolean): void;
+  /** true = đã mở, false = đang đóng, null = Ngày này không có cửa đó. */
+  doorOpen(id: string): boolean | null;
+  /** Khu của một điểm trên bản đồ (null = ngoài mọi khu). */
+  zoneAt(x: number, z: number): string | null;
   /** Dịch chuyển tức thời actor tới marker, cập nhật collider & hướng mặt. */
   teleportActor(actor: string, toMarkerId: string): boolean;
   /** Quay mặt actor về phía actor khác ('player' / 'NPC_*') hoặc marker ID. Người chơi: camera đặt lại sau lưng nếu không bị khóa. */
@@ -315,9 +325,21 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const npcTargets = new Map<string, DayTarget>();
   const npcCollidersMap = new Map<string, ColliderShape>();
   const npcVisible = new Map<string, boolean>();
+  // Cửa khóa được (Ngày khai `closed_doors`): vật cản dựng sẵn ở trạng thái đóng, `setDoorOpen` tắt đi.
+  const doorShapes = new Map<string, { shape: ColliderShape; open: boolean; mesh: THREE.Mesh }>();
+  for (const c of WORLD_EXTRAS[day.map_id]?.doors ?? []) {
+    if (!day.closed_doors?.includes(c.id)) continue;
+    const { gate_zone: _g, open_zone: _o, ...shape } = c as ExtraCollider;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(shape.hx * 2, shape.y1, shape.hz * 2), new THREE.MeshStandardMaterial({ color: '#8a5a33', roughness: 0.85 }));
+    mesh.position.set(shape.cx, (world.ground(shape.cx, shape.cz, 0.3) ?? 0) + shape.y1 / 2, shape.cz);
+    mesh.name = `door:${c.id}`;
+    scene.add(mesh);
+    doorShapes.set(c.id, { shape, open: false, mesh });
+  }
   const syncNpcColliders = () => {
     const active: ColliderShape[] = [];
     for (const [id, col] of npcCollidersMap) if (npcVisible.get(id) !== false) active.push(col);
+    for (const d of doorShapes.values()) if (!d.open) active.push(d.shape);
     world.collision = new CollisionWorld([...baseColliders, ...active], world.bodies);
   };
   bound.npcs.forEach((n, i) => {
@@ -666,6 +688,25 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     if (!prev) return;
     activeMoves.delete(actor);
     prev.resolve();
+  };
+
+  /** Bắt đầu một lượt tự đi của actor tới `to` (đã quy ra tọa độ). */
+  const beginMove = (actor: string, av: Avatar, to: MarkerSpot, pace: 'walk' | 'run', opts: MoveActorOptions): Promise<void> => {
+    cancelMove(actor);
+    if (actor === 'player') forcedMotion = null;
+    const cx = actor === 'player' ? ctl.x : av.root.position.x;
+    const cz = actor === 'player' ? ctl.z : av.root.position.z;
+    if (Math.hypot(to.x - cx, to.z - cz) <= 0.1) {
+      if (actor === 'player') { ctl.state = 'idle'; ctl.speed = 0; }
+      else av.setMotion('idle', 0);
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      activeMoves.set(actor, {
+        actor, to, pace, opts, steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
+        lastSyncX: cx, lastSyncZ: cz, resolve,
+      });
+    });
   };
 
   // ---- Nhân vật chạy tới người chơi (cảnh mở đầu) ----
@@ -1021,22 +1062,30 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         if (!to) console.warn(`[dayScene] moveActor: không thấy marker "${toMarkerId}"`);
         return Promise.resolve();
       }
-      cancelMove(actor);
-      if (actor === 'player') forcedMotion = null;
-      const cx = actor === 'player' ? ctl.x : av.root.position.x;
-      const cz = actor === 'player' ? ctl.z : av.root.position.z;
-      if (Math.hypot(to.x - cx, to.z - cz) <= 0.1) {
-        if (actor === 'player') { ctl.state = 'idle'; ctl.speed = 0; }
-        else av.setMotion('idle', 0);
-        return Promise.resolve();
-      }
-      return new Promise<void>((resolve) => {
-        activeMoves.set(actor, {
-          actor, to, pace, opts, steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
-          lastSyncX: cx, lastSyncZ: cz, resolve,
-        });
-      });
+      return beginMove(actor, av, to, pace, opts);
     },
+    moveActorToPoint(actor, x, z, pace = 'walk', opts = {}) {
+      const av = actors.get(actor);
+      if (disposed || !av) return Promise.resolve();
+      const y0 = actor === 'player' ? ctl.y : av.root.position.y;
+      return beginMove(actor, av, { x, y: world.ground(x, z, y0) ?? y0, z, facing: 0 }, pace, opts);
+    },
+    stopActor(actor) {
+      cancelMove(actor);
+      const av = actors.get(actor);
+      if (!av || actor === 'player') return;
+      av.setMotion('idle', 0);
+      updateNpcState(actor, av.root.position.x, av.root.position.y, av.root.position.z, av.root.rotation.y, true);
+    },
+    setDoorOpen(id, open) {
+      const d = doorShapes.get(id);
+      if (!d || d.open === open) return;
+      d.open = open;
+      d.mesh.visible = !open;
+      syncNpcColliders();
+    },
+    doorOpen: (id) => doorShapes.get(id)?.open ?? null,
+    zoneAt: (x, z) => world.zoneAt(x, z),
     async approachPlayer(actor) {
       const av = actors.get(actor);
       if (disposed || !av || actor === 'player') return false;

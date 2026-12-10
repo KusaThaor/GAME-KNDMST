@@ -32,6 +32,21 @@ function setup() {
   return { save, idx, bus, engine, album, hub, sent, names, of, attempt: () => attempt };
 }
 
+/** Trang 1 theo GDD v0.4: từ sau s01 tới hết s06 (follow, bàn, hai mật lệnh, đá cầu, về lớp, Châu ở bảng, lau bảng, tiệm, bóp mì). */
+function playTrang1Middle(e: QuestEngine) {
+  e.complete('q_m1_main_01.s01b');
+  e.trigger('arrive', 'itr.thcs.desk3');
+  e.complete('q_m1_main_01.s02');
+  e.complete('q_m1_main_01.s02b');
+  e.trigger('arrive', 'itr.thcs.shuttle_ring');
+  e.complete('q_m1_main_01.s03');
+  e.complete('q_m1_main_01.s03b');
+  e.trigger('interact', 'NPC_B'); e.complete('q_m1_main_01.s03c');
+  e.complete('q_m1_main_01.s04');
+  e.trigger('arrive', 'itr.thcs.grocery_steps');
+  e.complete('q_m1_main_01.s06');
+}
+
 /** Chơi hết gói nội dung giả bằng engine (không cần trình duyệt). */
 function playAll(t: ReturnType<typeof setup>) {
   const { engine: e, hub, bus, album } = t;
@@ -45,11 +60,7 @@ function playAll(t: ReturnType<typeof setup>) {
   e.trigger('interact', 'NPC_B'); e.complete('q_m1_ai_side_01.s01'); e.trigger('arrive', 'itr.thcs.flagpole');
   e.trigger('interact', 'itr.thcs.duty_spot');
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_01.s01');
-  e.complete('q_m1_main_01.s02');
-  e.complete('q_m1_main_01.s03');
-  e.complete('q_m1_main_01.s04');
-  e.complete('q_m1_main_01.s05');
-  e.complete('q_m1_main_01.s06');
+  playTrang1Middle(e);
   bus.emit('photo_attempt', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_01.s07');
@@ -169,11 +180,7 @@ describe('cầu nối analytics (F8)', () => {
     t.hub.openArtifact('art_m1_01');
     t.engine.startDay('d.g06.01', { replay: true });
     t.engine.trigger('interact', 'NPC_A'); t.engine.complete('q_m1_main_01.s01');
-    t.engine.complete('q_m1_main_01.s02');
-    t.engine.complete('q_m1_main_01.s03');
-    t.engine.complete('q_m1_main_01.s04');
-    t.engine.complete('q_m1_main_01.s05');
-    t.engine.complete('q_m1_main_01.s06');
+    playTrang1Middle(t.engine);
     t.bus.emit('photo_attempt', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.bus.emit('photo_kept', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.engine.complete('q_m1_main_01.s07');
@@ -191,11 +198,7 @@ describe('cầu nối analytics (F8)', () => {
     t.engine.enterHub(); t.engine.complete('q_hub_pd_01.s01'); t.engine.trigger('interact', 'itr.hub.memory_box');
     t.engine.startDay('d.g06.01');
     t.engine.trigger('interact', 'NPC_A'); t.engine.complete('q_m1_main_01.s01');
-    t.engine.complete('q_m1_main_01.s02');
-    t.engine.complete('q_m1_main_01.s03');
-    t.engine.complete('q_m1_main_01.s04');
-    t.engine.complete('q_m1_main_01.s05');
-    t.engine.complete('q_m1_main_01.s06');
+    playTrang1Middle(t.engine);
     t.bus.emit('photo_attempt', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.bus.emit('photo_kept', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.engine.complete('q_m1_main_01.s07');

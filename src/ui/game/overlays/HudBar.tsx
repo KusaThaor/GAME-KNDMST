@@ -117,6 +117,11 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
         </div>
       )}
       {s.toast && <div class="hud-zone" data-testid="toast">{s.toast}</div>}
+      {s.guideBubble && !s.dialogue && (
+        <div class={`hud-guide-bubble${s.guideBubble.thought ? ' is-thought' : ''}`} data-testid="guide-bubble" role="status" aria-live="polite">
+          <b>{s.guideBubble.who}</b> {s.guideBubble.text}
+        </div>
+      )}
       {s.mode === 'day' && !s.fade.on && !blocking && !s.photo && (
         s.device === 'touch'
           ? <div class="hud-keys" data-testid="keys" data-device="touch">Kéo nút tròn để đi · Kéo màn hình để xoay · Chụm 2 ngón để phóng</div>

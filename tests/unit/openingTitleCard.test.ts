@@ -60,7 +60,7 @@ describe('thẻ bối cảnh lúc vào Ngày', () => {
 
   it('bước không có thẻ: không làm gì', async () => {
     const h = harness();
-    const s02 = idx.steps.get('q_m1_main_01.s02')!.step;
+    const s02 = idx.steps.get('q_m1_main_01.s01b')!.step;   // bước không có thẻ
     expect(await h.runner.openTitleCard(s02, () => true)).toBe(true);
     expect(h.ui.get().titleCard).toBeNull();
     expect(h.slots).toEqual([]);
@@ -81,6 +81,6 @@ describe('âm thanh của lời dẫn', () => {
     expect(h.sfx).not.toHaveBeenCalled();
     await h.runner.before!(s01, () => true);
     expect(h.sfx.mock.calls).toEqual([['sfx_book_drop']]);
-    expect(h.shownAtSfx[0]).toContain('bịch');
+    expect(h.shownAtSfx[0]).toContain('Bịch');
   });
 });
