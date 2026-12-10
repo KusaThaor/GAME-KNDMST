@@ -19,11 +19,14 @@
   .g-ui.g-ui .has-long-rules .g-mg-rules { gap: 4px; }
   .g-ui.g-ui .has-long-rules .g-mg-rules p { font-size: 14px; line-height: 1.22; }
   .g-ui.g-ui .g-mg-card > .g-row > button { min-width: 92px; min-height: 44px; }
-  .g-ui.g-ui .g-mg-result { gap: 8px; padding: 0; }
-  .g-ui.g-ui .g-mg-stamp-wrap { min-height: 56px; }
-  .g-ui.g-ui .g-mg-stamp { padding: 4px 18px; font-size: 25px; line-height: 1.2; }
+  .g-ui.g-ui .g-mg-result { gap: 5px; padding: 0; }
+  .g-ui.g-ui .g-mg-stamp-wrap { min-height: 36px; }
+  .g-ui.g-ui .g-mg-stamp { padding: 2px 16px; font-size: 23px; line-height: 1.15; }
   .g-ui.g-ui .g-mg-sub { font-size: 14px; line-height: 1.25; }
-  .g-ui.g-ui .g-mg-stat { padding: 3px 12px; }
+  /* dòng +50 Xu và "Đã thua n lần" (GDD Trang 1 v0.4 §13) thêm chiều cao: gọn lại cho màn thấp, chữ x1,3 vẫn vừa */
+  .g-ui.g-ui .g-mg-coin { padding: 1px 12px; border-width: 1.5px; font-size: 14px; line-height: 1.25; }
+  .g-ui.g-ui .g-mg-fails { margin: 0; font-size: 12.5px; line-height: 1.2; }
+  .g-ui.g-ui .g-mg-stat { padding: 1px 12px; }
   .g-ui.g-ui .g-mg-actions { padding-top: 0; }
 
   /* --- Đang chơi --- */

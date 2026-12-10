@@ -211,7 +211,7 @@ export default {
       cellsEl.innerHTML = logic.words.map(w => `<span class="mg-cipher-word">${w.map(() => {
         const k = i++, ch = logic.filled[k];
         const cls = ['mg-cipher-cell', k === logic.cursor && !logic.solved ? 'is-cursor' : '', ch ? 'is-filled' : '', logic.wrong(k) ? 'is-wrong' : '', logic.solved ? 'is-solved' : ''].filter(Boolean).join(' ');
-        return `<span class="${cls}" data-cell="${k}" role="button" aria-label="Ô ${k + 1}${ch ? `: ${ch}` : ''}">${ch ?? ''}</span>`;
+        return `<span class="${cls}" data-cell="${k}" role="img" aria-label="Ô ${k + 1}${ch ? `: ${ch}` : ''}">${ch ?? ''}</span>`;
       }).join('')}</span>`).join('');
       keysEl.innerHTML = logic.keys.map(key => {
         const n = logic.remaining(key);

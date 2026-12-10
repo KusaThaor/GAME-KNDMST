@@ -224,7 +224,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     ui, storage: photoStorage, gallery, urls: photoUrlFactory,
     stage: currentPhotoStage,
     // Đang dắt nhân vật theo kịch bản thì không mở máy; khi máy đã mở, chính nó giữ camera nên không hỏi `directing()`.
-    queueLocked: () => queue.locked() || dayCtrl.openingBusy() || (!photoMode.active() && ui.get().mode === 'day' && !!dayCtrl.scene()?.directing()),
+    // bước `follow` (Đức dẫn đường) luôn có actor đang đi nhưng người chơi vẫn tự do → không tính là "đạo diễn đang dắt"
+    queueLocked: () => queue.locked() || dayCtrl.openingBusy() || (!photoMode.active() && ui.get().mode === 'day' && !!dayCtrl.scene()?.directing() && engine.mainStep()?.step.kind !== 'follow'),
     viewport: () => ({ width: container.clientWidth, height: container.clientHeight, ...safeAreaX() }),
     capture: (scene, camera, size) => view.capture(scene, camera, size),
     bake: bakePhoto,
@@ -561,7 +562,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   function continueKey(): boolean {
     const s = ui.get();
     if (photoMode.active()) return false;
-    if ((s.panel && s.panel !== 'box3d') || s.mapOpen || s.fade.on) return false;
+    if ((s.panel && s.panel !== 'box3d' && s.panel !== 'notebook') || s.mapOpen || s.fade.on) return false;
     if (s.dialogue || s.narrator || s.notice) { actions.next(); return true; }
     if (s.dayEnd) { actions.continueDayEnd(); return true; }
     if (s.minigame) return false;

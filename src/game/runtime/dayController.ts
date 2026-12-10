@@ -121,6 +121,8 @@ export function createDayController(deps: DayControllerDeps) {
    */
   function onStepEnter(step: Step | null) {
     applyDoors();
+    // Bước đổi do runner (follow mở cửa, late_return tới lớp) không đi qua presentationQueue.drain → làm mới mục tiêu HUD tại đây
+    if (dayScene) refreshHud();
     if (!step || !(step.kind === 'goto' || step.kind === 'follow' || step.kind === 'late_return')) return;
     const q = getQueue();
     const ep = q.getEpoch();
