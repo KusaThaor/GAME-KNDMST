@@ -49,6 +49,23 @@ describe('gói nội dung trong repo', () => {
     ]);
     expect(d2Steps[3]).toMatchObject({ options: [{ id: 'draw' }, { id: 'fold' }] });
     expect(d2Steps[4]).toMatchObject({ with: 'NPC_D' });
+
+    const introductions = d2Steps[3];
+    if (introductions.kind !== 'choice') throw new Error('Thiếu lựa chọn làm quen Trang 2');
+    for (const option of introductions.options) {
+      expect(option.lines).toEqual(expect.arrayContaining([
+        expect.objectContaining({ speaker: 'NPC_C', text: 'Hạ nè.' }),
+        expect.objectContaining({ speaker: 'NPC_B', text: 'Còn tui là Châu. Hai người tên gì?' }),
+        expect.objectContaining({ speaker: 'NPC_D', text: expect.stringContaining('Còn tớ là Quân.') }),
+      ]));
+      expect(option.lines?.filter((line) => line.speaker === 'NPC_D').map((line) => line.text).join(' ')).not.toMatch(/(?<![\p{L}\p{M}])(?:tôi|tui|ông)(?![\p{L}\p{M}])/u);
+    }
+    expect(d2Steps[5]).toMatchObject({
+      lines: expect.arrayContaining([
+        { speaker: 'NPC_A', text: 'Nỗi buồn của tớ là sợ không có đối thủ vừa tầm.' },
+        { speaker: 'player', text: 'Từ từ, cho mình chụp tấm ảnh thuyền giấy trước đi.' },
+      ]),
+    });
     expect(d2Steps[6]).toMatchObject({ require_paper_boats: true, album_entry_id: 'alb.d.g07.01.01' });
     expect(d2.side_quests).toEqual(['q_m1_ai_side_03']);
     expect(d2.daily_pool).toHaveLength(0);

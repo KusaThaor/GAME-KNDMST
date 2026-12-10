@@ -53,30 +53,30 @@ function meetFriends(folding: boolean): DialogueLine[] {
   return [
     { speaker: 'player', text: folding ? 'Hình như hai cậu ấy đang gấp giấy.' : 'Hình như hai cậu ấy đang vẽ tranh.' },
     { speaker: 'NPC_A', text: folding
-      ? 'Wow, có ngôi sao, hoa hồng với con hạc luôn nè. Hai cậu gấp hay thế! Xin tự giới thiệu, tui là Đức.'
-      : 'Tranh hai cậu vẽ đẹp ghê. Xin tự giới thiệu, tui là Đức.' },
-    { speaker: 'player', text: 'Tớ là {player_name}. Cậu có thể gọi bạn kia là Tí Nổ cũng được.' },
-    { speaker: 'NPC_B', text: 'Còn tớ là Châu. Hai cậu tên gì?' },
-    { speaker: 'NPC_C', name_override: 'Bạn nữ', text: 'Tớ tên là Hạ.' },
+      ? 'Wow, có ngôi sao, hoa hồng với con hạc luôn nè. Hai cậu gấp hay thế! Xin tự giới thiệu, tớ là Đức.'
+      : 'Tranh hai cậu vẽ đẹp ghê. Xin tự giới thiệu, tớ là Đức.' },
+    { speaker: 'player', text: 'Mình là {player_name}. Cứ gọi bạn kia là Tí Nổ cũng được.' },
+    { speaker: 'NPC_B', text: 'Còn tui là Châu. Hai người tên gì?' },
+    { speaker: 'NPC_C', name_override: 'Bạn nữ', text: 'Hạ nè.' },
     { speaker: 'NPC_D', name_override: 'Bạn nam', text: folding
-      ? 'Còn mình là Quân. Mà giấy là Hạ gấp, tôi chỉ đứng canh đồ với cậu ấy thôi.'
-      : 'Còn mình là Quân.' },
+      ? 'Còn tớ là Quân. Mà giấy là Hạ gấp, tớ chỉ đứng canh đồ với Hạ thôi.'
+      : 'Còn tớ là Quân.' },
     { speaker: 'NPC_C', text: 'Hạ với Quân chung lớp. Hạ muốn đi vẽ cây cối mà mưa quá, không ra ngoài vẽ được.' },
-    { speaker: 'NPC_D', text: 'Mình đang chuẩn bị làm kèo đá bóng, xong giờ kẹt đây luôn.' },
+    { speaker: 'NPC_D', text: 'Tớ đang chuẩn bị làm kèo đá bóng, xong giờ kẹt đây luôn.' },
     { speaker: 'NPC_A', text: 'Vậy Quân có chơi đá cầu không? Bữa nào đi chơi với tớ{g: và {player_name}|} đi.' },
-    { speaker: 'NPC_D', text: 'Có, mình cũng có chơi. Vậy bữa nào đi đá cầu đi. Xong {g:hai cậu|cậu} đi đá bóng với tui.' },
+    { speaker: 'NPC_D', text: 'Có, tớ cũng có chơi. Vậy bữa nào đi đá cầu đi. Xong {g:hai cậu|cậu} đi đá bóng với tớ.' },
     { speaker: 'NPC_B', text: folding
-      ? 'Êi, mà có giấy nè, với trời đang mưa nữa. Hạ có muốn đổi qua gấp thuyền giấy không?'
-      : 'Êi, mà có giấy nè, với trời đang mưa nữa. Hạ có muốn gấp thuyền giấy không?' },
+      ? 'Êi, mà có giấy nè, với trời đang mưa nữa. Bà có muốn đổi qua gấp thuyền giấy không?'
+      : 'Êi, mà có giấy nè, với trời đang mưa nữa. Bà có muốn gấp thuyền giấy không?' },
     { speaker: 'NPC_B', text: 'Mưa chán quá, không đi chơi đâu được hết trơn.' },
     { speaker: 'NPC_C', text: folding
       ? 'Được, để Hạ lấy giấy ra. Nãy giờ Hạ gấp một mình cũng hơi chán rồi.'
       : 'Được, để Hạ lấy giấy ra. Nãy giờ Hạ vẽ mưa cũng hơi chán rồi.' },
     { speaker: 'player', text: 'Cho tớ chơi với.' },
-    { speaker: 'NPC_C', text: 'Vậy mình chơi gấp thuyền giấy, xong ghi nỗi buồn vào đây đi. Nghe nói thuyền trôi sẽ mang nỗi buồn đi xa đó.' },
+    { speaker: 'NPC_C', text: 'Vậy mọi người gấp thuyền giấy rồi ghi nỗi buồn vào đây đi. Nghe nói thuyền trôi sẽ mang nỗi buồn đi xa đó.' },
     { speaker: 'NPC_B', text: 'Nghe lãng mạn thế.' },
     { speaker: 'NPC_A', text: 'Nghe ảo thế, mà cho tớ chơi chung với, chán quá à.' },
-    { speaker: 'NPC_D', text: 'Vậy để tôi giữ đồ với giấy cho, không ai mà lấy mất được đồ tôi giữ cả.' },
+    { speaker: 'NPC_D', text: 'Vậy để tớ giữ đồ với giấy cho, không ai mà lấy mất được đồ tớ giữ cả.' },
   ];
 }
 
@@ -106,9 +106,9 @@ export const quests: Quest[] = [
           { speaker: 'NPC_A', text: 'Tự nhiên mưa, ướt hết trơn.' },
           { speaker: 'NPC_A', text: 'Nghỉ hè chưa có đã gì hết mà giờ đã đi học rồi! Tao muốn nghỉ nữa cơ. Đi học toàn kiểm tra, không có hiểu gì hết trơn.' },
           { speaker: 'NPC_B', text: 'Ai biểu ông không chịu học bài.' },
-          { speaker: 'player', text: 'Đúng, nếu cậu mà học bài thì làm bài được rồi.' },
+          { speaker: 'player', text: 'Đúng, nếu mày mà học bài thì làm bài được rồi.' },
           { speaker: 'NPC_A', text: 'Êi, chưa gì sao hai người nghi tao không học rồi. Tao cũng học chăm chỉ mà, tại kiến thức khó quá nó không chịu vô đầu tao chứ có phải do tao không học đâu.' },
-          { speaker: 'player', text: 'Đâu phải tự nhiên ông có biệt danh là Tí Nổ.' },
+          { speaker: 'player', text: 'Đâu phải tự nhiên mày có biệt danh là Tí Nổ.' },
           { speaker: 'NPC_A', text: 'Không thèm nói chuyện với hai người nữa.' },
           { speaker: 'NPC_A', text: 'Ê, bên kia có hai bạn đang làm gì kìa, lại coi đi.' },
         ],
@@ -119,8 +119,8 @@ export const quests: Quest[] = [
         with: 'NPC_C',
         objective: 'Tới đầu hiên bên kia nói chuyện với hai bạn',
         lines: [
-          { speaker: 'NPC_C', name_override: 'Bạn nữ', text: 'Các cậu làm gì vậy?' },
-          { speaker: 'NPC_B', text: 'Cái đó bọn tui phải hỏi bà mới đúng á. Hai cậu đang lúi húi làm gì vậy?' },
+          { speaker: 'NPC_C', name_override: 'Bạn nữ', text: 'Mọi người làm gì vậy?' },
+          { speaker: 'NPC_B', text: 'Cái đó bọn tui phải hỏi bà mới đúng á. Hai người đang lúi húi làm gì vậy?' },
         ],
       },
       {
@@ -139,7 +139,7 @@ export const quests: Quest[] = [
         with: 'NPC_D',
         objective: 'Nói chuyện với Quân',
         lines: [
-          { speaker: 'NPC_D', text: 'Hay là mình đua thuyền luôn, xem thuyền ai về đích trước.' },
+          { speaker: 'NPC_D', text: 'Hay là tụi mình đua thuyền luôn, xem thuyền ai về đích trước.' },
           { speaker: 'NPC_A', text: 'Nghe được đó, chơi luôn không?' },
           { speaker: 'player', text: 'Nếu vậy thì để Châu Tổng ra luật với làm trọng tài đi.' },
           { speaker: 'NPC_B', text: 'Okie, vậy để tui ra luật cho.' },
@@ -157,9 +157,9 @@ export const quests: Quest[] = [
           measured: true,
           about: ['NPC_C'],
           options: [
-            { id: 'friendship', tone: 'gentle', text: 'Tớ sợ mai mốt tụi mình ít gặp nhau.', set_flags: { 'm1.wish': 'friendship' } },
-            { id: 'fun', tone: 'playful', text: 'Tớ buồn vì hết hè nhanh quá.', set_flags: { 'm1.wish': 'fun' } },
-            { id: 'secret', tone: 'deep', text: 'Tớ buồn vì có lúc thấy mình chẳng giỏi gì.', set_flags: { 'm1.wish': 'secret' } },
+            { id: 'friendship', tone: 'gentle', text: 'Mình sợ mai mốt tụi mình ít gặp nhau.', set_flags: { 'm1.wish': 'friendship' } },
+            { id: 'fun', tone: 'playful', text: 'Mình buồn vì hết hè nhanh quá.', set_flags: { 'm1.wish': 'fun' } },
+            { id: 'secret', tone: 'deep', text: 'Mình buồn vì có lúc thấy mình chẳng giỏi gì.', set_flags: { 'm1.wish': 'secret' } },
           ],
         },
         stage: [
@@ -168,10 +168,10 @@ export const quests: Quest[] = [
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: 'end' },
         ],
         lines: [
-          { speaker: 'NPC_A', text: 'Nỗi buồn của tao là sợ không có đối thủ vừa tầm.' },
-          { speaker: 'NPC_D', text: 'Haha, ông còn nhảm nhí hơn cả tôi nữa.' },
+          { speaker: 'NPC_A', text: 'Nỗi buồn của tớ là sợ không có đối thủ vừa tầm.' },
+          { speaker: 'NPC_D', text: 'Haha, cậu còn nhảm nhí hơn cả tớ nữa.' },
           { speaker: 'NPC_B', text: 'Được rồi, vậy giờ bắt đầu đua nha. Tuyệt đối không được lấy tay đẩy đó.' },
-          { speaker: 'player', text: 'Từ từ, cho tui chụp tấm ảnh thuyền giấy trước đi.' },
+          { speaker: 'player', text: 'Từ từ, cho mình chụp tấm ảnh thuyền giấy trước đi.' },
         ],
       },
       {
@@ -223,7 +223,7 @@ export const quests: Quest[] = [
           { speaker: 'NPC_A', text: 'Sao lật rồi? Ai thấy không? Có người tác động dòng nước!' },
           { speaker: 'player', text: 'Có khi do nỗi buồn của mày ghi xàm quá nên thuyền từ chối đi.' },
           { speaker: 'NPC_B', text: 'Chắc vậy quá. Tui thấy ông thả thuyền rõ lệch.' },
-          { speaker: 'NPC_D', text: 'Yayyy, thuyền tôi đi được xa nhất!' },
+          { speaker: 'NPC_D', text: 'Yayyy, thuyền tớ đi được xa nhất!' },
           { speaker: 'NPC_A', text: 'Hư cấu! Thuyền cậu gắn động cơ hả?' },
           { speaker: 'NPC_B', text: 'Thua thì nhận đi.' },
           { speaker: 'NPC_A', text: 'Ván sau tớ phục thù!' },
@@ -243,13 +243,13 @@ export const quests: Quest[] = [
         },
         lines: [
           { speaker: 'NPC_B', text: 'Vào học rồi, tranh thủ về lớp nào.' },
-          { speaker: 'NPC_C', text: 'Mai mình chơi tiếp không? Hạ sẽ vẽ tranh mọi người chơi nha.' },
+          { speaker: 'NPC_C', text: 'Mai mọi người chơi tiếp không? Hạ sẽ vẽ tranh mọi người chơi nha.' },
           { speaker: 'NPC_D', text: 'Hạ vẽ đẹp lắm luôn.' },
           { speaker: 'player', text: 'Ừm, vậy hẹn mai nha. Tớ sẽ mang theo máy ảnh cho Hạ chụp nha.' },
           { speaker: 'NPC_A', text: 'Vậy Quân ơi, mai hai tụi mình chơi đá cầu đi.' },
           { speaker: 'NPC_D', text: 'Được luôn.' },
           { speaker: 'NPC_B', text: 'Hẹn mai nha. Hạ về lớp nha, Quân cũng thế.' },
-          { speaker: 'NPC_C', text: 'Ừm, Hạ biết rồi. Bye Châu nha. Hẹn mai gặp lại các cậu.' },
+          { speaker: 'NPC_C', text: 'Ừm, Hạ biết rồi. Bye Châu nha. Hẹn mai gặp lại mọi người.' },
         ],
       },
     ],

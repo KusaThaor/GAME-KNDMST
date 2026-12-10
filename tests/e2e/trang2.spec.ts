@@ -69,7 +69,7 @@ for (const [choice, gender] of [['draw', 'male'], ['fold', 'female']] as const) 
     await page.getByRole('dialog', { name: /Đua thuyền/ }).getByRole('button', { name: 'Bỏ qua' }).click();
     await playUntil(page, gender, 'q_m1_main_02.s05');
     await page.waitForFunction((gender) => {
-      if (document.querySelector('[data-testid="dialogue"]')?.textContent?.includes('Hẹn mai gặp lại các cậu')) return true;
+      if (document.querySelector('[data-testid="dialogue"]')?.textContent?.includes('Hẹn mai gặp lại mọi người')) return true;
       window.__game?.botStep({ name: 'An', gender, optional: false });
       return false;
     }, gender, { timeout: 75_000, polling: 100 });
