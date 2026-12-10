@@ -99,13 +99,16 @@ function playAll(t: ReturnType<typeof setup>) {
   // Side giả 02 (thêm ở S2): đi một vòng 5 khu còn lại của bản đồ
   for (const place of ['gutter', 'blackboard', 'snack_cart', 'marble_spot', 'old_table']) e.trigger('arrive', `itr.thcs.${place}`);
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_05.s01');
+  e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_05.s03');
   e.complete('q_m1_main_05.s02', { option_id: 'gentle' });
-  e.trigger('interact', 'itr.thcs.tripod_spot'); e.complete('q_m1_main_05.s03');
-  e.complete('q_m1_main_05.s04');
   bus.emit('photo_attempt', { step_id: 'q_m1_main_05.s05', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_05.s05', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_05.s05');
   e.complete('q_m1_main_05.s06');
+  e.trigger('arrive', 'itr.thcs.rain_shelter');
+  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_05.s10');
+  e.complete('q_m1_main_05.s11');
+  e.trigger('interact', 'itr.thcs.rainbow_photo'); e.complete('q_m1_main_05.s12');
   bus.emit('photo_attempt', { step_id: 'q_m1_main_05.s07', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_05.s07', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_05.s07');

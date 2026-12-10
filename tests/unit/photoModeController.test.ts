@@ -921,3 +921,27 @@ describe('đặt lại zoom từ thanh trạng thái', () => {
     expect(cam().zoom).toBeCloseTo(1, 5);
   });
 });
+
+it('Trang 4: ba tấm đầu miễn phí, tấm thứ tư mất 50 xu khi chụp và vẫn giữ được tấm đạt trước đó', async () => {
+  const { ctl, cam, run } = setup();
+  let coins = 50;
+  let valid = true;
+  const keep = vi.fn(async () => undefined);
+  ctl.open({ yaw: 0, pitch: 0, friends: { pose: 'stand', face: 'happy' },
+    inFrame: () => valid, coins: () => coins, pay: () => { coins -= 50; },
+    attempt: () => {}, countdown: () => null, keep });
+  ctl.shutter();
+  for (let i = 0; i < 4; i++) {
+    expect(coins).toBe(50);
+    ctl.shutter();
+    run(11);
+    await flush();
+    expect(cam().review?.canKeep).toBe(true);
+    if (i === 2) expect(cam().retryLabel).toContain('50 xu');
+    if (i < 3) ctl.retake();
+    valid = false;
+  }
+  expect(coins).toBe(0);
+  await ctl.save();
+  expect(keep).toHaveBeenCalledOnce();
+});

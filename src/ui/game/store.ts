@@ -114,6 +114,8 @@ export interface PhotoView {
 
 /** Chế độ chụp ảnh tự do đang mở (ViewfinderHUD vẽ theo đây). */
 export interface CameraView {
+  story?: boolean;
+  retryLabel?: string;
   mode: PhotoShootMode;
   /** Chỉ có ở chân máy: nhìn qua ống kính, hay nhìn quanh như thường. */
   view: 'lens' | 'follow';
@@ -146,7 +148,7 @@ export interface CameraView {
   busy: boolean;
   message: string | null;
   /** Màn xem lại ảnh vừa chụp. `full` = bộ nhớ đầy khi bấm lưu. */
-  review: { url: string; saved: boolean; saving: boolean; full: boolean; message: string | null } | null;
+  review: { url: string; canKeep?: boolean; saved: boolean; saving: boolean; full: boolean; message: string | null } | null;
 }
 
 /** Ảnh "Khoảnh khắc tự do" (tab trong Album và màn bộ nhớ đầy). */

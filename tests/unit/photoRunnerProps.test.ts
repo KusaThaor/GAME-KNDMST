@@ -104,7 +104,7 @@ function makeRunnerHarness(opts: { flag?: Record<string, string>; step02?: Step 
     hooks: stepHooks,
   });
 
-  runner = createPhotoRunner({
+  runner = createPhotoRunner({ openTripod: () => { throw new Error("unexpected tripod"); },
     idx, save, bus, engine, album, photos, view, ui, queue, style: undefined,
     input: { lookMode: 'free', releasePointer: vi.fn(), setLookMode: vi.fn(), takeLook: () => ({ dx: 0, dy: 0, zoom: 0 }) },
     getDayScene: () => sceneStub,

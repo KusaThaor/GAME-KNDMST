@@ -113,6 +113,7 @@ interface StageCueBase {
  */
 export type StageCue = StageCueBase & (
   | { cue: 'move'; actor: ActorRef; to: string; pace?: 'walk' | 'run' }
+  | { cue: 'pause'; duration_ms: number }
   | { cue: 'teleport'; actor: ActorRef; to: string }
   | { cue: 'face'; actor: ActorRef; /** vai khác hoặc ID marker */ toward: string }
   | { cue: 'motion'; actor: ActorRef; /** idle, talk, pose_peace, pose_wave, pose_tada, cheer… */ motion: string }

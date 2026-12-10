@@ -24,7 +24,7 @@ export function DevTools() {
       </ul>
       <h3>Công cụ test của game</h3>
       <ul>
-        <li><a href="?play=1&bot=release">Bot chơi hết bản thử</a> · <a href="?play=1&day=d.g07.03&step=q_m1_main_05.s03">nhảy tới bước đặt máy ảnh</a> · <a href="?play=1">vào game như khách</a></li>
+        <li><a href="?play=1&bot=release">Bot chơi hết bản thử</a> · <a href="?play=1&day=d.g07.03&step=q_m1_main_05.s05">nhảy tới bước đặt máy ảnh</a> · <a href="?play=1">vào game như khách</a></li>
         <li>Thử bảng vai (D-01): <a href="?play=1&cast=A">A</a> · <a href="?play=1&cast=B">B</a> · <a href="?play=1&cast=C">C</a></li>
       </ul>
       <h3>Kiểm tra đường ống dữ liệu</h3>

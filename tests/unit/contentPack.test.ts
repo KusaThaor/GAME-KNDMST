@@ -76,7 +76,11 @@ describe('gói nội dung trong repo', () => {
     expect(d3.daily_pool).toHaveLength(0);
 
     const d4 = idx.days.get('d.g07.03')!;
-    expect(idx.quests.get(d4.main_chain[0])!.steps).toHaveLength(8);
+    const steps = idx.quests.get(d4.main_chain[0])!.steps;
+    expect(steps.map(s => s.kind)).toEqual(['talk','talk','choice','photo','cutscene','goto','talk','cutscene','interact','photo','cutscene']);
+    expect(steps[6].stage).toContainEqual({ cue: 'pause', at: 'end', duration_ms: 10000 });
+    expect(d4.weather_by_step?.[steps[6].id]).toBe('summer_shower');
+    expect(d4.weather_by_step?.[steps[7].id]).toBe('after_rain_rainbow');
     expect(d4.side_quests).toEqual(['q_m1_ai_side_02']);
     expect(d4.daily_pool).toHaveLength(0);
 

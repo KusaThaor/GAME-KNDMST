@@ -15,7 +15,11 @@ export const day: MemoryDay = {
   map_id: 'map_thcs',
   map_variant: 'g07_end',
   weather_by_step: {
-    'q_m1_main_05.s06': 'rain_shower',
+    'q_m1_main_05.s06': 'summer_shower',
+    'q_m1_main_05.s09': 'summer_shower',
+    'q_m1_main_05.s10': 'summer_shower',
+    'q_m1_main_05.s11': 'after_rain_rainbow',
+    'q_m1_main_05.s12': 'after_rain_rainbow',
     'q_m1_main_05.s07': 'after_rain_rainbow',
   },
   open_zones: ['zone.thcs.classroom', 'zone.thcs.corridor', 'zone.thcs.yard', 'zone.thcs.gate', 'zone.thcs.field', 'zone.thcs.base'],
@@ -31,7 +35,8 @@ export const day: MemoryDay = {
     { actor: 'NPC_D', marker: 'spot.thcs.yard_group_4', motion: 'idle' },
   ],
   interactables: [
-    { id: 'itr.thcs.tripod_spot', label: 'Ghế đá dưới gốc phượng', zone_id: 'zone.thcs.yard', kind: 'object' },
+    { id: 'itr.thcs.rain_shelter', label: 'Vào hành lang trú mưa', zone_id: 'zone.thcs.corridor', kind: 'marker' },
+    { id: 'itr.thcs.rainbow_photo', label: 'Chụp ở đây', zone_id: 'zone.thcs.base', kind: 'marker' },
     { id: 'itr.thcs.duty_spot', label: 'Chỗ để đồ trực nhật', zone_id: 'zone.thcs.yard', kind: 'object' },
     { id: 'itr.thcs.gutter', label: 'Rãnh nước mái hiên', zone_id: 'zone.thcs.corridor', kind: 'marker' },
     { id: 'itr.thcs.blackboard', label: 'Bảng đen lớp học', zone_id: 'zone.thcs.classroom', kind: 'marker' },
@@ -61,14 +66,11 @@ export const quests: Quest[] = [
         id: 'q_m1_main_05.s01',
         kind: 'talk',
         with: 'NPC_A',
-        objective: 'Tới gặp Đức đang cầm máy ảnh giữa sân trường',
+        objective: 'Tới gặp Đức ở sân trường',
         title_card: { id: 'tc_p4_c1', title: 'Cuối năm lớp 7.', subtitle: 'Phượng vừa chớm đỏ.', duration_ms: 3000, backdrop: 'assets/backdrops/phuong_bloom.jpg' },
         stage: [
-          { cue: 'prop', actor: 'NPC_A', prop: 'camera', at: 'start' },
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: { line: 2 } },
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 4 } },
-          { cue: 'prop', actor: 'NPC_A', prop: null, at: { line: 6 } },
-          { cue: 'prop', actor: 'player', prop: 'camera', at: { line: 6 } },
           { cue: 'move', actor: 'NPC_C', to: 'spot.thcs.phuong_group_3', pace: 'walk', at: 'end' },
           { cue: 'move', actor: 'NPC_A', to: 'spot.thcs.phuong_group_1', pace: 'walk', at: 'end' },
           { cue: 'move', actor: 'NPC_B', to: 'spot.thcs.phuong_group_2', pace: 'walk', at: 'end' },
@@ -86,6 +88,11 @@ export const quests: Quest[] = [
         ],
       },
       {
+        id: 'q_m1_main_05.s03',
+        kind: 'talk', with: 'NPC_C', objective: 'Gặp Hạ dưới gốc phượng',
+        lines: [{ speaker: 'player', text: 'Mọi người muốn chụp kiểu gì đây? Tạo dáng đi nè!' }],
+      },
+      {
         id: 'q_m1_main_05.s02',
         kind: 'choice',
         choice_id: 'c_m1_05_tone',
@@ -97,7 +104,7 @@ export const quests: Quest[] = [
         ],
         prompt: {
           speaker: 'NPC_C',
-          text: '{player_name} chọn giùm mọi người đi, chụp kiểu nào đây?',
+          text: '{player_name} muốn chụp kiểu nào? Chọn giùm Hạ đi.',
         },
         options: [
           {
@@ -105,46 +112,19 @@ export const quests: Quest[] = [
             tone: 'playful',
             text: 'Tạo dáng nhí nhố làm mặt hề',
             set_flags: { 'm1.group_photo_style': 'playful' },
-            lines: [{ speaker: 'NPC_D', text: '…Ghế đá này chắc nè, cậu để máy lên đây đi.' }],
           },
           {
             id: 'gentle',
             tone: 'gentle',
             text: 'Đứng tự nhiên, khoác vai cười tươi',
             set_flags: { 'm1.group_photo_style': 'gentle' },
-            lines: [{ speaker: 'NPC_D', text: '…Ghế đá này chắc nè, cậu để máy lên đây đi.' }],
           },
           {
             id: 'deep',
             tone: 'deep',
             text: 'Nghiêm trang chỉnh tề như ảnh thẻ',
             set_flags: { 'm1.group_photo_style': 'deep' },
-            lines: [{ speaker: 'NPC_D', text: '…Ghế đá này chắc nè, cậu để máy lên đây đi.' }],
           },
-        ],
-      },
-      {
-        id: 'q_m1_main_05.s03',
-        kind: 'interact',
-        target: 'itr.thcs.tripod_spot',
-        objective: 'Tiến lại ghế đá trống đặt máy ảnh và canh khung ngắm',
-        stage: [
-          { cue: 'prop', actor: 'player', prop: null, at: 'end' },
-        ],
-        lines: [
-          { speaker: 'NPC_C', text: '{player_name} bấm xong nhớ chạy vô liền nha…' },
-          { speaker: 'NPC_B', text: 'Đứng đâu thì để {player_name} xếp.' },
-          { speaker: 'NPC_A', text: 'Nhớ chừa chỗ giữa cho tao nha!' },
-        ],
-      },
-      {
-        id: 'q_m1_main_05.s04',
-        kind: 'minigame',
-        game: 'mg_lineup',
-        level: 'min',
-        objective: 'Kéo thả sắp xếp vị trí đứng cho năm người trong khung hình',
-        lines: [
-          { speaker: 'NPC_A', text: 'Đứng đâu cũng được hết, miễn sao có đủ năm đứa!' },
         ],
       },
       {
@@ -155,7 +135,7 @@ export const quests: Quest[] = [
         subjects: ['player', 'NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'],
         album_entry_id: 'alb.d.g07.03.01',
         stand_zone: { marker: 'spot.thcs.phuong_group', radius: 1.1 },
-        objective: 'Có 10 giây! Chạy nhanh vào vòng sáng dưới gốc cây tạo dáng',
+        objective: 'Dùng máy ảnh chụp cả nhóm dưới gốc phượng',
         // Câu của Đức nói NGAY khi bấm hẹn giờ (TONG_DUYET Trang 4 Cảnh 5). Không dùng `first_line`:
         // `first_line` phát SAU lần chụp đầu → Đức sẽ giục "chạy lẹ" khi ảnh đã chụp xong, và còn chặn màn xem ảnh.
         countdown_lines: [
@@ -176,40 +156,53 @@ export const quests: Quest[] = [
       {
         id: 'q_m1_main_05.s06',
         kind: 'cutscene',
-        objective: 'Chạy theo Đức và nhóm bạn về dưới mái che Căn cứ',
-        narrative: {
-          before: [{
-            id: 'narr_p4_c6_rain_storm',
-            channel: 'narrator',
-            text: 'Một cơn mưa rào mùa hạ bất chợt ào ào trút xuống. Lá phượng rơi lả tả trên nền đất đỏ.',
-            sfx: 'sfx_summer_rain_thunder',
-            backdrop: 'assets/backdrops/phuong_bloom.jpg',
-          }],
-          after: [{
-            id: 'narr_p4_c7_rainbow',
-            channel: 'narrator',
-            text: 'Mưa rào tạnh nhanh như lúc đến. Bầu trời sau mưa trong vắt, một dải cầu vồng rực rỡ vắt ngang qua khoảng sân sau.',
-            sfx: 'sfx_birds_after_rain',
-            backdrop: 'assets/backdrops/rainbow_field.jpg',
-          }],
-        },
+        objective: 'Trú mưa ở hành lang',
+        narrative: { before: [{ text: 'Một cơn mưa rào mùa hạ bất chợt ào ào trút xuống. Lá phượng rơi lả tả trên nền đất đỏ.' }] },
         stage: [
-          { cue: 'move', actor: 'NPC_A', to: 'spot.thcs.base_table', pace: 'run', at: 'start' },
-          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.rainbow_group_1', at: { line: 4 } },
-          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.rainbow_group_2', at: { line: 4 } },
-          { cue: 'teleport', actor: 'NPC_C', to: 'spot.thcs.rainbow_group_3', at: { line: 4 } },
-          { cue: 'teleport', actor: 'NPC_D', to: 'spot.thcs.rainbow_group_4', at: { line: 4 } },
+          { cue: 'move', actor: 'NPC_A', to: 'spot.thcs.shelter_1', pace: 'run', at: { line: 1 } },
+          { cue: 'move', actor: 'NPC_B', to: 'spot.thcs.shelter_2', pace: 'run', at: 'end' },
+          { cue: 'move', actor: 'NPC_C', to: 'spot.thcs.shelter_3', pace: 'run', at: 'end' },
+          { cue: 'move', actor: 'NPC_D', to: 'spot.thcs.shelter_4', pace: 'run', at: 'end' },
         ],
         lines: [
           { speaker: 'NPC_A', text: 'Mưa rồi tụi mày ơi, tao cầm máy đây, chạy!' },
-          { speaker: 'NPC_C', text: 'Về Căn cứ thôi mọi người! Lẹ lên!' },
+          { speaker: 'NPC_C', text: 'Vô hành lang lẹ lên, mọi người ơi!' },
+        ],
+      },
+      {
+        id: 'q_m1_main_05.s09', kind: 'goto', target: 'itr.thcs.rain_shelter',
+        objective: 'Vào dưới mái hành lang cùng nhóm',
+      },
+      {
+        id: 'q_m1_main_05.s10', kind: 'talk', with: 'NPC_A', objective: 'Hỏi Đức về máy ảnh',
+        lines: [
           { speaker: 'NPC_A', text: 'Máy khô re nè, nãy tao ôm kỹ trong áo luôn.' },
           { speaker: 'NPC_B', text: 'Tấm hồi nãy đẹp rồi còn gì.' },
+        ],
+        stage: [{ cue: 'pause', duration_ms: 10000, at: 'end' }],
+      },
+      {
+        id: 'q_m1_main_05.s11', kind: 'cutscene',
+        narrative: { before: [{ text: 'Mưa rào tạnh nhanh như lúc đến. Bầu trời sau mưa trong vắt, một dải cầu vồng rực rỡ vắt ngang qua khoảng sân sau.' }] },
+        lines: [
           { speaker: 'NPC_C', text: 'Mọi người nhìn lên trời kìa… Cầu vồng!' },
           { speaker: 'NPC_A', text: 'Ông trời thưởng vì tụi mình chụp đủ năm đứa đó!' },
           { speaker: 'NPC_B', text: 'Hiện tượng tự nhiên thôi.' },
-          { speaker: 'player', text: 'Chụp thêm một tấm với cầu vồng nha!' },
-          { speaker: 'NPC_C', text: 'Lần này khỏi tạo dáng, đứng cạnh nhau là được.' },
+          { speaker: 'NPC_C', text: 'Mọi người chụp một tấm với cầu vồng nha?' },
+          { speaker: 'NPC_B', text: 'Tui cũng muốn có tấm chụp với cầu vồng!' },
+          { speaker: 'player', text: 'Mình cũng tính rủ nè. Lẹ lên, lát nữa cầu vồng tan mất!' },
+          { speaker: 'NPC_D', text: 'Ra căn cứ chụp đi. Từ đó thấy trọn cầu vồng luôn.' },
+          { speaker: 'NPC_A', text: 'Ừ, tấm đủ năm đứa với cầu vồng phải chụp ở căn cứ mới được!' },
+          { speaker: 'player', text: 'Đi thôi!' },
+        ],
+      },
+      {
+        id: 'q_m1_main_05.s12', kind: 'interact', target: 'itr.thcs.rainbow_photo',
+        followers: ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'], objective: 'Dẫn cả nhóm tới vùng vàng ở căn cứ',
+        lines: [
+          { speaker: 'player', text: 'Vậy chụp ở đây nha?' },
+          { speaker: 'NPC_C', text: 'Ừ, đứng đây thấy cả cầu vồng luôn!' },
+          { speaker: 'player', text: 'Để mình hẹn giờ. Chừa chỗ cho mình đứng với nghen!' },
         ],
       },
       {
@@ -220,9 +213,7 @@ export const quests: Quest[] = [
         subjects: ['player', 'NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'],
         album_entry_id: 'alb.d.g07.03.cover',
         stand_zone: { marker: 'spot.thcs.rainbow_group', radius: 1.1 },
-        hide_pose: true,
-        prompt: 'Cầu vồng còn đó. Bấm hẹn giờ · Lần này khỏi tạo dáng',
-        objective: 'Đặt máy lên khúc gỗ bãi đất, chụp bức ảnh kỷ niệm cùng cầu vồng',
+        objective: 'Chụp cả nhóm ở căn cứ cùng cầu vồng',
         after_lines: [
           { speaker: 'NPC_D', text: '…Đẹp thiệt.' },
           { speaker: 'NPC_A', text: 'Tấm này về phải in ra to nhất mới đã!' },

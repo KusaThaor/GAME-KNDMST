@@ -177,8 +177,19 @@ export function createDayController(deps: DayControllerDeps) {
       return null;
     }
     const held = opening.heldActor();
-    return dayScene.targets.filter((t) => t.id !== held && t.position.distanceTo(p) <= t.radius && engine.peek('interact', t.id))
+    return dayScene.targets.filter((t) => t.id !== held && t.position.distanceTo(p) <= t.radius && engine.peek('interact', t.id) && groupArrived(t.id))
       .sort((a, b) => a.position.distanceTo(p) - b.position.distanceTo(p))[0] ?? null;
+  }
+
+  function groupArrived(target: string) {
+    if (!dayScene || (target !== 'itr.thcs.rain_shelter' && target !== 'itr.thcs.rainbow_photo')) return true;
+    const center = dayScene.targets.find(t => t.id === target)?.position;
+    if (!center) return false;
+    const radius = target === 'itr.thcs.rain_shelter' ? 2.3 : 5.5;
+    return ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'].every(actor => {
+      const npc = dayScene!.targets.find(t => t.id === actor);
+      return !!npc && npc.position.distanceTo(center) <= radius;
+    });
   }
 
   function proximity() {
@@ -188,7 +199,7 @@ export function createDayController(deps: DayControllerDeps) {
     for (const t of dayScene.targets) {
       if (queue.locked()) break;
       const near = t.position.distanceTo(p) <= t.radius;
-      if (near && engine.peek('arrive', t.id) && engine.trigger('arrive', t.id)) void queue.enqueue(queue.drain);
+      if (near && groupArrived(t.id) && engine.peek('arrive', t.id) && engine.trigger('arrive', t.id)) void queue.enqueue(queue.drain);
     }
     const tgt = queue.locked() ? null : nearestUseful();
     const portal = tgt || queue.locked() ? null : dayScene.portalPrompt();
@@ -242,7 +253,23 @@ export function createDayController(deps: DayControllerDeps) {
     bus.emit('save_requested', { reason: 'settings' });
   }
 
-  function restoreTrang3Cast(scene: DayScene, day: MemoryDay) {
+  function restoreCast(scene: DayScene, day: MemoryDay) {
+    const step = engine.mainStep()?.step;
+    if (day.id === 'd.g07.03' && step) {
+      scene.setPlayerFollowers([]);
+      const id = step.id.split('.').pop();
+      const group = ['s09', 's10', 's11', 's12'].includes(id!) ? 'shelter'
+        : ['s07', 's08'].includes(id!) ? 'rainbow_group' : 'phuong_group';
+      for (const [index, npc] of day.npc_placements.entries()) {
+        const marker = id === 's01' ? npc.marker : 'spot.thcs.' + group + '_' + (index + 1);
+        if (marker) scene.teleportActor(npc.actor, marker);
+        scene.setActorProp(npc.actor, null);
+        scene.setActorMotion(npc.actor, 'idle');
+      }
+      scene.setStandZone(null);
+      scene.setWeather(day.weather_by_step?.[step.id] ?? 'late_afternoon');
+      return;
+    }
     const main = engine.mainStep();
     if (day.id !== 'd.g07.02' || !main) return;
     scene.setPlayerFollowers([]);
@@ -279,7 +306,7 @@ export function createDayController(deps: DayControllerDeps) {
     });
     if (ep !== queue.getEpoch()) { scene.dispose(); return; }       // người chơi đã rời đi trong lúc tải
     currentDay = day; dayScene = scene;
-    if (resume) restoreTrang3Cast(scene, day);
+    if (resume) restoreCast(scene, day);
     if (scene.problems.length) console.warn(`[world] ${day.map_id}:\n${formatProblems(scene.problems)}`);
     view.setScene(scene.scene, scene.camera);
     discovery.mount(scene, day);
@@ -366,7 +393,7 @@ export function createDayController(deps: DayControllerDeps) {
     queue.cancelAll();
     if (!engine.restartDay()) return;
     dayScene.toSpawn();
-    restoreTrang3Cast(dayScene, currentDay);
+    restoreCast(dayScene, currentDay);
     ui.set({ panel: null });
     // Chơi lại từ đầu: người chạy tới ở cảnh mở đầu về lại chỗ đứng ban đầu.
     const actor = findDayOpening(currentDay.id, engine.mainStep()?.step.id)?.actor;
@@ -392,11 +419,29 @@ export function createDayController(deps: DayControllerDeps) {
     ui.set({ panel: null });
   }
 
+  let idleAtBase = 0;
+  let lastReminder = -1;
+  let nearestBaseDistance = Infinity;
   function tick(dt: number, t: number, moveIntent: () => { forward: number; strafe: number; run: boolean }) {
     if (!dayScene) return;
     const camera = deps.photoMode();
     const storyLocked = getQueue().locked() || camera.active() || !!ui.get().panel || ui.get().mapOpen;
     const step = engine.mainStep()?.step;
+    if (step?.id === 'q_m1_main_05.s12' && !storyLocked) {
+      const marker = dayScene.markerSpot('itr.thcs.rainbow_photo');
+      const pos = dayScene.playerPosition;
+      const distance = marker ? Math.hypot(pos.x - marker.x, pos.z - marker.z) : 0;
+      if (distance < nearestBaseDistance - 1 || distance < 1.5) {
+        nearestBaseDistance = distance;
+        idleAtBase = 0;
+      } else idleAtBase += dt;
+      if (idleAtBase >= 12) {
+        const reminders = ['Quân: Lối này nè, cậu. Qua tới căn cứ là thấy.', 'Châu: Còn thấy cầu vồng kìa! Mấy người lẹ chút đi!'];
+        lastReminder = lastReminder < 0 ? Math.floor(Math.random() * reminders.length) : 1 - lastReminder;
+        toast(reminders[lastReminder]);
+        idleAtBase = 0;
+      }
+    } else { idleAtBase = 0; nearestBaseDistance = Infinity; }
     dayScene.setPlayerGuide(step?.guide, storyLocked);
     dayScene.setPlayerFollowers(storyLocked ? [] : step?.followers ?? []);
     if (camera.active()) {

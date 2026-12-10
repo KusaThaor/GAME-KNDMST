@@ -44,9 +44,9 @@ async function runMoves(ds: DayScene, pending: Promise<void>): Promise<void> {
  * Lỗi CÓ SẴN, không do NPC nền: ở cảnh mưa Trang 4, Đức chạy thẳng từ gốc phượng về Căn cứ và dừng giữa đường
  * (đo ngày 29/11 khi bỏ hết NPC nền: vẫn còn cách đúng 23,87 m). Sửa xong thì xoá dòng này.
  */
-const KNOWN_MISSES = ['q_m1_main_05.s06: NPC_A → spot.thcs.base_table'];
+const KNOWN_MISSES: string[] = [];
 /** Số cue `move` trong chuỗi chính của từng Trang (Trang 3 không có). */
-const MOVE_COUNT: Record<string, number> = { 'd.g06.01': 1, 'd.g07.01': 0, 'd.g07.02': 0, 'd.g07.03': 5 };
+const MOVE_COUNT: Record<string, number> = { 'd.g06.01': 1, 'd.g07.01': 0, 'd.g07.02': 0, 'd.g07.03': 8 };
 
 describe('NPC nền không làm kẹt đường đi của cảnh truyện (4 Trang)', () => {
   for (const dayId of Object.keys(MOVE_COUNT)) {

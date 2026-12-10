@@ -146,7 +146,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
   const poseTray = () => (
     <>
       <div class="g-cam-tabs">
-        {tripod && cam.friends > 0 && (
+        {tripod && !cam.story && cam.friends > 0 && (
           <div class="g-cam-seg" role="group">
             {tab('cam-who-me', who === 'me', T.who_me, () => setWho('me'))}
             {tab('cam-who-friends', who === 'friends', T.who_friends, () => setWho('friends'))}
@@ -174,7 +174,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
       {!cam.review && (
         <>
           <div class="g-cam-top">
-            <button type="button" class="g-cam-close" data-act="cam-close" aria-label={T.close} onClick={a.cameraClose}>✕</button>
+            <button type="button" hidden={cam.story} class="g-cam-close" data-act="cam-close" aria-label={T.close} onClick={a.cameraClose}>✕</button>
             <button type="button" class="g-cam-status" data-act="cam-zoom-reset" aria-label={T.zoom_reset} title={T.zoom_reset} onClick={a.cameraZoomReset}>
               <span class="g-cam-battery" aria-hidden="true"><i /></span>
               <span>{ratio.label}</span>
@@ -188,7 +188,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
 
           <div class="g-cam-modes">
             <div class="g-cam-seg" role="group">
-              <button type="button" class={tripod ? '' : 'on'} data-act="cam-mode-pov" aria-pressed={!tripod} onClick={() => a.cameraMode('pov')}><i class="g-cam-seg-ico">✋</i> {T.mode_pov}</button>
+              <button type="button" class={tripod ? '' : 'on'} disabled={cam.story} data-act="cam-mode-pov" aria-pressed={!tripod} onClick={() => a.cameraMode('pov')}><i class="g-cam-seg-ico">✋</i> {T.mode_pov}</button>
               <button type="button" class={tripod ? 'on' : ''} data-act="cam-mode-tripod" data-state={cam.placed ? 'placed' : undefined} aria-pressed={tripod} disabled={!cam.tripodAvailable} aria-label={cam.placed ? T.replace_tripod : undefined} title={cam.placed ? T.replace_tripod : cam.tripodAvailable ? undefined : T.tripod_unavailable} onClick={() => (cam.placed ? a.cameraReplace() : a.cameraMode('tripod'))}><i class="g-cam-seg-ico">{cam.placed ? '↺' : '📐'}</i> {cam.placed ? T.replace_short : T.mode_tripod}</button>
             </div>
             {cam.placed && (

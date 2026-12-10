@@ -56,6 +56,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
   let epoch = 0;
   let chain: Promise<void> = Promise.resolve();
   let pauseBeforeNext = false;
+  let stageHold: number | null = null;
   const presented = new Set<string>();
   const tickers = new Set<(dt: number) => void>();
   const waiters = new Map<string, (v: unknown) => void>();
@@ -71,6 +72,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
   };
   const cancelAll = () => {
     epoch++;
+    stageHold = null;
     pauseBeforeNext = false;
     ui.get().minigame?.dispose();
     for (const [slot, w] of [...waiters]) { waiters.delete(slot); w(CANCEL); }
@@ -82,7 +84,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
 
   const locked = () => {
     const s = ui.get();
-    return !!(s.fade.on || s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.panel || s.feedback || s.a2hsCard || s.accountGate
+    return !!(stageHold !== null || s.fade.on || s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.panel || s.feedback || s.a2hsCard || s.accountGate
       || (s.photo && (s.photo.phase !== 'countdown' || s.photo.posed)));
   };
 
@@ -137,7 +139,13 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
     if (!(await hooks.before(s, alive))) return false;
     if (s.stage?.length) { await hooks.stage(s, 'start'); if (!alive()) return false; }
     if (!(await body()) || !alive()) return false;
-    if (s.stage?.length) { await hooks.stage(s, 'end'); if (!alive()) return false; }
+    if (s.stage?.length) {
+      const atEpoch = epoch;
+      if (s.stage.some(c => c.cue === 'pause' && c.at === 'end')) stageHold = atEpoch;
+      try { await hooks.stage(s, 'end'); }
+      finally { if (stageHold === atEpoch) stageHold = null; }
+      if (!alive()) return false;
+    }
     if (!(await hooks.after(s, alive))) return false;
     complete();
     if (s.kind !== 'free') pauseBeforeNext = true;
@@ -207,7 +215,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
         pauseBeforeNext = false;
         return;
       }
-      const continuousStory = engine.dayId === 'd.g07.01' || engine.dayId === 'd.g07.02';
+      const continuousStory = engine.dayId === 'd.g07.01' || engine.dayId === 'd.g07.02' || engine.dayId === 'd.g07.03';
       if (pauseBeforeNext && !continuousStory && next.step.kind !== 'free') {
         ui.set({ free: { text: 'Tự do di chuyển · Bấm nút hoặc Đi tiếp khi sẵn sàng' } });
         return;

@@ -23,5 +23,5 @@ export const RAIN_SHELTER = {
     indoor: { gain: 0.016, lowpass_hz: 650 },
   } satisfies Record<RainShelterKind, { gain: number; lowpass_hz: number }>,
   /** Mức mưa → hệ số âm lượng (mưa rào to hơn trời âm u lất phất). */
-  preset_level: { rain_shower: 1, rain_overcast: 0.55 } as Record<string, number>,
+  preset_level: { summer_shower: 1, rain_shower: 1, rain_overcast: 0.55 } as Record<string, number>,
 } as const;

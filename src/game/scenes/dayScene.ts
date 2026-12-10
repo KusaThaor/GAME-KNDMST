@@ -82,7 +82,7 @@ export interface PhotoRig {
   hidePlayer: boolean;
   motion: Motion | null;
   face: Expression | null;
-  friends: { pose: PhotoFriendPoseId; face: PhotoFaceId };
+  friends: { group?: boolean; pose: PhotoFriendPoseId; face: PhotoFaceId };
   anchor: Anchor | null;
   /** Đứng yên dù người chơi đang bấm đi (đã vào thế). */
   hold: boolean;
@@ -414,7 +414,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const at = av.root.position;
       const eye = photoRig?.pose.position;
       const near = !!eye && npcVisible.get(id) !== false && !activeMoves.has(id)
-        && isFriendNear(at.x - eye[0], at.y - ctl.y, at.z - eye[2], PHOTO_MODE_CONFIG.friends.radius);
+        && isFriendNear(at.x - eye[0], at.y - ctl.y, at.z - eye[2], photoRig?.friends.group ? 14 : PHOTO_MODE_CONFIG.friends.radius);
       if (!near) { releaseFriend(id); continue; }
       friendsNear++;
       let before = posingFriends.get(id);
@@ -422,7 +422,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const { pose, face } = photoRig!.friends;
       const motion = friendMotion(pose, turn, before.motion);
       av.setMotion(motion ?? before.motion, 0);
-      av.root.rotation.y = motion ? Math.atan2(eye![0] - at.x, eye![2] - at.z) : before.facing;
+      av.root.rotation.y = pose !== 'keep' ? Math.atan2(eye![0] - at.x, eye![2] - at.z) : before.facing;
       av.setExpression?.(pose === 'keep' && face === 'auto' ? null : friendExpression(face, motion ?? before.motion));
     }
   };

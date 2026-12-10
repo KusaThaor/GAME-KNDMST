@@ -2,7 +2,9 @@
  * Điều phối chụp ảnh trong Ngày ký ức: đếm ngược, tự sướng nhiều tấm, chọn/chụp lại,
  * cache URL ảnh từ IndexedDB và máy ảnh ảo tự chụp dự phòng khi bước hoàn thành.
  */
-import { Euler, MathUtils } from 'three';
+import type { StoryTripod } from './photoModeController';
+import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
+import { Euler, MathUtils, Vector3 } from 'three';
 import { LOOK_SENSITIVITY } from '../../config/camera';
 import { PHOTO_MODE_CONFIG } from '../../config/photoMode';
 import { fitFrame, liveFov } from '../../systems/photoFraming';
@@ -115,6 +117,7 @@ export function createPropHook(getDayScene: () => DayScene | null): StepHookPart
 }
 
 export interface PhotoRunnerDeps {
+  openTripod(story: StoryTripod): void;
   idx: ContentIndex;
   save: SaveState;
   bus: EventBus;
@@ -192,6 +195,57 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       if (s.stage?.length) { await queue.hooks.stage(s, 'end'); if (!alive()) return; }
       if (!(await queue.hooks.after(s, alive))) return;
       engine.complete(s.id);
+      return;
+    }
+    if (day?.id === 'd.g07.03' && s.mode === 'timer') {
+      const rainbow = s.album_entry_id.endsWith('.cover');
+      const style = engine.flag('m1.group_photo_style');
+      const group = rainbow ? 'rainbow_group' : 'phuong_group';
+      for (const [index, actor] of ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'].entries()) {
+        scene.teleportActor(actor, 'spot.thcs.' + group + '_' + (index + 1));
+      }
+      scene.teleportActor('player', 'spot.thcs.' + group + '_tripod');
+      const aim = new Euler().setFromQuaternion(cam.quaternion, 'YXZ');
+      const wallet = save.wallet ??= { coin: SHOP_DEMO_CONFIG.demo_wallet.coin, stamp: SHOP_DEMO_CONFIG.demo_wallet.stamp };
+      const backdrop = scene.scene.getObjectByName(rainbow ? 'rainbow' : 'phuong_blossoms');
+      const lines = resolveCountdownLines(s.countdown_lines, PHOTO_CONFIG.timer_seconds, { idx, save, engine });
+      const pending = queue.wait<string>('story_tripod');
+      let attempts = 0;
+      deps.openTripod({
+        yaw: aim.y, pitch: -aim.x,
+        friends: !rainbow && style === 'playful' ? { group: true, pose: 'peace', face: 'laugh' }
+          : { group: true, pose: 'stand', face: !rainbow && style === 'deep' ? 'auto' : 'happy' },
+        inFrame(lens) {
+          if (!scene.allInFrame(lens, s.subjects) || !backdrop?.visible) return false;
+          const points = rainbow ? Array.from({ length: 17 }, (_, i) => {
+            const angle = Math.PI * i / 16;
+            return backdrop.localToWorld(new Vector3(51 * Math.cos(angle), 51 * Math.sin(angle), 0));
+          }) : [new Vector3(-12, 4.3, -6), new Vector3(-10, 4.3, -5)];
+          return points.some(p => { p.project(lens); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1; });
+        },
+        attempt(ok) { bus.emit('photo_attempt', { step_id: s.id, mode: s.mode, retry_index: attempts++, all_in_frame: ok, player_in_zone: ok, posed_in_time: true }); },
+        countdown(seconds) {
+          const line = activeCountdownLine(lines.filter(line => line.at_s <= seconds + 1), seconds);
+          return line ? line.who + ' · ' + line.text : null;
+        },
+        coins: () => wallet.coin,
+        pay() { wallet.coin -= 50; bus.emit('save_requested', { reason: 'settings' }); },
+        async keep(blob) {
+          const key = 'ph_' + crypto.randomUUID();
+          await photos.put(key, blob);
+          if (!alive()) { await photos.delete(key); return; }
+          queue.signal('story_tripod', key);
+        },
+      });
+      const key = await pending;
+      if (key === CANCEL) return;
+      if (!alive()) { await photos.delete(key); return; }
+      const { removed } = album.addVariant(s.album_entry_id, key);
+      if (removed) void photos.delete(removed);
+      revokeUrl(s.album_entry_id);
+      bus.emit('photo_kept', { step_id: s.id, mode: s.mode, retry_index: attempts - 1, all_in_frame: true, player_in_zone: true, posed_in_time: true });
+      if (s.after_lines && !(await queue.playLines(s.after_lines))) return;
+      if (alive() && await queue.hooks.after(s, alive)) engine.complete(s.id);
       return;
     }
     const spot = scene.standSpot(s.stand_zone);

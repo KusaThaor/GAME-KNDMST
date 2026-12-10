@@ -268,6 +268,19 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     }
     if (s.endPrompt) return click('leave') ? 'end-prompt' : 'wait';
     if (s.dayEnd) return click('day-end-continue') ? 'day-end' : 'wait';
+    if (s.camera?.story) {
+      if (s.camera.busy) return 'wait';
+      if (s.camera.review) {
+        if (s.camera.review.canKeep) h.actions.cameraSave();
+        else h.actions.cameraRetake();
+      } else if (s.camera.countdown !== null) {
+        const step = h.engine.mainStep()?.step;
+        const scene = h.day()?.scene;
+        const spot = step?.kind === 'photo' ? scene?.standSpot(step.stand_zone) : null;
+        if (spot) scene?.teleport(spot.center[0], spot.center[1], spot.facing);
+      } else h.actions.cameraShutter();
+      return 'story-tripod';
+    }
     if (s.photo) {
       if (s.photo.phase === 'ready') return click('photo-start') ? 'photo-start' : 'wait';
       if (s.photo.phase === 'countdown') {
