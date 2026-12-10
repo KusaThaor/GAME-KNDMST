@@ -34,3 +34,21 @@ test('duyệt từ HUB qua bốn Trang trong ô lưu riêng', async ({ page }) =
   await page.waitForFunction(() => window.__game?.ready());
   expect(await page.evaluate(() => window.__game!.state().public_demo_done)).toBeFalsy();
 });
+
+test('chạm đôi nút bỏ qua không tắt chế độ duyệt và chỉ qua một bước', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/?play=1&review=1');
+  await page.getByRole('button', { name: 'Tắt duyệt nhanh' }).waitFor();
+  const skip = page.getByRole('button', { name: 'Bỏ qua bước nhiệm vụ' });
+  for (let i = 0; i < 1500 && !(await skip.count()); i++) {
+    await page.evaluate(() => window.__game!.botStep({ name: 'Minh', optional: false }));
+    await page.waitForTimeout(85);
+  }
+  const step0 = await page.evaluate(() => window.__game!.state().step);
+  await skip.dblclick({ delay: 10 });
+  await page.waitForTimeout(2500);
+  expect(page.url()).toContain('review=1');
+  await expect(page.getByRole('button', { name: 'Tắt duyệt nhanh' })).toBeVisible();
+  expect(await page.evaluate(() => window.__game!.state().step)).not.toBe(step0);
+});
