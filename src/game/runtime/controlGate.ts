@@ -34,7 +34,7 @@ export interface ControlGateOptions {
 }
 
 /** Bảng đọc (sổ, Hộp Kỷ Vật): khi có thoại, chạm vùng đọc trống / vùng cảnh ngoài bảng thì qua thoại. */
-export const READING_PANELS: ReadonlySet<NonNullable<UiState['panel']>> = new Set(['book', 'box', 'box3d']);
+export const READING_PANELS: ReadonlySet<NonNullable<UiState['panel']>> = new Set(['book', 'box', 'box3d', 'notebook']);
 
 export const NO_CONTROL: Readonly<ControlPermissions> = Object.freeze({ move: false, look: false, interact: false, advance: false });
 

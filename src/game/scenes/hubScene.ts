@@ -18,7 +18,7 @@ import { mergeStatic } from '../../render/merge';
 import { PAL, box } from '../../world/school/props';
 import { enableShadows } from '../../world/props/common/helpers';
 import { buildHubDecor } from '../../world/props/hub';
-import { lift, makeCurtain, makeDeskLamp, makeGlassFrame, makeNightWindow, makeRug, makeRulebook, makeWallFrame } from '../../world/props/hub/room';
+import { lift, makeCurtain, makeDeskLamp, makeGlassFrame, makeNightWindow, makeRedNotebook, makeRug, makeRulebook, makeWallFrame } from '../../world/props/hub/room';
 import { makeCompactCamera } from '../../world/props/m1/handProps';
 import { createPaperBoatGeometry } from '../../world/props/m1/paperBoats';
 import { makeRuleBook } from '../../world/props/m1/ruleBook';
@@ -37,6 +37,7 @@ export interface HubControl {
 }
 /** Một món trong Hộp Kỷ Vật. `glow` = món kế tiếp (bấm được để về quá khứ); `dim` = chưa tới lượt. */
 export interface BoxItemView { id: string; kind: 'artifact' | 'decor'; shape: string; state: 'glow' | 'normal' | 'dim' }
+export type HubShot = 'box' | 'window' | 'desk' | 'notebook';
 export interface HubPlayer { x: number; z: number; yaw: number; pitch: number }
 
 export interface HubScene {
@@ -68,6 +69,10 @@ export interface HubScene {
   setBoxHint(visible: boolean): void;
   /** GDD §11: vòng sáng + mũi tên trên Album ở bàn khi hướng dẫn hai phần Album chưa xong. */
   setAlbumHint(visible: boolean): void;
+  /** GDD Trang 1 v0.4 §3: kim cương vàng trên cuốn sổ đỏ (Quest 1). */
+  setNotebookHint(visible: boolean): void;
+  /** Camera đạo diễn của cutscene mở đầu / cận sổ đỏ (null = trả về góc nhìn thứ nhất). */
+  setShot(shot: HubShot | null): void;
   /** Áp dụng gói/màu trang trí phòng 2026 theo thời gian thực. */
   setRoomDecor(decor: RoomDecorStyle): void;
   /** Bật / tắt đèn bàn làm việc. */
@@ -353,6 +358,8 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   items.set('itr.hub.memory_box', put(boxGroup, L.memory_box.x, 0, L.memory_box.z));
   spots.set('itr.hub.memory_box', L.memory_box);
   items.set('itr.hub.album', put(box(0.5, 0.07, 0.38, '#8b3a3a', 0.02), L.album.x, 0.86, L.album.z)); spots.set('itr.hub.album', L.album);
+  const NB = L.notebook;
+  items.set('itr.hub.notebook', put(makeRedNotebook(), NB.x, 0.82, NB.z)); spots.set('itr.hub.notebook', NB);
   items.set('itr.hub.phone', put(box(0.16, 0.025, 0.3, '#2c2f36', 0.01), L.phone.x, 0.835, L.phone.z)); spots.set('itr.hub.phone', L.phone);
   const shelf = new THREE.Group();
   shelf.add(box(1.8, 0.05, 0.3, C.shelf));
@@ -406,6 +413,17 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   albumHintGroup.add(albumHintRing, albumHintGem);
   albumHintGroup.visible = false;
   room.add(albumHintGroup);
+  const nbHintRingMat = flat('#f2b53a', { transparent: true, opacity: 0.85 });
+  const nbHintRing = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 32), nbHintRingMat);
+  nbHintRing.rotation.x = -Math.PI / 2; nbHintRing.position.y = 0.87;
+  const nbHintGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), toon('#f2b53a', { emissive: '#9a6200' }));
+  nbHintGem.position.y = 1.2;
+  const nbHintGroup = new THREE.Group();
+  nbHintGroup.name = 'hub:notebook-hint';
+  nbHintGroup.position.set(NB.x, 0, NB.z);
+  nbHintGroup.add(nbHintRing, nbHintGem);
+  nbHintGroup.visible = false;
+  room.add(nbHintGroup);
 
   room.add(mergeStatic(decor));
 
@@ -441,6 +459,19 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   // lookAt của camera quay trục −Z về phía mục tiêu (Object3D thường quay +Z) → phải dùng một camera tạm
   const boxCamQ = (() => { const o = new THREE.PerspectiveCamera(); o.position.copy(boxCamPos); o.lookAt(L.memory_box.x, 0.12, L.memory_box.z); return o.quaternion.clone(); })();
   let boxOpen = false, blend = 0;
+  // Camera đạo diễn (cutscene mở đầu): trượt mượt từ góc nhìn hiện tại tới khung đã đặt.
+  const SHOTS: Record<HubShot, { pos: [number, number, number]; look: [number, number, number] }> = {
+    box: { pos: [-1.55, 1.25, -0.75], look: [L.memory_box.x, 0.3, L.memory_box.z] },
+    window: { pos: [0.4, 1.55, 1.3], look: [L.window.x, 1.5, L.window.z] },
+    desk: { pos: [0.7, 1.45, -0.6], look: [1.8, 0.85, -2.0] },
+    notebook: { pos: [1.55, 1.2, -1.35], look: [1.85, 0.82, -1.9] },
+  };
+  const shotQ = Object.fromEntries((Object.keys(SHOTS) as HubShot[]).map((k) => {
+    const o = new THREE.PerspectiveCamera(); o.position.set(...SHOTS[k].pos); o.lookAt(...SHOTS[k].look);
+    return [k, o.quaternion.clone()];
+  })) as Record<HubShot, THREE.Quaternion>;
+  let shot: HubShot | null = null, lastShot: HubShot | null = null, shotBlend = 0;
+  const shotPos = new THREE.Vector3(), shotCur = new THREE.Quaternion();
   let eyeHeight: number = R.eye_height;
   let sitting = false;
   function setSittingState(sit: boolean) {
@@ -468,6 +499,15 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     const e = blend * blend * (3 - 2 * blend);
     camera.position.lerpVectors(fpPos, boxCamPos, e);
     camera.quaternion.slerpQuaternions(fpQ, boxCamQ, e);
+    if (shotBlend > 0.001) {
+      const k = shotBlend * shotBlend * (3 - 2 * shotBlend), cur = shot ?? lastShot;
+      if (cur) {
+        shotPos.set(...SHOTS[cur].pos);
+        camera.position.lerp(shotPos, k);
+        shotCur.copy(shotQ[cur]);
+        camera.quaternion.slerp(shotCur, k);
+      }
+    }
   }
   placeCamera();
 
@@ -541,6 +581,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
         settle(p.x + (f.x * mv.forward + r.x * mv.strafe) * sp, p.z + (f.z * mv.forward + r.z * mv.strafe) * sp);
       }
       blend = clamp(blend + (boxOpen ? 1 : -1) * dt * 1.8, 0, 1);
+      shotBlend = clamp(shotBlend + (shot ? 1 : -1) * dt * 0.9, 0, 1);
       placeCamera();
       lidPivot.rotation.x = THREE.MathUtils.lerp(lidPivot.rotation.x, boxOpen ? -1.9 : 0, 0.12);
       for (const [id, obj] of items) {
@@ -551,6 +592,11 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
         boxHintGem.rotation.y = t * 1.8;
         boxHintGem.position.y = 0.85 + Math.sin(t * 3) * 0.06;
         boxHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
+      }
+      if (nbHintGroup.visible) {
+        nbHintGem.rotation.y = t * 1.8;
+        nbHintGem.position.y = 1.2 + Math.sin(t * 3) * 0.05;
+        nbHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
       }
       if (albumHintGroup.visible) {
         albumHintGem.rotation.y = t * 1.8;
@@ -624,6 +670,8 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     setBoxOpen(open) { boxOpen = open; if (!open) hover = null; },
     setBoxHint(visible) { boxHintGroup.visible = visible; },
     setAlbumHint(visible) { albumHintGroup.visible = visible; },
+    setNotebookHint(visible) { nbHintGroup.visible = visible; },
+    setShot(next) { if (next) lastShot = next; shot = next; },
     setRoomDecor(d) {
       wallMat.color.set(d.wallColor);
       wallSideMat.color.set(d.wallColor).multiplyScalar(0.95);

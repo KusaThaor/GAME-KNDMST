@@ -124,3 +124,17 @@ export function makeNightWindow(w = 1.5, h = 1.1): NightWindow {
 export function makeRulebook(): THREE.Group {
   return makeRuleBook({ variant: 'standing', textured: false });
 }
+
+/** Cuốn sổ đỏ nằm trên bàn học (GDD Trang 1 v0.4 §3): bìa đỏ sờn, gáy sẫm, mép giấy ngả vàng, nhãn tên đã mờ. Cao ≈ 0,04 m, đáy y = 0. */
+export function makeRedNotebook(): THREE.Group {
+  const g = new THREE.Group();
+  const pages = box(0.3, 0.026, 0.4, '#efe3c4', 0.004); pages.position.y = 0.017;
+  const cover = box(0.32, 0.012, 0.42, '#a8262b', 0.008); cover.position.y = 0.006;
+  const top = box(0.32, 0.01, 0.42, '#b92c31', 0.008); top.position.y = 0.035;
+  const spine = box(0.03, 0.04, 0.42, '#7d1a1f', 0.006); spine.position.set(-0.155, 0.02, 0);
+  const label = box(0.15, 0.003, 0.07, '#e9dcc0', 0.002); label.position.set(0.02, 0.042, -0.11);
+  const faded = box(0.1, 0.0035, 0.012, '#c9b995', 0.001); faded.position.set(0.02, 0.0435, -0.11);
+  g.add(cover, pages, top, spine, label, faded);
+  g.rotation.y = 0.25;
+  return g;
+}

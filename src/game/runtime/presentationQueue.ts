@@ -48,6 +48,8 @@ export interface PresentationQueueDeps {
   runMinigame: (step: Extract<Step, { kind: 'minigame' }>, alive: () => boolean) => Promise<void>;
   /** Điểm nối Đợt 2 (stepHooks.ts). Bỏ trống = không có phần nào cắm (hành vi như trước). */
   hooks?: StepHooks;
+  /** Báo trước dòng thứ i của một bước đang phát (HUB mở đầu dùng để đổi nhịp camera). */
+  onLine?: (step: Step, lineIndex: number) => void;
 }
 
 export function createPresentationQueue(deps: PresentationQueueDeps) {
@@ -88,6 +90,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
   async function playLines(lines: DialogueLine[], step?: Step): Promise<boolean> {
     const ep = epoch;
     for (let i = 0; i < lines.length; i++) {
+      if (step) deps.onLine?.(step, i);
       if (step?.stage?.length) { await hooks.stage(step, { line: i }); if (ep !== epoch) return false; }
       const l = resolveLines([lines[i]], engine.conditions)[0];
       if (!l) continue;
