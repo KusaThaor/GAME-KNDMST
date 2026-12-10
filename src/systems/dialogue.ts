@@ -36,14 +36,14 @@ export function formatText(text: string, p: PlayerProfile): string {
     .replace(ACT_RE, (m, k: string) => ACT_TOKENS[k]?.[p.device ?? currentDevice] ?? m);
 }
 
-export interface ResolvedLine { speaker: string; text: string; thought?: boolean }
+export interface ResolvedLine { speaker: string; text: string; thought?: boolean; label?: string }
 
 /** Lọc dòng theo điều kiện: đạt → `text`; không đạt → `fallback` (rỗng/không có = bỏ dòng). */
 export function resolveLines(lines: DialogueLine[], ctx: ConditionContext): ResolvedLine[] {
   const out: ResolvedLine[] = [];
   for (const l of lines) {
-    if (!l.when || evalCondition(l.when, ctx)) out.push({ speaker: l.speaker, text: l.text, thought: l.thought });
-    else if (l.fallback) out.push({ speaker: l.speaker, text: l.fallback, thought: l.thought });
+    if (!l.when || evalCondition(l.when, ctx)) out.push({ speaker: l.speaker, text: l.text, thought: l.thought, label: l.label });
+    else if (l.fallback) out.push({ speaker: l.speaker, text: l.fallback, thought: l.thought, label: l.label });
   }
   return out;
 }

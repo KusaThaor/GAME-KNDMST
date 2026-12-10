@@ -152,9 +152,16 @@ export interface GameToolsApi {
   stats(): Record<string, number>;
   /** Một nhịp của bot. Trả nhãn việc vừa làm; 'done' khi không còn gì để chơi. */
   botStep(opts?: BotOptions): string;
+  /**
+   * Minigame đang mở: chốt một lượt đạt (`complete`) qua đúng đường thưởng/đếm thua rồi đi tiếp — thay cho nút "Bỏ qua" ở màn luật đã gỡ
+   * (GDD Trang 1 v0.4 §13). Trả false nếu không có trò nào đang mở.
+   */
+  passMinigame(): boolean;
   teleportTo(targetId: string): boolean;
   /** Đặt người chơi tới một điểm (qua đúng hàm của game: bám sàn, đẩy khỏi vật cản). */
   teleport(x: number, z: number, facing?: number): boolean;
+  /** Tọa độ marker (`spot.*`/`itr.*`…) của bản đồ Ngày đang chơi; null nếu không có. */
+  marker(id: string): { x: number; z: number } | null;
   /** Đưa người chơi tới điểm xuất hiện mang ID này. */
   toSpawn(id: string): boolean;
   /** Bản đồ đang nạp: khu, marker, lỗi — để test đối chiếu. */
@@ -208,6 +215,22 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
   function botDay(opts: BotOptions): string {
     const d = h.day();
     if (!d) return 'wait';
+    // GDD Trang 1 v0.4: bước theo-dõi / về lớp trễ không có "đích để bấm E" — bot đưa Đức + người chơi tới cửa / ngưỡng lớp.
+    const cur = h.engine.mainStep()?.step;
+    if (cur?.kind === 'follow') {
+      const door = d.scene.markerSpot(cur.door);
+      const end = cur.route[cur.route.length - 1];
+      if (!door) return 'missing-door';
+      d.scene.teleportActor(cur.guide, end);
+      d.scene.teleport(door.x, door.z + 0.5);
+      return 'follow-door';
+    }
+    if (cur?.kind === 'late_return') {
+      const to = d.scene.markerSpot(cur.target);
+      if (!to) return 'missing-late-target';
+      d.scene.teleport(to.x, to.z);
+      return 'late-return';
+    }
     const main = mainTarget();
     // Việc phụ (Side/Daily) làm trước bước Main kế tiếp, để bot đi qua hết nội dung của Ngày.
     const optional = optionalTargets(opts);
@@ -224,7 +247,8 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
   function botHub(): string {
     const s = h.ui.get();
     const steps = h.engine.activeSteps();
-    const interactStep = steps.find((r) => r.step.kind === 'interact');
+    // Quest 2 (thùng → chọn mẩu giấy) đi bằng nhánh Hộp Kỷ Vật bên dưới; sổ đỏ cần bấm một lần (chuỗi đọc tự chạy bằng Space ở lớp thoại).
+    const interactStep = steps.find((r) => r.step.kind === 'interact' && r.step.target !== 'itr.hub.memory_box');
     if (interactStep && interactStep.step.kind === 'interact') { h.actions.hubClick(interactStep.step.target); return `hub-click:${interactStep.step.target}`; }
     const phoneStep = steps.find((r) => r.step.kind === 'phone_ui' || r.step.kind === 'compose_message');
     if (phoneStep && (phoneStep.step.kind === 'phone_ui' || phoneStep.step.kind === 'compose_message')) {
@@ -248,6 +272,14 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     return 'done';
   }
 
+  function passMinigame(): boolean {
+    const m = h.ui.get().minigame;
+    if (!m || m.phase === 'closed') return false;
+    if (!m.canNext) m.settle({ result: 'complete' });
+    m.next();
+    return true;
+  }
+
   function botStep(opts: BotOptions = {}): string {
     const s = h.ui.get();
     if (!s.ready) return 'wait';
@@ -267,6 +299,23 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     }
     if (s.endPrompt) return click('leave') ? 'end-prompt' : 'wait';
     if (s.dayEnd) return click('day-end-continue') ? 'day-end' : 'wait';
+    if (s.photo?.challenge) {
+      // GDD Trang 1 §10.2 ảnh bộ ba: chọn đúng dáng/biểu cảm được giao, kéo tâm khung vào vùng canh; xem lại thì giữ tấm đạt
+      // (không có thì chụp tiếp / lượt mới; sau 3 lần thua thì "Bỏ qua — giữ ảnh này").
+      const c = s.photo.challenge;
+      if (s.photo.phase === 'ready') return click('photo-start') ? 'photo-start' : 'wait';
+      if (s.photo.phase === 'countdown') {
+        if (c.askPose && c.pose !== c.askPose) { h.actions.photoAsk('pose', c.askPose); return 'photo-ask'; }
+        if (c.askFace && c.face !== c.askFace) { h.actions.photoAsk('face', c.askFace); return 'photo-ask'; }
+        if (c.aim && !c.aim.ok) { h.actions.photoAim(-(c.aim.y - 50) * 0.3, -(c.aim.x - 50) * 0.3); return 'photo-aim'; }
+        return 'photo-wait';
+      }
+      const picks = s.photo.picks ?? [];
+      const good = picks.findIndex((p) => p.ok);
+      if (good >= 0 && !picks[s.photo.picked ?? 0]?.ok) { h.actions.photoPick(good); return 'photo-pick'; }
+      if (good >= 0 || c.skip) return click('photo-keep') ? (good >= 0 ? 'photo-keep' : 'photo-skip') : 'wait';
+      return click('photo-retry') ? 'photo-retry' : 'wait';
+    }
     if (s.photo) {
       if (s.photo.phase === 'ready') return click('photo-start') ? 'photo-start' : 'wait';
       if (s.photo.phase === 'countdown') {
@@ -279,14 +328,9 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       }
       return click('photo-keep') ? 'photo-keep' : 'wait';
     }
-    if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
+    if (s.minigame) return passMinigame() ? 'minigame' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
-    // Khoảng "Tự do di chuyển" sau mỗi đoạn trình diễn (29/11, 87e08fd): người thật dạo làm Side/Daily rồi mới bấm "Đi tiếp";
-    // bot cũng làm hết việc phụ đang mở trước khi bấm, nếu không Trang 1 (mọi bước Main tự hiện) trôi qua mà Side/Daily thành "missed".
-    if (s.free) {
-      if (s.mode === 'day' && !s.dialogue && optionalTargets(opts).length) return botDay(opts);
-      return click('free-continue') ? 'free' : 'wait';
-    }
+    // GDD Trang 1 v0.4 §12: không còn thanh "Tự do di chuyển · Đi tiếp" — các bước tự hiện nối thẳng, bot chỉ chờ bước kế.
     // Cảnh mở đầu: bot đi tắt qua từng bước hướng dẫn (như đi tắt khi di chuyển) rồi đợi nhân vật tự chạy tới.
     if (s.keyHint) { h.actions.skipTutorial(); return 'tutorial-skip'; }
     if (h.openingPhase() !== 'off') return 'wait';
@@ -307,6 +351,10 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       pages: Object.fromEntries(h.album.pages().map((p) => [p.page_id, p.state])),
       album_progress: h.album.progress(),
       flags: { ...h.save.flags },
+      wallet: h.save.wallet ? { ...h.save.wallet } : null,
+      late: h.save.late ? { ...h.save.late } : null,
+      late_timer: h.ui.get().lateTimer ?? null,
+      guide_bubble: h.ui.get().guideBubble ?? null,
       tone_counts: Object.fromEntries(Object.entries(h.save.relationships).map(([k, v]) => [k, v.tone_counts])),
       phone: Object.fromEntries(Object.entries(h.save.phone).map(([k, v]) => [k, v.length])),
       pde_done: [...h.save.pde_done],
@@ -330,9 +378,10 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       return { ...h.view.stats(), heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : -1, pixelRatio: h.view.stage.renderer.getPixelRatio() };
     },
-    botStep, teleportTo,
+    botStep, passMinigame, teleportTo,
     teleport: (x, z, facing) => { const d = h.day(); if (!d) return false; d.scene.teleport(x, z, facing); return true; },
     toSpawn: (id) => { const d = h.day(); if (!d) return false; d.scene.toSpawn(id); return true; },
+    marker: (id) => { const m = h.day()?.scene.markerSpot(id); return m ? { x: m.x, z: m.z } : null; },
     world: () => {
       const d = h.day();
       if (!d) return null;

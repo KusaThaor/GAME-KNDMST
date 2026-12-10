@@ -37,6 +37,9 @@ test.describe('xoay ngang → dọc → ngang (cảm ứng mô phỏng)', () => 
   test('canvas khớp khung ≤ 2 khung hình, gate đúng hướng, tiến trình giữ nguyên', async ({ page }) => {
     test.setTimeout(180_000);
     await open(page);
+    // HUB mở đầu (GDD v0.4 §3) bật quest sổ đỏ ngay khi vào phòng → đợi trạng thái ổn định rồi mới lấy mốc
+    await page.waitForFunction(() => (window.__game!.state() as { mode: string | null }).mode !== null, null, { timeout: 60_000 });
+    await page.waitForTimeout(1_500);
     const before = await progress(page);
 
     for (const [size, gateOn] of [[LANDSCAPE, false], [PORTRAIT, true], [LANDSCAPE, false]] as const) {

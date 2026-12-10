@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { RULEBOOK_CONFIG } from '../../../config/rulebook';
+import { NOTE_TEXT, NOTE_VIEWERS } from '../../../config/albumTour';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
+import { useAdvanceTap } from '../useAdvanceTap';
 import { Kbd } from '../Kbd';
 
 const ART_LABEL: Record<string, string> = { hidden: '', dim: 'Chưa nhớ ra', glowing: 'Đang sáng', visited: 'Đã ghé lại', on_shelf: 'Trên kệ' };
@@ -21,7 +23,9 @@ export function Box3dBar({ boxView, touch, a }: { boxView: NonNullable<UiState['
         <button data-act="close" onClick={a.closePanel}>Đóng hộp{!touch && <> <Kbd>Esc</Kbd></>}</button>
       </div>
       <div class="g-box3d-note">
-        {boxView.hover ? (
+        {boxView.reading ? (
+          <span class="g-box3d-reading" data-testid="box-reading"><strong>{boxView.reading}</strong></span>
+        ) : boxView.hover ? (
           <span class="g-box3d-hover" data-testid="box-hover">
             <strong class="g-box3d-hover-name">{boxView.hoverIcon ?? '🔍'} {boxView.hover}</strong>
             {boxView.hoverDesc && <span class="g-box3d-hover-desc">{boxView.hoverDesc}</span>}
@@ -37,13 +41,15 @@ export function Box3dBar({ boxView, touch, a }: { boxView: NonNullable<UiState['
 export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
   const rb = s.box?.rulebook;
   const [showRulebook, setShowRulebook] = useState(!!s.box?.rulebookOpen);
+  // GDD §12: đang có thoại/lời dẫn thì chạm vùng đọc trống của bảng = qua một lượt; nút trên bảng giữ chức năng.
+  const readTap = useAdvanceTap(a.tapAdvance, { enabled: !!(s.dialogue || s.narrator), token: `${s.dialogue?.text ?? ''}|${s.narrator?.text ?? ''}`, ignoreInteractive: true });
   useEffect(() => {
     if (s.box?.rulebookOpen) setShowRulebook(true);
   }, [s.box?.rulebookOpen]);
 
   if (showRulebook && rb) {
     return (
-      <Pop class="g-panel g-rulebook-modal" testid="panel-rulebook">
+      <Pop class="g-panel g-rulebook-modal" testid="panel-rulebook" tap={readTap}>
         <header>
           <div>
             <h2>{RULEBOOK_CONFIG.title}</h2>
@@ -119,7 +125,7 @@ export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
   }
 
   return (
-    <Pop class="g-panel" testid="panel-box">
+    <Pop class="g-panel" testid="panel-box" tap={readTap}>
       <header><h2>Hộp Kỷ Vật</h2><button data-act="close" onClick={a.closePanel}>Đóng</button></header>
       {rb && (
         <section class="g-compartment g-rulebook-card">
@@ -144,6 +150,10 @@ export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
               <div><b>{x.name}</b><span class="tag">{ART_LABEL[x.state]}</span>{x.action && <p>{x.hook}</p>}</div>
               {x.action === 'first' && <button class="primary" data-act={`open-${x.id}`} onClick={() => a.openArtifact(x.id)}>Nhớ lại</button>}
               {x.action === 'replay' && <button data-act={`open-${x.id}`} onClick={() => a.openArtifact(x.id)}>Xem lại ký ức</button>}
+              {/* GDD §11: đọc lại mẩu giấy (chỉ xem, không chạy lại Trang) — có sau khi Trang của kỷ vật đã xong */}
+              {NOTE_VIEWERS[x.id] && (x.state === 'on_shelf' || x.state === 'visited') && (
+                <button data-act={`note-read-${x.id}`} onClick={() => a.noteOpen(x.id)}>{NOTE_TEXT.read}</button>
+              )}
             </div>
           ))}
         </section>

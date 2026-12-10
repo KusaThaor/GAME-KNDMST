@@ -135,6 +135,8 @@ export interface WorldExtras {
   /** Marker mới (itr., spot., cam. + cam.….target, spawn.). Trùng ID với GLB hoặc với nhau → lỗi. */
   markers: Marker[];
   colliders: ExtraCollider[];
+  /** Cửa khóa được: chỉ dựng khi Ngày khai `closed_doors` chứa ID; mở bằng `DayScene.setDoorOpen`. Không đi qua `applyExtras`. */
+  doors?: ExtraCollider[];
   /** Tắt vật cản của GLB theo tên (`wall_fence_east` hoặc đủ `COLLIDER_wall_fence_east`). */
   disableColliders: string[];
   /** Ẩn phần để nhìn của GLB theo tên node (cả nhánh) — trước khi gộp mesh. Dùng cùng `disableColliders` khi mở lối. */

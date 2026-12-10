@@ -30,7 +30,7 @@ function setup(opts: { pack?: ContentPack; config?: ContentConfig; save?: SaveSt
   const hub = new HubModel({ idx, save, bus, engine, album, config: HUB_CONFIG });
   const release = new ReleaseTracker({ idx, save, bus });
   const of = (n: GameEventName) => log.filter((e) => e.name === n).map((e) => e.p);
-  const intro = () => { engine.enterHub(); engine.complete('q_hub_pd_01.s01'); engine.trigger('interact', 'itr.hub.memory_box'); hub.refresh(); };
+  const intro = () => { engine.enterHub(); engine.complete('q_hub_pd_01.s01'); engine.trigger('interact', 'itr.hub.notebook'); engine.trigger('interact', 'itr.hub.memory_box'); hub.refresh(); };
   const playDay1 = (leave = true) => {
     engine.startDay('d.g06.01');
     engine.trigger('interact', 'NPC_A'); engine.complete('q_m1_main_01.s01');
@@ -244,19 +244,23 @@ const questOf = (list: Quest[], id: string) => list.find((q) => q.id === id)!;
 const allTexts = (list: Quest[]) => list.flatMap((q) => q.steps.flatMap((s) => [...stepLines(s).map((l) => l.text), ...(s.kind === 'compose_message' ? s.openers.map((o) => o.text) : [])]));
 
 describe('Hub 2026 — thứ tự mở đầu (B10)', () => {
-  it('quest mở đầu: lời dẫn → mở thùng; độc thoại của Player KHÔNG nằm trước khi mở thùng', () => {
+  it('quest mở đầu (GDD v0.4 §2–3): cutscene 5 nhịp → sổ đỏ; độc thoại nằm ở Quest 2', () => {
     const q = questOf(HUB_QUESTS, 'q_hub_pd_01');
     expect(q.steps.map((s) => s.kind)).toEqual(['cutscene', 'interact']);
-    expect(q.steps[1]).toMatchObject({ kind: 'interact', target: 'itr.hub.memory_box' });
-    expect(stepLines(q.steps[0]).map((l) => l.speaker)).not.toContain('player');
+    expect(q.steps[1]).toMatchObject({ kind: 'interact', target: 'itr.hub.notebook' });
+    expect(stepLines(q.steps[0])).toHaveLength(6);                       // 5 nhịp, nhịp 4 gồm hai dòng
+    expect(stepLines(q.steps[0]).filter((l) => l.thought)).toHaveLength(3);
+    expect(stepLines(q.steps[0])[5].text).toBe('Lâu lắm rồi mới thấy lại nó, chưa kịp dọn đồ xong nữa. Tên của mình mờ hết trơn rồi…');
   });
-  it('độc thoại (nguyên văn kịch bản) tới sau khi mở thùng: quest riêng tự mở khi quest mở đầu xong', () => {
+  it('Quest 2 (GDD v0.4 §4): chọn kỷ vật ở thùng rồi bốn lượt đọc mẩu giấy, nguyên văn', () => {
     const q = questOf(HUB_QUESTS, 'q_hub_pd_04');
     expect(q.available_when).toEqual({ quest: 'q_hub_pd_01' });
-    expect(stepLines(q.steps[0])).toEqual([
-      { speaker: 'narrator', text: 'Mẩu giấy gấp tư đầy hình vẽ mũi tên, nét mực tím nguệch ngoạc kèm dòng mực đỏ nắn nót: "Mật lệnh số 01 – Chỉ dành cho người đủ can đảm tham gia!"' },
-      { speaker: 'player', text: 'Mật lệnh số 01… Mực đỏ này nhìn quen ghê, là chữ ai ta?' },
-      { speaker: 'player', text: 'Không biết ngày đó… tụi mình bắt đầu chơi chung từ lúc nào nhỉ?' },
+    expect(q.steps[0]).toMatchObject({ kind: 'interact', target: 'itr.hub.memory_box' });
+    expect(stepLines(q.steps[1])).toEqual([
+      { speaker: 'narrator', text: 'Mẩu giấy vẽ đầy ký tự lộn xộn, nét mực tím và nét bút chì nguệch ngoạc, kèm dòng mực đỏ nắn nót ‘Mật mã này chỉ có người thông minh mới hiểu!!!’' },
+      { speaker: 'player', text: 'Nét chữ này của bà Châu với thằng Đức nè. Gì mà ‘Chỉ có người thông minh mới hiểu’, trẩu ghê.' },
+      { speaker: 'player', text: 'Không biết ngày đó làm sao tụi mình quen nhau được nữa.' },
+      { speaker: 'player', text: 'Mà mấy chữ kiểu này sao hồi đó mình hiểu được hay vậy?' },
     ]);
   });
   it('engine: mở thùng xong → kỷ vật đầu sáng và độc thoại bắt đầu', () => {
@@ -264,8 +268,8 @@ describe('Hub 2026 — thứ tự mở đầu (B10)', () => {
     t.engine.enterHub();
     expect(t.engine.questState('q_hub_pd_04')).toBe('locked');
     t.engine.complete('q_hub_pd_01.s01');
-    expect(t.engine.questState('q_hub_pd_04')).toBe('locked');          // chưa mở thùng → chưa độc thoại
-    t.engine.trigger('interact', 'itr.hub.memory_box'); t.hub.refresh();
+    expect(t.engine.questState('q_hub_pd_04')).toBe('locked');          // chưa đọc sổ → chưa tới Quest 2
+    t.engine.trigger('interact', 'itr.hub.notebook'); t.hub.refresh();
     expect(t.engine.questState('q_hub_pd_01')).toBe('completed');
     expect(t.engine.questState('q_hub_pd_04')).toBe('active');
     expect(t.engine.activeSteps().map((r) => r.step.id)).toEqual(['q_hub_pd_04.s01']);
@@ -313,11 +317,7 @@ describe('Hub 2026 — chữ đã duyệt (Mục 0.2: B8, B9, D5), nhãn HUMAN_C
       'Ê. Ván caro hồi lớp 8 vẫn đang {quan}–{duc} đó nha. Ai gỡ?',
       'Mình mới lục ra cuốn sổ luật Căn cứ. Mọi người dạo này sao rồi?',
       'Điều 6, được dời, không được hủy. Tụi mình dời hơi lâu rồi ha.',
-      'Phòng trọ năm 2026. Buổi tối, ánh đèn bàn hắt lên một góc phòng tĩnh lặng.',
-      'Trên sàn có một chiếc thùng carton cũ dán băng keo ngả vàng: "Đồ cũ – đừng vứt."',
-      'Mẩu giấy gấp tư đầy hình vẽ mũi tên, nét mực tím nguệch ngoạc kèm dòng mực đỏ nắn nót: "Mật lệnh số 01 – Chỉ dành cho người đủ can đảm tham gia!"',
-      'Mật lệnh số 01… Mực đỏ này nhìn quen ghê, là chữ ai ta?',
-      'Không biết ngày đó… tụi mình bắt đầu chơi chung từ lúc nào nhỉ?',
+      ...[...HUB_QUESTS.find((q) => q.id === 'q_hub_pd_01')!.steps, ...HUB_QUESTS.find((q) => q.id === 'q_hub_pd_04')!.steps].flatMap((st) => stepLines(st).map((l) => l.text)),
       'Mấy năm sau…',
       'Tám năm sau.',
       'Hồi đó tụi mình hứa mỗi tháng gặp nhau một lần…',

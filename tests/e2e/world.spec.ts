@@ -91,17 +91,16 @@ async function readThrough(page: Page, touch = false, ms = 20_000) {
   }, { timeout: ms, intervals: [250] }).toBe(0);
 }
 /**
- * Sau mỗi bước vừa trình diễn (thoại, lựa chọn, đặt máy…) game dừng cho đi lại tự do với thanh "Đi tiếp" (presentationQueue `pauseBeforeNext`,
- * post-dialogue free roam); bước kế chỉ hiện sau khi bấm nút này. Chờ thanh hiện rồi chạm (touch) hoặc bấm.
+ * GDD Trang 1 v0.4 §12: không còn thanh "Tự do di chuyển · Đi tiếp" — bước tự trình diễn kế tiếp chạy ngay sau câu cuối.
+ * Chỗ trước đây bấm "Đi tiếp" giờ chỉ kiểm thanh cũ không hiện; bước sau tự chờ giao diện kế tiếp.
  */
-async function pressContinue(page: Page, touch = false) {
-  const btn = page.locator('[data-act="free-continue"]');
-  await expect(btn).toBeVisible({ timeout: 20_000 });
-  if (touch) await btn.tap(); else await btn.click();
+async function expectChained(page: Page) {
+  await expect(page.locator('[data-testid="free"], [data-act="free-continue"]')).toHaveCount(0);
 }
-/** Bước minigame mở trò thật (N-11a/N-11b): chờ khung trò hiện rồi bấm "Bỏ qua" ở màn luật. */
+/** Bước minigame mở trò thật (N-11a/N-11b): chờ khung trò hiện rồi chốt một lượt đạt (màn luật không còn "Bỏ qua" — GDD Trang 1 v0.4 §13). */
 async function skipMinigame(page: Page) {
-  await page.locator('[data-testid="minigame"]').getByRole('button', { name: 'Bỏ qua', exact: true }).click({ timeout: 20_000 });
+  await expect(page.locator('[data-testid="minigame"]')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => window.__game!.passMinigame());
   await expect(page.locator('[data-testid="minigame"]')).toHaveCount(0);
 }
 /** Chờ vài khung hình (Chrome headless vẽ bằng CPU nên chậm). */
@@ -434,7 +433,7 @@ test.describe('S2 Chặng 2 — cảm ứng mô phỏng (điện thoại)', () =
       await page.locator('[data-testid="dialogue"]').tap();
       await page.waitForTimeout(200);
     }
-    await pressContinue(page, true);                                                   // thoại xong → đi lại tự do → "Đi tiếp" mới hiện lựa chọn kiểu ảnh
+    await expectChained(page);                                                   // nối thẳng (bỏ thanh Đi tiếp): thoại xong → đi lại tự do → "Đi tiếp" mới hiện lựa chọn kiểu ảnh
     const choice = page.locator('[data-act^="choice-"]').first();
     await expect(choice).toBeVisible({ timeout: 20_000 });
     await choice.tap();
@@ -457,11 +456,11 @@ test.describe('S2 Chặng 2 — cảm ứng mô phỏng (điện thoại)', () =
     await expect(e).toBeVisible({ timeout: 20_000 });
     await e.tap();
     await readThrough(page, true);                                                     // R-D: Hạ/Châu/Đức dặn sau khi đặt máy
-    await pressContinue(page, true);                                                   // đi lại tự do → "Đi tiếp" mới mở trò xếp đội hình
-    // N-01: s04 xếp đội hình là trò thật (mg_lineup) → chạm "Bỏ qua"; ảnh hẹn giờ giờ là s05
-    await page.locator('[data-testid="minigame"]').getByRole('button', { name: 'Bỏ qua', exact: true }).tap();
+    await expectChained(page);                                                   // nối thẳng (bỏ thanh Đi tiếp): đi lại tự do → mở trò xếp đội hình
+    // N-01: s04 xếp đội hình là trò thật (mg_lineup) → chốt lượt đạt (màn luật không còn "Bỏ qua"); ảnh hẹn giờ giờ là s05
+    await skipMinigame(page);
     await readThrough(page, true);                                                     // R-D: câu của Đức sau khi xếp đội hình
-    await pressContinue(page, true);                                                   // "Đi tiếp" → bước ảnh hẹn giờ
+    await expectChained(page);                                                   // nối thẳng (bỏ thanh Đi tiếp): "Đi tiếp" → bước ảnh hẹn giờ
     await expect(page.locator('[data-act="photo-start"]')).toBeVisible({ timeout: 20_000 });
     expect((await state(page)).step).toBe('q_m1_main_05.s05');
     await page.locator('[data-act="photo-start"]').tap();
@@ -753,7 +752,7 @@ test.describe('HOTFIX touchpad — kéo xoay (Chuẩn) và Nhìn tự do (Nhìn 
     await expect.poll(async () => (await cam(page)).pointerLocked).toBe(false);
     const calls2 = await lockCalls(page);
     for (let i = 0; i < 10 && (await page.locator('[data-testid="dialogue"]').count()); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(150); }
-    await pressContinue(page);                                                         // thoại xong → đi lại tự do → "Đi tiếp" mới hiện lựa chọn kiểu ảnh (29/11, 87e08fd)
+    await expectChained(page);                                                         // nối thẳng (bỏ thanh Đi tiếp): thoại xong → đi lại tự do → "Đi tiếp" mới hiện lựa chọn kiểu ảnh (29/11, 87e08fd)
     await expect(page.locator('[data-act^="choice-"]').first()).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press('Digit1');
     await readThrough(page);                                                           // R-D: câu của Quân sau khi chọn kiểu ảnh
@@ -956,11 +955,11 @@ test.describe('S2 Chặng 2 — đi lại, va chạm, khu, camera bị che, ản
     await expect(page.locator('[data-testid="prompt"]')).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press('KeyE');
     await readThrough(page);                                                           // R-D: Hạ/Châu/Đức dặn sau khi đặt máy
-    await pressContinue(page);                                                         // đi lại tự do → "Đi tiếp" mới mở trò xếp đội hình (29/11, 87e08fd)
+    await expectChained(page);                                                         // nối thẳng (bỏ thanh Đi tiếp): đi lại tự do → "Đi tiếp" mới mở trò xếp đội hình (29/11, 87e08fd)
     // N-01: s04 xếp đội hình là trò thật (mg_lineup) → bấm "Bỏ qua"; ảnh hẹn giờ giờ là s05
     await skipMinigame(page);
     await readThrough(page);                                                           // R-D: câu của Đức sau khi xếp đội hình
-    await pressContinue(page);                                                         // "Đi tiếp" → bước ảnh hẹn giờ
+    await expectChained(page);                                                         // nối thẳng (bỏ thanh Đi tiếp): "Đi tiếp" → bước ảnh hẹn giờ
     await expect(page.locator('[data-act="photo-start"]')).toBeVisible({ timeout: 20_000 });
     expect((await state(page)).step).toBe('q_m1_main_05.s05');
     expect((await cam(page)).locked).toBe(true);
@@ -986,7 +985,7 @@ test.describe('S2 Chặng 2 — đi lại, va chạm, khu, camera bị che, ản
       if (s.step === 'q_m1_main_05.s05' && (await page.getByTestId('dialogue').count())) await page.keyboard.press('Space');
       return s.step;
     }, { timeout: 30_000, intervals: [300] }).toBe('q_m1_main_05.s06');
-    await pressContinue(page);                                                         // đi lại tự do → "Đi tiếp" mới vào cảnh mưa s06 (29/11, 87e08fd)
+    await expectChained(page);                                                         // nối thẳng (bỏ thanh Đi tiếp): đi lại tự do → "Đi tiếp" mới vào cảnh mưa s06 (29/11, 87e08fd)
     const dialogue = page.getByTestId('dialogue');
     await expect(dialogue).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/08-s06-mua-rao.png` });
@@ -995,7 +994,7 @@ test.describe('S2 Chặng 2 — đi lại, va chạm, khu, camera bị che, ản
       await page.keyboard.press('Space');
       await page.waitForTimeout(150);
     }
-    await pressContinue(page);                                                         // "Đi tiếp" → ảnh cầu vồng s07
+    await expectChained(page);                                                         // nối thẳng (bỏ thanh Đi tiếp): "Đi tiếp" → ảnh cầu vồng s07
     // s07 ảnh cầu vồng (weather_by_step: s07 after_rain_rainbow): khung ngắm khóa, bấm hẹn giờ thì trả góc
     await expect.poll(async () => (await state(page)).step).toBe('q_m1_main_05.s07');
     await expect(page.locator('[data-act="photo-start"]')).toBeVisible({ timeout: 20_000 });

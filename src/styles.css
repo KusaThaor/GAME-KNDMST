@@ -35,6 +35,10 @@ body.lab canvas { display: block; }
 .hud { position: absolute; inset: 0; pointer-events: none; font-family: Nunito, sans-serif; }
 .hud-objective { position: absolute; left: 24px; top: 20px; background: rgba(255, 250, 238, .92); padding: 8px 16px 8px 12px; border-radius: 999px; font-weight: 700; font-size: 17px; box-shadow: 0 2px 0 rgba(58,44,38,.25); display: flex; align-items: center; gap: 10px; }
 .hud-objective .dot { width: 12px; height: 12px; border-radius: 50%; background: #f2b53a; border: 2px solid var(--ink); }
+.hud-guide-bubble { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); max-width: min(560px, calc(100% - 32px)); padding: 10px 14px; border-radius: 16px; background: rgba(255,253,246,.96); color: #3a2c26; font-size: 15px; line-height: 1.4; box-shadow: 0 6px 20px rgba(58,44,38,.28); pointer-events: none; z-index: 5; }
+.hud-guide-bubble.is-thought { font-style: italic; background: rgba(240,246,255,.96); }
+.hud-guide-bubble b { color: #c3541a; }
+@media (max-height: 520px) { .hud-guide-bubble { bottom: 96px; font-size: 13px; padding: 6px 10px; max-width: calc(100% - 200px); } }
 .hud-zone { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); font-weight: 800; font-size: 22px; color: #fffdf6; text-shadow: 0 2px 0 rgba(58,44,38,.55), 0 0 12px rgba(58,44,38,.35); letter-spacing: .5px; }
 .hud-keys { position: absolute; left: 24px; bottom: 40px; font-size: 13px; font-weight: 700; color: #fffdf6; text-shadow: 0 1px 0 rgba(58,44,38,.7), 0 0 8px rgba(58,44,38,.45); opacity: .9; }
 .hud-keys kbd { color: var(--ink); text-shadow: none; }
@@ -104,7 +108,6 @@ body.game canvas { display: block; }
 .g-ui button:disabled { opacity: .45; cursor: default; }
 .g-ui .tag { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: rgba(58,44,38,.12); font-size: 12px; font-weight: 700; }
 .g-banner { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 12px; background: rgba(0,0,0,.5); color: #fff; padding: 2px 10px; border-radius: 6px; }
-.g-next-backdrop { position: absolute; inset: 0; z-index: 1; pointer-events: auto; cursor: pointer; }
 .g-top { position: absolute; left: 0; right: 0; top: 0; height: 64px; z-index: 2; }
 .g-top-left { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: calc(20px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; max-width: min(460px, calc(100% - 460px)); }
 .g-top .hud-objective { position: static; pointer-events: none; }
@@ -293,7 +296,6 @@ body.game canvas { display: block; }
 .g-picks button.on { border-color: var(--accent); background: #fff3c4; }
 .g-marks { display: flex; gap: 14px; font-weight: 700; opacity: .9; }
 .g-marks span { opacity: .5; } .g-marks span.ok { opacity: 1; color: #2f7d3b; }
-.g-free { pointer-events: auto; position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: rgba(255,250,238,.95); padding: 8px 14px; border-radius: 12px; font-weight: 700; z-index: 2; }
 .g-mg-backdrop { position: absolute; inset: 0; background: rgba(28, 22, 18, .55); backdrop-filter: blur(2px); pointer-events: auto; z-index: 3; }
 .g-mg-card { min-width: min(420px, calc(100% - 32px)); gap: 12px; }
 .g-mg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 2px dashed #d6c8ad; padding-bottom: 8px; }
@@ -311,6 +313,11 @@ body.game canvas { display: block; }
   100% { opacity: 1; transform: scale(1) rotate(-3.5deg) translateY(0); }
 }
 .g-mg-sub { font-size: 15px; font-weight: 700; opacity: .8; }
+.g-mg-coin { margin: 0; padding: 4px 14px; border-radius: 999px; background: #fff3c4; border: 2px solid #e2a312; color: #7a4d00; font-size: 16px; font-weight: 800; }
+.g-mg-fails { margin: 0; font-size: 14px; font-weight: 700; color: #a3382e; }
+.hud-late { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fff0d6; border: 2px solid #d98a14; color: #7a3d00; font-size: 13px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hud-late.is-soon { background: #ffe0dc; border-color: #c8332b; color: #8f1d17; }
+.hud-late-lost { opacity: .8; }
 .g-mg-stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .g-mg-stat { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 6px 14px; display: flex; align-items: center; gap: 8px; }
 .g-mg-stat small { font-size: 13px; opacity: .7; font-weight: 700; }
@@ -349,6 +356,7 @@ body.game canvas { display: block; }
 .g-box3d-hover-name { font-weight: 800; color: #8e4b10; }
 .g-box3d-hover-desc { color: #4a382c; font-size: 14.5px; font-style: italic; }
 .g-box3d[data-first="true"] .g-box3d-hint { font-weight: 700; color: #9a5a00; opacity: 1; }
+.g-box3d-reading { display: inline-block; padding: 4px 12px; background: #fff6df; border: 1px dashed #b3262a; border-radius: 6px; color: #7d1a1f; font-family: "Caveat", cursive; font-size: 20px; }
 
 /* --- Báo Cáo Tài Chính 2026 & Mảnh Thơ Con Cóc Học Trò --- */
 .g-corp-modal {
@@ -891,7 +899,8 @@ body.game canvas { display: block; }
   /* BUG-UI-1 (29/11): từng là 10 → phủ lên Menu/Form phản hồi/bảng, bấm "Thoát" không được khi lời dẫn đang hiện.
      3 = ngang thẻ/bảng; Menu (4), Form, Đồng ý… vẽ sau nên luôn nằm trên. */
   z-index: 3;
-  pointer-events: auto;
+  /* GDD §12: lớp bọc không bắt con trỏ — vùng cảnh 3D nhận thẳng (bấm đơn qua lời dẫn, giữ-kéo xoay); chỉ khối chữ (.g-click) bắt. */
+  pointer-events: none;
   cursor: pointer;
   padding: 24px;
   background: radial-gradient(ellipse at center, rgba(16, 12, 10, .52) 0%, rgba(16, 12, 10, .24) 55%, transparent 80%);
@@ -1062,6 +1071,12 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui .g-tool-tab.is-active { background: #3a2c26; color: #fffdf6; box-shadow: 0 1px 3px rgba(58,44,38,.25); }
 .g-ui .g-iap-shop-btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; font-size: 13px; line-height: 1.2; border-radius: 999px; border: 2px solid #b47412; background: linear-gradient(135deg, #ffe787, #f4ba3a); color: #3a2c26; font-weight: 800; cursor: pointer; box-shadow: 0 2px 0 rgba(160,104,12,.3); white-space: nowrap; }
 .g-ui .g-iap-shop-btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
+/* Album rút gọn (10/12): thanh Sticker / Giấy & Bìa gập sau nút "Trang trí"; sổ đỏ ở HUB mở ra là Album chỉ-đọc. */
+.g-ui .g-decor-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; font-size: 13px; line-height: 1.2; border-radius: 999px; border: 1.5px solid rgba(58,44,38,.3); background: #e6d7ba; color: #3a2c26; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.g-ui .g-decor-toggle.is-active { background: #3a2c26; color: #fffdf6; }
+.g-album-book .g-tool-tabs-row { align-self: flex-start; margin: 0 0 4px 2px; }
+.g-album-book.is-notebook .g-album-head { justify-content: flex-start; }
+.g-album-book.is-notebook .g-album-hint { display: none; }
 .g-ui .g-album-close-btn { padding: 6px 14px; font-size: 13px; line-height: 1.2; border-radius: 999px; border: 2px solid var(--ink); background: #fffdf6; color: var(--ink); font-weight: 800; cursor: pointer; white-space: nowrap; }
 .g-ui .g-album-close-btn:hover { background: #f8eed8; }
 
@@ -2210,7 +2225,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 
 /* ===== RESPONSIVE HUD (29/11): điện thoại dọc + ngang, laptop nhỏ. Đặt CUỐI file để thắng các luật HUD phía trên. ===== */
 /* Thanh nổi giữa màn hình: `left: 50%` làm bề rộng tự co chỉ còn nửa màn → đặt theo nội dung, chặn theo bề ngang màn. */
-.g-free, .hud-prompt { width: max-content; max-width: calc(100% - 24px); }
+.hud-prompt { width: max-content; max-width: calc(100% - 24px); }
 
 /* Màn tới 1440 px (gồm laptop 1366/1440: hàng nút ở phòng 2026 dài ~900 px) hoặc màn thấp: nút trên một hàng riêng (được xuống dòng), mục tiêu nằm hàng dưới — không đè nhau. */
 @media (max-width: 1440px), (max-height: 500px) {
@@ -2233,9 +2248,8 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .hud-checklist-toast { top: calc(222px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); }
   .hud-discovery { top: calc(222px + env(safe-area-inset-top)); }
 }
-/* Cảm ứng dọc: thanh "Đi tiếp" và gợi ý nằm TRÊN cụm nút tròn / máy ảnh / E */
+/* Cảm ứng dọc */
 @media (max-width: 600px) and (orientation: portrait) {
-  .g-ui[data-device="touch"] .g-free { bottom: calc(212px + env(safe-area-inset-bottom)); }
   /* thoại: khung rộng gần hết màn, nhân vật đứng sau lưng khung thay vì ép khung vào giữa; ẩn câu trước cho thoáng */
   .g-dlg-stack { width: calc(100% - 20px); }
   .g-dlg-row.is-prev { display: none; }
@@ -2250,7 +2264,6 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-ui .g-minimap-zone-badge { bottom: 5px; font-size: 9.5px; padding: 1px 6px; }
   .hud-zone { top: calc(60px + env(safe-area-inset-top)); font-size: 17px; }
   .hud-checklist { top: calc(94px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: 210px; max-height: calc(100% - 104px); overflow: auto; font-size: 12.5px; }
-  .g-ui[data-device="touch"] .g-free { bottom: calc(10px + env(safe-area-inset-bottom)); }
   .hud-discovery { top: calc(154px + env(safe-area-inset-top)); }
   .g-card, .g-panel { max-height: calc(100% - 12px); padding: 12px 16px; gap: 7px; }
   .g-photo img { max-height: 44vh; }
@@ -2291,7 +2304,6 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 }
 /* Điện thoại ngang: chừa hai góc dưới cho nút tròn và cụm máy ảnh / E */
 @media (max-height: 500px) and (orientation: landscape) {
-  .g-ui[data-device="touch"] .g-free { max-width: calc(100% - 300px); font-size: 13px; gap: 8px; padding: 6px 10px; }
   .g-ui[data-device="touch"] .hud-checklist { max-height: max(88px, calc(100% - 252px)); }
 }
 
@@ -2342,14 +2354,9 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-ui[data-device="touch"] .hud-checklist li .n { font-size: 11px; }
   .g-ui[data-device="touch"] .hud-checklist-toast { top: calc(58px + env(safe-area-inset-top)); font-size: 12px; }
 
-  /* bảng việc đang MỞ (màn thấp): tạm ẩn bản đồ nhỏ và thanh "Đi tiếp" cho đủ chỗ; thu bảng là hiện lại. Hàng nút và mục tiêu giữ nguyên. */
-  .g-ui[data-device="touch"]:has(.hud-checklist:not(.collapsed)) .g-minimap,
-  .g-ui[data-device="touch"]:has(.hud-checklist:not(.collapsed)) .g-free { visibility: hidden; pointer-events: none; }
+  /* bảng việc đang MỞ (màn thấp): tạm ẩn bản đồ nhỏ cho đủ chỗ; thu bảng là hiện lại. Hàng nút và mục tiêu giữ nguyên. */
+  .g-ui[data-device="touch"]:has(.hud-checklist:not(.collapsed)) .g-minimap { visibility: hidden; pointer-events: none; }
 
-  /* Phase 3 — thanh "Đi tiếp" gọn: chữ 13 px, nút 40 px (vùng chạm 44 px), rộng ≤ 260 */
-  .g-ui[data-device="touch"] .g-free { max-width: min(260px, calc(100% - 344px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 3px 4px 3px 10px; gap: 6px; }
-  .g-ui[data-device="touch"] .g-free button { position: relative; min-height: 40px; height: 40px; padding: 0 12px; font-size: 14px; }
-  .g-ui[data-device="touch"] .g-free button::before { content: ""; position: absolute; inset: -4px -6px; } /* nút 40 px có viền 2px: -4 so với mép trong = 2 px ngoài viền → vùng chạm 44 */
   /* bản đồ nhỏ: góc phải trên, cùng hàng với nút (máy tính bảng giữ bản đồ cỡ thường, nằm dưới hàng nút) */
   .g-ui[data-device="touch"][data-mode="day"] .g-top .g-buttons { margin-right: 80px; } /* chừa bản đồ 72 + hở 8 */
   .g-ui[data-device="touch"] .g-minimap { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); width: 72px; height: 72px; }
@@ -2357,12 +2364,6 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   /* góc phải dưới: Chụp nằm trên E */
   .g-ui[data-device="touch"] .g-touch-e { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .g-ui[data-device="touch"] .g-touch-camera { bottom: calc(96px + env(safe-area-inset-bottom)); width: 60px; height: 60px; }
-
-  /* thanh "Đi tiếp": 1 dòng, nằm giữa, chừa hai góc dưới; đang có thanh này thì nhãn nút E ngắn lại để không lấn */
-  .g-ui[data-device="touch"] .g-free { white-space: nowrap; }
-  .g-ui[data-device="touch"] .g-free > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .g-ui[data-device="touch"] .g-free button { flex: none; }
-  .g-ui[data-device="touch"]:has(.g-free) .g-touch-e { max-width: 140px; }
 }
 
 /* Cảm ứng cầm NGANG, mọi chiều cao (điện thoại + máy tính bảng 1180×820): hàng trên = [mục tiêu 1 dòng] [nút chỉ còn icon], cao 52 px kể cả đệm.
@@ -2405,10 +2406,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 @media (orientation: landscape) and (min-height: 501px) {
   .g-ui[data-device="touch"] .hud-checklist, .g-ui[data-device="touch"] .hud-checklist-toast { top: calc(60px + env(safe-area-inset-top)); }
   .g-ui[data-device="touch"] .g-key-hint { top: calc(60px + env(safe-area-inset-top)); }
-  .g-ui[data-device="touch"] .g-free button, .g-ui[data-device="touch"] .hud-checklist-head { min-height: 44px; }
-  .g-ui[data-device="touch"] .g-free { max-width: calc(100% - 344px - env(safe-area-inset-left) - env(safe-area-inset-right)); white-space: nowrap; }
-  .g-ui[data-device="touch"] .g-free > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .g-ui[data-device="touch"] .g-free button { flex: none; }
+  .g-ui[data-device="touch"] .hud-checklist-head { min-height: 44px; }
 }
 
 /* Màn nhắc xoay ngang (RotateGate.tsx). Chỉ vẽ ra trên máy cảm ứng cầm DỌC nên không nằm trong khối "điện thoại ngang".

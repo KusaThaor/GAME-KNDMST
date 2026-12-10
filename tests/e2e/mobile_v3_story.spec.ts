@@ -134,19 +134,16 @@ test.describe('cảm ứng', () => {
       expect.soft(t.x + t.width, `${tag}: thẻ chữ lòi phải`).toBeLessThanOrEqual(vp.width - 8);
     });
 
-    // ---- câu suy nghĩ: vẫn đi lại được nên không che nút đi, ✋, Chụp, thanh "Đi tiếp" ----
+    // ---- câu suy nghĩ: vẫn đi lại được nên không che nút đi, ✋, Chụp (thanh "Đi tiếp" đã bỏ, GDD §12) ----
     await setUi(page, { ...CLEAR, mode: 'day', checklist: null, device: 'touch', prompt: { key: 'E', text: 'Xem bảng phân công trực nhật' },
       thought: { who: 'Nguyễn Hoàng', color: '#8a4b10', text: 'Cái ghế đá này hồi đó ba đứa hay ngồi chép bài, giờ ra chơi nào cũng chật ních người.' } });
     await expect(page.getByTestId('thought')).toBeVisible();
     await expect(page.locator('[data-act="interact"]')).toBeVisible();
-    for (const free of [null, { text: 'Tự do di chuyển' }]) {
-      await setUi(page, { free });
-      await eachSize(page, async (tag) => {
-        for (const sel of ['[data-testid="stick"]', '[data-act="interact"]', '[data-testid="touch-camera"]', ...(free ? ['[data-testid="free"]'] : [])])
-          expect.soft(await overlaps(page, '[data-testid="thought"]', sel), `${tag}${free ? ' + Đi tiếp' : ''}: câu suy nghĩ đè ${sel}`).toBe(false);
-        await expectCleanLayout(page, `câu suy nghĩ ${tag}`);
-      });
-    }
+    await eachSize(page, async (tag) => {
+      for (const sel of ['[data-testid="stick"]', '[data-act="interact"]', '[data-testid="touch-camera"]'])
+        expect.soft(await overlaps(page, '[data-testid="thought"]', sel), `${tag}: câu suy nghĩ đè ${sel}`).toBe(false);
+      await expectCleanLayout(page, `câu suy nghĩ ${tag}`);
+    });
   });
 });
 

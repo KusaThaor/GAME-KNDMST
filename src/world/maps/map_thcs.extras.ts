@@ -55,6 +55,11 @@ export const M1_MARKERS = [
   marker('spot', 'spot.thcs.notebook_drop', Z.yard, [3, 0, 8.8], 0),
   // Trang 1 — mở màn (29/11): Đức đứng xa phía trước, lệch đông, trong lúc người chơi làm hướng dẫn điều khiển; xong mới chạy tới
   marker('spot', 'spot.thcs.duc_start', Z.yard, [5.5, 0, 3.2], -0.31),
+  // Trang 1 GDD v0.4 §6 — tuyến Đức dẫn tới cửa 6A1: sân (đã thăm dò: sàn + không vật cản) → hành lang trước cửa. Xếp theo thứ tự đi.
+  marker('spot', 'spot.thcs.t1_route_1', Z.yard, [3.0, 0, -4.0], PI),
+  marker('spot', 'spot.thcs.t1_route_2', Z.yard, [0.0, 0, -12.5], PI),
+  marker('spot', 'spot.thcs.t1_route_3', Z.yard, [-1.0, 0, -16.5], PI),
+  marker('spot', 'spot.thcs.t1_door_wait', Z.corridor, [-1.0, CORRIDOR_Y, -20.3], PI),            // Đức đứng đợi ở ngưỡng cửa (trước khe tường x −1,6…−0,4; tường dày z −21,6…−22)
   // Trang 1 — Cảnh 2: bảng phân lớp + cửa lớp
   marker('spot', 'spot.thcs.class_list_1', Z.corridor, [-5.0, CORRIDOR_Y, -20.5], PI),            // Đức đứng cạnh người chơi trước bảng (itr.thcs.class_list)
   marker('spot', 'spot.thcs.class_door', Z.corridor, [-1.0, CORRIDOR_Y, -20.9], -PI / 2),         // Châu đứng trước cửa lớp (khe tường x −1,6…−0,4) ngoái về phía bảng
@@ -75,6 +80,8 @@ export const M1_MARKERS = [
   marker('spot', 'spot.thcs.shuttle_group', Z.yard, [12, 0, 8.3], PI),                              // người chơi, nhìn bắc về Đức
   marker('spot', 'spot.thcs.shuttle_group_1', Z.yard, [12, 0, 5.7], 0),                             // Đức, nhìn nam về người chơi
   marker('spot', 'spot.thcs.shuttle_group_2', Z.yard, [13.6, 0, 7.0], -PI / 2),                     // Châu, mép đông vòng, nhìn vào giữa
+  // Trang 1 GDD v0.4 §8: Châu đứng cạnh bảng đen chờ người chơi tương tác (dấu tương tác cạnh bảng); Đức = board_group_1
+  marker('spot', 'spot.thcs.board_chau', Z.classroom, [-0.5, CORRIDOR_Y, -24.2], PI / 2),
   // Trang 1 — Cảnh 5 (BUG-T1-B): trực nhật — hai bạn trước bảng đen (vách đông lớp, itr.thcs.blackboard), Châu đứng trong cửa lớp
   marker('spot', 'spot.thcs.board_group', Z.classroom, [-0.4, CORRIDOR_Y, -26.6], PI / 2),        // người chơi, nhìn đông vào bảng
   marker('spot', 'spot.thcs.board_group_1', Z.classroom, [-0.4, CORRIDOR_Y, -25.3], PI / 2),      // Đức, cạnh người chơi
@@ -115,6 +122,9 @@ export const M1_MARKERS = [
  * `itr.thcs.old_table` là CHỖ ĐỨNG bấm E phía nam ghế băng — đồ đặt trên bàn phải neo theo hằng số này.
  */
 export const BASE_TABLE = { x: 43, z: -29, topY: 0.68, rotY: -0.2 } as const;
+
+/** Cửa lớp 6A1: khe tường rộng x −1,6…−0,4, tường dày z −22…−21,6 (thăm dò va chạm thật). Vật cản này bít khe cho tới khi cửa mở. */
+export const DOOR_6A1 = { id: 'door_6a1', x0: -1.7, z0: -22.0, x1: -0.3, z1: -21.5, h: 2.2 } as const;
 
 /** Một đoạn tường thẳng theo trục x hoặc z, từ (x0, z0) tới (x1, z1). */
 export interface WallSeg { id: string; zone: string; x0: number; z0: number; x1: number; z1: number }
@@ -194,6 +204,8 @@ export const EXTRAS: WorldExtras = {
     ...cameraPair('cam.thcs.grocery', Z.gate, [-5.5, 1.6, 24.5], [-7.75, 0.8, 27.6]),                // ảnh bộ ba
     marker('spot', 'spot.thcs.grocery_1', Z.gate, [-8.6, 0, 27.5], 2.4),                              // Đức, bậc thềm tiệm: trong khung cam.thcs.grocery, nhìn về máy [N-01]
     marker('spot', 'spot.thcs.grocery_2', Z.gate, [-6.9, 0, 27.6], 2.6),                              // Châu, như trên [N-01]
+    // GDD Trang 1 v0.4 §10.2: vùng canh của thử thách ảnh bộ ba — giữa ba chỗ đứng (grocery_group/_1/_2); điểm canh = marker + PHOTO_CHALLENGE_CONFIG.aim_height
+    marker('spot', 'spot.thcs.grocery_aim', Z.gate, [-7.75, 0, 27.35], 2.45),
     // Trang 2 — 5 chỗ đứng trú mưa dưới hiên, nhìn ra rãnh nước (+z)
     ...[-16, -14.8, -13.6, -12.4, -11.2].map((x, i) => marker('spot', `spot.thcs.eave_${i + 1}`, Z.corridor, [x, CORRIDOR_Y, -20.4], 0)),
     ...cameraPair('cam.thcs.gutter', Z.yard, [-12, 2.0, -16.5], [-14, 0, -18.1]),                    // ảnh 5 thuyền
@@ -219,6 +231,8 @@ export const EXTRAS: WorldExtras = {
     // bãi đất chưa mở trong Ngày này → dây chắn ở lối mới (giống `gate_field` ở lối ngõ cũ)
     boxCollider('gate_backyard_opening', Z.yard, BACKYARD.opening.x - 0.25, BACKYARD.opening.z0, BACKYARD.opening.x + 0.25, BACKYARD.opening.z1, 1.2, { blocksCamera: false, gate_zone: Z.field }),
   ],
+  // Cửa có thể khóa theo Ngày (`MemoryDay.closed_doors`); KHÔNG gộp mặc định nên các Ngày khác đi qua cửa lớp bình thường.
+  doors: [boxCollider(DOOR_6A1.id, Z.classroom, DOOR_6A1.x0, DOOR_6A1.z0, DOOR_6A1.x1, DOOR_6A1.z1, DOOR_6A1.h, { blocksCamera: false })],
   // khe 0,2 m giữa sàn sân (x ≤ 26) và sàn bãi đất (x ≥ 26,2) ở chỗ lối mới
   floors: [{ id: 'backyard_opening', zone: Z.yard, x0: 25.8, z0: BACKYARD.opening.z0, x1: 26.4, z1: BACKYARD.opening.z1, y: 0 }],
 };

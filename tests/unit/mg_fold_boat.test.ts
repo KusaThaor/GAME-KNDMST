@@ -10,6 +10,9 @@ import {
   FoldBoatLogic,
   resolveWishOptions,
 } from '../../src/game/minigames/games/mg_fold_boat';
+import type { MinigameHost } from '../../src/game/minigames/host';
+import type { MinigameResult } from '../../src/game/minigames/types';
+import { CIPHERS } from '../../src/content/ciphers';
 import { createMinigameRunner } from '../../src/game/runtime/minigameRunner';
 import { createPresentationQueue } from '../../src/game/runtime/presentationQueue';
 import { createStepHooks } from '../../src/game/runtime/stepHooks';
@@ -122,6 +125,9 @@ describe('FoldBoatLogic — 3 nhịp gấp → chọn → tự ghi', () => {
   });
 });
 
+/** Chốt một lượt đạt rồi đi tiếp (màn luật không còn "Bỏ qua"; bỏ ván không hoàn thành bước — GDD Trang 1 v0.4 §13). */
+const pass = (host: MinigameHost, round: MinigameResult = { result: 'complete' }) => { host.settle(round); host.next(); };
+
 describe('minigameRunner — nối stage/after và điều ước giữa mg_fold_boat ↔ mg_boat', () => {
   function makeRunnerDeps(opts: { hookAfterResult?: boolean; log?: string[] } = {}) {
     const save = newSave('test');
@@ -181,7 +187,7 @@ describe('minigameRunner — nối stage/after và điều ước giữa mg_fold
 
     const p = runMinigame(step, () => true);
     await Promise.resolve();
-    ui.get().minigame!.quit();
+    pass(ui.get().minigame!);
     await p;
 
     expect(log).toEqual(['stage:"end"', 'after']);
@@ -192,7 +198,7 @@ describe('minigameRunner — nối stage/after và điều ước giữa mg_fold
     const blocked = makeRunnerDeps({ log: logBlocked, hookAfterResult: false });
     const p2 = blocked.runMinigame(step, () => true);
     await Promise.resolve();
-    blocked.ui.get().minigame!.quit();
+    pass(blocked.ui.get().minigame!);
     await p2;
     expect(logBlocked).toEqual(['stage:"end"', 'after']);
     expect(blocked.complete).not.toHaveBeenCalled();
@@ -212,7 +218,7 @@ describe('minigameRunner — nối stage/after và điều ước giữa mg_fold
     // Giả lập mg_fold_boat lưu điều ước trước khi hoàn thành
     save.flags['mg.mg_fold_boat.data.wish'] = JSON.stringify('fun');
     save.flags['mg.mg_fold_boat.data.wish_text'] = JSON.stringify('Lớp 7 vui hơn lớp 6');
-    foldHost.quit();
+    pass(foldHost);
     await pFold;
 
     expect(save.flags['m1.boat_wish']).toBe('fun');
@@ -227,7 +233,7 @@ describe('minigameRunner — nối stage/after và điều ước giữa mg_fold
     const pBoat = runMinigame(boatStep, () => true);
     await Promise.resolve();
     expect(save.flags['mg.mg_boat.data.wish_text']).toBe(JSON.stringify('Lớp 7 vui hơn lớp 6'));
-    ui.get().minigame!.quit();
+    pass(ui.get().minigame!);
     await pBoat;
   });
 
@@ -255,8 +261,11 @@ describe('minigameRunner — nối stage/after và điều ước giữa mg_fold
     ]);
     expect(save.flags['mg.mg_fold_boat.data.choice']).toBeUndefined();     // không mang lựa chọn cũ sang lần này
 
-    // "Bỏ qua"/thoát (result quit) → không ghi lựa chọn
+    // Bỏ ván (quit) → không ghi lựa chọn, KHÔNG hoàn thành bước (về màn luật); đạt mà chưa chọn → vẫn không ghi
     ui.get().minigame!.quit();
+    expect(ui.get().minigame!.phase).toBe('rules');
+    expect(complete).not.toHaveBeenCalled();
+    pass(ui.get().minigame!);
     await p;
     expect(recordMinigameChoice).not.toHaveBeenCalled();
     expect(complete).toHaveBeenCalledExactlyOnceWith(step.id);
@@ -266,9 +275,7 @@ describe('minigameRunner — nối stage/after và điều ước giữa mg_fold
     const p2 = d2.runMinigame(step, () => true);
     await Promise.resolve();
     d2.save.flags['mg.mg_fold_boat.data.choice'] = JSON.stringify('fun');
-    const host = d2.ui.get().minigame! as unknown as { finish(r: { result: 'complete'; stars: number }): void };
-    host.finish({ result: 'complete', stars: 3 });
-    d2.ui.get().minigame!.quit();
+    pass(d2.ui.get().minigame!, { result: 'complete', stars: 3 });
     await p2;
     expect(d2.recordMinigameChoice).toHaveBeenCalledExactlyOnceWith('q_m1_main_02.s06', 'fun');
     expect(d2.recordMinigameChoice.mock.invocationCallOrder[0]).toBeLessThan(d2.complete.mock.invocationCallOrder[0]);
@@ -285,7 +292,58 @@ describe('minigameRunner — nối stage/after và điều ước giữa mg_fold
     const pBoat = runMinigame(boatStep, () => true);
     await Promise.resolve();
     expect(save.flags['mg.mg_boat.data.wish_text']).toBe(JSON.stringify('Mai mốt vẫn chơi chung vầy'));
-    ui.get().minigame!.quit();
+    pass(ui.get().minigame!);
     await pBoat;
+  });
+
+  it('GDD §13/§7.1: thua 3 lần mới mở Bỏ qua; Bỏ qua → 0 xu, câu dẫn chuyện lời giải TRƯỚC thoại kế, rồi hoàn thành bước', async () => {
+    const { save, ui, queue, runMinigame, complete, bus } = makeRunnerDeps();
+    save.wallet = { coin: 450, stamp: 50 };
+    bus.emit('day_started', { day_id: 'd.g07.01', is_replay: false, resumed: false });
+    const saves: string[] = [];
+    bus.on('save_requested', (e) => saves.push(e.reason));
+    const step: Extract<Step, { kind: 'minigame' }> = {
+      id: 'q_m1_main_01.s02b', kind: 'minigame', game: 'mg_cipher', params: { phrase: 'chau' },
+      lines: [{ speaker: 'player', text: 'Câu sau mật lệnh' }],
+    };
+    const p = runMinigame(step, () => true);
+    await Promise.resolve();
+    const host = ui.get().minigame!;
+    for (let i = 1; i <= 3; i++) {
+      host.settle({ result: 'lose' });
+      expect(host.outcome).toMatchObject({ coin: 0, passed: false, fails: i, canSkip: i === 3 });
+      host.next();                                            // thua thì không đi tiếp
+    }
+    expect(complete).not.toHaveBeenCalled();
+    host.skip();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ui.get().narrator?.text).toContain(CIPHERS.chau.answer);
+    queue.signal('next');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ui.get().dialogue?.text).toBe('Câu sau mật lệnh');
+    queue.signal('next');
+    await p;
+    expect(complete).toHaveBeenCalledExactlyOnceWith(step.id);
+    expect(save.wallet).toEqual({ coin: 450, stamp: 50 });
+    expect(save.mg_runs?.fails).toEqual({});
+    expect(saves).toEqual(['minigame_result', 'minigame_result', 'minigame_result', 'minigame_skip']);
+  });
+
+  it('GDD §13: lượt đạt cộng +50 một lần (ca 16: 450 → 500), HUD ví đồng bộ', async () => {
+    const { save, ui, runMinigame } = makeRunnerDeps();
+    save.wallet = { coin: 450, stamp: 50 };
+    ui.set({ cosmetics: { roomDecor: {} as never, outfit: {} as never, unlockedIds: [], pagesRestored: 0, gender: 'male', wallet: { coin: 450, stamp: 50 } } });
+    const step: Extract<Step, { kind: 'minigame' }> = { id: 'q_m1_main_01.s02', kind: 'minigame', game: 'mg_cipher', params: { phrase: 'duc' } };
+    const p = runMinigame(step, () => true);
+    await Promise.resolve();
+    const host = ui.get().minigame!;
+    host.settle({ result: 'win' });
+    expect(host.outcome?.coin).toBe(50);
+    host.settle({ result: 'win' });                          // chơi lại cùng lượt Trang: không cộng nữa
+    expect(host.outcome?.coin).toBe(0);
+    host.next(); host.next();
+    await p;
+    expect(save.wallet).toEqual({ coin: 500, stamp: 50 });
+    expect(ui.get().cosmetics?.wallet).toEqual({ coin: 500, stamp: 50 });
   });
 });

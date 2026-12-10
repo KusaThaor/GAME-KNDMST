@@ -30,7 +30,7 @@ import { WORLD_MANIFESTS } from '../../world/maps';
 import { clouds, skyDome } from '../../world/sky';
 import { ZoneTracker, type TravelEvent } from '../../world/travel';
 import { CollisionWorld } from '../../world/collision';
-import type { ColliderShape, WorldManifest, WorldProblem } from '../../world/types';
+import type { ColliderShape, ExtraCollider, WorldManifest, WorldProblem } from '../../world/types';
 import { DECOR_SETS, DEFAULT_DECOR, DEFAULT_LIGHTING, LIGHTING_PRESETS, assetDecorSet, applySchoolDecor } from '../../world/variants';
 import { loadWorld, World, WORLD_EXTRAS, WorldLoadError } from '../../world/world';
 import { disposeScene } from '../view';
@@ -40,6 +40,7 @@ import { chooseRunSpot, findStandSpot, guideHome } from '../../systems/photoRun'
 import type { WalkField } from '../../systems/walkField';
 import { friendExpression, friendMotion, isFriendNear } from '../../systems/photoFriends';
 import { createTripod, type Tripod } from '../../world/props/tripod';
+import { faceVisibility, type FaceInfo, type FaceResult } from '../../systems/photoChallenge';
 
 export interface DayTarget { id: string; label: string; position: THREE.Vector3; kind: 'npc' | 'object' | 'marker'; radius: number; zone: string | null }
 /** Ý định của người chơi trong một khung hình. `null` = đang khóa (thoại, bảng, ảnh xem trước…). */
@@ -156,6 +157,8 @@ export interface DayScene {
   standSpot(zone: StandZone | null | undefined): StandSpot | null;
   setStandZone(spot: StandSpot | null): void;
   setPlayerMotion(m: Motion | null): void;
+  /** Người chơi đang ngồi theo dàn cảnh (cue `motion: 'sit'`/`'sit_ground'`) — controlGate giữ tại ghế khi có thoại. */
+  playerSeated(): boolean;
   setPlayerFacing(facing: number): void;
   /** Máy ảnh ảo đặt sẵn (khai trong nội dung của Ngày). null = bản đồ không có marker máy ảnh đó. */
   cameraFor(point: CameraPoint): THREE.PerspectiveCamera | null;
@@ -166,12 +169,26 @@ export interface DayScene {
   lockWeatherCamera(stepId: string): boolean;
   /** Mọi nhân vật trong danh sách có nằm trong khung của máy ảnh không. */
   allInFrame(cam: THREE.PerspectiveCamera, actors: string[]): boolean;
+  /** GDD Trang 1 §10.2 (b): mặt từng nhân vật có trong khung, không bị cắt/che quá ngưỡng (lấy mẫu + raycast vật che). */
+  faceCheck?(cam: THREE.PerspectiveCamera, actors: string[]): Record<string, FaceResult>;
+  /** Khóa biểu cảm của người chơi (thử thách ảnh); null = mặt theo dáng. */
+  setPlayerExpression?(face: Expression | null): void;
   /** Ẩn/hiện các thứ không được dính vào ảnh (vòng đánh dấu, mũi tên). */
   setGizmosVisible(v: boolean): void;
   /** Đọc tọa độ marker (`spot.*`, `itr.*`, `spawn.*`, …) theo ID từ bản đồ. */
   markerSpot(id: string): MarkerSpot | null;
   /** Di chuyển actor ('player' hoặc 'NPC_*') mượt tới marker, tránh vật cản đơn giản. */
   moveActor(actor: string, toMarkerId: string, pace?: 'walk' | 'run', opts?: MoveActorOptions): Promise<void>;
+  /** Như `moveActor` nhưng tới tọa độ (x, z) — dùng khi dẫn đường theo tuyến (guideRunner). */
+  moveActorToPoint(actor: string, x: number, z: number, pace?: 'walk' | 'run', opts?: MoveActorOptions): Promise<void>;
+  /** Dừng actor đang tự đi (nếu có) và cho đứng yên (NPC: motion idle, cập nhật vật cản). */
+  stopActor(actor: string): void;
+  /** Mở/đóng cửa khóa được (`MemoryDay.closed_doors`): bật/tắt vật cản + mô hình cửa. ID không có trong Ngày này → bỏ qua. */
+  setDoorOpen(id: string, open: boolean): void;
+  /** true = đã mở, false = đang đóng, null = Ngày này không có cửa đó. */
+  doorOpen(id: string): boolean | null;
+  /** Khu của một điểm trên bản đồ (null = ngoài mọi khu). */
+  zoneAt(x: number, z: number): string | null;
   /** Dịch chuyển tức thời actor tới marker, cập nhật collider & hướng mặt. */
   teleportActor(actor: string, toMarkerId: string): boolean;
   /** Quay mặt actor về phía actor khác ('player' / 'NPC_*') hoặc marker ID. Người chơi: camera đặt lại sau lưng nếu không bị khóa. */
@@ -308,9 +325,21 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const npcTargets = new Map<string, DayTarget>();
   const npcCollidersMap = new Map<string, ColliderShape>();
   const npcVisible = new Map<string, boolean>();
+  // Cửa khóa được (Ngày khai `closed_doors`): vật cản dựng sẵn ở trạng thái đóng, `setDoorOpen` tắt đi.
+  const doorShapes = new Map<string, { shape: ColliderShape; open: boolean; mesh: THREE.Mesh }>();
+  for (const c of WORLD_EXTRAS[day.map_id]?.doors ?? []) {
+    if (!day.closed_doors?.includes(c.id)) continue;
+    const { gate_zone: _g, open_zone: _o, ...shape } = c as ExtraCollider;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(shape.hx * 2, shape.y1, shape.hz * 2), new THREE.MeshStandardMaterial({ color: '#8a5a33', roughness: 0.85 }));
+    mesh.position.set(shape.cx, (world.ground(shape.cx, shape.cz, 0.3) ?? 0) + shape.y1 / 2, shape.cz);
+    mesh.name = `door:${c.id}`;
+    scene.add(mesh);
+    doorShapes.set(c.id, { shape, open: false, mesh });
+  }
   const syncNpcColliders = () => {
     const active: ColliderShape[] = [];
     for (const [id, col] of npcCollidersMap) if (npcVisible.get(id) !== false) active.push(col);
+    for (const d of doorShapes.values()) if (!d.open) active.push(d.shape);
     world.collision = new CollisionWorld([...baseColliders, ...active], world.bodies);
   };
   bound.npcs.forEach((n, i) => {
@@ -661,6 +690,25 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     prev.resolve();
   };
 
+  /** Bắt đầu một lượt tự đi của actor tới `to` (đã quy ra tọa độ). */
+  const beginMove = (actor: string, av: Avatar, to: MarkerSpot, pace: 'walk' | 'run', opts: MoveActorOptions): Promise<void> => {
+    cancelMove(actor);
+    if (actor === 'player') forcedMotion = null;
+    const cx = actor === 'player' ? ctl.x : av.root.position.x;
+    const cz = actor === 'player' ? ctl.z : av.root.position.z;
+    if (Math.hypot(to.x - cx, to.z - cz) <= 0.1) {
+      if (actor === 'player') { ctl.state = 'idle'; ctl.speed = 0; }
+      else av.setMotion('idle', 0);
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      activeMoves.set(actor, {
+        actor, to, pace, opts, steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
+        lastSyncX: cx, lastSyncZ: cz, resolve,
+      });
+    });
+  };
+
   // ---- Nhân vật chạy tới người chơi (cảnh mở đầu) ----
   const APPROACH = { stop: 1.3, near: 1.9, from: 6, max_run_from: 14, max_seconds: 5 };
   const EYE = 0.9;
@@ -928,6 +976,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (spot) { standRing.position.set(spot.center[0], spot.y + 0.035, spot.center[1]); standRing.scale.setScalar(spot.radius); }
     },
     setPlayerMotion(m) { forcedMotion = m; },
+    playerSeated: () => forcedMotion === 'sit' || forcedMotion === 'sit_ground',
     setPlayerFacing(facing) { ctl.facing = facing; sync(); },
     cameraFor(point) {
       const b = bindCamera(point, world);
@@ -964,6 +1013,45 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         return [head, feet].every((v) => Math.abs(v.x) <= 0.97 && Math.abs(v.y) <= 0.97 && v.z < 1);
       });
     },
+    faceCheck(c, refs) {
+      c.updateMatrixWorld(true); c.updateProjectionMatrix();
+      scene.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster();
+      ray.camera = c;
+      const shown = (o: THREE.Object3D | null): boolean => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+      const out: Record<string, FaceResult> = {};
+      for (const ref of refs) {
+        const a = actors.get(ref);
+        if (!a) continue;
+        const rig = a.root.children.find((ch) => ch.userData.rig)?.userData.rig as { face?: THREE.Object3D; dims?: { headR: number } } | undefined;
+        let face: FaceInfo;
+        if (rig?.face && rig.dims) {
+          const ctr = rig.face.getWorldPosition(new THREE.Vector3());
+          const fwd = rig.face.getWorldDirection(new THREE.Vector3());
+          const scale = rig.face.getWorldScale(new THREE.Vector3()).y;
+          face = { center: [ctr.x, ctr.y, ctr.z], radius: rig.dims.headR * scale, forward: [fwd.x, fwd.y, fwd.z] };
+        } else {
+          const b = a.root.position, f = a.root.rotation.y;
+          face = { center: [b.x, b.y + a.height * 0.8, b.z], radius: a.height * 0.2, forward: [Math.sin(f), 0, Math.cos(f)] };
+        }
+        const self = a.root;
+        out[ref] = faceVisibility(c, face, (from, to) => {
+          const d = to.clone().sub(from);
+          const len = d.length();
+          ray.set(from, d.normalize()); ray.near = 0.05; ray.far = Math.max(0, len - 0.02);
+          return ray.intersectObject(scene, true).some((h) => {
+            const o = h.object as THREE.Mesh;
+            if (!o.isMesh || !shown(o)) return false;
+            for (let x: THREE.Object3D | null = o; x; x = x.parent) if (x === self || x === gizmos || x === sky) return false;
+            const m = o.material as THREE.Material | THREE.Material[];
+            const mat = Array.isArray(m) ? m[0] : m;
+            return !(mat && mat.transparent && mat.opacity < 0.5);
+          });
+        });
+      }
+      return out;
+    },
+    setPlayerExpression(face) { player.setExpression?.(face); },
     setGizmosVisible(v) { gizmos.visible = v; },
     markerSpot,
     moveActor(actor, toMarkerId, pace = 'walk', opts = {}) {
@@ -974,22 +1062,30 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         if (!to) console.warn(`[dayScene] moveActor: không thấy marker "${toMarkerId}"`);
         return Promise.resolve();
       }
-      cancelMove(actor);
-      if (actor === 'player') forcedMotion = null;
-      const cx = actor === 'player' ? ctl.x : av.root.position.x;
-      const cz = actor === 'player' ? ctl.z : av.root.position.z;
-      if (Math.hypot(to.x - cx, to.z - cz) <= 0.1) {
-        if (actor === 'player') { ctl.state = 'idle'; ctl.speed = 0; }
-        else av.setMotion('idle', 0);
-        return Promise.resolve();
-      }
-      return new Promise<void>((resolve) => {
-        activeMoves.set(actor, {
-          actor, to, pace, opts, steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
-          lastSyncX: cx, lastSyncZ: cz, resolve,
-        });
-      });
+      return beginMove(actor, av, to, pace, opts);
     },
+    moveActorToPoint(actor, x, z, pace = 'walk', opts = {}) {
+      const av = actors.get(actor);
+      if (disposed || !av) return Promise.resolve();
+      const y0 = actor === 'player' ? ctl.y : av.root.position.y;
+      return beginMove(actor, av, { x, y: world.ground(x, z, y0) ?? y0, z, facing: 0 }, pace, opts);
+    },
+    stopActor(actor) {
+      cancelMove(actor);
+      const av = actors.get(actor);
+      if (!av || actor === 'player') return;
+      av.setMotion('idle', 0);
+      updateNpcState(actor, av.root.position.x, av.root.position.y, av.root.position.z, av.root.rotation.y, true);
+    },
+    setDoorOpen(id, open) {
+      const d = doorShapes.get(id);
+      if (!d || d.open === open) return;
+      d.open = open;
+      d.mesh.visible = !open;
+      syncNpcColliders();
+    },
+    doorOpen: (id) => doorShapes.get(id)?.open ?? null,
+    zoneAt: (x, z) => world.zoneAt(x, z),
     async approachPlayer(actor) {
       const av = actors.get(actor);
       if (disposed || !av || actor === 'player') return false;

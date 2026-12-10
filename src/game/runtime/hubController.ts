@@ -13,6 +13,8 @@ import type { AlbumEntry, DialogueLine } from '../../content/types';
 import type { EventBus } from '../../core/eventBus';
 import { recordMg, type MinigameDifficulty, type SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
+import { albumMarkerVisible } from '../../systems/albumTour';
+import { BOX_QUEST_ID, INTRO_BEAT_OF_LINE, INTRO_CUTSCENE_STEP, INTRO_SHOT_OF_BEAT, MEMORY_BOX_ID, NOTEBOOK_ID, NOTEBOOK_LINES, NOTEBOOK_READ_FLAG, PAPER_READING_TEXT, enteredPage1, notebookRead } from '../../systems/hubIntro';
 import type { PhotoModeController } from './photoModeController';
 import { claimDailyQuest as claimDailyQuestReward, countClaimableDailyQuests, ensureDailyQuests, recordDailyQuestProgress } from '../../systems/dailyQuests';
 import type { PlayerProfile } from '../../systems/dialogue';
@@ -22,11 +24,13 @@ import type { QuestEngine } from '../../systems/questEngine';
 import type { UiState, UiStore } from '../../ui/game/store';
 import type { GameInput } from '../input';
 import { MinigameHost } from '../minigames/host';
+import { nextVaultRunKey, settleVaultRound } from '../../systems/rewards';
 import { getMinigame } from '../minigames/registry';
 import { buildHubScene, type BoxItemView, type HubScene } from '../scenes/hubScene';
 import type { GameView } from '../view';
 import type { PhotoRunner } from './photoRunner';
 import type { PresentationQueue } from './presentationQueue';
+import { controlPermissions, createControlSync } from './controlGate';
 
 /** Cờ CŨ (file lưu trước kỳ đo): đã gửi Form phản hồi ở đâu đó. Vẫn đọc được, không còn ghi. */
 export const FEEDBACK_SENT_FLAG = 'hub.feedback_sent';
@@ -82,6 +86,13 @@ export function createHubController(deps: HubControllerDeps) {
   let boxBusy = false;
   let boxLinesSaid = false;
   let rulebookOpenRequest = false;
+  /** Quest 1: chuỗi đọc sổ đang chạy / Quest 2: chuỗi đọc mẩu giấy tới lúc chuyển cảnh (khóa đóng bảng, chặn bấm chồng). */
+  let notebookRun = false;
+  let paperRun = false;
+  let boxStorySaid = false;
+  let introDirecting = false;
+  /** Quyền điều khiển → `UiState.controls` (HUD) + buông phím/nút tròn đang giữ khi đổi lớp. */
+  const syncControls = createControlSync(ui, input);
 
   const firstArtifactId = () => idx.artifactOfDay(idx.releaseDays[0]?.id ?? '')?.id ?? null;
   /** Lần đầu = kỷ vật của Trang đầu tiên đang sáng (chưa chơi Trang 1): chỉ món đó bấm được. */
@@ -117,15 +128,28 @@ export function createHubController(deps: HubControllerDeps) {
       state: 'normal' as const,
       clickable: true,
     }));
-    return [...arts, ...decor];
+    // Chưa đọc sổ: ngăn kỷ vật còn đóng nhưng thùng vẫn cho xem — mẩu giấy hiện mờ, chưa chọn được (GDD §3, ca 02).
+    const first = introDone() ? null : idx.artifactOfDay(idx.releaseDays[0]?.id ?? '');
+    const paper = first ? [{
+      id: first.id, kind: 'artifact' as const, shape: first.shape ?? 'paper', name: fmt(first.name),
+      desc: 'Mẩu giấy gấp tư · Chưa nhớ ra điều gì', icon: '📜', state: 'dim' as const, clickable: true,
+    }] : [];
+    return [...paper, ...arts, ...decor];
   }
+
+  /** Marker theo quest hiện tại: chỉ đích của việc đang chờ mới có kim cương vàng (GDD §3–4). */
+  const notebookMarker = () => save.profile_done && !introDirecting && ui.get().panel !== 'notebook' && engine.peek('interact', NOTEBOOK_ID);
+  const boxMarker = () => !introDirecting && ui.get().panel !== 'box3d' && engine.peek('interact', MEMORY_BOX_ID);
+  const boxHintText = (first: boolean) => fmt(!introDone() ? HUB_BOX_HINTS.view : first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal);
+  const syncMarkers = () => { hubScene?.setBoxHint(boxMarker()); hubScene?.setNotebookHint(notebookMarker()); };
 
   function refreshBox() {
     if (ui.get().panel !== 'box3d') return;
     const first = boxFirstTime();
     ui.set({
       boxView: {
-        hint: fmt(first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal),
+        hint: boxHintText(first),
+        reading: ui.get().boxView?.reading ?? null,
         hover: ui.get().boxView?.hover ?? null,
         hoverDesc: ui.get().boxView?.hoverDesc ?? null,
         hoverIcon: ui.get().boxView?.hoverIcon ?? null,
@@ -187,7 +211,8 @@ export function createHubController(deps: HubControllerDeps) {
     hubScene.setLighting(hub.lightingPreset());
     hubScene.setShelf(hub.shelf());
     hubScene.setBoxItems(boxItems());
-    hubScene.setBoxHint(!introDone() && ui.get().panel !== 'box3d');
+    syncMarkers();
+    hubScene.setAlbumHint(albumMarkerVisible(save));
     hubScene.setRoomDecor(save.room_decor ?? DEFAULT_ROOM_DECOR);
   }
 
@@ -267,6 +292,7 @@ export function createHubController(deps: HubControllerDeps) {
     for (let i = 0; i < 6; i++) {
       await queue.drain();
       if (ep !== queue.getEpoch()) return;
+      if (introDirecting && save.profile_done) endIntroDirection();
       if (flow.state === 'hub_intro' && introDone()) flow.dispatch('intro_done');
       hub.refresh();
       const shown = hub.runPdes();
@@ -295,14 +321,56 @@ export function createHubController(deps: HubControllerDeps) {
     hub.refresh();
     input.setLookMode('drag');                           // phòng 2026: nhìn theo con trỏ (không kéo, không khóa chuột)
     hubCursor = null; hubMouseHover = null; boxBusy = false; boxLinesSaid = false;
+    notebookRun = false; paperRun = false; boxStorySaid = false; introDirecting = false;
+    migrateOldSaveIntro();
     hubScene = buildHubScene(idx.pack.hub, HUB_CONFIG);
     refreshHubScene();
     view.setScene(hubScene.scene, hubScene.camera);
     ui.set({ mode: 'hub', inReplay: false, canEndDay: false, panel: null, dayEnd: null, fade: { on: false, label: '' }, cosmetics: currentCosmeticsView() });
     bus.emit('hub_entered', { first });
     bus.emit('hub_opened', { page_id: null }); // một lần mỗi lần vào phòng 2026 (mount chỉ gọi từ goHub/khởi động)
+    if (!save.profile_done && engine.activeSteps().some((r) => r.step.id === INTRO_CUTSCENE_STEP)) {
+      // GDD §2: khóa điều khiển từ lúc bắt đầu fade tới khi xác nhận tên; màn tối dần sáng ở nhịp 1.
+      introDirecting = true;
+      ui.set({ fade: { on: true, label: '' }, stageControl: { move: false, look: false } });
+      syncMarkers();
+    }
     if (flow.state === 'to_hub') flow.dispatch('scene_ready');
     void queue.enqueue(hubSettle);
+  }
+
+  /** Camera từng nhịp cutscene mở đầu (presentationQueue báo trước mỗi dòng). */
+  function onIntroLine(step: { id: string }, i: number) {
+    if (step.id !== INTRO_CUTSCENE_STEP || !hubScene) return;
+    const beat = INTRO_BEAT_OF_LINE[i] ?? 5;
+    hubScene.setShot(INTRO_SHOT_OF_BEAT[beat] ?? null);
+    if (beat === 1 && ui.get().fade.on) ui.set({ fade: { on: false, label: '' } });
+  }
+  /** Sau khi xác nhận hồ sơ: camera về góc chơi HUB, hiện marker sổ đỏ, trả quyền điều khiển. */
+  function endIntroDirection() {
+    introDirecting = false;
+    hubScene?.setShot(null);
+    ui.set({ stageControl: null });
+    syncMarkers();
+  }
+
+  /**
+   * Save cũ (GDD §14): quest nhập môn đã xong hoặc đã vào Trang 1 → coi như đã đọc sổ, bỏ cutscene/quest HUB, không chặn.
+   * Chỉ đóng các bước còn treo của nhánh nhập môn; đã vào Trang 1 thì đóng cả quest tìm kỷ vật.
+   */
+  function migrateOldSaveIntro() {
+    if (!notebookRead(save, introId)) return;
+    const read = !!save.flags[NOTEBOOK_READ_FLAG];
+    if (!read) { save.flags[NOTEBOOK_READ_FLAG] = true; bus.emit('save_requested', { reason: 'hub_intro_migrate' }); }
+    if (!introDone()) {
+      engine.complete(INTRO_CUTSCENE_STEP);
+      engine.trigger('interact', NOTEBOOK_ID);
+    }
+    if (enteredPage1(save) && engine.questState(BOX_QUEST_ID) === 'active') {
+      engine.trigger('interact', MEMORY_BOX_ID);
+      engine.complete(`${BOX_QUEST_ID}.s02`);
+    }
+    hub.refresh();
   }
 
   function dispose() {
@@ -330,9 +398,11 @@ export function createHubController(deps: HubControllerDeps) {
 
   function hubClick(id: string, openPanel: (p: NonNullable<UiState['panel']>) => void) {
     if (queue.locked() || engine.context?.kind !== 'hub') return;
-    const r = engine.trigger('interact', id);
+    if (notebookRun || paperRun) return;
+    // Sổ đỏ và thùng có chuỗi riêng (hubIntro): quest chỉ được báo xong ở cuối chuỗi, không phải ngay lúc bấm.
+    const r = id === NOTEBOOK_ID || id === MEMORY_BOX_ID ? null : engine.trigger('interact', id);
     if (r) { hub.refresh(); void queue.enqueue(hubSettle); }
-    if (id === 'itr.hub.album') { openPanel('album'); return; }
+    if (id === NOTEBOOK_ID) { openNotebook(openPanel); return; }
     if (id === 'itr.hub.phone') { openPanel('phone'); return; }
     if (id === 'itr.hub.lamp') {
       const on = hubScene?.toggleLamp() ?? true;
@@ -369,14 +439,52 @@ export function createHubController(deps: HubControllerDeps) {
       openPanel('book');
       return;
     }
+    if (id === MEMORY_BOX_ID) { openPanel('box3d'); return; }
     if (!introDone()) return;
-    if (id === 'itr.hub.memory_box') openPanel('box3d');
-    else if (id === 'itr.hub.shelf') openPanel('box');           // kệ: danh sách kỷ vật đã xong, xem lại ký ức
+    if (id === 'itr.hub.shelf') openPanel('box');           // kệ: danh sách kỷ vật đã xong, xem lại ký ức
     else if (id === 'itr.hub.rulebook' && !r) { rulebookOpenRequest = true; openPanel('box'); }
   }
 
+
+  /** Quest 1 (GDD §3): bấm sổ đỏ → 3 lượt; đọc xong mới đóng sổ, báo quest, chuyển marker sang thùng. Đọc rồi thì chỉ xem lại. */
+  function openNotebook(openPanel: (p: NonNullable<UiState['panel']>) => void) {
+    if (!engine.peek('interact', NOTEBOOK_ID)) { openPanel('album'); return; }   // sổ đỏ = Album: đọc rồi thì mở Album thường
+    notebookRun = true;
+    ui.set({ prompt: null });
+    syncMarkers();
+    void queue.enqueue(async () => {
+      let done = false;
+      try {
+        hubScene?.setShot('notebook');
+        if (!(await queue.playLines([NOTEBOOK_LINES[0]]))) return;
+        // Lượt 2: sổ đỏ mở ra là giao diện Album (chủ dự án chốt 10/12), các khung ảnh còn trống/mờ.
+        ui.set({ panel: 'notebook', notebook: { stage: 'frames' }, album: currentAlbumView(), cosmetics: currentCosmeticsView(), prompt: null });
+        hubScene?.setShot(null);
+        if (!(await queue.playLines([NOTEBOOK_LINES[1]]))) return;
+        if (!(await queue.playLines([NOTEBOOK_LINES[2]]))) return;
+        done = true;
+      } finally {
+        notebookRun = false;
+        hubScene?.setShot(null);
+        if (ui.get().panel === 'notebook') ui.set({ panel: null, notebook: null });
+        if (done && engine.context?.kind === 'hub') {
+          save.flags[NOTEBOOK_READ_FLAG] = true;
+          engine.trigger('interact', NOTEBOOK_ID);
+          bus.emit('save_requested', { reason: 'notebook_read' });
+          hub.refresh();
+          refreshHubScene();
+          void queue.enqueue(hubSettle);
+        } else syncMarkers();
+      }
+    });
+  }
+
+  /** Bảng đang chạy chuỗi bắt buộc (đọc sổ / đọc mẩu giấy) thì chưa cho đóng. */
+  const panelLocked = () => (notebookRun && ui.get().panel === 'notebook') || (paperRun && ui.get().panel === 'box3d');
+
   function interact(openPanel: (p: NonNullable<UiState['panel']>) => void) {
     if (queue.locked() || !hubScene) return;
+    if (!controlPermissions(ui.get(), { seated: hubScene.isSitting }).interact) return;   // lời dẫn đang chờ: tương tác chờ câu cuối
     const id = hubMouseHover ?? hubScene.nearest();
     if (id) hubClick(id, openPanel);
   }
@@ -405,6 +513,7 @@ export function createHubController(deps: HubControllerDeps) {
       return;
     }
     if (flow.state !== 'hub_idle') return;
+    if (hub.canOpen(id) === 'first' && engine.peek('interact', MEMORY_BOX_ID)) { pickPaper(id); return; }
     // Kỷ vật đang sáng: Player nói câu móc (hook_2026) rồi về quá khứ — cùng một đường với trước đây (hub.openArtifact → goDay).
     const art = idx.artifacts.get(id);
     const introLines = idx.quests.get(introId)?.steps.flatMap((st) => (st.kind === 'cutscene' ? st.lines.map((l) => l.text) : [])) ?? [];
@@ -421,6 +530,35 @@ export function createHubController(deps: HubControllerDeps) {
     });
   }
 
+  /**
+   * Quest 2 (GDD §4): chọn mẩu giấy → góc đọc hiện "Mật lệnh số 01 – C…" → 4 lượt → một lần fade vào Trang 1.
+   * `paperRun` chặn chạm chồng; chuyển cảnh đi qua `openArtifact` (flow.dispatch('open_day') chỉ nhận được một lần).
+   */
+  function pickPaper(id: string) {
+    if (paperRun) return;
+    paperRun = true; boxBusy = true;
+    const bv = ui.get().boxView;
+    if (bv) ui.set({ boxView: { ...bv, reading: PAPER_READING_TEXT, hover: null, hoverDesc: null } });
+    void queue.enqueue(async () => {
+      let go = false;
+      try {
+        if (engine.context?.kind !== 'hub') return;
+        engine.trigger('interact', MEMORY_BOX_ID);        // bước s01 xong → s02 (4 lượt đọc) tự hiện
+        hub.refresh();
+        await queue.drain();
+        go = engine.questState(BOX_QUEST_ID) === 'completed' && engine.context?.kind === 'hub';
+      } finally {
+        if (!go) { paperRun = false; boxBusy = false; refreshBox(); }
+      }
+      if (!go) return;
+      ui.set({ panel: null, boxView: null });
+      hubScene?.setBoxOpen(false);
+      boxBusy = false;
+      openArtifact(id);
+      // paperRun giữ true tới khi rời HUB (mount() đặt lại): chạm liên tiếp không mở lần hai.
+    });
+  }
+
   function onOpenPanel(p: NonNullable<UiState['panel']>) {
     setCursor('');
     if (p === 'box') hub.refresh();
@@ -428,14 +566,15 @@ export function createHubController(deps: HubControllerDeps) {
     if (p === 'album') album.markViewed();
     if (p === 'phone') { phoneThread = null; phoneDraft = null; }
     hubScene?.setBoxOpen(p === 'box3d');
-    hubScene?.setBoxHint(!introDone() && p !== 'box3d');
+    syncMarkers();
     if (p === 'box3d') {
       hubMouseHover = null;
       hubScene?.setBoxItems(boxItems());
       const first = boxFirstTime();
       ui.set({
         boxView: {
-          hint: fmt(first ? HUB_BOX_HINTS.first : HUB_BOX_HINTS.normal),
+          hint: boxHintText(first),
+          reading: null,
           hover: null,
           hoverDesc: null,
           hoverIcon: null,
@@ -443,10 +582,16 @@ export function createHubController(deps: HubControllerDeps) {
           hasRulebook: rulebookView({ save, fmt }).unlocked,
         },
       });
-      if (!boxLinesSaid) {
-        boxLinesSaid = true;
-        const lines = first ? HUB_BOX_LINES.open_first : HUB_BOX_LINES.open_again;
-        void queue.enqueue(async () => { if (ui.get().panel === 'box3d') await sayBox(lines); });
+      if (!introDone()) {
+        // Mở thùng trước khi đọc sổ: chỉ xem, không có chuỗi kể chuyện (mở lại sau Quest 1 mới chạy).
+      } else if (engine.peek('interact', MEMORY_BOX_ID) || !boxLinesSaid) {
+        // Quest 2: 3 lượt mở thùng chạy mỗi lần tương tác cho tới khi chọn mẩu giấy; việc xong rồi chỉ nói một câu mỗi lượt vào phòng.
+        const questLines = engine.peek('interact', MEMORY_BOX_ID);
+        if (questLines ? !boxStorySaid : !boxLinesSaid) {
+          if (questLines) boxStorySaid = true; else boxLinesSaid = true;
+          const lines = questLines ? HUB_BOX_LINES.open_first : first ? HUB_BOX_LINES.open_first : HUB_BOX_LINES.open_again;
+          void queue.enqueue(async () => { if (ui.get().panel === 'box3d') await sayBox(lines); });
+        }
       }
     }
     refreshPanels();
@@ -455,8 +600,10 @@ export function createHubController(deps: HubControllerDeps) {
   function onClosePanel() {
     setCursor('');
     rulebookOpenRequest = false;
+    if (!notebookRun) ui.set({ notebook: null });
     hubScene?.setBoxOpen(false);
-    hubScene?.setBoxHint(!introDone());
+    syncMarkers();
+    hubScene?.setAlbumHint(albumMarkerVisible(save));
     hubScene?.setRoomDecor(save.room_decor ?? DEFAULT_ROOM_DECOR);
   }
 
@@ -588,6 +735,9 @@ export function createHubController(deps: HubControllerDeps) {
   function playVaultMinigame(gameId: string, opponentId: string | null, difficulty: MinigameDifficulty) {
     if (!isMinigameUnlocked(save, gameId)) return;
     ui.set({ panel: null });
+    /** GDD §13: mỗi lượt Kho có khóa thưởng riêng (tạo khi bắt đầu lượt) → callback lặp/mở lại kết quả không cộng lần hai. */
+    let runKey: string | null = null;
+    const backToVault = () => ui.set({ minigame: null, panel: 'vault', vault: currentVaultView(), cosmetics: currentCosmeticsView() });
     const host = new MinigameHost(getMinigame(gameId), true, {
       opponentId,
       difficulty,
@@ -605,10 +755,18 @@ export function createHubController(deps: HubControllerDeps) {
       },
     }, {
       changed: () => ui.set({ minigame: host }),
-      started: () => bus.emit('minigame_started', { game_id: gameId, context: 'hub', page_id: null, opponent_id: opponentId, difficulty }),
+      started: () => {
+        runKey = nextVaultRunKey(save, gameId);
+        bus.emit('minigame_started', { game_id: gameId, context: 'hub', page_id: null, opponent_id: opponentId, difficulty });
+      },
       finished(round, duration_s) {
-        recordMg(save, gameId, round, opponentId, 'hub', difficulty);
-        recordDailyQuestProgress(save, { gameId, result: round.result, difficulty });
+        // Bỏ ván (quit) không phải kết quả: 0 xu, không ghi thành tích/nhiệm vụ ngày; vẫn báo analytics như cũ.
+        const quit = round.result === 'quit';
+        if (!quit) {
+          recordMg(save, gameId, round, opponentId, 'hub', difficulty);
+          recordDailyQuestProgress(save, { gameId, result: round.result, difficulty });
+        }
+        const outcome = !quit && runKey ? settleVaultRound(save, runKey) : undefined;
         bus.emit('minigame_finished', {
           game_id: gameId,
           context: 'hub',
@@ -623,10 +781,10 @@ export function createHubController(deps: HubControllerDeps) {
         });
         bus.emit('save_requested', { reason: 'vault_minigame' });
         ui.set({ cosmetics: currentCosmeticsView(), vault: currentVaultView() });
+        return outcome;
       },
-      next: () => {
-        ui.set({ minigame: null, panel: 'vault', vault: currentVaultView(), cosmetics: currentCosmeticsView() });
-      },
+      next: backToVault,
+      close: backToVault,
     });
     ui.set({ minigame: host });
   }
@@ -673,8 +831,8 @@ export function createHubController(deps: HubControllerDeps) {
 
   const hubActionable = (id: string | null) => {
     if (!id) return false;
-    if (id === 'itr.hub.album' || id === 'itr.hub.phone' || id === 'itr.hub.lamp' || id === 'itr.hub.bed' || id === 'itr.hub.book') return true;
-    if (!introDone()) return id === 'itr.hub.memory_box';
+    if (id === NOTEBOOK_ID || id === 'itr.hub.phone' || id === 'itr.hub.lamp' || id === 'itr.hub.bed' || id === 'itr.hub.book') return true;
+    if (!introDone()) return id === MEMORY_BOX_ID;
     return id === 'itr.hub.memory_box' || id === 'itr.hub.shelf' || id === 'itr.hub.rulebook' || engine.peek('interact', id);
   };
 
@@ -715,7 +873,12 @@ export function createHubController(deps: HubControllerDeps) {
     const camera = deps.photoMode();
     if (camera.active()) camera.frame(dt, { dx: 0, dy: 0, zoom: drag.zoom });   // hướng nhìn do phòng 2026 lo, máy ảnh chỉ nhận zoom
     const shooting = camera.active();
-    const free = !queue.locked() && !camera.reviewing();
+    // Quyền tách riêng (controlGate.ts, GDD §12): có thoại vẫn nhìn quanh được, đi lại theo dàn cảnh.
+    const perm = controlPermissions(ui.get(), { seated: hubScene.isSitting });
+    syncControls(perm);
+    const reviewing = camera.reviewing();
+    const free = perm.move && !reviewing;
+    const look = perm.look && !reviewing;
     // Phím mũi tên Left / Right dùng để xoay người (Arrow turn), còn WASD dùng để di chuyển
     const turnKey = (input.down.has('ArrowLeft') ? 1 : 0) - (input.down.has('ArrowRight') ? 1 : 0);
     const mv = moveIntent();
@@ -726,22 +889,25 @@ export function createHubController(deps: HubControllerDeps) {
     } : null;
     hubScene.update(dt, t, {
       move,
-      cursor: free && !shooting ? hubCursor : null,
-      drag: free && (drag.dx || drag.dy) ? drag : null,
-      turn: free ? turnKey : 0,
+      cursor: perm.interact && !reviewing && !shooting ? hubCursor : null,
+      drag: look && (drag.dx || drag.dy) ? drag : null,
+      turn: look ? turnKey : 0,
     });
     if (ui.get().hubSitting !== hubScene.isSitting) {
       ui.set({ hubSitting: hubScene.isSitting });
     }
+    if (introDirecting && ui.get().objective) ui.set({ objective: null });   // GDD §1: mục tiêu góc trái ẩn trong cutscene và lúc nhập tên
     if (shooting) setPrompt(null, null); else hubProximity();
   }
 
   return {
     scene: () => hubScene,
-    boxHintWanted: () => !introDone(),
+    boxHintWanted: () => boxMarker(),
     mount,
     dispose,
     hubSettle,
+    onIntroLine,
+    panelLocked,
     boxItems,
     boxPick,
     sayBox,

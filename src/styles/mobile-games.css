@@ -19,11 +19,14 @@
   .g-ui.g-ui .has-long-rules .g-mg-rules { gap: 4px; }
   .g-ui.g-ui .has-long-rules .g-mg-rules p { font-size: 14px; line-height: 1.22; }
   .g-ui.g-ui .g-mg-card > .g-row > button { min-width: 92px; min-height: 44px; }
-  .g-ui.g-ui .g-mg-result { gap: 8px; padding: 0; }
-  .g-ui.g-ui .g-mg-stamp-wrap { min-height: 56px; }
-  .g-ui.g-ui .g-mg-stamp { padding: 4px 18px; font-size: 25px; line-height: 1.2; }
+  .g-ui.g-ui .g-mg-result { gap: 5px; padding: 0; }
+  .g-ui.g-ui .g-mg-stamp-wrap { min-height: 36px; }
+  .g-ui.g-ui .g-mg-stamp { padding: 2px 16px; font-size: 23px; line-height: 1.15; }
   .g-ui.g-ui .g-mg-sub { font-size: 14px; line-height: 1.25; }
-  .g-ui.g-ui .g-mg-stat { padding: 3px 12px; }
+  /* dòng +50 Xu và "Đã thua n lần" (GDD Trang 1 v0.4 §13) thêm chiều cao: gọn lại cho màn thấp, chữ x1,3 vẫn vừa */
+  .g-ui.g-ui .g-mg-coin { padding: 1px 12px; border-width: 1.5px; font-size: 14px; line-height: 1.25; }
+  .g-ui.g-ui .g-mg-fails { margin: 0; font-size: 12.5px; line-height: 1.2; }
+  .g-ui.g-ui .g-mg-stat { padding: 1px 12px; }
   .g-ui.g-ui .g-mg-actions { padding-top: 0; }
 
   /* --- Đang chơi --- */
@@ -61,17 +64,18 @@
   .g-ui.g-ui .mg-stage > .mg-wishes { left: 50% !important; right: auto !important; top: 50%; bottom: auto !important; transform: translateY(-50%); width: calc(min(100cqw, calc(100cqh * 1.6552)) / 2 - 10px); max-height: calc(100% - 12px); gap: 8px !important; padding: 8px !important; }
   .g-ui.g-ui .mg-wishes button { min-height: 48px; padding: 4px 10px !important; font-size: 15px !important; line-height: 1.2 !important; }
 
-  /* Giải mật lệnh: ký hiệu và chữ cái một hàng, cao theo màn */
-  .g-ui.g-ui [data-testid="mg-cipher"] { gap: 8px !important; }
-  .g-ui.g-ui .mg-cipher-paper { box-sizing: border-box; gap: 5px !important; padding: 8px !important; }
-  .g-ui.g-ui .mg-cipher-cells, .g-ui.g-ui .mg-cipher-letters { flex-wrap: nowrap !important; gap: 8px !important; }
-  .g-ui.g-ui .mg-cipher-cells button { width: clamp(50px, 11cqw, 68px) !important; padding: 3px 0 !important; gap: 1px !important; }
-  .g-ui.g-ui .mg-cipher-cells button > span { font-size: clamp(22px, 8.4cqh, 32px) !important; }
-  .g-ui.g-ui .mg-cipher-cells button > b { min-height: 1.2em !important; font-size: clamp(19px, 7.4cqh, 27px) !important; line-height: 1.2; }
-  .g-ui.g-ui .mg-cipher-letters button { width: clamp(50px, 11cqw, 68px) !important; height: clamp(46px, 18cqh, 62px) !important; padding: 0; font-size: clamp(21px, 8cqh, 28px) !important; }
-  .g-ui.g-ui .mg-cipher-legend { flex-wrap: nowrap !important; gap: 12px !important; font-size: 15px !important; line-height: 1.2; white-space: nowrap; }
-  .g-ui.g-ui .mg-cipher-solved { font-size: clamp(19px, 8cqh, 26px) !important; line-height: 1.1 !important; }
-  .g-ui.g-ui .mg-cipher-solved svg { width: 28px; height: 28px; }
+  /* Giải mật lệnh (GDD §7.1): mật lệnh + đồng hồ một hàng, ô theo cụm từ, bàn phím game ≥ 44 px; cao theo màn */
+  .g-ui.g-ui .mg-cipher { gap: 6px; }
+  .g-ui.g-ui .mg-cipher-top { flex-wrap: nowrap; gap: 8px; }
+  .g-ui.g-ui .mg-cipher-code { min-width: 0; padding: 3px 8px; font-size: clamp(14px, 5.6cqh, 18px); line-height: 1.25; background-image: none; }
+  .g-ui.g-ui .mg-cipher-timer { flex: none; min-width: 62px; padding: 2px 8px; font-size: 16px; }
+  .g-ui.g-ui .mg-cipher-cells { gap: 4px 10px; max-width: 100%; }
+  .g-ui.g-ui .mg-cipher-word { gap: 2px; }
+  .g-ui.g-ui .mg-cipher-cell { width: clamp(24px, 5.4cqw, 32px); height: clamp(28px, 10cqh, 36px); border-width: 1.5px; font-size: clamp(16px, 6.4cqh, 21px); }
+  .g-ui.g-ui .mg-cipher-keys { gap: 5px; max-width: 100%; }
+  .g-ui.g-ui .mg-cipher-key { min-width: 44px; min-height: 44px; padding: 0 4px; font-size: 18px; }
+  .g-ui.g-ui .mg-cipher-back { min-width: 56px; }
+  .g-ui.g-ui .mg-cipher-solved { font-size: clamp(15px, 6.4cqh, 20px); line-height: 1.15; }
 
   /* Luật Căn cứ: sổ bên trái, năm mảnh câu xếp cột bên phải */
   .g-ui.g-ui [data-testid="mg-rules"] { display: grid !important; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 10px !important; height: 100%; }

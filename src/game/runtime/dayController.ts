@@ -12,6 +12,7 @@ import type { ArtStyle } from '../../render/style';
 import type { GameFlow } from '../../systems/gameFlow';
 import type { QuestEngine, TriggerResult } from '../../systems/questEngine';
 import type { UiState, UiStore } from '../../ui/game/store';
+import { speakerName } from '../../systems/dialogue';
 import { formatProblems } from '../../world/validate';
 import type { GameInput } from '../input';
 import { buildDayScene, type DayControl, type DayScene } from '../scenes/dayScene';
@@ -27,7 +28,11 @@ import {
 } from './navigationHud';
 import { createChecklistRunner } from './checklistRunner';
 import { createDiscoveryRunner } from './discoveryRunner';
+import { controlPermissions, createControlSync } from './controlGate';
+import { createFollowController, doorsShouldBeOpen } from './followController';
+import { createLateRunner } from './lateRunner';
 import { createOpeningRunner } from './openingRunner';
+import { MOVE_TUTORIAL_FLAG, shouldShowMoveTutorial } from './tutorialGate';
 import type { PhotoModeController } from './photoModeController';
 import { isSelfPresenting, type PresentationQueue } from './presentationQueue';
 import { resolveZoneName } from './zoneNames';
@@ -51,6 +56,8 @@ export interface DayControllerDeps {
   openTitleCard: (step: Step, alive: () => boolean) => Promise<boolean>;
   /** Máy ảnh tự do (tạo sau controller này nên lấy qua hàm). */
   photoMode: () => PhotoModeController;
+  /** GDD Trang 1 §10.2: thử thách ảnh đang canh thì nhận kéo/phím đi để chỉnh hướng máy; true = đã dùng. */
+  photoAim?: (dt: number, look: { dx: number; dy: number } | null, move: { forward: number; strafe: number } | null) => boolean;
 }
 
 export function createDayController(deps: DayControllerDeps) {
@@ -72,6 +79,9 @@ export function createDayController(deps: DayControllerDeps) {
   /** Bảng "Việc nhỏ trước giờ tan trường" (VKU-R2): việc nhỏ để người chơi luôn có điều tiếp theo để làm. */
   const checklist = createChecklistRunner({ save, bus, ui, env: __APP_ENV__ === 'production' ? 'production' : 'test' });
 
+  /** Quyền điều khiển → `UiState.controls` (HUD) + buông phím/nút tròn đang giữ khi đổi lớp. */
+  const syncControls = createControlSync(ui, input);
+
   /** Cảnh mở đầu (config/opening.ts): hướng dẫn điều khiển → nhân vật tự chạy tới → vào thoại. */
   let openingStepId: string | null = null;
   const opening = createOpeningRunner({
@@ -83,10 +93,44 @@ export function createDayController(deps: DayControllerDeps) {
     },
   });
 
+  /** GDD §6: bước `follow` (Đức dẫn tới cửa 6A1) và §8: bước `late_return` (phạt về lớp trễ). */
+  const nameOf = (speaker: string) => speakerName(speaker, idx, { player_name: save.player_name, gender: save.appearance.gender });
+  const follow = createFollowController({ engine, ui, scene: () => dayScene, day: () => currentDay, nameOf, fmt });
+  const late = createLateRunner({ save, bus, engine, ui, onCharged: (coins) => toast(`Về lớp trễ: −${coins} Xu Kỷ Niệm`, 3200) });
+  /** Hướng dẫn di chuyển đang chạy ở lượt này (đã bắt đầu, chưa xong) → xong thì ghi cờ hồ sơ. */
+  let tutorialPending = false;
+  /** Bước Main đã thấy ở khung trước (phát hiện đổi bước để chạy cue/lời dẫn của bước không tự hiện). */
+  let seenStepId: string | null = null;
+
   function toast(text: string | null, ms = 2600) {
     window.clearTimeout(toastTimer);
     ui.set({ toast: text });
     if (text) toastTimer = window.setTimeout(() => ui.set({ toast: null }), ms);
+  }
+
+  /** Cửa khóa của Ngày (GDD §6): đóng tới khi qua bước `follow`; tải lại sau mốc mở cửa → mở sẵn. */
+  function applyDoors() {
+    if (!dayScene || !currentDay?.closed_doors?.length) return;
+    const open = doorsShouldBeOpen(engine, currentDay);
+    for (const id of currentDay.closed_doors) dayScene.setDoorOpen(id, open);
+  }
+
+  /**
+   * Bước Main đổi (kể cả vừa tải lại): chỉnh cửa; bước KHÔNG tự hiện (goto/follow/late_return) chưa có chỗ chạy lời dẫn + cue
+   * 'start' như bước tự hiện nên chạy ở đây, xếp hàng sau phần trình diễn đang có (GDD §8/§9: hai bạn về lớp, hoàng hôn tan học…).
+   */
+  function onStepEnter(step: Step | null) {
+    applyDoors();
+    // Bước đổi do runner (follow mở cửa, late_return tới lớp) không đi qua presentationQueue.drain → làm mới mục tiêu HUD tại đây
+    if (dayScene) refreshHud();
+    if (!step || !(step.kind === 'goto' || step.kind === 'follow' || step.kind === 'late_return')) return;
+    const q = getQueue();
+    const ep = q.getEpoch();
+    const alive = () => ep === q.getEpoch();
+    void q.enqueue(async () => {
+      if (!(await q.hooks.before(step, alive))) return;
+      if (step.stage?.length) await q.hooks.stage(step, 'start');
+    });
   }
 
   function syncNavHud(force = false) {
@@ -200,6 +244,7 @@ export function createDayController(deps: DayControllerDeps) {
   function interact() {
     const queue = getQueue();
     if (queue.locked() || opening.frozen() || engine.context?.kind !== 'day') return;
+    if (!controlPermissions(ui.get(), { seated: dayScene?.playerSeated() }).interact) return;   // lời dẫn đang chờ: tương tác chờ câu cuối
     const tgt = nearestUseful();
     if (!tgt) { if (!dayScene?.usePortal()) discovery.interact(); return; }
     const r = engine.trigger('interact', tgt.id);
@@ -257,6 +302,10 @@ export function createDayController(deps: DayControllerDeps) {
     });
     if (ep !== queue.getEpoch()) { scene.dispose(); return; }       // người chơi đã rời đi trong lúc tải
     currentDay = day; dayScene = scene;
+    follow.mount(resume);
+    late.reset();
+    seenStepId = null;
+    applyDoors();
     if (scene.problems.length) console.warn(`[world] ${day.map_id}:\n${formatProblems(scene.problems)}`);
     view.setScene(scene.scene, scene.camera);
     discovery.mount(scene, day);
@@ -309,7 +358,11 @@ export function createDayController(deps: DayControllerDeps) {
     const main = engine.mainStep();
     const def = main ? findDayOpening(day.id, main.step.id) : null;
     openingStepId = def?.stepId ?? null;
-    if (def) opening.start(def, { tutorial: !engine.isReplay }); else opening.reset();
+    if (def) {
+      // GDD §5: hướng dẫn di chuyển một lần theo hồ sơ (cờ tut.move_done); tải lại giữa bài thì mở lại bài chưa xong.
+      tutorialPending = shouldShowMoveTutorial(save, engine.isReplay);
+      opening.start(def, { tutorial: tutorialPending });
+    } else { tutorialPending = false; opening.reset(); }
     return main && !isSelfPresenting(main.step) ? openTitleCard(main.step, () => ep === queue.getEpoch()) : Promise.resolve(true);
   }
 
@@ -323,6 +376,9 @@ export function createDayController(deps: DayControllerDeps) {
     unsubStepCompleted = null;
     window.clearTimeout(toastTimer);
     opening.reset();
+    follow.reset();
+    late.reset();
+    tutorialPending = false;
     lastZoneName = null;
     cachedRegions = [];
     activeHighlightIds = [];
@@ -341,7 +397,12 @@ export function createDayController(deps: DayControllerDeps) {
     recallTarget = null;
     const queue = getQueue();
     queue.cancelAll();
+    const tutDone = save.flags[MOVE_TUTORIAL_FLAG];
     if (!engine.restartDay()) return;
+    if (tutDone !== undefined) save.flags[MOVE_TUTORIAL_FLAG] = tutDone;     // restartDay trả cờ về ảnh chụp đầu Ngày
+    follow.reset();
+    late.reset();
+    seenStepId = null;
     dayScene.toSpawn();
     ui.set({ panel: null });
     // Chơi lại từ đầu: người chạy tới ở cảnh mở đầu về lại chỗ đứng ban đầu.
@@ -381,15 +442,35 @@ export function createDayController(deps: DayControllerDeps) {
         return;
       }
     }
-    // Đang mở Album trong Ngày: đứng yên, khỏi đi lạc vào thoại phía sau cuốn sổ.
-    const free = !getQueue().locked() && ui.get().panel !== 'album';
-    const intent = free && !opening.frozen() ? moveIntent() : null;
+    // Quyền tách riêng (controlGate.ts, GDD §12): thoại trong cảnh 3D vẫn xoay được, đi lại theo dàn cảnh (ngồi = giữ tại ghế).
+    // Bảng đang mở (kể cả Album trong Ngày) → đứng yên, khỏi đi lạc vào thoại phía sau cuốn sổ.
+    const perm = controlPermissions(ui.get(), { seated: dayScene.playerSeated() });
+    syncControls(perm);
+    const free = !getQueue().locked() && ui.get().panel !== 'album';   // nhịp hướng dẫn mở đầu chạy theo khóa cũ
+    const intent = perm.move && !opening.frozen() ? moveIntent() : null;
     const look = input.takeLook();                    // luôn đọc để chuyển động chuột lúc đang khóa không dồn lại
-    const ctl: DayControl = free
-      ? { move: intent, look }
-      : { move: null, look: null };
-    if (!free && input.pointerLocked) input.releasePointer();
+    // thử thách ảnh (cốt truyện đang khóa đi lại): kéo/phím đi = chỉnh hướng máy, không xoay cảnh
+    const aimingPhoto = !free && !!deps.photoAim?.(dt, look, moveIntent());
+    const ctl: DayControl = aimingPhoto ? { move: null, look: null } : { move: intent, look: perm.look ? look : null };
+    // khóa con trỏ chỉ khi đang chơi tự do; lúc chờ qua thoại thì nhường cho giữ-kéo (input.ts)
+    if (!perm.interact && input.pointerLocked) input.releasePointer();
     dayScene.update(dt, t, ctl);
+    {
+      const main = engine.mainStep();
+      if ((main?.step.id ?? null) !== seenStepId) { seenStepId = main?.step.id ?? null; onStepEnter(main?.step ?? null); }
+      // "Chơi chủ động": không menu/thoại/fade/tab ẩn/khóa input (GDD §6 nhắc 2 phút, §8 phạt về lớp trễ)
+      const st = ui.get();
+      const activePlay = !document.hidden && !getQueue().locked() && !opening.frozen() && !st.narrator && !st.titleCard && !st.mapOpen && !st.photo;
+      follow.tick(dt, activePlay);
+      const lateStep = main?.step.kind === 'late_return' ? main.step : null;
+      const lateAt = lateStep ? dayScene.markerSpot(lateStep.target) : null;
+      late.tick(dt, { step: main?.step ?? null, active: activePlay, arrived: !!lateAt && !!dayScene.zone && dayScene.zone === dayScene.zoneAt(lateAt.x, lateAt.z) });
+    }
+    if (tutorialPending && opening.phase() !== 'tutorial') {
+      tutorialPending = false;
+      save.flags[MOVE_TUTORIAL_FLAG] = true;
+      bus.emit('save_requested', { reason: 'tutorial_done' });
+    }
     if (opening.active()) {
       const s = ui.get();
       opening.tick(dt, { paused: !free || !!s.titleCard || !!s.mapOpen, move: intent, look: ctl.look, stepId: engine.mainStep()?.step.id ?? null });

@@ -27,7 +27,8 @@ export const day: MemoryDay = {
   // để khi tải lại giữa chừng (tiếp tục Ngày) ảnh bộ ba vẫn đúng.
   npc_placements: [
     { actor: 'NPC_A', marker: 'spot.thcs.duc_start', motion: 'idle' },
-    { actor: 'NPC_B', marker: 'spot.thcs.class_door', motion: 'idle' },
+    // GDD v0.4: Châu đã ngồi trong lớp (sau cửa 6A1 đang khóa) cho tới giờ học
+    { actor: 'NPC_B', marker: 'seat.thcs.d0601_chau', motion: 'sit' },
   ],
   interactables: [
     { id: 'itr.thcs.class_list', label: 'Bảng phân lớp', zone_id: 'zone.thcs.corridor', kind: 'marker' },
@@ -37,7 +38,9 @@ export const day: MemoryDay = {
     { id: 'itr.thcs.duty_spot', label: 'Chỗ trực nhật', zone_id: 'zone.thcs.yard', kind: 'object' },
     { id: 'itr.thcs.blackboard', label: 'Bảng đen lớp học', zone_id: 'zone.thcs.classroom', kind: 'marker' },
     { id: 'itr.thcs.shuttle_ring', label: 'Sân đá cầu', zone_id: 'zone.thcs.yard', kind: 'marker' },
+    { id: 'itr.thcs.desk3', label: 'Bàn có mẩu giấy', zone_id: 'zone.thcs.classroom', kind: 'marker' },
   ],
+  closed_doors: ['door_6a1'],
   cameras: [
     { id: 'cam.d0601.grocery', marker: 'cam.thcs.grocery', fov: 42 },
     { id: 'cam.d0601.bench', marker: 'cam.thcs.yard_bench', fov: 42 },
@@ -64,10 +67,11 @@ export const quests: Quest[] = [
         objective: 'Nói chuyện với bạn vừa nhặt vở giúp bạn',
         title_card: { id: 'tc_p1_c1', title: 'Ngày đầu lớp 6', subtitle: 'Một buổi sáng tháng Chín, năm 2014', duration_ms: 3000, backdrop: 'assets/backdrops/yard_morning.jpg' },
         narrative: {
+          // GDD v0.4 §5 lượt 1 (Dẫn chuyện). Tiếng bước chân huỳnh huỵch lúc Đức lao tới do cảnh mở đầu (openingRunner) phát; tiếng "bịch" ở đây.
           before: [{
             id: 'narr_p1_c1_drop',
             channel: 'narrator',
-            text: 'Một tiếng "bịch" vang lên phía sau. Cuốn vở bài tập trượt trên nền xi măng, dừng ngay trước mũi giày một cậu bạn đang chạy hớt hải.',
+            text: '“Bịch!” Bỗng có tiếng bước chân huỳnh huỵch lao tới từ phía sau. Cậu bạn suýt ngã nhào, chưa kịp đứng vững đã mở miệng liến thoắng.',
             sfx: 'sfx_book_drop',
             backdrop: 'assets/backdrops/yard_morning.jpg',
             duration_ms: 6000,
@@ -76,17 +80,51 @@ export const quests: Quest[] = [
         stage: [
           { cue: 'prop', actor: 'NPC_A', prop: 'notebook', at: 'start' },
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: { line: 0 } },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 4 } },
+          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 5 } },
           { cue: 'prop', actor: 'NPC_A', prop: null, at: 'end' },
         ],
+        // §5 lượt 2–9. Nhãn "Bạn học" cho tới lượt 5 (người chơi nghe tên) rồi đổi thành Đức (tên nhân vật).
         lines: [
-          { speaker: 'NPC_A', text: 'Ê, bạn gì ơi! Vở của cậu nè, suýt bay xuống sân luôn đó.' },
-          { speaker: 'player', text: 'À, cảm ơn cậu nha.' },
-          { speaker: 'NPC_A', text: 'Nhãn vở ghi chung lớp với tớ nè! Đi tìm phòng chung không?' },
-          { speaker: 'player', text: 'Ừ, tớ cũng chưa quen đường.' },
-          { speaker: 'NPC_A', text: 'Yên tâm, để tớ dẫn. Tớ mới đi lạc có… hai lần thôi!' },
-          { speaker: 'player', text: 'Ủa, vậy cậu có chắc biết đường không?' },
-          { speaker: 'NPC_A', text: 'Ơ… chuyện nhỏ! Đi theo tớ là được!' },
+          { speaker: 'NPC_A', label: 'Bạn học', text: 'A, xin lỗi cậu, cậu có sao không? Tớ xin lỗi nha! Tớ chạy hơi nhanh tí haha, đây là vở cậu nè.' },
+          { speaker: 'NPC_A', label: 'Bạn học', text: 'Tớ thấy nhãn vở cậu ghi lớp 6A1, tớ cũng học lớp đó nè. Cậu có muốn vào lớp chung với tớ không? Được thì hai chúng mình ngồi chung luôn.' },
+          { speaker: 'NPC_A', label: 'Bạn học', text: 'À mà quên. Cậu tên gì dợ? Tớ tên là Đức, mà ba mẹ hay gọi tớ là Tí, cậu thích thì gọi Tí cũng được.' },
+          { speaker: 'player', thought: true, text: 'À, bạn ấy tên là Đức.' },
+          { speaker: 'player', text: 'Ờ… ờ, mình tên là {player_name}. Nếu cậu biết đường thì chỉ mình đi với, mình mới tới trường, chưa có biết phòng học ở đâu hết.' },
+          { speaker: 'NPC_A', text: 'Xời… yên tâm, vậy để tớ chỉ cho. Tớ tới sớm, tớ đi lạc 2 vòng nên tớ biết đường rồi. Giờ chỗ nào tớ cũng biết. {player_name}, cứ đi theo tớ đi, chuyện nhỏ ý mà.' },
+          { speaker: 'player', text: '… Vậy giờ cậu có chắc cậu biết đường chưa?' },
+          { speaker: 'NPC_A', text: 'Cậu cứ yên tâm đi! Cứ đi theo tớ là được!' },
+        ],
+      },
+      // Cờ đánh dấu save đã đi theo luồng GDD v0.4 (reconcileSave dùng để phân biệt save cũ có id s03 = đá cầu cũ).
+      { id: 'q_m1_main_01.s01a', kind: 'setFlag', flag: 'm1.t1_flow', value: true },
+      {
+        id: 'q_m1_main_01.s01b',
+        kind: 'follow',
+        guide: 'NPC_A',
+        route: ['spot.thcs.t1_route_1', 'spot.thcs.t1_route_2', 'spot.thcs.t1_route_3', 'spot.thcs.t1_door_wait'],
+        door: 'spot.thcs.class_door',
+        objective: 'Đi kiếm lớp chung với Đức',
+        // §6 "Lời Đức khi quay lại đón" (chọn ngẫu nhiên, không lặp liền) và "Lời Đức sau 2 phút".
+        lost_lines: [
+          { speaker: 'NPC_A', text: 'Ui, mới quay qua quay lại mà cậu đi mất tiêu luôn, đi với tớ nè. Mà cậu có biết không, ước mơ sau này của tớ là sẽ trở thành người nổi tiếng á. Cậu có biết ST-MTP không? Chắc chắn sau này tui sẽ giống ST-MTP.' },
+          { speaker: 'NPC_A', text: 'Sao cậu lại ở đây vậy? Cậu thích ở đây hả? Tí nữa ra chơi ra đây chơi đi. À mà cậu thích cái gì vậy? Cậu có thích ăn mì trẻ em không? Tớ thích ăn lắm á, nhà tớ bán tạp hoá quá trời luôn, bữa nào tớ mang lên cho cậu nha.' },
+        ],
+        remind_line: { speaker: 'NPC_A', text: 'Êi, cậu lại đi nhầm rồi. Bên này nè, sao cậu cứ đi lung tung vậy.' },
+        remind_after_s: 120,
+        door_locked_line: { speaker: 'player', thought: true, text: 'Chưa biết đúng lớp mình chưa, đợi Đức tới hỏi thử xem sao.' },
+      },
+      {
+        // Cửa 6A1 đã mở (mốc lưu): người chơi tự đi vào lớp; kích hoạt cảnh kế khi tới bàn phát sáng (§7.1, ca 19).
+        id: 'q_m1_main_01.s01c',
+        kind: 'goto',
+        target: 'itr.thcs.desk3',
+        // PROPOSED (GDD §7.1 chỉ nói 'bàn phát sáng'): mục tiêu HUD + vòng sáng trên bàn
+        objective: 'Vào lớp 6A1, tới chiếc bàn đang phát sáng',
+        stage: [
+          // Tải lại ở bước này: Đức đã vào lớp (ở lần chạy thường là cảnh Đức theo vào sau khi mở cửa).
+          { cue: 'fade', on: true, at: 'start' },
+          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.desk3_1', at: 'start' },
+          { cue: 'fade', on: false, at: 'start' },
         ],
       },
       {
@@ -94,10 +132,12 @@ export const quests: Quest[] = [
         kind: 'minigame',
         game: 'mg_cipher',
         level: 'min',
-        objective: 'Ghép ký hiệu giải mật lệnh của Đức',
+        params: { phrase: 'duc' },
+        objective: 'Giải mật lệnh của Đức',
+        title_card: { id: 'tc_p1_c3', title: 'Trong giờ học', duration_ms: 2200 },
         stage: [
           // Cảnh 3 — đang giờ học: người chơi + Đức ngồi cạnh nhau, Châu ngồi bàn trên quay xuống.
-          // Không chỉnh camera (chủ dự án chốt 29/11) — người chơi giữ góc nhìn tự do.
+          // Không chỉnh camera (chủ dự án chốt 29/11) — người chơi giữ góc nhìn tự do. Giữ tại ghế tới cue đứng dậy (s02b, end).
           { cue: 'fade', on: true, at: 'start' },
           { cue: 'teleport', actor: 'player', to: 'seat.thcs.d0601_player', at: 'start' },
           { cue: 'teleport', actor: 'NPC_A', to: 'seat.thcs.d0601_duc', at: 'start' },
@@ -106,24 +146,81 @@ export const quests: Quest[] = [
           { cue: 'motion', actor: 'NPC_A', motion: 'sit', at: 'start' },
           { cue: 'motion', actor: 'NPC_B', motion: 'sit', at: 'start' },
           { cue: 'fade', on: false, at: 'start' },
-          // Hết cảnh: đứng dậy ra cạnh bàn (không kẹt trong ghế), khuất sau màn tối
-          { cue: 'fade', on: true, at: 'end' },
-          { cue: 'teleport', actor: 'player', to: 'itr.thcs.desk3', at: 'end' },
-          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.desk3_1', at: 'end' },
-          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.desk3_2', at: 'end' },
-          { cue: 'fade', on: false, at: 'end' },
         ],
         intro_lines: [
-          { speaker: 'NPC_A', text: 'Ê, đọc đi! Mật lệnh tuyệt mật đó.' },
+          { speaker: 'NPC_A', text: 'Êi, đọc đi, mật lệnh tuyệt mật á.' },
+          { speaker: 'NPC_A', text: 'Tớ nghĩ mãi mới ra.' },
+          { speaker: 'NPC_A', text: 'Chỉ có người thông minh mới giải được thôi.' },
         ],
+        // §7.2 — sau mật lệnh của Đức; nhãn "Bạn học bàn trên" đổi thành Minh Châu ngay sau câu tự giới thiệu.
         lines: [
-          { speaker: 'player', text: 'Mật lệnh tuyệt mật… là "RA CHƠI" thôi hả?' },
-          { speaker: 'NPC_A', text: 'Mật mã cấp cao đó! Người ngoài đọc không ra đâu.' },
-          { speaker: 'NPC_B', text: 'Cấp cao đâu không thấy, chữ ông viết còn không đọc nổi.' },
-          { speaker: 'NPC_A', text: 'Ơ… dạ, Châu Tổng.' },
-          { speaker: 'NPC_B', text: 'Gọi vậy nữa là tui khỏi sửa.' },
-          { speaker: 'NPC_A', text: 'Dạ, Châu Tổng.' },
-          { speaker: 'NPC_B', text: 'Lo chép bài đi, chút ra chơi rồi tính tiếp.' },
+          { speaker: 'player', text: 'Mật lệnh chỉ có vầy thôi á hả?' },
+          { speaker: 'NPC_A', text: 'Sao cậu biết giải vậy. Tui nghĩ mãi mới ra ngôn ngữ mới mà.' },
+          { speaker: 'NPC_B', label: 'Bạn học bàn trên', text: 'Hai bạn đang làm gì mà rì rào vậy?' },
+          { speaker: 'NPC_A', text: 'Bọn tớ đang giải mật lệnh cấp cao á, chỉ có người thông minh mới hiểu được thôi. Cậu xem không? Mà cậu tên gì vậy?' },
+          { speaker: 'NPC_B', label: 'Bạn học bàn trên', text: 'Tui tên là Minh Châu, còn hai ông tên gì? Với lại cho tui xem thử mật lệnh với.' },
+          { speaker: 'NPC_A', text: 'Nè cậu xem đi, còn tớ là Đức. Cậu có thể gọi tui là Tí cũng được, tại ba mẹ hay gọi tớ vậy.' },
+          { speaker: 'player', text: 'Tớ tên là {player_name}.' },
+          { speaker: 'NPC_B', text: 'Đây là mật lệnh cấp cao á hả…? Sao chữ gì mà không đọc nổi vậy.' },
+          { speaker: 'NPC_B', text: 'Để tớ sửa cho.' },
+          { speaker: 'NPC_B', text: 'Đó, hai ông giải thử đi.' },
+        ],
+      },
+      {
+        id: 'q_m1_main_01.s02b',
+        kind: 'minigame',
+        game: 'mg_cipher',
+        level: 'min',
+        params: { phrase: 'chau' },
+        objective: 'Giải mật lệnh của Minh Châu',
+        stage: [
+          // Giữ chỗ ngồi (cùng chỗ đã ngồi ở s02 nên không thấy gì; có tác dụng khi tải lại giữa chừng).
+          { cue: 'teleport', actor: 'player', to: 'seat.thcs.d0601_player', at: 'start' },
+          { cue: 'teleport', actor: 'NPC_A', to: 'seat.thcs.d0601_duc', at: 'start' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'seat.thcs.d0601_chau', at: 'start' },
+          { cue: 'motion', actor: 'player', motion: 'sit', at: 'start' },
+          { cue: 'motion', actor: 'NPC_A', motion: 'sit', at: 'start' },
+          { cue: 'motion', actor: 'NPC_B', motion: 'sit', at: 'start' },
+          // Hết cảnh: đứng dậy ở chỗ đi được (khuất sau màn tối); hai bạn ra chờ ở vòng đá cầu.
+          { cue: 'fade', on: true, at: 'end' },
+          { cue: 'teleport', actor: 'player', to: 'itr.thcs.desk3', at: 'end' },
+          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.shuttle_group_1', at: 'end' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.shuttle_group_2', at: 'end' },
+          { cue: 'fade', on: false, at: 'end' },
+        ],
+        // §7.2 — sau mật lệnh của Minh Châu.
+        lines: [
+          { speaker: 'player', text: 'Cậu xem đi Đức, mật lệnh của cậu ấy khó hơn hẳn luôn.' },
+          { speaker: 'NPC_A', text: 'Wow, sao cậu giải ra được hay vậy. Tớ chịu luôn á.' },
+          { speaker: 'NPC_A', text: 'Châu ơi, cậu giỏi ghê. Được rồi, tớ sẽ gọi cậu là Châu Tổng.' },
+          { speaker: 'NPC_B', text: '… Sao lại là Châu Tổng? Ông mà gọi tùm lum, tui mách cô hai ông nói chuyện trong giờ học bây giờ.' },
+          { speaker: 'player', text: 'Nhưng mà cậu cũng đang nói chuyện mà.' },
+          { speaker: 'NPC_B', text: 'Tớ nói chuyện thì được.' },
+          { speaker: 'NPC_A', text: 'Thì giống trong mấy cái phim mà người ta gọi là đại ca đó. Mà tớ không thích gọi chị đại bình thường nên gọi Châu Tổng cho nó độc lạ.' },
+          { speaker: 'NPC_B', text: 'Ông xàm thiệt chứ.' },
+          { speaker: 'NPC_A', text: 'Kệ tớ, mà tớ đồng ý cho cậu chơi cùng, còn {player_name}, cậu thấy sao, cho cậu ấy chơi chung không?' },
+          { speaker: 'player', thought: true, text: 'Đức dễ làm quen với người khác ghê.' },
+          { speaker: 'player', text: 'Được mà, vậy tí nữa mình chơi đá cầu chung nha.' },
+        ],
+      },
+      {
+        // §8: hồi trống ra chơi (dẫn chuyện + SFX hiện có) rồi người chơi tự đi từ lớp ra vòng đá cầu.
+        id: 'q_m1_main_01.s03a',
+        kind: 'goto',
+        target: 'itr.thcs.shuttle_ring',
+        objective: 'Ra sân đá cầu với Đức và Châu',
+        narrative: {
+          before: [{
+            id: 'narr_p1_c4_bell',
+            channel: 'narrator',
+            text: 'Tùng... tùng... tùng! Hồi trống ra chơi dồn dập vang lên khắp các dãy hành lang. Cả lớp ùa ra sân.',
+            sfx: 'sfx_school_drum_3beats',
+          }],
+        },
+        stage: [
+          // hai bạn chờ ở vòng đá cầu (tải lại giữa chừng cũng vậy)
+          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.shuttle_group_1', at: 'start' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.shuttle_group_2', at: 'start' },
         ],
       },
       {
@@ -132,39 +229,51 @@ export const quests: Quest[] = [
         game: 'mg_footbag',
         level: 'min',
         objective: 'Đá cầu giữ nhịp cùng Đức',
-        narrative: {
-          before: [{
-            id: 'narr_p1_c4_bell',
-            channel: 'narrator',
-            text: 'Tùng... tùng... tùng! Hồi trống ra chơi dồn dập vang lên khắp các dãy hành lang. Cả lớp ùa ra sân.',
-            sfx: 'sfx_school_drum_3beats',
-          }],
-          after: [{
-            id: 'narr_p1_c4_fail',
-            channel: 'narrator',
-            text: 'Đức vung chân quá đà. Quả cầu lông vịt bay vút một đường cong rồi rớt tọt vào bụi rậm ven sân.',
-          }],
-        },
         stage: [
-          // Cảnh 4 — giờ ra chơi ở vòng đá cầu ngoài sân; người chơi đối diện Đức
-          { cue: 'fade', on: true, at: 'start' },
-          { cue: 'teleport', actor: 'player', to: 'spot.thcs.shuttle_group', at: 'start' },
-          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.shuttle_group_1', at: 'start' },
-          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.shuttle_group_2', at: 'start' },
-          { cue: 'fade', on: false, at: 'start' },
           { cue: 'prop', actor: 'NPC_B', prop: 'shuttlecock', at: 'start' },
           { cue: 'sfx', sfx: 'sfx_shuttle_kick', at: 'start' },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: 'end' },
-          { cue: 'move', actor: 'NPC_B', to: 'spot.thcs.shuttle_bush', pace: 'walk', at: 'end' },
+          // Hết thoại: hai bạn về lớp ngoài khung nhìn (khuất sau màn tối) trước khi trả điều khiển
+          { cue: 'fade', on: true, at: 'end' },
           { cue: 'prop', actor: 'NPC_B', prop: null, at: 'end' },
+          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.board_group_1', at: 'end' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.board_chau', at: 'end' },
+          { cue: 'fade', on: false, at: 'end' },
         ],
         intro_lines: [
-          { speaker: 'NPC_A', text: 'Cậu cứ nhìn là biết tớ đá cầu giỏi cỡ nào!' },
+          { speaker: 'NPC_A', text: 'Sao giờ cậu mới tới vậy, tớ với Châu Tổng chơi nãy giờ.' },
+          { speaker: 'NPC_A', text: 'Cậu lại đây chơi lẹ lên lẹ.' },
+          { speaker: 'NPC_A', text: 'Cậu cứ nhìn là biết tớ đá siêu cỡ nào!' },
         ],
         lines: [
-          { speaker: 'NPC_B', text: 'Ừ, giỏi dữ chưa. Cầu bay vô bụi luôn rồi kìa.' },
-          { speaker: 'NPC_A', text: 'Chiến thuật đánh lạc hướng thôi!' },
-          { speaker: 'NPC_B', text: 'Để tui lượm. Hai người đứng yên đó.' },
+          { speaker: 'narrator', text: 'Đức vung chân quá đà. Quả cầu lông vịt bay vút một đường cong rồi rớt tọt vào bụi rậm ven sân.' },
+          { speaker: 'NPC_B', text: 'Ừ, là giỏi dữ chưa, trái cầu bay vào bụi cây rồi kìa. Tui thấy ông nổ hơi nhiều đó.' },
+          { speaker: 'NPC_A', text: 'Đó chỉ là chiến thuật đánh lạc hướng thôi, trình độ thật của tớ thì hai cậu sao mà đỡ được.' },
+          { speaker: 'NPC_B', text: 'Thôi thôi, được rồi. Tui sẽ gọi ông là ‘Tí Nổ’.' },
+          { speaker: 'NPC_B', text: 'Để tớ nhặt cầu, chơi tiếp. Nhanh nhanh không là vào học bây giờ.' },
+        ],
+      },
+      {
+        // §8 phạt về lớp trễ: −10 Xu mỗi phút tròn (mốc đầu 60 s) kể từ khi trả điều khiển; qua ngưỡng cửa lớp thì dừng.
+        id: 'q_m1_main_01.s03b',
+        kind: 'late_return',
+        target: 'spot.thcs.class_door_in',
+        penalty_per_min: 10,
+        grace_s: 0,
+        // Câu của chủ dự án; đồng hồ trừ Xu hiện kèm ở LateTimerBadge (HUD)
+        objective: 'Về lớp trước khi bị trừ Xu: −10 Xu mỗi phút',
+        stage: [
+          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.board_group_1', at: 'start' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.board_chau', at: 'start' },
+        ],
+      },
+      {
+        id: 'q_m1_main_01.s03c',
+        kind: 'talk',
+        with: 'NPC_B',
+        // PROPOSED: gợi ý thao tác theo thiết bị qua {act:*} (cảm ứng không hiện tên phím)
+        objective: 'Tới bảng đen, {act:interact_bam} để nói chuyện với Minh Châu',
+        lines: [
+          { speaker: 'NPC_B', text: 'Ghế tui xếp xong rồi. Bảng là phần hai người nha.' },
         ],
       },
       {
@@ -174,34 +283,37 @@ export const quests: Quest[] = [
         level: 'min',
         objective: 'Dùng khăn lau sạch bảng phấn cùng Đức',
         stage: [
-          // Cảnh 5 — cuối buổi trong lớp: hai bạn trước bảng đen, Châu đeo cặp ở cửa
+          // Cảnh 5 — cuối buổi trong lớp: hai bạn trước bảng đen, Châu đứng cạnh bảng
           { cue: 'fade', on: true, at: 'start' },
           { cue: 'teleport', actor: 'player', to: 'spot.thcs.board_group', at: 'start' },
           { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.board_group_1', at: 'start' },
-          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.class_door_in', at: 'start' },
+          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.board_chau', at: 'start' },
           { cue: 'fade', on: false, at: 'start' },
           { cue: 'sfx', sfx: 'sfx_chalk_wipe', at: 'start' },
+          // Châu hiện diện đến hết lời rủ (§9) rồi mới rời khung hình
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_peace', at: 'end' },
           { cue: 'motion', actor: 'NPC_B', motion: 'pose_wave', at: 'end' },
           { cue: 'visible', actor: 'NPC_B', visible: false, at: 'end' },
-        ],
-        intro_lines: [
-          { speaker: 'NPC_B', text: 'Ghế tui xếp xong rồi. Bảng là phần hai người nha.' },
         ],
         lines: [
           { speaker: 'NPC_A', text: 'Mai mày nhớ ra chơi xuống sân với tao nha! …Ủa. Cậu. Với tớ.' },
           { speaker: 'NPC_B', text: 'Mới quen một bữa mà ông mày tao rồi hả?' },
           { speaker: 'NPC_A', text: 'Thì quen rồi còn gì!' },
-          { speaker: 'player', text: 'Ừ… nếu mai không có kiểm tra.' },
+          { speaker: 'player', text: 'Ừ, vậy hẹn hai người vào ngày mai nha.' },
           { speaker: 'NPC_B', text: 'Làm bài tập trước đi rồi tính. Tui về đây.' },
-          { speaker: 'player', text: 'Ngày đầu ở trường mới… hình như cũng không tệ như mình nghĩ.' },
+          { speaker: 'NPC_A', text: 'Từ từ, tí đi qua nhà tao đi, cái tiệm tạp hoá trước cổng trường là nhà tao á. Để tao xin mẹ bọc mì trẻ em, với rồng đỏ để kỷ niệm ngày chúng ta kết thành huynh đệ nào.' },
+          { speaker: 'NPC_B', text: 'Vậy thì lẹ lên, tui còn phải về phụ mẹ nấu ăn nữa. Tui về trễ nhà tui la tui đó.' },
+          { speaker: 'player', thought: true, text: 'Ngày đầu ở trường mới… hình như cũng không tệ như mình nghĩ.' },
+          { speaker: 'player', text: 'Lấy của mẹ cậu có được không? Mà tớ có máy chụp hình á, tí nữa tụi mình chụp hình kỷ niệm luôn nha.' },
+          { speaker: 'NPC_A', text: 'Đương nhiên là được rồi, mày khỏi lo. Còn ảnh thì đương nhiên mình phải chụp rồi.' },
         ],
       },
       {
+        // §9: cùng ngày, tan học (bỏ thẻ "Mấy tháng sau…"). Ánh sáng hoàng hôn + lời dẫn hiện có; hai bạn chờ ở bậc thềm; người chơi tự đi tới.
         id: 'q_m1_main_01.s05',
-        kind: 'cutscene',
-        objective: 'Thời gian trôi qua tới cuối học kỳ',
-        title_card: { id: 'tc_p1_c6', title: 'Mấy tháng sau…', subtitle: 'Bảng lớp đã ghi "Ôn tập học kỳ I".', duration_ms: 3000, backdrop: 'assets/backdrops/gate_sunset.jpg' },
+        kind: 'goto',
+        target: 'itr.thcs.grocery_steps',
+        objective: 'Tới tiệm tạp hóa trước cổng trường',
         narrative: {
           before: [{
             id: 'world_p1_c6_sunset',
@@ -211,18 +323,13 @@ export const quests: Quest[] = [
           }],
         },
         stage: [
-          // Cảnh 6 — trong lúc tối: chiều hoàng hôn tan học; Đức, Châu chờ trên bậc thềm tiệm, người chơi gần cổng nhìn về tiệm
           { cue: 'fade', on: true, at: 'start' },
           { cue: 'weather', preset: 'golden_sunset', at: 'start' },
           { cue: 'visible', actor: 'NPC_B', visible: true, at: 'start' },
-          { cue: 'teleport', actor: 'player', to: 'spot.thcs.grocery_watch', at: 'start' },
           { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.grocery_1', at: 'start' },
           { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.grocery_2', at: 'start' },
           { cue: 'fade', on: false, at: 'start' },
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: 'start' },
-        ],
-        lines: [
-          { speaker: 'NPC_A', text: 'Ê ê! Còn đúng một gói mì thôi! Lẹ lên mày!' },
         ],
       },
       {
@@ -230,23 +337,26 @@ export const quests: Quest[] = [
         kind: 'minigame',
         game: 'mg_noodle',
         level: 'min',
-        objective: 'Tới bậc thềm tiệm tạp hóa trước cổng trường',
+        objective: 'Bóp mì cùng Đức và Minh Châu',
         // Chạy bình thường thì s05 đã đặt sẵn (không thấy gì đổi); chỉ có tác dụng khi tải lại trang giữa chừng ở bước này.
         stage: [
           { cue: 'weather', preset: 'golden_sunset', at: 'start' },
+          { cue: 'visible', actor: 'NPC_B', visible: true, at: 'start' },
           { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.grocery_1', at: 'start' },
           { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.grocery_2', at: 'start' },
         ],
         intro_lines: [
-          { speaker: 'NPC_A', text: 'Ê ê! Còn đúng một gói mì thôi! Lẹ lên mày!' },
+          { speaker: 'player', text: 'Từ từ, đợi tớ với.' },
+          { speaker: 'player', text: 'Đưa mì đây, tớ bóp cho.' },
         ],
         lines: [
-          { speaker: 'NPC_A', text: 'Chia ba thì còn được mấy sợi!' },
-          { speaker: 'NPC_B', text: 'Chia đều. Không bàn nữa.' },
-          { speaker: 'NPC_A', text: 'Ê, ba đứa mình chưa có tấm hình chung nào hết á!' },
-          { speaker: 'NPC_A', text: '{player_name} có máy ảnh mà! Quay ngược máy lại, tự sướng!' },
-          { speaker: 'NPC_B', text: 'Máy đó đâu có màn hình đằng trước. Sao biết có vô hình không?' },
-          { speaker: 'NPC_A', text: '…Đoán.' },
+          { speaker: 'NPC_A', text: 'Có mỗi một gói à, chia ba ra còn có chút xíu.' },
+          { speaker: 'NPC_B', text: 'Ai bảo ông chọc mẹ ông giận nên xin được có một gói. Còn không có rồng đỏ nữa chứ. Thôi kết nghĩa huynh đệ mà, nên chia đều đi.' },
+          { speaker: 'NPC_A', text: 'Thôi kệ, chia đều mỗi người một miếng cho vui. Máy ảnh mày đâu {player_name}, lấy ra chụp hình đi.' },
+          { speaker: 'player', text: 'Giờ tớ mới nhớ ra máy tớ không có màn hình trước. Làm sao chụp đủ ba đứa mình đây?' },
+          { speaker: 'NPC_A', text: 'Kệ, không sao. Chụp luôn.' },
+          { speaker: 'NPC_B', text: 'Nhưng máy không có màn hình trước sao ông canh được hình?' },
+          { speaker: 'NPC_A', text: '… Thì đoán!' },
         ],
       },
       {
@@ -257,6 +367,16 @@ export const quests: Quest[] = [
         subjects: ['player', 'NPC_A', 'NPC_B'],
         album_entry_id: 'alb.d.g06.01.01',
         shots: 3,
+        // GDD v0.4 §10.2: bấm Chụp → đếm 5 giây (kéo chỉnh hướng + chọn dáng/biểu cảm) → chấm vùng canh / đủ mặt / đúng dáng; ≤ 3 tấm mỗi lượt.
+        // `asks` (GDD không chốt dáng cụ thể): lấy từ PHOTO_POSES/PHOTO_FACES — chủ dự án đã duyệt 10/12/2026.
+        challenge: {
+          timer_s: 5,
+          max_shots: 3,
+          aim_zone: 'spot.thcs.grocery_aim',
+          asks: [{ pose: 'peace' }, { face: 'laugh' }, { pose: 'wave', face: 'happy' }],
+        },
+        // §11: Album chỉ giữ đúng tấm đã xác nhận (không có tab Ảnh 1/2/3)
+        keep: 'selected',
         shot_prompts: [
           'Lần 1: Quay ngược máy, đoán khung rồi bấm chụp',
           'Lần 2: Lệch rồi! Chỉnh hướng máy, bấm lại',

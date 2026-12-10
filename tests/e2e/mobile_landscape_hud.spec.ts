@@ -41,7 +41,8 @@ async function untilFree(page: Page, mode: 'day' | 'hub') {
     const s = await state(page);
     const ready = await page.evaluate(() => window.__game!.ready());
     if (await page.locator('.g-tut-skip').count()) { await page.locator('.g-tut-skip').click({ timeout: 2_000 }).catch(() => {}); return false; }
-    if (ready && s.mode === mode && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
+    // B2 (GDD v0.4): Trang 1 mở bằng s01 (9 lượt thoại, có khoảng nghỉ giữa các lượt) → chưa "tự do" cho tới khi sang bước sau
+    if (ready && s.mode === mode && (s as { step?: string | null }).step !== 'q_m1_main_01.s01' && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
       && !(await page.locator('[data-testid="narrator-banner"], [data-testid="title-card"]').count())) return true;
     await page.evaluate((m) => {
       const g = window.__game!;
@@ -233,31 +234,28 @@ test('Ngày ký ức (ngang): bản đồ, nút trên, Chụp, E, nút tròn kh�
   expect(errors).toEqual([]);
 });
 
-test('Ngày ký ức (ngang): thanh "Đi tiếp" một dòng, không lấn hai góc dưới', async ({ page }) => {
+test('Ngày ký ức (ngang): không còn thanh "Đi tiếp" (GDD §12); nút tròn, Chụp, bản đồ không đè nhau', async ({ page }) => {
   test.setTimeout(360_000);
   const errors = collectErrors(page);
   await open(page, '&day=d.g06.01');
-  await untilFree(page, 'day');                                            // Trang 1: sau cảnh mở đầu hiện thanh "Đi tiếp"
+  await untilFree(page, 'day');                                            // Trang 1: sau cảnh mở đầu, quest chờ hành động
   await showFullscreenButton(page);
-  await expect(page.locator('[data-testid="free"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid="stick"]')).toBeVisible({ timeout: 30_000 });
 
   for (const vp of SIZES) {
     await page.setViewportSize(vp);
     await settle(page);
-    const where = `Đi tiếp ${vp.width}×${vp.height}`;
-    await page.screenshot({ path: `${SHOTS}/di-tiep-${vp.width}x${vp.height}.png` });
-    const free = await boxOf(page, '[data-testid="free"]', 'thanh Đi tiếp');
-    const go = await boxOf(page, '[data-act="free-continue"]', 'nút Đi tiếp');
+    const where = `Đi lại tự do ${vp.width}×${vp.height}`;
+    await page.screenshot({ path: `${SHOTS}/di-lai-${vp.width}x${vp.height}.png` });
+    await expect(page.locator('[data-testid="free"], [data-act="free-continue"]')).toHaveCount(0);
     const stick = await boxOf(page, '[data-testid="stick"]', 'nút tròn');
     const camera = await boxOf(page, '[data-testid="touch-camera"]', 'nút Chụp');
     const map = await boxOf(page, '[data-testid="minimap"]', 'bản đồ nhỏ');
-    const others = [stick, camera, map, ...(await topButtons(page))];
+    const others = [camera, map, ...(await topButtons(page))];
     if (await page.locator('[data-act="interact"]').count()) others.push(await boxOf(page, '[data-act="interact"]', 'nút E'));
-    console.log(`${where}: ${[free, go, ...others].map((b) => `${b.name}[${[b.x, b.y, b.width, b.height].map(Math.round)}]`).join(' ')}`);
-    for (const o of others) expectNoOverlap([free, o], where);
-    expectInside([free, go], vp, where);
-    expect.soft(go.height, `${where}: nút Đi tiếp cao`).toBeGreaterThanOrEqual(40);
-    await expectOneLine(page, '[data-testid="free"]', '[data-testid="free"] > span', where);
+    console.log(`${where}: ${[stick, ...others].map((b) => `${b.name}[${[b.x, b.y, b.width, b.height].map(Math.round)}]`).join(' ')}`);
+    for (const o of others) expectNoOverlap([stick, o], where);
+    expectInside([stick, camera, map], vp, where);
   }
   expect(errors).toEqual([]);
 });
@@ -271,7 +269,7 @@ test('Ngày ký ức (ngang): hàng nút rộng nhất (có "Kết thúc Ngày")
     await page.evaluate(() => {
       const g = window.__game!;
       if (document.querySelector('[data-act="stay"]')) (document.querySelector('[data-act="stay"]') as HTMLButtonElement).click();
-      else if (document.querySelector('[data-testid="dialogue"], [data-testid="narrator-banner"], [data-testid="notice"], [data-testid="free"], .g-tut-skip') || (g.state() as unknown as { mode: string | null }).mode !== 'day') g.botStep({ name: 'Bot', optional: false });
+      else if (document.querySelector('[data-testid="dialogue"], [data-testid="narrator-banner"], [data-testid="notice"], .g-tut-skip') || (g.state() as unknown as { mode: string | null }).mode !== 'day') g.botStep({ name: 'Bot', optional: false });
     });
     return false;
   }, { timeout: 180_000, intervals: [300] }).toBe(true);

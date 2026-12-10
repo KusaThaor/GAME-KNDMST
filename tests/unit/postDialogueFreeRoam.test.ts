@@ -7,7 +7,7 @@ import { QuestEngine } from '../../src/systems/questEngine';
 import { createUiStore } from '../../src/ui/game/store';
 import { makeConfig, makePack } from './fixtures/pack';
 
-function makeQueueHarness(getDayScene: () => unknown = () => null) {
+function makeQueueHarness(getDayScene: () => unknown = () => null, opts: { s02Free?: boolean } = {}) {
   const pack = makePack();
   pack.quests = [
     {
@@ -22,11 +22,13 @@ function makeQueueHarness(getDayScene: () => unknown = () => null) {
           with: 'NPC_A',
           lines: [{ speaker: 'NPC_A', text: 'Câu thoại 1' }],
         },
-        {
-          id: 'q_m1_main_01.s02',
-          kind: 'cutscene',
-          lines: [{ speaker: 'NPC_A', text: 'Đoạn cắt cảnh 2' }],
-        },
+        opts.s02Free
+          ? { id: 'q_m1_main_01.s02', kind: 'free', prompt: 'Dạo quanh' }
+          : {
+            id: 'q_m1_main_01.s02',
+            kind: 'cutscene',
+            lines: [{ speaker: 'NPC_A', text: 'Đoạn cắt cảnh 2' }],
+          },
         {
           id: 'q_m1_main_01.s03',
           kind: 'cutscene',
@@ -61,8 +63,8 @@ function makeQueueHarness(getDayScene: () => unknown = () => null) {
   return { engine, ui, queue };
 }
 
-describe('post-dialogue free-roam pause', () => {
-  it('nhả điều khiển và hiện nút Đi tiếp sau mỗi đoạn thoại thay vì ép sang bước kế tiếp liên tục', async () => {
+describe('nối thẳng các đoạn trình diễn (GDD Trang 1 v0.4 §12: bỏ thanh "Tự do di chuyển")', () => {
+  it('hết câu cuối của bước talk thì cutscene kế tiếp tự chạy, không còn thanh/nút "Đi tiếp" chen giữa', async () => {
     const { engine, ui, queue } = makeQueueHarness();
 
     // Bước 1: talk với NPC_A
@@ -81,32 +83,49 @@ describe('post-dialogue free-roam pause', () => {
       await queue.drain();
     });
 
-    // Đang thoại -> bị khóa
+    // Đang thoại -> khóa chung vẫn bật (cho chỗ khác dùng)
     await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Câu thoại 1'));
     expect(queue.locked()).toBe(true);
 
-    // Bấm tiếp để kết thúc đoạn thoại 1
+    // Qua câu cuối của s01 -> s02 (cutscene) tự hiện ngay
+    queue.signal('next');
+    await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Đoạn cắt cảnh 2'));
+    expect(engine.mainStep()?.step.id).toBe('q_m1_main_01.s02');
+    expect('free' in ui.get()).toBe(false);
+
+    // Hết s02 -> s03 nối thẳng
+    queue.signal('next');
+    await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Đoạn cắt cảnh 3'));
+    expect(engine.mainStep()?.step.id).toBe('q_m1_main_01.s03');
+
+    // Hết s03 -> không còn gì tự hiện: trả điều khiển ngay
     queue.signal('next');
     await p1;
-
-    // Sau đoạn thoại 1: KHÔNG tự ép chạy s02 ngay; nhân vật được mở khóa để đi lại / bấm nút
-    expect(engine.mainStep()?.step.id).toBe('q_m1_main_01.s02');
     expect(ui.get().dialogue).toBeNull();
-    expect(ui.get().free).not.toBeNull();
     expect(queue.locked()).toBe(false);
+  });
 
-    // Bấm "Đi tiếp" -> mới sang s02
-    queue.continueFree();
-    await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Đoạn cắt cảnh 2'));
-    expect(ui.get().free).toBeNull();
-    expect(queue.locked()).toBe(true);
-
-    // Kết thúc s02 -> lại nhả tự do trước khi vào s03
+  it('bước `free` (nội dung cũ) xong ngay, không chờ nút — bước kế tự chạy', async () => {
+    const { engine, ui, queue } = makeQueueHarness(() => null, { s02Free: true });
+    engine.trigger('interact', 'NPC_A');
+    const step1 = engine.mainStep()!.step;
+    const p1 = queue.enqueue(async () => {
+      await queue.runStep(step1, () => true, () => queue.playLines(step1.kind === 'talk' ? step1.lines : [], step1), () => engine.complete(step1.id));
+      await queue.drain();
+    });
+    await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Câu thoại 1'));
     queue.signal('next');
-    await vi.waitFor(() => expect(ui.get().free).not.toBeNull());
+    await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Đoạn cắt cảnh 3'));
     expect(engine.mainStep()?.step.id).toBe('q_m1_main_01.s03');
-    expect(ui.get().dialogue).toBeNull();
-    expect(queue.locked()).toBe(false);
+    queue.signal('next');
+    await p1;
+  });
+
+  it('cancelAll xóa khai báo điều khiển của dàn cảnh (stageControl)', () => {
+    const { ui, queue } = makeQueueHarness();
+    ui.set({ stageControl: { move: false } });
+    queue.cancelAll();
+    expect(ui.get().stageControl).toBeNull();
   });
 });
 

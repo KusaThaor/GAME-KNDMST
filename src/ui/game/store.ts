@@ -63,6 +63,8 @@ export interface BoxView {
 export interface AlbumEntryView {
   id: string; slot_type: string; owned: boolean; text: string | null; url: string | null; isPhoto: boolean;
   variants: number; selected: number;
+  /** GDD §11: ô chỉ giữ tấm đã xác nhận (bước photo `keep: 'selected'`) → không hiện tab "Ảnh 1/2/3". */
+  keepSelected?: boolean;
 }
 export interface PlacedStickerView {
   id: string; kind: string; x: number; y: number; rotate: number;
@@ -106,8 +108,30 @@ export interface PhotoView {
   /** Thoại chen không chặn lúc đếm ngược (chỉ hiện trong phase 'countdown'). */
   countdownLine?: { who: string; color: string; text: string } | null;
   /** Màn chọn 1 tấm (phase 'pick'): các tấm vừa chụp và tấm đang chọn. */
-  picks?: { url: string; marks: { label: string; ok: boolean }[]; score: number }[];
+  picks?: { url: string; marks: { label: string; ok: boolean }[]; score: number; /** thử thách: tấm đạt đủ 3 điều kiện */ ok?: boolean }[];
   picked?: number;
+  /** GDD Trang 1 v0.4 §10.2: thử thách ảnh hẹn giờ (ảnh bộ ba). Không có = luồng chụp cũ. */
+  challenge?: PhotoChallengeView;
+}
+
+/** Trạng thái thử thách ảnh hẹn giờ cho PhotoOverlay (photoRunner đặt). */
+export interface PhotoChallengeView {
+  /** Tấm đang chụp (phase ready/countdown) hoặc số tấm đã chụp (phase pick) trong lượt; tối đa `max`. */
+  shot: number; max: number;
+  /** Lượt thử thứ mấy (đếm từ 1). */
+  attempt: number;
+  /** Dáng/biểu cảm được giao cho tấm này (nhãn), id để làm nổi nút. */
+  ask: string | null; askPose?: PhotoPoseId; askFace?: PhotoFaceId;
+  /** Đang chọn. */
+  pose: PhotoPoseId; face: PhotoFaceId;
+  /** Vùng canh trên màn (phần trăm khung cảnh); `ok` = tâm khung đang nằm trong vùng. null = không có vùng canh. */
+  aim: { x: number; y: number; ok: boolean; front: boolean } | null;
+  /** Số lần thua đã ghi của bước; `skip` = đã mở "Bỏ qua". */
+  fails: number; skip: boolean;
+  /** Màn xem lại: còn lượt bấm / hết lượt mà chưa tấm nào đạt / đã có tấm đạt. */
+  more?: boolean; exhausted?: boolean; anyPassed?: boolean;
+  /** Xu thưởng khi giữ ảnh đạt. */
+  reward: number;
 }
 
 /** Chế độ chụp ảnh tự do đang mở (ViewfinderHUD vẽ theo đây). */
@@ -189,6 +213,16 @@ export interface UiState {
   /** Có cho người chơi đổi kiểu camera / bật Nhìn tự do không (CAMERA_OPTIONS; mặc định tắt). */
   camOptions: { modeSwitch: boolean; freeLook: boolean };
   pointerLocked: boolean;
+  /**
+   * Quyền điều khiển hiện tại (runtime/controlGate.ts, controller Ngày/phòng 2026 cập nhật mỗi khi đổi).
+   * HUD đọc `move` để hiện nút tròn. Chưa có (null) = HUD dùng điều kiện cũ.
+   */
+  controls?: { move: boolean; look: boolean; interact: boolean; advance: boolean } | null;
+  /**
+   * Dàn cảnh khai quyền đi lại / xoay (controlGate.ts): `move: false` khóa đi lại, `move: true` cho đi lại trong lúc thoại,
+   * `look: false` = camera đạo diễn giữ khung. null = mặc định. `cancelAll` tự xóa.
+   */
+  stageControl?: { move?: boolean; look?: boolean } | null;
   dialogue: { who: string; color: string; text: string; speakerId?: string; rigId?: CharacterId; grade?: 6 | 9; thought?: boolean } | null;
   narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
   /** `instant` = thẻ mở màn Ngày: hiện đủ ngay từ khung hình đầu (không mờ dần vào, không lộ cảnh 3D phía sau). */
@@ -204,15 +238,16 @@ export interface UiState {
   dayEnd: { title: string; replay: boolean } | null;
   photo: PhotoView | null;
   minigame: MinigameHost | null;
-  free: { text: string } | null;
   notice: { title: string; text: string; effect: string } | null;
   /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức); 'book' = lật xem sách trên kệ. */
-  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | null;
+  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | 'notebook' | null;
   /** Bật chế độ Demo Tiệm Ký Ức / Hệ thống vật phẩm (chỉ bật ở bản test hoặc khi cấu hình cho phép). */
   shopDemo: boolean;
   box: BoxView | null;
   /** Lớp chữ khi đang nhìn vào Hộp Kỷ Vật: dòng hướng dẫn + tên món dưới con trỏ + chú thích. */
-  boxView: { hint: string; hover: string | null; hoverDesc?: string | null; hoverIcon?: string | null; first: boolean; hasRulebook?: boolean } | null;
+  boxView: { hint: string; hover: string | null; hoverDesc?: string | null; hoverIcon?: string | null; first: boolean; hasRulebook?: boolean; reading?: string | null } | null;
+  /** Sổ đỏ ở HUB (GDD Trang 1 v0.4 §3): 'cover' = bìa, 'flipping' = đang tự lật, 'frames' = hiện 5 khung ảnh mờ. */
+  notebook?: { stage: 'cover' | 'flipping' | 'frames' } | null;
   album: AlbumView | null;
   phone: PhoneView | null;
   cosmetics?: CosmeticsView | null;
@@ -243,6 +278,18 @@ export interface UiState {
   freePhotos?: FreePhotosView | null;
   /** Tab đang mở trong Album: ảnh/sổ cốt truyện, hay ảnh tự chụp. */
   albumTab?: 'story' | 'free';
+  /** GDD §11: trang Album cần mở thẳng (page_id, vd. 'page.d.g06.01'); panel đọc một lần rồi xóa. */
+  albumPage?: string | null;
+  /** GDD §11.1: nhịp hướng dẫn hai phần Album đang hiện (1, 2, 3); null = không hướng dẫn. */
+  albumTour?: 1 | 2 | 3 | null;
+  /** GDD §11: lời hồi tưởng phát một lần ở lần mở Album đầu sau Trang 1 (hiện trong dải hướng dẫn); null = không. */
+  albumRecall?: string | null;
+  /** GDD §11: đang đọc mẩu giấy mật lệnh (ID hiện vật). */
+  noteViewer?: string | null;
+  /** GDD §8: đồng hồ về lớp trễ trên HUD — giây tới lần trừ kế, số xu đã trừ. */
+  lateTimer?: { next_s: number; lost: number } | null;
+  /** GDD §6: bong bóng ngắn tự biến mất của Đức khi dẫn đường (nhắc/quay lại đón) hoặc suy nghĩ "cửa khóa" — không chặn đi lại. */
+  guideBubble?: { who: string; text: string; thought?: boolean } | null;
   /** Câu báo kết quả khi tải/chia sẻ một ảnh trong tab ảnh tự chụp. */
   albumMessage?: string | null;
   /** Đã nhận ô ảnh mở rộng từ Tiệm Ký Ức chưa. */
@@ -268,7 +315,7 @@ export interface UiState {
 
 export const initialUi: UiState = {
   ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
-  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
+  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, notice: null,
   panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
   thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null, memoryBlur: null,
@@ -289,7 +336,15 @@ export interface UiActions {
   photoStart(): void; photoPose(): void; photoKeep(): void; photoRetry(): void;
   /** Màn chọn 1 tấm: đánh dấu tấm thứ `index` (đếm từ 0); "Giữ ảnh này" mới lưu. */
   photoPick(index: number): void;
-  freeContinue(): void;
+  /**
+   * Một cú bấm/chạm đơn (đã phân loại là "tap", không phải kéo/giữ) lên ô thoại, vùng cảnh hoặc vùng đọc trống:
+   * qua đúng một lượt thoại nếu đang được phép (không fade). Lời dẫn đang gõ chữ thì chỉ hiện đủ câu.
+   */
+  tapAdvance(): void;
+  /** Thử thách ảnh: chọn dáng / biểu cảm cho Player trong lúc đếm. */
+  photoAsk(kind: 'pose' | 'face', id: string): void;
+  /** Thử thách ảnh: chỉnh hướng máy (độ) — phím mũi tên, công cụ test. */
+  photoAim(dPitch: number, dYaw: number): void;
   hubClick(id: string): void;
   openPanel(p: NonNullable<UiState['panel']>): void;
   closePanel(): void;
@@ -378,6 +433,13 @@ export interface UiActions {
   /** Mở Album thẳng vào tab ảnh tự chụp (đóng máy ảnh trước). */
   openPhotoAlbum(): void;
   albumTab(tab: 'story' | 'free'): void;
+  /** GDD §11.1: "Bỏ qua hướng dẫn" — kết thúc hướng dẫn Album, về Trang 1. */
+  albumTourSkip(): void;
+  /** Album đã mở tới `albumPage` → xóa yêu cầu. */
+  albumPageShown(): void;
+  /** GDD §11: mở / đóng trình đọc mẩu giấy (ID hiện vật). */
+  noteOpen(id: string): void;
+  noteClose(): void;
   freePhotoDelete(id: string): void;
   freePhotoDownload(id: string, decorated?: DecoratedPhoto): void;
   freePhotoShare(id: string, decorated?: DecoratedPhoto): void;

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
+import { useAdvanceTap } from '../useAdvanceTap';
 import { Kbd } from '../Kbd';
 
 export interface FinancialSpread {
@@ -171,6 +172,8 @@ export function BookModal({ s, a }: { s: UiState; a: UiActions }) {
   const spread = FINANCIAL_SPREADS[pageIdx] ?? FINANCIAL_SPREADS[0];
   const [poemOpen, setPoemOpen] = useState(false);
   const [paperFallen, setPaperFallen] = useState(false);
+  // GDD §12: đang có thoại/lời dẫn thì chạm vùng đọc trống của tập hồ sơ = qua một lượt; nút trên bảng giữ chức năng.
+  const readTap = useAdvanceTap(a.tapAdvance, { enabled: !!(s.dialogue || s.narrator), token: `${s.dialogue?.text ?? ''}|${s.narrator?.text ?? ''}`, ignoreInteractive: true });
 
   // Khi lật đến trang có kẹp thơ (Spread 1: Trang 3-4), kích hoạt hiệu ứng rớt giấy
   useEffect(() => {
@@ -194,7 +197,7 @@ export function BookModal({ s, a }: { s: UiState; a: UiActions }) {
   }, [pageIdx, poemOpen, a]);
 
   return (
-    <Pop class="g-panel g-book-modal g-corp-modal" testid="panel-book">
+    <Pop class="g-panel g-book-modal g-corp-modal" testid="panel-book" tap={readTap}>
       {/* Header tập hồ sơ tài chính */}
       <header class="g-corp-header">
         <div class="g-corp-title-box">

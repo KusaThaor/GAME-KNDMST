@@ -38,7 +38,8 @@ export async function untilFree(page: Page, mode: 'day' | 'hub', touch = true) {
     const s = await state(page);
     const ready = await page.evaluate(() => window.__game!.ready());
     if (await page.locator('.g-tut-skip').count()) { await page.locator('.g-tut-skip').click({ timeout: 2_000 }).catch(() => {}); return false; }
-    if (ready && s.mode === mode && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
+    // B2 (GDD v0.4): Trang 1 mở bằng s01 (9 lượt thoại, có khoảng nghỉ giữa các lượt) → chưa "tự do" cho tới khi sang bước sau
+    if (ready && s.mode === mode && (s as { step?: string | null }).step !== 'q_m1_main_01.s01' && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
       && !(await page.locator('[data-testid="narrator-banner"], [data-testid="title-card"]').count())) return true;
     await page.evaluate((m) => {
       const g = window.__game!;
@@ -126,6 +127,8 @@ export async function inspectLayout(page: Page, root = '.g-ui'): Promise<LayoutR
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const text = (n.textContent ?? '').trim(), host = n.parentElement!;
       if (!text || !shown(host)) continue;
+      const hb = host.getBoundingClientRect();
+      if ((hb.width <= 1.5 && hb.height <= 1.5) || host.closest(".g-sr-only, .sr-only")) continue;                                                       // chữ chỉ cho trình đọc màn hình (sr-only): cố ý ẩn
       const range = document.createRange(); range.selectNodeContents(n);
       const rects = Array.from(range.getClientRects()); if (!rects.length) continue;
       for (let e: HTMLElement | null = host; e && e !== document.body; e = e.parentElement) {

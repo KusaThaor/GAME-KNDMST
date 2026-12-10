@@ -50,3 +50,32 @@ export const SELFIE_FRAME = {
   /** `{years}` = năm học của Trang (vd. 2015–2016); ở phòng 2026 là 2026. */
   caption: 'Vùng Ký Ức · {years}',
 };
+
+/**
+ * GDD Trang 1 v0.4 §10.2 — thử thách ảnh hẹn giờ (ảnh bộ ba). Ba điều kiện chấm là ĐỀ XUẤT triển khai của GDD;
+ * mọi ngưỡng để ở đây để chỉnh sau playtest. Số giây / số tấm / vùng canh / dáng giao nằm trong nội dung (`step.challenge`).
+ */
+export const PHOTO_CHALLENGE_CONFIG = {
+  /** (a) Vùng canh: điểm canh chiếu vào ảnh 4:3 phải cách tâm khung ≤ bấy nhiêu phần nửa khung (tọa độ NDC). */
+  aim_radius: 0.35,
+  /** Điểm canh = marker `aim_zone` (chỗ đứng trên mặt đất) nâng lên bấy nhiêu mét (ngang mặt học sinh lớp 6). */
+  aim_height: 1.1,
+  /** (b) Mặt bị cắt khỏi khung hoặc bị che quá tỉ lệ này thì chưa đạt. */
+  face_max_hidden: 0.25,
+  /** (b) Mặt quay lệch khỏi máy quá góc này (độ) thì coi như không thấy mặt. */
+  face_max_angle_deg: 75,
+  /** Điểm lấy mẫu trên mặt: tâm + một vòng `face_ring` điểm, bán kính = `face_sample_radius` × bán kính đầu. */
+  face_ring: 8,
+  face_sample_radius: 0.6,
+  /** Hướng máy lúc bắt đầu từng tấm [ngửa lên, xoay ngang] (độ): máy quay ngược nên khung lệch, người chơi kéo để chỉnh. */
+  start_offsets_deg: [[9, 13], [-7, -12], [10, -14]] as [number, number][],
+  /** Giới hạn chỉnh hướng quanh máy đặt sẵn (độ). */
+  aim_limit_deg: { yaw: 30, pitch: 22 },
+  /** Kéo chuột/ngón: độ trên mỗi px. Phím đi (WASD/nút tròn) khi đang canh: độ mỗi giây. */
+  drag_deg_per_px: 0.12,
+  key_deg_per_s: 24,
+  /** Tên ba điều kiện trên màn xem lại (chữ giao diện PROPOSED). */
+  labels: { aim: 'Đúng vùng canh', faces: 'Đủ mặt ba đứa', pose: 'Đúng dáng/biểu cảm' },
+  /** Chữ thưởng khi xác nhận ảnh đạt (GDD §13). */
+  reward_text: '+{n} Xu Kỷ Niệm',
+};

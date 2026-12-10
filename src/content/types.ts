@@ -45,6 +45,8 @@ export interface DialogueLine {
    * Chủ dự án chốt gắn vào câu nào sau khi rà content — chưa tự gắn.
    */
   thought?: boolean;
+  /** GDD Trang 1 v0.4: nhãn hiện thay tên người nói (vd. "Bạn học" cho tới khi nhân vật xưng tên). Mặc định = tên nhân vật. */
+  label?: string;
 }
 
 export interface ChoiceOption {
@@ -141,6 +143,15 @@ interface StepBase {
   stage?: StageCue[];
 }
 export type PhotoMode = 'timer' | 'handheld' | 'auto';
+/** GDD Trang 1 v0.4 §10.2: thử thách ảnh hẹn giờ — bấm Chụp, đếm `timer_s` giây, tối đa `max_shots` tấm/lượt, chấm điều kiện rồi chọn 1 tấm. */
+export interface PhotoChallenge {
+  timer_s: number;
+  max_shots: number;
+  /** ID marker vùng canh (điểm ngắm phải rơi vào vùng này lúc chụp). */
+  aim_zone: string;
+  /** Dáng/biểu cảm giao cho từng lần bấm (phần tử i = lần i+1); ID lấy từ PHOTO_POSES/PHOTO_FACES. */
+  asks?: { pose?: string; face?: string }[];
+}
 export type PhoneScreen = 'contacts' | 'group_chat' | 'photos';
 
 export type Step =
@@ -168,12 +179,28 @@ export type Step =
       /** R-D0: thoại chen lúc đếm ngược (không chặn); lọc theo `when` (vd. flag m1.group_photo_style). */
       countdown_lines?: CountdownLine[];
       /** R-D0: thoại sau khi giữ ảnh; lọc theo `when`. */
-      after_lines?: DialogueLine[] })
+      after_lines?: DialogueLine[];
+      /** GDD Trang 1 v0.4: thử thách hẹn giờ có chấm điểm (thay luồng cầm tay thường). */
+      challenge?: PhotoChallenge;
+      /** 'selected' = Album chỉ giữ đúng tấm người chơi xác nhận (không có tab Ảnh 1/2/3). Mặc định 'all'. */
+      keep?: 'all' | 'selected' })
   | (StepBase & { kind: 'minigame'; game: string; level?: 'min'; /** phát TRƯỚC khi mở trò */ intro_lines?: DialogueLine[]; /** phát SAU khi chơi xong (thắng, thua hay "Bỏ qua") */ lines?: DialogueLine[]; opponent?: string;
       /** R-D5: lựa chọn diễn ra TRONG trò (vd. điều ước Trang 2) — áp cờ/sắc thái và phát `choice_made` như bước `choice`. */
-      choice?: MinigameChoice })
+      choice?: MinigameChoice;
+      /** Tham số riêng của trò (vd. mg_cipher: `{ phrase: 'duc' }`). */
+      params?: Record<string, FlagValue> })
   | (StepBase & { kind: 'cutscene'; lines: DialogueLine[] })
   | (StepBase & { kind: 'free'; prompt?: string })
+  /** GDD Trang 1 v0.4 §6: NPC `guide` dẫn người chơi theo `route` (ID marker) tới `door`; xong khi cả hai ở vùng cửa. */
+  | (StepBase & { kind: 'follow'; guide: ActorRef; route: string[]; door: string;
+      /** Câu nhắc khi quay lại đón (chọn ngẫu nhiên, không lặp liền). */
+      lost_lines?: DialogueLine[];
+      /** Câu nhắc đúng một lần sau `remind_after_s` giây chơi chủ động. */
+      remind_line?: DialogueLine; remind_after_s?: number;
+      /** Suy nghĩ khi người chơi tới cửa trước NPC. */
+      door_locked_line?: DialogueLine })
+  /** GDD Trang 1 v0.4 §8: đi tới `target`; tính phạt trễ (Xu) theo thời gian chơi chủ động cho tới khi tới nơi. */
+  | (StepBase & { kind: 'late_return'; target: string; penalty_per_min: number; grace_s: number })
   | (StepBase & { kind: 'setFlag'; flag: string; value: FlagValue })
   | (StepBase & { kind: 'phone_ui'; screen: PhoneScreen; thread_id?: string })
   | (StepBase & { kind: 'compose_message'; thread_id: string; openers: ChoiceOption[] })
@@ -262,6 +289,8 @@ export interface MemoryDay {
   interactables: Interactable[];
   cameras: CameraPoint[];
   album_page_id: string;
+  /** ID cửa khóa (WorldExtras.doors của bản đồ) dựng sẵn ở trạng thái đóng khi vào Ngày; Ngày mở bằng `DayScene.setDoorOpen`. */
+  closed_doors?: string[];
   /** Ngày xong khi chuỗi Main xong. */
   completion: 'main_chain';
 }
