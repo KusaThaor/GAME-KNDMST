@@ -151,8 +151,8 @@ describe('BUG-T1-B — chạy cue Trang 1 trên bản đồ map_thcs thật', ()
       }
       if (n === 's05') {
         expect(ds.debug().weather).toBe('golden_sunset');
-        expect(dist(npc('NPC_A'), -8.6, 27.5), 's05: Đức về spot.thcs.grocery_1').toBeLessThan(0.3);
-        expect(dist(npc('NPC_B'), -6.9, 27.6), 's05: Châu về spot.thcs.grocery_2').toBeLessThan(0.3);
+        expect(dist(npc('NPC_A'), -8.85, 26.4), 's05: Đức về spot.thcs.grocery_1').toBeLessThan(0.3);
+        expect(dist(npc('NPC_B'), -6.65, 26.4), 's05: Châu về spot.thcs.grocery_2').toBeLessThan(0.3);
       }
       for (let i = 0; i < lineCount(s); i++) await runner.stage!(s, { line: i });
       await runner.stage!(s, 'end');
@@ -170,8 +170,8 @@ describe('BUG-T1-B — tiếp tục Ngày giữa chừng (tải lại trang ở 
         const runner = createStageRunner({ getDayScene: () => ds, fadeMs: 0 });
         await runner.stage!(step(n), 'start');
         const at = (id: string) => ds.targets.find((t) => t.id === id)!.position;
-        expect(Math.hypot(at('NPC_A').x + 8.6, at('NPC_A').z - 27.5), 'Đức ở spot.thcs.grocery_1').toBeLessThan(0.3);
-        expect(Math.hypot(at('NPC_B').x + 6.9, at('NPC_B').z - 27.6), 'Châu ở spot.thcs.grocery_2').toBeLessThan(0.3);
+        expect(Math.hypot(at('NPC_A').x + 8.85, at('NPC_A').z - 26.4), 'Đức ở spot.thcs.grocery_1').toBeLessThan(0.3);
+        expect(Math.hypot(at('NPC_B').x + 6.65, at('NPC_B').z - 26.4), 'Châu ở spot.thcs.grocery_2').toBeLessThan(0.3);
         expect(ds.debug().weather).toBe('golden_sunset');
         if (n === 's07') {
           // Cảnh 8: người chơi đứng giữa hai bạn trên bậc thềm cho ảnh tự sướng (cả khi tải lại giữa chừng)
