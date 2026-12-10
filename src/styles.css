@@ -311,6 +311,11 @@ body.game canvas { display: block; }
   100% { opacity: 1; transform: scale(1) rotate(-3.5deg) translateY(0); }
 }
 .g-mg-sub { font-size: 15px; font-weight: 700; opacity: .8; }
+.g-mg-coin { margin: 0; padding: 4px 14px; border-radius: 999px; background: #fff3c4; border: 2px solid #e2a312; color: #7a4d00; font-size: 16px; font-weight: 800; }
+.g-mg-fails { margin: 0; font-size: 14px; font-weight: 700; color: #a3382e; }
+.hud-late { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fff0d6; border: 2px solid #d98a14; color: #7a3d00; font-size: 13px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hud-late.is-soon { background: #ffe0dc; border-color: #c8332b; color: #8f1d17; }
+.hud-late-lost { opacity: .8; }
 .g-mg-stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .g-mg-stat { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 6px 14px; display: flex; align-items: center; gap: 8px; }
 .g-mg-stat small { font-size: 13px; opacity: .7; font-weight: 700; }

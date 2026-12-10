@@ -1,0 +1,35 @@
+/* Giải mật lệnh (mg_cipher, GDD Trang 1 v0.4 §7.1) — bố cục chung. Điện thoại ngang: src/styles/mobile-games.css. */
+.mg-cipher { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; user-select: none; -webkit-user-select: none; }
+.mg-cipher-top { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; flex-wrap: wrap; }
+.mg-cipher-code {
+  padding: 8px 14px; border: 2px solid #3a2c26; border-radius: 10px; background: #fffaf0;
+  background-image: repeating-linear-gradient(transparent 0 27px, #cfe0f0 27px 28px);
+  font: 700 22px/1.3 'Comic Sans MS', 'Comic Neue', cursive; letter-spacing: .5px; text-align: center; overflow-wrap: anywhere;
+}
+.mg-cipher-code.ink-black { color: #1f1a17; }
+.mg-cipher-code.ink-red { color: #c8241c; }
+.mg-cipher-timer { min-width: 74px; padding: 4px 10px; border: 2px solid #3a2c26; border-radius: 999px; background: #fff; font: 800 18px/1.2 Nunito, sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+.mg-cipher-timer.is-low { color: #fff; background: #d8332a; border-color: #8f1d17; }
+
+.mg-cipher-cells { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; max-width: 760px; }
+.mg-cipher-word { display: inline-flex; gap: 3px; }
+.mg-cipher-cell {
+  display: inline-grid; place-items: center; box-sizing: border-box; width: 34px; height: 40px;
+  border: 2px solid #3a2c26; border-radius: 6px; background: #fff7e2; font: 800 22px/1 Nunito, sans-serif; color: #3a2c26; cursor: pointer;
+}
+.mg-cipher-cell.is-cursor { background: #ffd978; box-shadow: 0 0 0 3px #3a2c26; }
+.mg-cipher-cell.is-wrong { color: #c8241c; border-color: #c8241c; background: #ffe3df; }
+.mg-cipher-cell.is-solved { color: #1f6b30; border-color: #2f8f3a; background: #e4f6e2; }
+
+.mg-cipher-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 620px; }
+.mg-cipher-key { position: relative; min-width: 44px; min-height: 44px; padding: 0 6px; font: 800 20px/1 Nunito, sans-serif; background: #fff7e2; }
+.mg-cipher-key small { position: absolute; top: 1px; right: 3px; font-size: 11px; font-weight: 800; opacity: .75; }
+.mg-cipher-key:disabled { opacity: .35; }
+.mg-cipher-back { min-width: 64px; background: #f1e3c8; }
+
+.mg-cipher-solved { font: 900 22px/1.2 Nunito, sans-serif; color: #1f6b30; text-align: center; }
+.mg-cipher.is-solved .mg-cipher-keys { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .mg-cipher-timer.is-low { animation: mg-cipher-pulse 1s ease-in-out infinite; }
+}
+@keyframes mg-cipher-pulse { 50% { transform: scale(1.06); } }

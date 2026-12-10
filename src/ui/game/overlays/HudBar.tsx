@@ -9,6 +9,7 @@ import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
 import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchControls';
 import { Kbd } from '../Kbd';
+import { LateTimerBadge } from './LateTimerBadge';
 import '../../../styles/mobile-hud.css';
 
 /** Dòng hướng dẫn xoay camera trên máy tính: theo kiểu camera, hoặc theo "Nhìn tự do" nếu đang bật. */
@@ -50,6 +51,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
                     {s.collectProgress.done}/{s.collectProgress.total}
                   </span>
                 )}
+                {s.lateTimer && <LateTimerBadge t={s.lateTimer} />}
               </div>
             )}
           </div>

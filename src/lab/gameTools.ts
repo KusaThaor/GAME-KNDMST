@@ -152,6 +152,11 @@ export interface GameToolsApi {
   stats(): Record<string, number>;
   /** Một nhịp của bot. Trả nhãn việc vừa làm; 'done' khi không còn gì để chơi. */
   botStep(opts?: BotOptions): string;
+  /**
+   * Minigame đang mở: chốt một lượt đạt (`complete`) qua đúng đường thưởng/đếm thua rồi đi tiếp — thay cho nút "Bỏ qua" ở màn luật đã gỡ
+   * (GDD Trang 1 v0.4 §13). Trả false nếu không có trò nào đang mở.
+   */
+  passMinigame(): boolean;
   teleportTo(targetId: string): boolean;
   /** Đặt người chơi tới một điểm (qua đúng hàm của game: bám sàn, đẩy khỏi vật cản). */
   teleport(x: number, z: number, facing?: number): boolean;
@@ -248,6 +253,14 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     return 'done';
   }
 
+  function passMinigame(): boolean {
+    const m = h.ui.get().minigame;
+    if (!m || m.phase === 'closed') return false;
+    if (!m.canNext) m.settle({ result: 'complete' });
+    m.next();
+    return true;
+  }
+
   function botStep(opts: BotOptions = {}): string {
     const s = h.ui.get();
     if (!s.ready) return 'wait';
@@ -279,7 +292,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       }
       return click('photo-keep') ? 'photo-keep' : 'wait';
     }
-    if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
+    if (s.minigame) return passMinigame() ? 'minigame' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
     // Khoảng "Tự do di chuyển" sau mỗi đoạn trình diễn (29/11, 87e08fd): người thật dạo làm Side/Daily rồi mới bấm "Đi tiếp";
     // bot cũng làm hết việc phụ đang mở trước khi bấm, nếu không Trang 1 (mọi bước Main tự hiện) trôi qua mà Side/Daily thành "missed".
@@ -330,7 +343,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       return { ...h.view.stats(), heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : -1, pixelRatio: h.view.stage.renderer.getPixelRatio() };
     },
-    botStep, teleportTo,
+    botStep, passMinigame, teleportTo,
     teleport: (x, z, facing) => { const d = h.day(); if (!d) return false; d.scene.teleport(x, z, facing); return true; },
     toSpawn: (id) => { const d = h.day(); if (!d) return false; d.scene.toSpawn(id); return true; },
     world: () => {

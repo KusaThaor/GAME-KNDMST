@@ -77,7 +77,8 @@ describe('minigame: luật bàn phím giữ nguyên, bản cảm ứng chỉ ch�
     mg_lineup: ['Kéo năm người vào năm chỗ đứng trong khung ảnh.', 'Không để ai bị che: người hàng trước không được cao hơn người đứng ngay sau lưng.', 'Bàn phím: ←/→ chọn người, phím 1–5 đặt vào chỗ có số đó.'],
     mg_rules: ['Cả nhóm nói từng điều theo lượt; sổ đã ghi nửa đầu.', 'Chọn mảnh câu ghép đúng nửa sau của điều đang ghi. Đủ 5 điều là xong.', 'Bàn phím: ←/→ chọn mảnh, Enter ghép (hoặc phím 1–5).'],
     mg_base_build: ['Kéo bàn và thùng giấy vào đúng chỗ đánh dấu dưới mái che.', 'Đặt đủ 6 món là xong.', 'Bàn phím: ←/→ chọn món, phím 1–6 đặt vào chỗ có số đó.'],
-    mg_cipher: ['Mỗi ký hiệu trong mật lệnh của Đức là một chữ cái.', 'Chọn ký hiệu rồi chọn chữ cái hợp với nó (chuột, hoặc phím mũi tên + Enter).', 'Ghép sai thì Châu gạch bút đỏ và khoanh chữ đúng.'],
+    // GDD Trang 1 v0.4 §7.1: trò viết lại (ô chữ tiếng Việt + đồng hồ) nên luật đổi theo
+    mg_cipher: ['Đọc mật lệnh rồi điền đáp án vào các ô, mỗi ô là một chữ.', 'Gõ phím hoặc bấm chữ bên dưới — gõ không dấu, ô tự hiện đúng dấu. Backspace để xóa.', 'Đồng hồ chạy khi bắt đầu; hết giờ là thua và được chơi lại.'],
     mg_boat: ['Chọn kiểu gấp, rồi giữ chuột (hoặc Space) cho thanh lực chạy; thả lúc kim ở vùng xanh.', 'Lái bằng A/D, ←/→ hoặc giữ chuột kéo trái/phải để tránh rác và xoáy nước.', 'Đụng rác 3 lần là thuyền lật. Về đích không lật là thắng.'],
     mg_wipe_board: ['Giữ chuột trái và di chuột để lau bảng (bàn phím: giữ Space, di bằng phím mũi tên).', 'Lau sạch 90% bảng là xong.', 'Xong trong 10 giây: 3 sao · trong 16 giây: 2 sao.'],
     mg_footbag: ['Quả cầu bay tới, vòng quanh điểm rơi thu nhỏ dần.', 'Bấm Space hoặc click khi vòng trùng vòng đích.', 'Chuyền 10 lượt liên tiếp là thắng; hụt 3 lần là thua.'],

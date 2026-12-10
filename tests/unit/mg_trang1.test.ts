@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getMinigame } from '../../src/game/minigames/registry';
-import { CIPHER, CipherLogic } from '../../src/game/minigames/games/mg_cipher';
+import { CipherVnLogic, phraseFor } from '../../src/game/minigames/games/mg_cipher';
+import { CIPHERS } from '../../src/content/ciphers';
 import { FOOTBAG, FootbagLogic } from '../../src/game/minigames/games/mg_footbag';
 import { NOODLE, NoodleLogic, noodleStars } from '../../src/game/minigames/games/mg_noodle';
 import { WIPE, WipeLogic, wipeStars } from '../../src/game/minigames/games/mg_wipe_board';
@@ -18,49 +19,32 @@ describe('Trang 1 — đăng ký trò', () => {
   });
 });
 
-describe('mg_cipher — giải mật lệnh', () => {
-  it('6 ký hiệu ↔ 6 chữ cái khác nhau của "RA CHƠI", ô lem đúng số lượng', () => {
-    const logic = new CipherLogic(42);
-    expect(logic.symbols).toHaveLength(6);
-    expect(new Set(logic.letters)).toEqual(new Set(['R', 'A', 'C', 'H', 'Ơ', 'I']));
-    expect(logic.blots.size).toBe(CIPHER.blotted);
-    expect(logic.encoded.map(s => (s === ' ' ? ' ' : logic.key.get(s))).join('')).toBe(CIPHER.message);
+describe('mg_cipher — giải mật lệnh (GDD §7.1)', () => {
+  it('chọn câu theo params.phrase, mặc định câu của Đức; đồng hồ 40/60 s', () => {
+    expect(phraseFor(undefined).id).toBe('duc');
+    expect(phraseFor({ phrase: 'chau' }).id).toBe('chau');
+    expect(phraseFor({ phrase: 'khong-co' }).id).toBe('duc');
+    expect(new CipherVnLogic(CIPHERS.duc, 1).timeMs).toBe(40_000);
+    expect(new CipherVnLogic(CIPHERS.chau, 1).timeMs).toBe(60_000);
   });
 
-  it('cùng seed thì cùng đề, khác seed thì xáo khác', () => {
-    expect(new CipherLogic(7).symbols).toEqual(new CipherLogic(7).symbols);
-    const layouts = new Set([1, 2, 3, 4, 5].map(s => new CipherLogic(s).encoded.join('')));
-    expect(layouts.size).toBeGreaterThan(1);
+  it('điền đúng cả câu bằng phím game là thắng', () => {
+    const logic = new CipherVnLogic(CIPHERS.chau, 5);
+    for (const ch of logic.cells) expect(logic.press(ch)).toBe('filled');
+    expect(logic.solved).toBe(true);
+    expect(logic.result()).toEqual({ result: 'win' });
   });
 
-  it('ghép đúng hết là hoàn thành, không có gợi ý', () => {
-    const logic = new CipherLogic(1);
-    for (const s of logic.symbols) expect(logic.try(s, logic.key.get(s)!)).toBe('ok');
-    expect(logic.done).toBe(true);
-    expect(logic.result()).toEqual({ result: 'complete', hints_used: 0 });
+  it('chưa xong khi hết giờ là thua', () => {
+    const logic = new CipherVnLogic(CIPHERS.duc, 5);
+    logic.press(logic.cells[0]);
+    expect(logic.result()).toEqual({ result: 'lose' });
   });
 
-  it('ghép sai: Châu gạch chữ sai, khoanh gợi ý, đếm hints_used; không có thua', () => {
-    const logic = new CipherLogic(3);
-    const [s] = logic.symbols;
-    const wrong = logic.letters.find(l => l !== logic.key.get(s))!;
-    expect(logic.try(s, wrong)).toBe('wrong');
-    expect(logic.struck.get(s)?.has(wrong)).toBe(true);
-    expect(logic.hinted(s)).toBe(true);
-    expect(logic.try(s, wrong)).toBe('ignored'); // gạch rồi thì không tính lại
-    expect(logic.hints).toBe(1);
-    for (const sym of logic.symbols) logic.try(sym, logic.key.get(sym)!);
-    expect(logic.hinted(s)).toBe(false);
-    expect(logic.result()).toEqual({ result: 'complete', hints_used: 1 });
-  });
-
-  it('chữ đã dùng và ký hiệu đã giải thì bỏ qua', () => {
-    const logic = new CipherLogic(9);
-    const [a, b] = logic.symbols;
-    logic.try(a, logic.key.get(a)!);
-    expect(logic.try(a, logic.key.get(a)!)).toBe('ignored');
-    expect(logic.try(b, logic.key.get(a)!)).toBe('ignored');
-    expect(logic.hints).toBe(0);
+  it('có hàm lời giải cho "Bỏ qua" theo đúng câu', () => {
+    const game = getMinigame('mg_cipher');
+    expect(game.reveal?.({ phrase: 'duc' })).toContain(CIPHERS.duc.answer);
+    expect(game.reveal?.({ phrase: 'chau' })).toContain(CIPHERS.chau.answer);
   });
 });
 

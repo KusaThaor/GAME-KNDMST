@@ -99,9 +99,10 @@ async function pressContinue(page: Page, touch = false) {
   await expect(btn).toBeVisible({ timeout: 20_000 });
   if (touch) await btn.tap(); else await btn.click();
 }
-/** Bước minigame mở trò thật (N-11a/N-11b): chờ khung trò hiện rồi bấm "Bỏ qua" ở màn luật. */
+/** Bước minigame mở trò thật (N-11a/N-11b): chờ khung trò hiện rồi chốt một lượt đạt (màn luật không còn "Bỏ qua" — GDD Trang 1 v0.4 §13). */
 async function skipMinigame(page: Page) {
-  await page.locator('[data-testid="minigame"]').getByRole('button', { name: 'Bỏ qua', exact: true }).click({ timeout: 20_000 });
+  await expect(page.locator('[data-testid="minigame"]')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => window.__game!.passMinigame());
   await expect(page.locator('[data-testid="minigame"]')).toHaveCount(0);
 }
 /** Chờ vài khung hình (Chrome headless vẽ bằng CPU nên chậm). */
@@ -458,8 +459,8 @@ test.describe('S2 Chặng 2 — cảm ứng mô phỏng (điện thoại)', () =
     await e.tap();
     await readThrough(page, true);                                                     // R-D: Hạ/Châu/Đức dặn sau khi đặt máy
     await pressContinue(page, true);                                                   // đi lại tự do → "Đi tiếp" mới mở trò xếp đội hình
-    // N-01: s04 xếp đội hình là trò thật (mg_lineup) → chạm "Bỏ qua"; ảnh hẹn giờ giờ là s05
-    await page.locator('[data-testid="minigame"]').getByRole('button', { name: 'Bỏ qua', exact: true }).tap();
+    // N-01: s04 xếp đội hình là trò thật (mg_lineup) → chốt lượt đạt (màn luật không còn "Bỏ qua"); ảnh hẹn giờ giờ là s05
+    await skipMinigame(page);
     await readThrough(page, true);                                                     // R-D: câu của Đức sau khi xếp đội hình
     await pressContinue(page, true);                                                   // "Đi tiếp" → bước ảnh hẹn giờ
     await expect(page.locator('[data-act="photo-start"]')).toBeVisible({ timeout: 20_000 });

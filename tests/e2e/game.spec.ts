@@ -86,13 +86,14 @@ async function openGame(page: Page, query = '') {
 }
 const state = (page: Page) => page.evaluate(() => window.__game!.state() as unknown as GameState);
 const step = (page: Page, opts: BotOpts) => page.evaluate((o) => window.__game!.botStep(o), opts);
-/** Bước minigame Trang 1–4 mở trò thật (N-11a/N-11b): bot bấm "Bỏ qua" ở màn luật thay vì chơi ván. Trả true nếu đã bấm. */
+/**
+ * Bước minigame Trang 1–4 mở trò thật (N-11a/N-11b): bot không chơi ván mà chốt một lượt đạt qua `passMinigame()`
+ * (GDD Trang 1 v0.4 §13 đã gỡ "Bỏ qua" ở màn luật). Trả true nếu có trò đang mở.
+ */
 const skipMinigame = (page: Page) => page.evaluate(() => {
-  const btn = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="minigame"] button')].find((b) => b.textContent?.trim() === 'Bỏ qua');
-  if (!btn) return false;
+  if (!document.querySelector('[data-testid="minigame"]')) return false;
   (window as unknown as { __tl?: string[] }).__tl?.push(`skip ${(window.__game!.state() as unknown as { step: string | null }).step}`);   // dòng thời gian của ca thoại minigame
-  btn.click();
-  return true;
+  return window.__game!.passMinigame();
 });
 
 /** Cho bot chơi tới khi `until` đúng. Trả về nhật ký nhãn. */
