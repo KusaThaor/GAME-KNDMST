@@ -33,6 +33,7 @@ import { buildDayScene, type DayScene } from '../scenes/dayScene';
 import type { GameView } from '../view';
 import { CANCEL, type PresentationQueue } from './presentationQueue';
 import type { StepHookPart } from './stepHooks';
+import { syncWalletView } from './walletSync';
 import { formatGameText } from './uiAdapters';
 
 /** Máy quay ngược nên khung lệch: [ngửa lên, xoay ngang] (độ) cho các lần trước tấm cuối. */
@@ -251,13 +252,20 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
           }) : [new Vector3(-12, 4.3, -6), new Vector3(-10, 4.3, -5)];
           return points.some(p => { p.project(lens); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1; });
         },
-        attempt(ok) { if (ok) keptAttempt = attempts; bus.emit('photo_attempt', { step_id: s.id, mode: s.mode, retry_index: attempts++, all_in_frame: ok, player_in_zone: ok, posed_in_time: true }); },
+        attempt(ok) {
+          if (ok) keptAttempt = attempts;
+          bus.emit('photo_attempt', { step_id: s.id, mode: s.mode, retry_index: attempts++, all_in_frame: ok, player_in_zone: ok, posed_in_time: true });
+        },
         countdown(seconds) {
           const line = activeCountdownLine(lines.filter(line => line.at_s <= seconds + 1), seconds);
           return line ? line.who + ' · ' + line.text : null;
         },
         coins: () => wallet.coin,
-        pay() { wallet.coin -= 50; bus.emit('save_requested', { reason: 'settings' }); },
+        pay() {
+          wallet.coin -= 50;
+          syncWalletView(ui, save);
+          bus.emit('save_requested', { reason: 'settings' });
+        },
         async keep(blob) {
           const key = 'ph_' + crypto.randomUUID();
           await photos.put(key, blob);

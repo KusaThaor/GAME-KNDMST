@@ -178,7 +178,7 @@ test.describe('phần khung game', () => {
     expect(s.public_demo_done).toBe(true);
     expect(s.gender).toBe('female');
     expect(s.name_length).toBe(Array.from(NAME).length);
-    expect(log).toContain('photo-pose');
+    expect(log).toContain('story-tripod');
     expect(log).toContain('phone-send');
 
     // ---- hội thoại: tên có dấu + biến thể nam/nữ (F5) ----
@@ -240,6 +240,8 @@ test.describe('phần khung game', () => {
     // ---- analytics (F8) ----
     await page.evaluate(() => window.__game!.flush());
     await page.waitForTimeout(300);
+    const pageSteps = batches.flatMap(b => b.tally?.buckets.flatMap(bucket => bucket.steps) ?? []).filter(id => /^page[1-4]$/.test(id));
+    expect(pageSteps).toEqual(['page1', 'page2', 'page3', 'page4']);
     const dropped = batches.flatMap((b) => validateBatch(b).dropped);
     expect(dropped).toEqual([]);                                          // server sẽ nhận hết, không bỏ event nào
     const events = batches.flatMap((b) => b.events);

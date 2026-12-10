@@ -106,7 +106,7 @@ export const quests: Quest[] = [
         objective: 'Đi kiếm lớp chung với Đức',
         // §6 "Lời Đức khi quay lại đón" (chọn ngẫu nhiên, không lặp liền) và "Lời Đức sau 2 phút".
         lost_lines: [
-          { speaker: 'NPC_A', text: 'Ui, mới quay qua quay lại mà cậu đi mất tiêu luôn, đi với tớ nè. Mà cậu có biết không, ước mơ sau này của tớ là sẽ trở thành người nổi tiếng á. Cậu có biết ST-MTP không? Chắc chắn sau này tui sẽ giống ST-MTP.' },
+          { speaker: 'NPC_A', text: 'Ui, mới quay qua quay lại mà cậu đi mất tiêu luôn, đi với tớ nè. Mà cậu có biết không, ước mơ sau này của tớ là sẽ trở thành người nổi tiếng á. Cậu có biết ST-MTP không? Chắc chắn sau này tớ sẽ giống ST-MTP.' },
           { speaker: 'NPC_A', text: 'Sao cậu lại ở đây vậy? Cậu thích ở đây hả? Tí nữa ra chơi ra đây chơi đi. À mà cậu thích cái gì vậy? Cậu có thích ăn mì trẻ em không? Tớ thích ăn lắm á, nhà tớ bán tạp hoá quá trời luôn, bữa nào tớ mang lên cho cậu nha.' },
         ],
         remind_line: { speaker: 'NPC_A', text: 'Êi, cậu lại đi nhầm rồi. Bên này nè, sao cậu cứ đi lung tung vậy.' },
@@ -190,12 +190,12 @@ export const quests: Quest[] = [
         ],
         // §7.2 — sau mật lệnh của Minh Châu.
         lines: [
-          { speaker: 'player', text: 'Cậu xem đi Đức, mật lệnh của cậu ấy khó hơn hẳn luôn.' },
+          { speaker: 'player', text: 'Cậu xem đi Đức, mật lệnh của Châu khó hơn hẳn luôn.' },
           { speaker: 'NPC_A', text: 'Wow, sao cậu giải ra được hay vậy. Tớ chịu luôn á.' },
           { speaker: 'NPC_A', text: 'Châu ơi, cậu giỏi ghê. Được rồi, tớ sẽ gọi cậu là Châu Tổng.' },
           { speaker: 'NPC_B', text: '… Sao lại là Châu Tổng? Ông mà gọi tùm lum, tui mách cô hai người nói chuyện trong giờ học bây giờ.' },
-          { speaker: 'player', text: 'Nhưng mà cậu cũng đang nói chuyện mà.' },
-          { speaker: 'NPC_B', text: 'Tớ nói chuyện thì được.' },
+          { speaker: 'player', text: 'Nhưng mà bà cũng đang nói chuyện mà.' },
+          { speaker: 'NPC_B', text: 'Tui nói chuyện thì được.' },
           { speaker: 'NPC_A', text: 'Thì giống trong mấy cái phim mà người ta gọi là đại ca đó. Mà tớ không thích gọi chị đại bình thường nên gọi Châu Tổng cho nó độc lạ.' },
           { speaker: 'NPC_B', text: 'Ông xàm thiệt chứ.' },
           { speaker: 'NPC_A', text: 'Kệ tớ, mà tớ đồng ý cho cậu chơi cùng, còn {player_name}, cậu thấy sao, cho cậu ấy chơi chung không?' },
@@ -304,8 +304,8 @@ export const quests: Quest[] = [
           { speaker: 'NPC_A', text: 'Từ từ, tí đi qua nhà tớ đi, cái tiệm tạp hoá trước cổng trường là nhà tớ á. Để tớ xin mẹ bọc mì trẻ em, với rồng đỏ để kỷ niệm ngày chúng ta kết thành huynh đệ nào.' },
           { speaker: 'NPC_B', text: 'Vậy thì lẹ lên, tui còn phải về phụ mẹ nấu ăn nữa. Tui về trễ nhà tui la tui đó.' },
           { speaker: 'player', thought: true, text: 'Ngày đầu ở trường mới… hình như cũng không tệ như mình nghĩ.' },
-          { speaker: 'player', text: 'Lấy của mẹ mày có được không? Mà tớ có máy chụp hình á, tí nữa tụi mình chụp hình kỷ niệm luôn nha.' },
-          { speaker: 'NPC_A', text: 'Đương nhiên là được rồi, mày khỏi lo. Còn ảnh thì đương nhiên mình phải chụp rồi.' },
+          { speaker: 'player', text: 'Lấy của mẹ cậu có được không? Mà tớ có máy chụp hình á, tí nữa tụi mình chụp hình kỷ niệm luôn nha.' },
+          { speaker: 'NPC_A', text: 'Đương nhiên là được rồi, cậu khỏi lo. Còn ảnh thì đương nhiên tụi mình phải chụp rồi.' },
         ],
       },
       {
@@ -355,7 +355,7 @@ export const quests: Quest[] = [
           { speaker: 'NPC_A', text: 'Thôi kệ, chia đều mỗi người một miếng cho vui. Máy ảnh mày đâu {player_name}, lấy ra chụp hình đi.' },
           { speaker: 'player', text: 'Giờ mình mới nhớ ra máy mình không có màn hình trước. Làm sao chụp đủ ba đứa mình đây?' },
           { speaker: 'NPC_A', text: 'Kệ, không sao. Chụp luôn.' },
-          { speaker: 'NPC_B', text: 'Nhưng máy không có màn hình trước sao ông canh được hình?' },
+          { speaker: 'NPC_B', text: 'Nhưng máy không có màn hình trước, sao {g:ông|bà} canh được hình?' },
           { speaker: 'NPC_A', text: '… Thì đoán!' },
         ],
       },

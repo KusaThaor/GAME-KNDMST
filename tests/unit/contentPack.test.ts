@@ -117,7 +117,7 @@ describe('gói nội dung trong repo', () => {
     expect(wipe.intro_lines).toBeUndefined();
     expect(text(wipe.lines)).toHaveLength(10);
     const noodle = mg('q_m1_main_01', 'q_m1_main_01.s06');
-    expect(text(noodle.intro_lines)).toEqual(['Từ từ, đợi tớ với.', 'Đưa mì đây, tớ bóp cho.']);
+    expect(text(noodle.intro_lines)).toEqual(['Từ từ, đợi mình với.', 'Đưa mì đây, mình bóp cho.']);
     expect(text(noodle.lines)).toHaveLength(7);
     const steps = idx.quests.get('q_m1_main_01')!.steps;
     expect(steps.map((s) => s.id)).toEqual(['s01', 's01a', 's01b', 's01c', 's02', 's02b', 's03a', 's03', 's03b', 's03c', 's04', 's05', 's06', 's07', 's08'].map((n) => `q_m1_main_01.${n}`));
