@@ -580,6 +580,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         }
       }
 
+      if (m.companion) m.pace = ctl.state === 'run' || dist > 3 ? 'run' : 'walk';
       const speed = m.pace === 'run' ? move.run : move.walk;
       m.elapsed += dt;
       if (m.elapsed >= (m.opts.maxDuration ?? 20)) { finishMove(m); continue; }
@@ -669,6 +670,31 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     if (!prev) return;
     activeMoves.delete(actor);
     prev.resolve();
+  };
+
+  const moveActor: DayScene['moveActor'] = (actor, toMarkerId, pace = 'walk', opts = {}) => {
+    if (disposed) return Promise.resolve();
+    const av = actors.get(actor);
+    const to = markerSpot(toMarkerId);
+    if (!av || !to) {
+      if (!to) console.warn(`[dayScene] moveActor: không thấy marker "${toMarkerId}"`);
+      return Promise.resolve();
+    }
+    cancelMove(actor);
+    if (actor === 'player') forcedMotion = null;
+    const cx = actor === 'player' ? ctl.x : av.root.position.x;
+    const cz = actor === 'player' ? ctl.z : av.root.position.z;
+    if (Math.hypot(to.x - cx, to.z - cz) <= 0.1) {
+      if (actor === 'player') { ctl.state = 'idle'; ctl.speed = 0; }
+      else av.setMotion('idle', 0);
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      activeMoves.set(actor, {
+        actor, to, pace, opts, steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
+        lastSyncX: cx, lastSyncZ: cz, resolve,
+      });
+    });
   };
 
   // ---- Nhân vật chạy tới người chơi (cảnh mở đầu) ----
@@ -813,7 +839,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
           while (at && guide.cursor < waypoints.length) {
             const to = markerSpot(waypoints[guide.cursor]);
             if (to && Math.hypot(to.x - at.x, to.z - at.z) > 0.45) {
-              void this.moveActor(actor, waypoints[guide.cursor], 'walk', {
+              void moveActor(actor, waypoints[guide.cursor], 'walk', {
                 leadPlayer: true, leadDistance: 4.4, leadTimeout: Infinity, maxDuration: Infinity,
               });
               break;
@@ -1034,30 +1060,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     },
     setGizmosVisible(v) { gizmos.visible = v; },
     markerSpot,
-    moveActor(actor, toMarkerId, pace = 'walk', opts = {}) {
-      if (disposed) return Promise.resolve();
-      const av = actors.get(actor);
-      const to = markerSpot(toMarkerId);
-      if (!av || !to) {
-        if (!to) console.warn(`[dayScene] moveActor: không thấy marker "${toMarkerId}"`);
-        return Promise.resolve();
-      }
-      cancelMove(actor);
-      if (actor === 'player') forcedMotion = null;
-      const cx = actor === 'player' ? ctl.x : av.root.position.x;
-      const cz = actor === 'player' ? ctl.z : av.root.position.z;
-      if (Math.hypot(to.x - cx, to.z - cz) <= 0.1) {
-        if (actor === 'player') { ctl.state = 'idle'; ctl.speed = 0; }
-        else av.setMotion('idle', 0);
-        return Promise.resolve();
-      }
-      return new Promise<void>((resolve) => {
-        activeMoves.set(actor, {
-          actor, to, pace, opts, steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
-          lastSyncX: cx, lastSyncZ: cz, resolve,
-        });
-      });
-    },
+    moveActor,
     async approachPlayer(actor) {
       const av = actors.get(actor);
       if (disposed || !av || actor === 'player') return false;
