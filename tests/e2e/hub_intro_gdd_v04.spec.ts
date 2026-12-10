@@ -76,11 +76,11 @@ for (const kind of ['desktop', 'touch'] as const) {
       await page.click('[data-act="close"]');
       await expect.poll(async () => (await ui(page)).panel).toBeNull();
 
-      // --- ca 03: sổ đỏ — 3 lượt, tự lật hiện 5 khung, đọc hết mới đóng
+      // --- ca 03: sổ đỏ (= Album) — 3 lượt, các khung ảnh trống, đọc hết mới đóng
       await page.evaluate(() => window.__game!.hubTeleport(1.85, -1.2, 0));
       await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
       await readUntil(page, touch, async () => (await ui(page)).panel === 'notebook', 10);
-      await expect(page.locator('[data-testid="notebook-frame"]')).toHaveCount(5);
+      await expect(page.locator('[data-testid="panel-notebook"] .g-album-spread')).toBeVisible();   // sổ đỏ = giao diện Album
       await expect.poll(async () => (await ui(page)).notebook?.stage).toBe('frames');
       if (touch) await expectCleanLayout(page, `${kind}: sổ đỏ`, '[data-testid="panel-notebook"]');
       await readUntil(page, touch, async () => (await ui(page)).panel === null && !(await ui(page)).dialogue);

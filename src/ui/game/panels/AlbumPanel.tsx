@@ -23,6 +23,7 @@ import { PHOTO_TEXT } from '../../../config/photoMode';
 import { COVER_PAGE_ID, freeLeaves, freePageId, openingLeaf } from '../../../systems/freeAlbumLayout';
 import { NOTE_TEXT, noteOfAlbumEntry } from '../../../config/albumTour';
 import { AlbumTour } from './AlbumTour';
+import { useAdvanceTap } from '../useAdvanceTap';
 
 const SLOT_LABEL: Record<string, string> = {
   main_photo: 'Ảnh kỷ niệm', free_photo: 'Ảnh tự chọn', sticker: 'Sticker', note: 'Ghi chú', artifact: 'Kỷ vật',
@@ -248,6 +249,12 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
   const [flip, setFlip] = useState<{ dir: 'next' | 'prev'; key: number } | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [toolTab, setToolTab] = useState<'stickers' | 'paper'>('stickers');
+  /** Bản rút gọn: thanh Sticker / Giấy & Bìa gập lại, chỉ mở khi bấm "Trang trí" (chủ dự án chốt 10/12). */
+  const [decorOpen, setDecorOpen] = useState(false);
+  /** Sổ đỏ ở HUB = chính Album, mở lúc đọc bắt buộc (GDD Trang 1 v0.4 §3): chỉ xem, không đóng, chạm vùng trống = qua thoại. */
+  const nb = s.panel === 'notebook';
+  const readingNb = nb && !!(s.dialogue || s.narrator);
+  const readTap = useAdvanceTap(a.tapAdvance, { enabled: readingNb, token: `${s.dialogue?.text ?? ''}|${s.narrator?.text ?? ''}`, ignoreInteractive: true });
   const [shopOpen, setShopOpen] = useState(false);
   const [previewStyle, setPreviewStyle] = useState<Partial<AlbumStyle> | null>(null);
   const [previewMeta, setPreviewMeta] = useState<PreviewMeta | null>(null);
@@ -650,6 +657,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
 
   const bookClasses = [
     'g-panel g-album g-album-book',
+    nb ? 'is-notebook' : '',
     isFree ? `g-album-free ${single ? 'is-single' : ''}` : '',
     tour ? `has-tour tour-${tour}` : '',
     `theme-${effectiveStyle.coverTheme}`,
@@ -660,40 +668,36 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
 
   return (
     <>
-      <Pop class={bookClasses} testid="panel-album">
+      <Pop class={bookClasses} testid={nb ? 'panel-notebook' : 'panel-album'} tap={readTap}>
         <header class="g-album-head" ref={headRef}>
           <div class="g-album-title-group">
             <h2>Album Kỷ Niệm</h2>
             {!isFree && <span class="g-progress" data-testid="album-progress">{al.progress}</span>}
             {tabs}
           </div>
-          <div class="g-album-header-actions">
-            <div class="g-tool-tabs" role="tablist">
+          {!nb && (
+            <div class="g-album-header-actions">
               <button
                 type="button"
-                class={`g-tool-tab ${toolTab === 'stickers' ? 'is-active' : ''}`}
-                onClick={() => setToolTab('stickers')}
+                class={`g-decor-toggle ${decorOpen ? 'is-active' : ''}`}
+                data-act="album-decor-toggle"
+                aria-expanded={decorOpen}
+                onClick={() => setDecorOpen((v) => !v)}
               >
-                Sticker
+                Trang trí {decorOpen ? '▴' : '▾'}
               </button>
               <button
                 type="button"
-                class={`g-tool-tab ${toolTab === 'paper' ? 'is-active' : ''}`}
-                onClick={() => setToolTab('paper')}
+                class="g-iap-shop-btn"
+                data-act="open-iap-shop"
+                aria-label="Cửa hàng"
+                onClick={() => setShopOpen(true)}
               >
-                Giấy &amp; Bìa
+                <ShopBagSvg size={14} /> <span class="g-long">Cửa hàng</span>
               </button>
+              <button type="button" class="g-album-close-btn" data-act="close" onClick={a.closePanel}>Đóng</button>
             </div>
-            <button
-              type="button"
-              class="g-iap-shop-btn"
-              data-act="open-iap-shop"
-              onClick={() => setShopOpen(true)}
-            >
-              <ShopBagSvg size={14} /> Cửa hàng
-            </button>
-            <button type="button" class="g-album-close-btn" data-act="close" onClick={a.closePanel}>Đóng</button>
-          </div>
+          )}
         </header>
         {tour && <AlbumTour beat={tour} recall={s.albumRecall ?? null} onSkip={a.albumTourSkip} />}
         {(previewMeta || previewStickerCount > 0) && (
@@ -721,7 +725,13 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
             </div>
           </div>
         )}
-        {toolTab === 'stickers' ? (
+        {decorOpen && !nb && (
+          <div class="g-tool-tabs g-tool-tabs-row" role="tablist">
+            <button type="button" class={`g-tool-tab ${toolTab === 'stickers' ? 'is-active' : ''}`} onClick={() => setToolTab('stickers')}>Sticker</button>
+            <button type="button" class={`g-tool-tab ${toolTab === 'paper' ? 'is-active' : ''}`} onClick={() => setToolTab('paper')}>Giấy &amp; Bìa</button>
+          </div>
+        )}
+        {!decorOpen || nb ? null : toolTab === 'stickers' ? (
           <div class="g-sticker-bar" data-testid="sticker-tray">
             <div class="g-sticker-bar-list">
               {STICKER_CATALOG.map((st) => {

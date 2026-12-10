@@ -48,7 +48,7 @@ async function reloadSave(page: Page) {
 
 /** Album ở bàn (đường chơi thật: tương tác vật trên bàn). */
 const openDeskAlbum = async (page: Page) => {
-  await page.evaluate(() => window.__game!.hubClick('itr.hub.album'));
+  await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
   await expect(album(page)).toBeVisible();
 };
 const closeAlbum = async (page: Page) => {

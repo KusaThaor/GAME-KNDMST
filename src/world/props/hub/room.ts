@@ -35,6 +35,25 @@ export function makeDeskLamp(): THREE.Group {
   return g;
 }
 
+/**
+ * Laptop mở nắp đặt trên bàn học (đồ trang trí, không tương tác): thân bạc, bàn phím tối, màn hình hơi ngả, sáng nhẹ xanh lạnh.
+ * Dài 0,34 × sâu 0,23 m; mặt trước +z (người ngồi ghế nhìn thấy màn hình).
+ */
+export function makeLaptop(): THREE.Group {
+  const g = new THREE.Group();
+  const base = box(0.34, 0.016, 0.23, '#b9bdc4', 0.006); base.position.y = 0.008;
+  const deck = box(0.3, 0.004, 0.1, '#2b2e35', 0.002); deck.position.set(0, 0.018, 0.03);
+  const pad = box(0.1, 0.003, 0.055, '#a3a8b0', 0.002); pad.position.set(0, 0.0175, 0.085);
+  const hinge = new THREE.Group(); hinge.position.set(0, 0.016, -0.108); hinge.rotation.x = -0.34;   // ngả ra sau ~20°
+  const lid = box(0.34, 0.2, 0.012, '#b9bdc4', 0.006); lid.position.set(0, 0.1, 0);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.172), toon('#3f6fa8', { emissive: '#2a4f82' }));
+  screen.name = 'laptop:screen'; screen.position.set(0, 0.1, 0.0065);
+  hinge.add(lid, screen);
+  g.add(base, deck, pad, hinge);
+  g.rotation.y = -0.18;   // hơi chéo về phía người ngồi
+  return g;
+}
+
 /** Khung ảnh treo tường (mặt trước +z, gắn vào tường tại z = 0): viền gỗ, nền giấy, ảnh, lớp kính mỏng. */
 export function makeWallFrame(w: number, h: number, art: string): THREE.Group {
   const g = new THREE.Group();

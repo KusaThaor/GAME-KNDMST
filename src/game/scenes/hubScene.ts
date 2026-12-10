@@ -18,7 +18,7 @@ import { mergeStatic } from '../../render/merge';
 import { PAL, box } from '../../world/school/props';
 import { enableShadows } from '../../world/props/common/helpers';
 import { buildHubDecor } from '../../world/props/hub';
-import { lift, makeCurtain, makeDeskLamp, makeGlassFrame, makeNightWindow, makeRedNotebook, makeRug, makeRulebook, makeWallFrame } from '../../world/props/hub/room';
+import { lift, makeCurtain, makeDeskLamp, makeGlassFrame, makeLaptop, makeNightWindow, makeRedNotebook, makeRug, makeRulebook, makeWallFrame } from '../../world/props/hub/room';
 import { makeCompactCamera } from '../../world/props/m1/handProps';
 import { createPaperBoatGeometry } from '../../world/props/m1/paperBoats';
 import { makeRuleBook } from '../../world/props/m1/ruleBook';
@@ -357,7 +357,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   boxGroup.rotation.y = 0.35;
   items.set('itr.hub.memory_box', put(boxGroup, L.memory_box.x, 0, L.memory_box.z));
   spots.set('itr.hub.memory_box', L.memory_box);
-  items.set('itr.hub.album', put(box(0.5, 0.07, 0.38, '#8b3a3a', 0.02), L.album.x, 0.86, L.album.z)); spots.set('itr.hub.album', L.album);
+  put(makeLaptop(), L.laptop.x, 0.82, L.laptop.z);                                    // laptop trang trí trên bàn học
   const NB = L.notebook;
   items.set('itr.hub.notebook', put(makeRedNotebook(), NB.x, 0.82, NB.z)); spots.set('itr.hub.notebook', NB);
   items.set('itr.hub.phone', put(box(0.16, 0.025, 0.3, '#2c2f36', 0.01), L.phone.x, 0.835, L.phone.z)); spots.set('itr.hub.phone', L.phone);
@@ -473,10 +473,11 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   let shot: HubShot | null = null, lastShot: HubShot | null = null, shotBlend = 0;
   const shotPos = new THREE.Vector3(), shotCur = new THREE.Quaternion();
   let eyeHeight: number = R.eye_height;
-  let sitting = false;
+  let sitting = false, sittingAt: 'bed' | 'chair' | null = null;
   function setSittingState(sit: boolean) {
     sitting = sit;
     if (sit) {
+      sittingAt = 'bed';
       settle(L.bed.x - 0.55, L.bed.z);
       bodyYaw = -Math.PI / 2;
       yawT = -Math.PI / 2;
@@ -486,6 +487,9 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     } else {
       eyeHeight = R.eye_height;
       pitchBase = base;
+      // đứng dậy khỏi ghế bàn học: lùi nửa bước ra khỏi ghế rồi mới đi (ghế là vật cản)
+      if (sittingAt === 'chair') { settle(R.seat.x, R.seat.z + 0.75); bodyYaw = yawT = p.yaw; }
+      sittingAt = null;
     }
   }
 
@@ -493,6 +497,16 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   const pUp = lookCfg.pitch_up_deg * D2R, pDown = -lookCfg.pitch_down_deg * D2R, base = lookCfg.base_pitch_deg * D2R;
   const curve = (v: number) => { const a = Math.abs(v); return a <= lookCfg.dead_zone ? 0 : Math.sign(v) * Math.min(1, (a - lookCfg.dead_zone) / (1 - lookCfg.dead_zone)); };
   const forwardOf = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
+  /** Điểm nhìn đầu tiên của phòng: ngồi trên ghế bàn học, mắt hơi cúi nhìn vào bàn (R.seat). */
+  function sitAtDesk() {
+    const S = R.seat;
+    sitting = true; sittingAt = 'chair';
+    p.x = S.x; p.z = S.z;
+    p.yaw = bodyYaw = yawT = 0;                       // 0 = hướng tường z âm (bàn học, cửa sổ)
+    p.pitch = pitchBase = pitchT = S.pitch_deg * D2R;
+    eyeHeight = S.eye_height;
+  }
+  sitAtDesk();
   function placeCamera() {
     fpPos.set(p.x, eyeHeight, p.z);
     fpE.set(p.pitch, p.yaw, 0, 'YXZ'); fpQ.setFromEuler(fpE);
@@ -640,6 +654,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     },
     reachable(id) { return distTo(id) <= R.reach; },
     teleport(x, z, yaw) {
+      if (sitting) { sitting = false; sittingAt = null; eyeHeight = R.eye_height; pitchBase = base; }
       settle(x, z);
       if (yaw !== undefined) { p.yaw = yawT = bodyYaw = yaw; }
       placeCamera();

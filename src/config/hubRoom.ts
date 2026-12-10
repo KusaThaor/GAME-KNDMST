@@ -19,6 +19,8 @@ export const HUB_ROOM = {
   /** Player 23 tuổi (GDD 01 §3). */
   eye_height: 1.6,
   spawn: { x: 0, z: 1.7 },
+  /** Điểm nhìn đầu tiên: ngồi trên ghế bàn học, nhìn vào bàn (chủ dự án chốt 10/12). Đi tới/lui thì đứng dậy. */
+  seat: { x: 1.9, z: -1.42, eye_height: 1.12, pitch_deg: -22 },
   move: { walk: 1.5, run: 2.4, body_radius: 0.25 },
   /**
    * Góc nhìn thứ nhất 360 độ tự do từ tầm mắt cố định: xoay người nhìn mọi hướng trong phòng (kéo chuột/chạm, rê mép, phím mũi tên).
@@ -32,9 +34,11 @@ export const HUB_ROOM = {
     memory_box: { x: -2.75, z: -1.85 },
     desk: { x: 1.9, z: -2.05 },
     bed: { x: 2.65, z: 1.3 },
-    album: { x: 1.35, z: -2.05 },
-    /** Cuốn sổ đỏ trên bàn học (Quest 1 của GDD Trang 1 v0.4). */
-    notebook: { x: 1.85, z: -1.9 },
+    /** Sổ đỏ = Album (chủ dự án chốt 10/12): một vật duy nhất trên bàn học, mở ra là giao diện Album. */
+    album: { x: 1.55, z: -1.9 },
+    notebook: { x: 1.55, z: -1.9 },
+    /** Laptop procedural trên bàn học (đồ trang trí, không tương tác). */
+    laptop: { x: 2.12, z: -2.12 },
     phone: { x: 2.45, z: -1.95 },
     shelf: { x: 2.2, z: -2.3 },
     /** Sổ luật Căn cứ (N-08): đứng ở đầu phải ván dưới của kệ. */

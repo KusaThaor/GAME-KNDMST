@@ -217,7 +217,7 @@ test.describe('phần khung game', () => {
 
     // ---- Album trong phòng (F6) ----
     await expect(page.locator('[data-testid="feedback"]')).toHaveCount(0);   // bot đã bấm "Bỏ qua" ở form
-    await page.evaluate(() => window.__game!.hubClick('itr.hub.album'));
+    await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
     await expect(page.locator('[data-testid="panel-album"]')).toBeVisible();
     await expect(page.locator('[data-testid="album-progress"]')).toHaveText(`${DAYS.length}/${DAYS.length} trang`);
     // Bìa + Trang 1 (mở mặc định); sau đó lật sang các trang tiếp theo

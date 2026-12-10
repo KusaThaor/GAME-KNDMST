@@ -1071,6 +1071,12 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui .g-tool-tab.is-active { background: #3a2c26; color: #fffdf6; box-shadow: 0 1px 3px rgba(58,44,38,.25); }
 .g-ui .g-iap-shop-btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 14px; font-size: 13px; line-height: 1.2; border-radius: 999px; border: 2px solid #b47412; background: linear-gradient(135deg, #ffe787, #f4ba3a); color: #3a2c26; font-weight: 800; cursor: pointer; box-shadow: 0 2px 0 rgba(160,104,12,.3); white-space: nowrap; }
 .g-ui .g-iap-shop-btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
+/* Album rút gọn (10/12): thanh Sticker / Giấy & Bìa gập sau nút "Trang trí"; sổ đỏ ở HUB mở ra là Album chỉ-đọc. */
+.g-ui .g-decor-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; font-size: 13px; line-height: 1.2; border-radius: 999px; border: 1.5px solid rgba(58,44,38,.3); background: #e6d7ba; color: #3a2c26; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.g-ui .g-decor-toggle.is-active { background: #3a2c26; color: #fffdf6; }
+.g-album-book .g-tool-tabs-row { align-self: flex-start; margin: 0 0 4px 2px; }
+.g-album-book.is-notebook .g-album-head { justify-content: flex-start; }
+.g-album-book.is-notebook .g-album-hint { display: none; }
 .g-ui .g-album-close-btn { padding: 6px 14px; font-size: 13px; line-height: 1.2; border-radius: 999px; border: 2px solid var(--ink); background: #fffdf6; color: var(--ink); font-weight: 800; cursor: pointer; white-space: nowrap; }
 .g-ui .g-album-close-btn:hover { background: #f8eed8; }
 

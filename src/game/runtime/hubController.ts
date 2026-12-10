@@ -403,7 +403,6 @@ export function createHubController(deps: HubControllerDeps) {
     const r = id === NOTEBOOK_ID || id === MEMORY_BOX_ID ? null : engine.trigger('interact', id);
     if (r) { hub.refresh(); void queue.enqueue(hubSettle); }
     if (id === NOTEBOOK_ID) { openNotebook(openPanel); return; }
-    if (id === 'itr.hub.album') { openPanel('album'); return; }
     if (id === 'itr.hub.phone') { openPanel('phone'); return; }
     if (id === 'itr.hub.lamp') {
       const on = hubScene?.toggleLamp() ?? true;
@@ -446,15 +445,10 @@ export function createHubController(deps: HubControllerDeps) {
     else if (id === 'itr.hub.rulebook' && !r) { rulebookOpenRequest = true; openPanel('box'); }
   }
 
-  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
   /** Quest 1 (GDD §3): bấm sổ đỏ → 3 lượt; đọc xong mới đóng sổ, báo quest, chuyển marker sang thùng. Đọc rồi thì chỉ xem lại. */
   function openNotebook(openPanel: (p: NonNullable<UiState['panel']>) => void) {
-    if (!engine.peek('interact', NOTEBOOK_ID)) {
-      ui.set({ notebook: { stage: 'frames' } });
-      openPanel('notebook');
-      return;
-    }
+    if (!engine.peek('interact', NOTEBOOK_ID)) { openPanel('album'); return; }   // sổ đỏ = Album: đọc rồi thì mở Album thường
     notebookRun = true;
     ui.set({ prompt: null });
     syncMarkers();
@@ -463,12 +457,10 @@ export function createHubController(deps: HubControllerDeps) {
       try {
         hubScene?.setShot('notebook');
         if (!(await queue.playLines([NOTEBOOK_LINES[0]]))) return;
-        ui.set({ panel: 'notebook', notebook: { stage: 'cover' }, prompt: null });
+        // Lượt 2: sổ đỏ mở ra là giao diện Album (chủ dự án chốt 10/12), các khung ảnh còn trống/mờ.
+        ui.set({ panel: 'notebook', notebook: { stage: 'frames' }, album: currentAlbumView(), cosmetics: currentCosmeticsView(), prompt: null });
         hubScene?.setShot(null);
-        // Lượt 2: UI sổ mở, tự lật một lần rồi giữ ở trang đọc được (5 khung ảnh mờ).
-        const flip = (async () => { await wait(350); ui.set({ notebook: { stage: 'flipping' } }); await wait(900); if (ui.get().panel === 'notebook') ui.set({ notebook: { stage: 'frames' } }); })();
         if (!(await queue.playLines([NOTEBOOK_LINES[1]]))) return;
-        await flip;
         if (!(await queue.playLines([NOTEBOOK_LINES[2]]))) return;
         done = true;
       } finally {
@@ -839,8 +831,7 @@ export function createHubController(deps: HubControllerDeps) {
 
   const hubActionable = (id: string | null) => {
     if (!id) return false;
-    if (id === 'itr.hub.album' || id === 'itr.hub.phone' || id === 'itr.hub.lamp' || id === 'itr.hub.bed' || id === 'itr.hub.book') return true;
-    if (id === NOTEBOOK_ID) return true;
+    if (id === NOTEBOOK_ID || id === 'itr.hub.phone' || id === 'itr.hub.lamp' || id === 'itr.hub.bed' || id === 'itr.hub.book') return true;
     if (!introDone()) return id === MEMORY_BOX_ID;
     return id === 'itr.hub.memory_box' || id === 'itr.hub.shelf' || id === 'itr.hub.rulebook' || engine.peek('interact', id);
   };

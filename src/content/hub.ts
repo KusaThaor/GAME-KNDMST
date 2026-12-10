@@ -19,7 +19,6 @@ export const HUB: HubContent = {
   interactables: [
     { id: 'itr.hub.memory_box', label: 'Hộp Kỷ Vật', position: [-0.9, 0.6], kind: 'object' },
     { id: 'itr.hub.notebook', label: 'Sổ đỏ', position: [1.85, -1.9], kind: 'object' },
-    { id: 'itr.hub.album', label: 'Album', position: [0.5, 0.9], kind: 'object' },
     { id: 'itr.hub.shelf', label: 'Kệ', position: [2.2, -1.6], kind: 'object' },
     { id: 'itr.hub.phone', label: 'Điện thoại', position: [1.5, 0.8], kind: 'object' },
     { id: 'itr.hub.rulebook', label: 'Sổ luật Căn cứ', position: [3.04, -2.28], kind: 'object' },
