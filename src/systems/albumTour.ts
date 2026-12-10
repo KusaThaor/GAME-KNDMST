@@ -17,7 +17,9 @@ export type AlbumTabId = 'story' | 'free';
 
 /** Đã đủ điều kiện (Trang 1 xong + đã phục hồi trang Album) chưa. */
 export function albumTourTriggered(save: TourSave): boolean {
-  return save.pde_done.includes(CFG.trigger_pde);
+  if (!save.pde_done.includes(CFG.trigger_pde)) return false;
+  if (save.flags[CFG.tour_flag] !== undefined) return true;   // đã bắt đầu (đang dở) hoặc đã xong: giữ nguyên
+  return save.pde_done.every((p) => CFG.t1_pdes.includes(p));
 }
 
 /** Nhịp đang chờ (1 hoặc 2), null = chưa tới mốc hoặc đã xong/bỏ qua. */

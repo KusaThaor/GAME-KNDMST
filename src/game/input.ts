@@ -59,6 +59,8 @@ export interface GameInput {
    * Mặc định: không bao giờ chờ.
    */
   setAdvanceGate(fn: () => unknown): void;
+  /** Game báo đang canh máy ảnh (thử thách ảnh): giữ-kéo chuột trái chỉnh hướng ở MỌI kiểu camera, click không xin khóa con trỏ. */
+  setAimGate(fn: () => boolean): void;
   /** Một cú bấm/chạm đơn hợp lệ trên vùng cảnh khi đang chờ qua thoại. */
   onAdvanceTap(fn: () => void): void;
   /** Người chơi đang dùng chuột/bàn phím hay cảm ứng (đổi theo thao tác gần nhất). Không vào analytics. */
@@ -108,6 +110,8 @@ export function createInput(el: HTMLElement): GameInput {
   /** Phím đang giữ lúc đổi lớp điều khiển: bỏ qua lặp phím tới khi nhả. */
   const stale = new Set<string>();
   const advancing = () => { try { return advanceGate() ?? null; } catch { return null; } };
+  let aimGate: () => boolean = () => false;
+  const aiming = () => { try { return !!aimGate(); } catch { return false; } };
   let debugTap: ((e: InputDebugEntry) => void) | null = null;
   const lockErrFns: (() => void)[] = [];
   let lastLockErr = 0;
@@ -209,7 +213,7 @@ export function createInput(el: HTMLElement): GameInput {
       setDevice('keyboard');
       if (onCanvas(e) && !isLocked()) trackAdvance(e, 'mouse');
       // đang chờ qua thoại: giữ-kéo chuột trái xoay ở mọi kiểu camera (khóa con trỏ tạm nhường)
-      const dragLook = mode === 'free' || advanceTap.active === e.pointerId;
+      const dragLook = mode === 'free' || advanceTap.active === e.pointerId || aiming();
       if (mode === 'drag' && e.button === 2) { dragging = true; tap(e, 'A: bắt đầu giữ chuột phải'); }
       else if (dragLook && (e.button === 0 || e.button === 2) && onCanvas(e) && !isLocked()) {
         if (mouseDrag.active !== null) endMouseDrag(mouseDrag.active, false);
@@ -283,6 +287,7 @@ export function createInput(el: HTMLElement): GameInput {
     if (swallowClick) { swallowClick = false; return; }
     // `element.click()` / click không có pointerdown trước đó khi đang chờ qua thoại: không tương tác, không xin khóa con trỏ
     if (advancing() !== null) { tap(e, 'đang chờ qua thoại: bỏ click'); return; }
+    if (aiming()) { tap(e, 'đang canh máy ảnh: không khóa con trỏ'); return; }
     if (lockWanted() && !isLocked() && guard() && device === 'keyboard') {
       // kiểu B / Nhìn tự do: lần bấm đầu chỉ để khóa con trỏ (đây là thao tác của người chơi, trình duyệt mới cho khóa)
       resume = false;
@@ -370,6 +375,7 @@ export function createInput(el: HTMLElement): GameInput {
       down.clear(); stick = null;
     },
     setAdvanceGate(fn) { advanceGate = fn; },
+    setAimGate(fn) { aimGate = fn; },
     onAdvanceTap(fn) { advanceFns.push(fn); },
     get device() { return device; },
     onDeviceChange(fn) { devFns.push(fn); },

@@ -8,6 +8,8 @@ import { CIPHER_ORDER, NOTE_HEADLINE, type CipherPhrase } from '../content/ciphe
 export const ALBUM_TOUR_CONFIG = {
   /** Mốc kích hoạt: PDE phục hồi trang Album của Trang 1 đã chạy (`save.pde_done`). */
   trigger_pde: 'pde_01',
+  /** PDE của Trang 1. Bản lưu đã có PDE của Trang sau mà chưa từng bắt đầu hướng dẫn = người chơi cũ đã quen Album → không bật hướng dẫn/hồi tưởng. */
+  t1_pdes: ['pde_01', 'pde_02'] as readonly string[],
   /** Trang Album mở thẳng khi hồi tưởng / hướng dẫn (Trang 1 · Mật lệnh số 01). */
   page_id: 'page.d.g06.01',
   /** Cờ theo hồ sơ (`save.flags`). */

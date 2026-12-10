@@ -392,7 +392,8 @@ export function reconcileSave(save: SaveState, idx: ContentIndex): SaveState {
     for (const [qid, map] of Object.entries(LEGACY_STEP_MAP)) {
       const rec = save.quests[qid];
       const to = rec?.state === 'active' && rec.step_id ? map[rec.step_id] : undefined;
-      if (rec && to && idx.steps.get(to)?.quest.id === qid) { rec.step_id = to; rec.progress = []; }
+      // đánh dấu luồng mới ngay khi ánh xạ: tải lại sau đó không bị đưa về s03a lần nữa
+      if (rec && to && idx.steps.get(to)?.quest.id === qid) { rec.step_id = to; rec.progress = []; save.flags['m1.t1_flow'] = true; }
     }
   }
   if (save.current.replay) {

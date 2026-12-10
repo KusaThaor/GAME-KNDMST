@@ -15,6 +15,18 @@ const T1 = 'page.d.g06.01';
 const afterT1 = (): SaveState => { const s = newSave('a'); s.pde_done.push('pde_01', 'pde_02'); return s; };
 
 describe('mốc kích hoạt', () => {
+  it('bản lưu cũ đã qua các Trang sau (có PDE ngoài Trang 1), chưa từng bắt đầu hướng dẫn → không hồi tưởng, không hướng dẫn, không marker', () => {
+    const s = afterT1(); s.pde_done.push('pde_03', 'pde_05');
+    expect(beginAlbumOpen(s, 'hub')).toBeNull();
+    expect(albumMarkerVisible(s)).toBe(false);
+    expect(s.flags).toEqual({});
+  });
+
+  it('hướng dẫn đang dở (cờ nhịp 2) rồi qua Trang 2 → vẫn tiếp tục nhịp 2', () => {
+    const s = afterT1(); s.flags[CFG.tour_flag] = '2'; s.pde_done.push('pde_03');
+    expect(albumTourPending(s)).toBe(2);
+  });
+
   it('chưa phục hồi trang Trang 1 (chưa có pde_01) → không hồi tưởng, không hướng dẫn, không marker; không ghi cờ', () => {
     const s = newSave('a');
     expect(beginAlbumOpen(s, 'hub')).toBeNull();

@@ -24,16 +24,16 @@ describe('grantRun — cộng đúng một lần cho mỗi lượt', () => {
     expect(save.wallet?.coin).toBe(500);
   });
 
-  it('lượt chơi Trang mới có thưởng riêng; hai mật lệnh là hai khóa độc lập', () => {
+  it('chơi lại Trang không thưởng lại bước cốt truyện đã nhận; hai mật lệnh là hai khóa độc lập', () => {
     const save = withWallet(0);
     beginDayPlay(save, DAY);
     expect(storyRunKey(save, DAY, 'a')).not.toBe(storyRunKey(save, DAY, 'b'));
     grantRun(save, storyRunKey(save, DAY, 'a'));
     grantRun(save, storyRunKey(save, DAY, 'b'));
     expect(save.wallet?.coin).toBe(100);
-    beginDayPlay(save, DAY);                                             // chơi lại Trang
-    expect(grantRun(save, storyRunKey(save, DAY, 'a'))).toBe(50);
-    expect(save.wallet?.coin).toBe(150);
+    beginDayPlay(save, DAY);                                             // chơi lại Trang: chỉ thưởng một lần mỗi bước
+    expect(grantRun(save, storyRunKey(save, DAY, 'a'))).toBe(0);
+    expect(save.wallet?.coin).toBe(100);
   });
 
   it('save cũ chưa có ví/mg_runs: giữ số dư mặc định và bắt đầu nhận từ lượt sau', () => {
