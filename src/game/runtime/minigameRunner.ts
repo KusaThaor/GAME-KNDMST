@@ -30,7 +30,7 @@ function readMgData(save: SaveState, gameId: string, key: string): unknown {
   try { return JSON.parse(raw); } catch { return undefined; }
 }
 
-function writeMgData(save: SaveState, gameId: string, key: string, value: unknown): void {
+export function writeMgData(save: SaveState, gameId: string, key: string, value: unknown): void {
   const name = `mg.${gameId}.data.${key}`;
   const json = JSON.stringify(value);
   if (json === undefined) delete save.flags[name];

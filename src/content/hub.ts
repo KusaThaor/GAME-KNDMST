@@ -51,7 +51,7 @@ export const HUB_QUESTS: Quest[] = [
         // Dòng 0 = nhịp 1, 1 = nhịp 2, 2 = nhịp 3, 3–4 = nhịp 4, 5 = nhịp 5 (hubIntro.INTRO_BEAT_OF_LINE).
         lines: [
           { speaker: 'narrator', text: 'Năm 2026. Mới chuyển trọ về gần chỗ làm việc mới.' },
-          { speaker: 'narrator', text: 'Đồ đạc đã sắp xếp gần xong hết, chỉ còn thùng đồ cũ được dán kín băng keo cùng dòng chữ ‘Đồ cũ’ đang chứa những thứ linh tinh vẫn còn nằm ở góc phòng.' },
+          { speaker: 'narrator', text: 'Đồ đạc đã sắp xếp gần xong hết. Góc phòng còn một thùng dán kín băng keo, bên ngoài ghi “Đồ cũ”.' },
           { speaker: 'player', thought: true, text: 'Chán thiệt chứ, ngày nào cũng như nhau, sáng đi làm, chiều về kẹt xe, giờ tối khuya rồi mà deadline còn chưa xong nữa.' },
           { speaker: 'player', thought: true, text: 'Haiz, cuối cùng cũng làm xong công việc hôm nay.' },
           { speaker: 'narrator', text: 'Đóng tab công việc cuối cùng khi đồng hồ đã điểm nửa đêm. Dưới ánh đèn bàn, cuốn sổ cũ cùng vài giấy tờ đang vương vãi khắp bàn.' },

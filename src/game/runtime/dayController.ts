@@ -565,6 +565,22 @@ export function createDayController(deps: DayControllerDeps) {
   }
 
   return {
+    reviewAdvance(step: Step) {
+      const target = step.kind === 'talk' ? step.with : ('target' in step && typeof step.target === 'string' ? step.target : null);
+      if (target) {
+        const dest = dayScene?.targets.find(t => t.id === target);
+        if (dest) dayScene?.teleport(dest.position.x, dest.position.z);
+      }
+      if (step.kind === 'collect') {
+        for (const t of step.targets) { const r = engine.trigger('interact', t); if (r) present(r); }
+      } else if (target && ['goto','talk','place','interact'].includes(step.kind)) {
+        const r = engine.trigger(step.kind === 'goto' ? 'arrive' : 'interact', target);
+        if (r) present(r);
+      } else if (step.kind === 'follow' || step.kind === 'late_return') {
+        engine.complete(step.id);
+        void getQueue().enqueue(getQueue().drain);
+      }
+    },
     scene: () => dayScene,
     skipTutorial: () => opening.skip(),
     /** Người chơi vừa chụp ảnh (tính cho bước hướng dẫn "chụp ảnh"). */

@@ -100,12 +100,14 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
     return out;
   }
 
+  const review = __DEV_TOOLS__ && new URLSearchParams(location.search).get('review') === '1';
   const bodyFor = (stage: Stage, a: Answers): SurveyRequest => ({
     attempt_id: attemptId, survey_version: SURVEY.version, placement, stage, trigger,
     who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a,
   });
 
   async function postFeedback(stage: Stage, a: Answers): Promise<boolean> {
+    if (review) return true;
     try {
       const response = await fetch('/api/feedback', {
         method: 'POST', signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer',
@@ -120,6 +122,7 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
 
   /** Lưu Phần A ngay khi người chơi xác nhận. Không chặn, không báo lỗi: hỏng thì lúc gửi Phần B / đóng tab gửi lại. */
   async function savePartA(a: Answers): Promise<void> {
+    if (review) return;
     const key = JSON.stringify(a);
     if (savedA.current === key) return;
     try {
@@ -133,7 +136,7 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
 
   // Đóng tab ở bước 2 khi Phần A chưa tới được server: gửi nốt một lần (server dedupe theo attempt_id).
   useEffect(() => {
-    if (step !== 2) return;
+    if (review || step !== 2) return;
     const onHide = () => {
       if (sent.current) return;
       sent.current = true;
@@ -152,6 +155,7 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
   }, [step]);
 
   async function postContact(mail: string | null, phone: string | null): Promise<boolean> {
+    if (review) return true;
     const key = `${mail ?? ''}|${phone ?? ''}`;
     if (contactSent.current === key) return true;
     try {

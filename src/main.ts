@@ -33,7 +33,7 @@ const loadFonts = () => Promise.all([document.fonts.load('800 32px Nunito'), doc
 /** Bản test: bot kiểm thử / có tham số công cụ thì vào thẳng như khách (trừ khi ?gate=1). */
 function testBypass(): boolean {
   if (!__DEV_TOOLS__ || params.get('gate') === '1') return false;
-  return navigator.webdriver === true || ['bot', 'day', 'step', 'cast'].some((k) => params.has(k));
+  return navigator.webdriver === true || (params.get('review') === '1') || ['bot', 'day', 'step', 'cast'].some((k) => params.has(k));
 }
 
 async function boot() {
@@ -78,6 +78,7 @@ async function startGame() {
     const tools = await import('./lab/gameTools');
     const handle = await runGame(app, tools.runOptionsFromUrl(params));
     tools.attachGameTools(handle, params);
+    (await import('./lab/reviewControls')).attachReviewControls(handle);
     return;
   }
   await runGame(app);

@@ -47,7 +47,7 @@ import { createAlbumTourRuntime } from './runtime/albumTourRuntime';
 import { announceAdvanceTap } from './dialogueTap';
 import { CONTACT_DONE_FLAG, createHubController, endFeedbackSent, exitFeedbackSent, FEEDBACK_END_FLAG, FEEDBACK_EXIT_FLAG } from './runtime/hubController';
 import { PACK_IDS } from '../../shared/packs';
-import { createMinigameRunner } from './runtime/minigameRunner';
+import { createMinigameRunner, writeMgData } from './runtime/minigameRunner';
 import { createNarrativeRunner } from './runtime/narrativeRunner';
 import { createPhotoRunner, createPropHook } from './runtime/photoRunner';
 import { createPresentationQueue, type PresentationQueue } from './runtime/presentationQueue';
@@ -78,6 +78,7 @@ const transitionHooks: TransitionHook[] = [];
 export function registerTransitionFx(hook: TransitionHook) { transitionHooks.push(hook); }
 
 export interface GameHandle {
+  reviewSkip?: (id: string, option?: string) => Promise<void>;
   idx: ContentIndex; save: SaveState; bus: EventBus; engine: QuestEngine; album: AlbumModel; hub: HubModel; flow: GameFlow;
   ui: UiStore; actions: UiActions; view: GameView; photos: PhotoStore; tracker: Tracker; input: GameInput; store: SaveStore;
   day(): { scene: DayScene; def: MemoryDay } | null;
@@ -105,28 +106,35 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   // Mỗi tài khoản một ô lưu riêng (save + kho ảnh); khách giữ khóa cũ.
   const identity: Identity = readIdentity() ?? { mode: 'guest' };
-  const suffix = saveSuffix(identity);
+  const review = __DEV_TOOLS__ && new URLSearchParams(location.search).get('review') === '1';
+  const suffix = saveSuffix(identity) + (review ? '.review' : '');
   // Tài khoản: lấy bản mới nhất từ server (im lặng nếu lỗi) TRƯỚC khi đọc file lưu; khách không gọi gì.
   let carriedFromGuest = false;
   // Khách đồng ý nghiên cứu: gia hạn/cấp lại cookie vku_g (giữ nguyên mã nếu còn hạn). Mất cookie mà không cấp lại thì máy chủ đếm như khách thường theo mã tạm của từng phiên → số bước bị đếm lặp.
-  if (identity.mode === 'guest' && identity.research) await callAuth({ action: 'guest', research: true, consent_version: CONSENT_VERSION });
-  if (identity.mode === 'account') {
+  if (!review && identity.mode === 'guest' && identity.research) await callAuth({ action: 'guest', research: true, consent_version: CONSENT_VERSION });
+  if (!review && identity.mode === 'account') {
     await bootSync(identity);
     carriedFromGuest = consumeCarryFlag(identity);
   }
   const store = new SaveStore(window.localStorage, undefined, suffix);
-  const save = reconcileSave(store.load().save, idx);
+  const loaded = store.load();
+  if (review && loaded.status === 'new') {
+    loaded.save = new SaveStore(window.localStorage, undefined, saveSuffix(identity)).load().save;
+    await copyPhotos(new IdbPhotoStore(saveSuffix(identity)), new IdbPhotoStore(suffix)).catch(() => 0);
+    store.persist(loaded.save);
+  }
+  const save = reconcileSave(loaded.save, idx);
   opts.prepareSave?.(save, idx);
   let photos: PhotoStore;
   try { photos = 'indexedDB' in window ? new IdbPhotoStore(suffix) : new MemoryPhotoStore(); } catch { photos = new MemoryPhotoStore(); }
   if (carriedFromGuest) await copyPhotos(new IdbPhotoStore(''), photos).catch(() => 0);
 
   const bus = new EventBus();
-  const tracker = new Tracker({ identity, releaseStage: GAME_CONFIG.release_stage });
+  const tracker = new Tracker({ disabled: review, identity, releaseStage: GAME_CONFIG.release_stage });
   bindMeasure(tracker);
   attachAnalytics({ bus, idx, save, tracker });
   attachAutosave(bus, store, () => save);
-  attachProgressSync(identity, store);
+  if (!review) attachProgressSync(identity, store);
   const engine = new QuestEngine({ idx, save, bus });
   const album = new AlbumModel({ idx, save, bus, config: ALBUM_CONFIG });
   const hub = new HubModel({ idx, save, bus, engine, album, config: HUB_CONFIG });
@@ -694,7 +702,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   void (async () => {
     // Người đã đồng ý ở landing nhưng chưa chọn cách chơi: hỏi tài khoản hay bỏ qua TRƯỚC khi nhập tên. Chọn xong mới tính bước 'enter'.
-    if (!readIdentity() && validConsent()) { countSignupOpen(); ui.set({ accountGate: true }); await queue.wait('gate'); }
+    if (!review && !readIdentity() && validConsent()) { countSignupOpen(); ui.set({ accountGate: true }); await queue.wait('gate'); }
     // Người mới trên iPhone/iPad: giới thiệu web app TRƯỚC khi nhập tên (bản trên Màn hình chính có bộ nhớ riêng).
     if (!save.profile_done && a2hsApplicable() && !a2hsDismissed()) { ui.set({ a2hsCard: 'start' }); await queue.wait('a2hs'); }
     else if (!save.profile_done) await offerInAppCard();          // trình duyệt nhúng trong Messenger/Zalo…: cũng hỏi trước khi có tiến trình
@@ -712,6 +720,47 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
   return {
     idx, save, bus, engine, album, hub, flow, ui, actions, view, photos, tracker, store, input,
+    reviewSkip: review ? async (id, option) => {
+      const ref = engine.mainStep();
+      if (!ref || ref.step.id !== id) return;
+      const step = ref.step;
+      const state = ui.get();
+      if (state.dialogue || state.narrator || state.choice || state.fade.on) return;
+      if (step.kind === 'minigame' && state.minigame) {
+        if (step.choice && (!option || !engine.recordMinigameChoice(id, option))) return;
+        if (step.choice && option) {
+          const picked = step.choice.options.find(o => o.id === option)!;
+          writeMgData(save, step.game, 'choice', option);
+          if (step.game === 'mg_fold_boat') {
+            writeMgData(save, step.game, 'wish', option);
+            writeMgData(save, step.game, 'wish_text', picked.text);
+          }
+        }
+        state.minigame.dispose();
+        queue.signal('minigame', 'skip');
+      } else if (step.kind === 'photo' && (state.photo || state.camera?.story)) {
+        photoMode.close(true);
+        queue.cancelAll(id);
+        const canvas = document.createElement('canvas');
+        canvas.width = 480; canvas.height = 320;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#efe1bd'; ctx.fillRect(0,0,480,320);
+        ctx.fillStyle = '#483729'; ctx.font = '32px sans-serif'; ctx.fillText('Ảnh duyệt', 165, 170);
+        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve));
+        if (!blob || engine.mainStep()?.step.id !== id) return;
+        const key = 'review:' + step.album_entry_id;
+        await photos.put(key, blob);
+        album.addVariant(step.album_entry_id, key);
+        void queue.enqueue(async () => {
+          if (step.after_lines && !(await queue.playLines(step.after_lines))) return;
+          if (step.stage?.length) await queue.hooks.stage(step, 'end');
+          if (await queue.hooks.after(step, () => engine.mainStep()?.step.id === id)) engine.complete(id);
+          await queue.drain();
+        });
+      } else if (['goto','follow','late_return','collect','place','talk','interact'].includes(step.kind)) {
+        dayCtrl.reviewAdvance(step);
+      }
+    } : undefined,
     day: dayCtrl.dayHandle, hubPoint: (id) => hubCtrl.hubPoint(container, id), hubView: hubCtrl.hubView,
     hubTeleport: hubCtrl.hubTeleport, hubPick: (px, py) => hubCtrl.hubPick(container, px, py),
     discovery: () => dayCtrl.discovery.debug(),

@@ -1,3 +1,4 @@
+import { dialogueFrames } from '../../systems/dialogueFrames';
 /**
  * Hàng đợi trình diễn: mọi thoại, lựa chọn, thông báo, bước tự hiện chạy tuần tự và hủy sạch khi chuyển cảnh.
  */
@@ -71,12 +72,13 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
     const w = waiters.get(slot);
     if (w) { waiters.delete(slot); w(value); }
   };
-  const cancelAll = () => {
+  const cancelAll = (finishingPhotoId?: string) => {
     epoch++;
     stageHold = null;
     ui.get().minigame?.dispose();
     for (const [slot, w] of [...waiters]) { waiters.delete(slot); w(CANCEL); }
     tickers.clear(); presented.clear();
+    if (finishingPhotoId) presented.add(finishingPhotoId);
     ui.set({ dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, photo: null, minigame: null, notice: null, endPrompt: null, profile: false, stageControl: null });
     const dayScene = getDayScene();
     dayScene?.setStandZone(null); dayScene?.setPlayerMotion(null); dayScene?.lockCamera(null);
@@ -96,27 +98,29 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
       if (step?.stage?.length) { await hooks.stage(step, { line: i }); if (ep !== epoch) return false; }
       const l = resolveLines([lines[i]], engine.conditions)[0];
       if (!l) continue;
-      if (l.speaker === 'narrator') {
-        ui.set({ dialogue: null, narrator: { text: fmt(l.text), channel: 'narrator' } });
-      } else {
-        const chr = idx.resolveActor(l.speaker);
-        const rigId = resolveSpeakerRig(l.speaker, idx, profile().gender);
-        const grade = resolveDayGrade(engine.dayId, idx);
-        // Không chỉnh camera khi thoại (chủ dự án chốt 29/11): người chơi giữ góc nhìn tự do.
-        ui.set({
-          narrator: null,
-          dialogue: {
-            who: l.label ? fmt(l.label) : l.name_override ?? speakerName(l.speaker, idx, profile()),
-            color: chr?.ui_color ?? '#3a2c26',
-            text: fmt(l.text),
-            speakerId: l.speaker,
-            thought: l.thought === true,
-            rigId,
-            grade,
-          },
-        });
+      for (const frame of dialogueFrames(l.text)) {
+        if (l.speaker === 'narrator') {
+          ui.set({ dialogue: null, narrator: { text: fmt(frame), channel: 'narrator' } });
+        } else {
+          const chr = idx.resolveActor(l.speaker);
+          const rigId = resolveSpeakerRig(l.speaker, idx, profile().gender);
+          const grade = resolveDayGrade(engine.dayId, idx);
+          // Không chỉnh camera khi thoại (chủ dự án chốt 29/11): người chơi giữ góc nhìn tự do.
+          ui.set({
+            narrator: null,
+            dialogue: {
+              who: l.label ? fmt(l.label) : l.name_override ?? speakerName(l.speaker, idx, profile()),
+              color: chr?.ui_color ?? '#3a2c26',
+              text: fmt(frame),
+              speakerId: l.speaker,
+              thought: l.thought === true,
+              rigId,
+              grade,
+            },
+          });
+        }
+        if ((await wait('next')) === CANCEL || ep !== epoch) return false;
       }
-      if ((await wait('next')) === CANCEL || ep !== epoch) return false;
     }
     ui.set({ dialogue: null, narrator: null });
     return true;
