@@ -499,6 +499,24 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   };
 
   type GroundPoint = { x: number; z: number };
+
+  /** Vị trí dọc tuyến tính theo đoạn gần nhất, kể cả khi tuyến đổi hướng ở lối mở. */
+  const routePosition = (path: readonly GroundPoint[], point: GroundPoint) => {
+    let along = 0;
+    let lateral = Infinity;
+    let walked = 0;
+    for (let i = 1; i < path.length; i++) {
+      const from = path[i - 1], to = path[i];
+      const dx = to.x - from.x, dz = to.z - from.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.01) continue;
+      const t = THREE.MathUtils.clamp(((point.x - from.x) * dx + (point.z - from.z) * dz) / (length * length), 0, 1);
+      const distance = Math.hypot(point.x - (from.x + t * dx), point.z - (from.z + t * dz));
+      if (distance < lateral) { lateral = distance; along = walked + t * length; }
+      walked += length;
+    }
+    return { along, lateral };
+  };
   interface ActiveMove {
     actor: string;
     to: MarkerSpot;
@@ -521,7 +539,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   }
   const activeMoves = new Map<string, ActiveMove>();
   let playerFollowers: readonly string[] = [];
-  let playerGuide: { route: PlayerGuide; cursor: number; paused: boolean } | undefined;
+  let playerGuide: { route: PlayerGuide; path: readonly GroundPoint[]; cursor: number; paused: boolean } | undefined;
   let disposed = false;
 
   const finishMove = (m: ActiveMove) => {
@@ -613,12 +631,19 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         continue;
       }
 
+      const guide = playerGuide?.route.actor === m.actor ? playerGuide : undefined;
       if (m.opts.leadPlayer && !isPlayer) {
         const leadDist = m.opts.leadDistance ?? 6;
         const leadTimeout = m.opts.leadTimeout ?? 6;
         const pd = Math.hypot(ctl.x - cx, ctl.z - cz);
         if (m.waitTimedOut && pd <= leadDist * 0.8) { m.waitTimedOut = false; m.waitTime = 0; }
-        if (!m.waitTimedOut && pd > leadDist) {
+        let playerAhead = false;
+        if (guide && pd > leadDist) {
+          const playerAt = routePosition(guide.path, ctl);
+          const guideAt = routePosition(guide.path, { x: cx, z: cz });
+          playerAhead = playerAt.lateral <= leadDist + 0.8 && playerAt.along >= guideAt.along - 0.3;
+        }
+        if (!m.waitTimedOut && pd > leadDist && !playerAhead) {
           m.waitTime += dt;
           if (m.waitTime < leadTimeout) {
             av.setMotion('idle', 0);
@@ -629,7 +654,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         }
       }
 
-      const isGuide = playerGuide?.route.actor === m.actor;
+      const isGuide = !!guide;
       const storyTravel = !!m.companion || isGuide;
       if (storyTravel) {
         const watch = m.lowProgress;
@@ -1186,13 +1211,16 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (!route || !at) { playerGuide = undefined; return; }
       let cursor = 0;
       let nearest = Infinity;
-      for (const [index, id] of route.waypoints.entries()) {
-        const spot = markerSpot(id);
+      const spots = route.waypoints.map(markerSpot);
+      for (const [index, spot] of spots.entries()) {
         if (!spot) continue;
         const distance = Math.hypot(spot.x - at.x, spot.z - at.z);
         if (distance < nearest) { nearest = distance; cursor = index; }
       }
-      playerGuide = { route, cursor, paused };
+      const home = day.npc_placements.find(({ actor }) => actor === route.actor)?.marker;
+      const origin = (home && markerSpot(home)) || { x: at.x, z: at.z };
+      const path = [origin, ...spots.filter((spot) => spot !== null)];
+      playerGuide = { route, path, cursor, paused };
     },
     actorPose(actor) {
       const av = actors.get(actor);

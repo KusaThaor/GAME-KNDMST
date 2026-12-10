@@ -251,9 +251,9 @@ export function createDayController(deps: DayControllerDeps) {
       if (npc.marker) scene.teleportActor(npc.actor, npc.marker);
       scene.setActorProp(npc.actor, null);
     }
-    if (main.step.guide && scene.zone === 'zone.thcs.base') {
+    if (main.step.guide && main.step.id === 'q_m1_main_03.s09' && scene.zone === 'zone.thcs.base') {
       scene.teleportActor(main.step.guide.actor, 'spot.thcs.base_quan');
-    } else if (main.step.guide && (main.step.id === 'q_m1_main_03.s09' || scene.zone === 'zone.thcs.field')) {
+    } else if (main.step.guide && (main.step.id === 'q_m1_main_03.s09' || scene.zone === 'zone.thcs.field' || scene.zone === 'zone.thcs.base')) {
       scene.teleportActor(main.step.guide.actor, 'spot.thcs.quan_chau');
     }
     // Các mốc cũ s02–s07 và các mốc mới sau cuộc gặp đều cần đủ nhóm ở căn cứ.

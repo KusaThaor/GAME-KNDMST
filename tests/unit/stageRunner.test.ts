@@ -356,6 +356,48 @@ describe('DayScene actor director & CharacterAnimator', () => {
       }
     }, 20_000);
 
+    it('Trang 3: Quân phân biệt tụt lại, rẽ xa và vượt lên qua lối mở', async () => {
+      const scene = await buildDayScene(trang3, indexContent(makePack(), makeConfig()), 'male', { fetchAsset: readAsset });
+      try {
+        const guide = (suffix: string) => trang3Quests[0].steps.find(s => s.id.endsWith(suffix))!.guide!;
+        const quan = () => scene.actorPose('NPC_D')!;
+        const gap = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.hypot(from.x - to.x, from.z - to.z);
+        const setUp = (suffix: string, marker: string, x: number, z: number) => {
+          scene.setPlayerGuide(undefined);
+          expect(scene.teleportActor('NPC_D', marker)).toBe(true);
+          scene.teleport(x, z);
+          scene.setPlayerGuide(guide(suffix));
+          return quan();
+        };
+
+        const atGate = setUp('.s08', 'spot.thcs.quan_gate_in', 18.6, -0.8);
+        stepScene(scene, 4);
+        expect(gap(quan(), atGate), 'tụt phía sau: đứng chờ').toBeLessThan(0.06);
+        scene.teleport(23.4, -11.7);
+        stepScene(scene, 0.75);
+        expect(gap(quan(), atGate), 'quay lại gần: đi tiếp').toBeGreaterThan(1.5);
+
+        const beforeGate = setUp('.s08', 'spot.thcs.quan_gate_in', 29.4, -12);
+        expect(gap(beforeGate, scene.playerPosition)).toBeGreaterThan(4.4);
+        stepScene(scene, 2);
+        expect(quan().x, 'Player đã qua lối mở: Quân phải sang được sân sau').toBeGreaterThan(27);
+
+        const atYard = setUp('.s08', 'spot.thcs.quan_yard', 16, 10);
+        stepScene(scene, 3);
+        expect(gap(quan(), atYard), 'rẽ ngang xa tuyến: đứng chờ').toBeLessThan(0.06);
+        scene.teleport(18.55, -0.75);
+        stepScene(scene, 1.35);
+        expect(gap(quan(), atYard), 'trở lại tuyến ở phía trước: đi tiếp').toBeGreaterThan(2.5);
+
+        const atMeet = setUp('.s09', 'spot.thcs.quan_chau', 40.3, -15.6);
+        expect(gap(atMeet, scene.playerPosition)).toBeGreaterThan(4.4);
+        stepScene(scene, 2.2);
+        expect(quan().x, 'vượt trước ở chặng tới căn cứ').toBeGreaterThan(38);
+      } finally {
+        scene.dispose();
+      }
+    }, 20_000);
+
     it('faceActor quay đúng hướng và setActorMotion trả player về điều khiển tự do khi idle', () => {
       const npcATarget = ds.targets.find((t) => t.id === 'NPC_A')!;
       ds.teleportActor('player', 'spot.thcs.phuong_group');
