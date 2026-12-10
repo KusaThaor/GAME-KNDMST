@@ -139,3 +139,15 @@ describe('phạt về lớp trễ qua tải lại (ca 22–23)', () => {
     expect(b.save.wallet?.coin).toBe(0);
   });
 });
+
+describe('old Trang 4 lineup checkpoint', () => {
+  it.each([['playful', 's05'], ['', 's02']])('restores %s to %s only once', (style, target) => {
+    const save = newSave('t');
+    const q = 'q_m1_main_05';
+    save.quests[q] = { state: 'active', step_id: q + '.s04', progress: [] };
+    if (style) save.flags['m1.group_photo_style'] = style;
+    reconcileSave(save, idx);
+    expect(save.quests[q].step_id).toBe(q + '.' + target);
+    expect(reconcileSave(reload(save), idx).quests[q].step_id).toBe(q + '.' + target);
+  });
+});

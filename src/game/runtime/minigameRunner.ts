@@ -45,12 +45,12 @@ function syncFoldBoatWish(save: SaveState): void {
 }
 
 function prepareBoatWish(save: SaveState, engine: QuestEngine): void {
-  if (readMgData(save, 'mg_boat', 'wish_text') !== undefined) return;
   const foldedText = readMgData(save, 'mg_fold_boat', 'wish_text');
   if (typeof foldedText === 'string' && foldedText.trim()) {
     writeMgData(save, 'mg_boat', 'wish_text', foldedText.trim());
     return;
   }
+  if (readMgData(save, 'mg_boat', 'wish_text') !== undefined) return;
   const wishFlag =
     save.flags['m1.boat_wish'] ??
     engine.flag('m1.boat_wish') ??

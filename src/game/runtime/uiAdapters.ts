@@ -1,3 +1,4 @@
+import { BOAT_SADNESS } from '../../config/rulebook';
 /**
  * Hàm thuần dựng dữ liệu hiển thị cho các bảng UI ở Hub (Hộp Kỷ Vật, Album, Điện thoại).
  * Không phụ thuộc Three.js hay DOM để có thể unit test trực tiếp.
@@ -36,7 +37,8 @@ export function rulebookView(deps: { save?: Pick<SaveState, 'days' | 'flags' | '
   for (const [flagKey, cfg] of Object.entries(RULEBOOK_CONFIG.flag_labels)) {
     const raw = save?.flags?.[flagKey];
     if (typeof raw === 'string' && cfg.values[raw]) {
-      notes.push({ label: cfg.label, value: fmt(cfg.values[raw]) });
+      const sadness = flagKey === 'm1.wish' && save?.flags?.['m1.boat_sadness'];
+      notes.push({ label: sadness ? 'Nỗi buồn trên cánh buồm (Trang 2)' : cfg.label, value: fmt(sadness ? BOAT_SADNESS[raw] : cfg.values[raw]) });
     }
   }
   const rb = save?.story?.rulebook;

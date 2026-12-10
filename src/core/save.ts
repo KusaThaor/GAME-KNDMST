@@ -381,13 +381,18 @@ export const LEGACY_STEP_MAP: Record<string, Record<string, string>> = {
 };
 
 export function reconcileSave(save: SaveState, idx: ContentIndex): SaveState {
-  const fix = (records: Record<string, QuestRecord>) => {
+  const fix = (records: Record<string, QuestRecord>, flags: Record<string, FlagValue>) => {
     for (const [qid, rec] of Object.entries(records)) {
       if (rec.state !== 'active' || !idx.quests.has(qid)) continue;
+      if (!flags['m1.tripod_flow'] && qid === 'q_m1_main_05' && (rec.step_id === qid + '.s04' || (rec.step_id === qid + '.s03' && flags['m1.group_photo_style']))) {
+        rec.step_id = qid + (flags['m1.group_photo_style'] ? '.s05' : '.s02');
+        rec.progress = [];
+      }
       if (!rec.step_id || idx.steps.get(rec.step_id)?.quest.id !== qid) { rec.step_id = idx.firstStepId(qid); rec.progress = []; }
     }
   };
-  fix(save.quests);
+  fix(save.quests, save.flags);
+  save.flags['m1.tripod_flow'] = true;
   if (!save.flags['m1.t1_flow']) {
     for (const [qid, map] of Object.entries(LEGACY_STEP_MAP)) {
       const rec = save.quests[qid];
@@ -398,7 +403,10 @@ export function reconcileSave(save: SaveState, idx: ContentIndex): SaveState {
   }
   if (save.current.replay) {
     if (!idx.days.has(save.current.replay.memory_day_id)) save.current.replay = null;
-    else fix(save.current.replay.quests);
+    else {
+      fix(save.current.replay.quests, save.current.replay.flags);
+      save.current.replay.flags['m1.tripod_flow'] = true;
+    }
   }
   const cur = save.current;
   if (cur.memory_day_id && !idx.days.has(cur.memory_day_id)) { cur.memory_day_id = null; cur.quest_id = null; cur.step_id = null; cur.replay = null; }

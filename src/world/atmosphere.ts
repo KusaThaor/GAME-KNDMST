@@ -110,7 +110,7 @@ export function createAtmosphere(scene: THREE.Scene, deps: AtmosphereDeps, initi
     tween.to(deps.sunOffset ?? sun.position, { x, y, z }, 0);
     if (tweenSec <= 0) tween.progress(1);
 
-    const rate = presetName === 'rain_shower' ? 1000 : presetName === 'rain_overcast' ? 320 : 0;
+    const rate = presetName === 'summer_shower' || presetName === 'rain_shower' ? 1000 : presetName === 'rain_overcast' ? 320 : 0;
     rainRate = rate;
     if (rate && fx) {
       rain ??= fx.addRain({ rate, area: RAIN_AREA });

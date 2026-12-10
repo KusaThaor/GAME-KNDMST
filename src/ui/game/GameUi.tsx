@@ -44,6 +44,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   // đăng ký xong thì đọc lại ngay: trạng thái có thể đã đổi giữa lần vẽ đầu và lúc effect chạy (vd. câu hỏi đồng ý lúc mở game)
   useEffect(() => { const off = store.subscribe(setS); setS(store.get()); return off; }, []);
   const touch = s.device === 'touch';
+  const aimingAtBoats = s.photo?.phase === 'ready' && !!s.photo.aimFrame;
   const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.a2hsCard || s.accountGate || s.panel || s.mapOpen);
   const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && !s.camera ? s.keyHint : null;
   return (
@@ -53,8 +54,8 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {/* Không còn lớp phủ bắt click khi có thoại (GDD §12): vùng cảnh nhận thẳng con trỏ — bấm đơn qua thoại, giữ-kéo xoay (input.ts). */}
       {s.placeholderBanner && !s.camera && <div class="g-banner">Bản khung — nội dung [PLACEHOLDER], không phải cốt truyện</div>}
       {/* Cầm máy ảnh thì HUD thường ẩn hết, chỉ còn khung ngắm. */}
-      {!s.camera && <HudBar s={s} a={a} blocking={blocking} />}
-      {!s.camera && <MinimapOverlay s={s} a={a} blocking={blocking} />}
+      {!s.camera && !aimingAtBoats && <HudBar s={s} a={a} blocking={blocking} />}
+      {!s.camera && !aimingAtBoats && <MinimapOverlay s={s} a={a} blocking={blocking} />}
       {s.camera && <ViewfinderHUD s={s} a={a} />}
       {s.camera?.review && <PhotoReviewModal s={s} a={a} />}
       {s.shutterFlash && <div class="g-shutter-flash" data-testid="shutter-flash" />}

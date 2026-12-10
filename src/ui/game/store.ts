@@ -97,6 +97,8 @@ export interface PhoneView {
 }
 export interface PhotoView {
   phase: 'ready' | 'countdown' | 'preview' | 'pick';
+  keepDisabled?: boolean;
+  aimFrame?: { width: number; height: number };
   mode: string; seconds: number; posed: boolean;
   url: string | null; marks: { label: string; ok: boolean }[]; score: number; display: 'marks' | 'score';
   /** Chụp nhiều lần (N-14): lần đang chụp (đếm từ 1) / tổng số lần. */
@@ -136,6 +138,8 @@ export interface PhotoChallengeView {
 
 /** Chế độ chụp ảnh tự do đang mở (ViewfinderHUD vẽ theo đây). */
 export interface CameraView {
+  story?: boolean;
+  retryLabel?: string;
   mode: PhotoShootMode;
   /** Chỉ có ở chân máy: nhìn qua ống kính, hay nhìn quanh như thường. */
   view: 'lens' | 'follow';
@@ -168,7 +172,7 @@ export interface CameraView {
   busy: boolean;
   message: string | null;
   /** Màn xem lại ảnh vừa chụp. `full` = bộ nhớ đầy khi bấm lưu. */
-  review: { url: string; saved: boolean; saving: boolean; full: boolean; message: string | null } | null;
+  review: { url: string; canKeep?: boolean; saved: boolean; saving: boolean; full: boolean; message: string | null } | null;
 }
 
 /** Ảnh "Khoảnh khắc tự do" (tab trong Album và màn bộ nhớ đầy). */

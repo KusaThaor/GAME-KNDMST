@@ -5,6 +5,15 @@
 import type * as THREE from 'three';
 import { CRITERIA_LABELS, PHOTO_CHALLENGE_CONFIG as CH, PHOTO_CONFIG, photoQuality } from '../../config/photo';
 import { PHOTO_FACES, PHOTO_POSES, type PhotoFaceId, type PhotoPoseId } from '../../config/photoMode';
+import type { StoryTripod } from './photoModeController';
+import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
+import { Euler, MathUtils, Vector3 } from 'three';
+import { LOOK_SENSITIVITY } from '../../config/camera';
+import { PHOTO_MODE_CONFIG } from '../../config/photoMode';
+import { fitFrame, liveFov } from '../../systems/photoFraming';
+import type { GameInput } from '../input';
+import { paperBoatsInFrame } from '../../world/props/m1/paperBoats';
+import { baseSignInFrame } from '../../world/props/m1/baseSign';
 import type { ContentIndex } from '../../content/indexContent';
 import type { AlbumEntry, CameraPoint, CountdownLine, MemoryDay, PhotoChallenge, StageAt, Step } from '../../content/types';
 import type { EventBus, PhotoCriteria } from '../../core/eventBus';
@@ -116,6 +125,7 @@ export function createPropHook(getDayScene: () => DayScene | null): StepHookPart
 }
 
 export interface PhotoRunnerDeps {
+  openTripod(story: StoryTripod): void;
   idx: ContentIndex;
   save: SaveState;
   bus: EventBus;
@@ -123,6 +133,7 @@ export interface PhotoRunnerDeps {
   album: AlbumModel;
   photos: PhotoStore;
   view: GameView;
+  input: Pick<GameInput, 'lookMode' | 'releasePointer' | 'setLookMode' | 'takeLook'>;
   ui: UiStore;
   queue: PresentationQueue;
   style: ArtStyle | undefined;
@@ -141,7 +152,7 @@ const CHALLENGE_MARKS = (c: ShotChecks) => [
 const challengeCriteria = (c: ShotChecks): PhotoCriteria => ({ all_in_frame: c.faces, player_in_zone: c.aim, posed_in_time: c.pose });
 
 export function createPhotoRunner(deps: PhotoRunnerDeps) {
-  const { idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene, getCurrentDay } = deps;
+  const { idx, save, bus, engine, album, photos, view, input, ui, queue, style, getDayScene, getCurrentDay } = deps;
   const photoUrls = new Map<string, string>();
   let photoPosed = false;
   let photoPicked = 0;
@@ -156,6 +167,53 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     toastTimer = setTimeout(() => { if (ui.get().toast === text) ui.set({ toast: null }); }, ms);
   });
 
+  /** Giữ ống kính ở vị trí kịch bản, dùng cùng cách kéo/zoom và tỉ lệ khung với Máy ảnh. */
+  async function aimStoryCamera(scene: DayScene, lens: DayScene['camera']) {
+    const canvas = view.stage.renderer.domElement;
+    const viewport = canvas.parentElement ?? canvas;
+    const aim = new Euler().setFromQuaternion(lens.quaternion, 'YXZ');
+    const prevMode = input.lookMode;
+    input.releasePointer();
+    input.setLookMode('free');
+    input.takeLook();
+    lens.aspect = PHOTO_CONFIG.jpeg.width / PHOTO_CONFIG.jpeg.height;
+    lens.updateProjectionMatrix();
+    const tick = () => {
+      const photo = ui.get().photo;
+      if (photo?.phase !== 'ready') return;
+      const { clientWidth: width, clientHeight: height } = viewport;
+      const frame = fitFrame(width, height, lens.aspect, { x: width * 0.16, y: height * 0.16 });
+      const blocked = ui.get().fade.on || !!ui.get().panel || !!ui.get().mapOpen;
+      const look = blocked ? null : input.takeLook();
+      if (look) {
+        aim.y -= look.dx * LOOK_SENSITIVITY.yaw;
+        aim.x = MathUtils.clamp(aim.x + look.dy * LOOK_SENSITIVITY.pitch, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+        lens.quaternion.setFromEuler(aim);
+        if (look.zoom) {
+          lens.fov = MathUtils.clamp(lens.fov + look.zoom * PHOTO_MODE_CONFIG.wheel_step_deg, PHOTO_MODE_CONFIG.min_fov, PHOTO_MODE_CONFIG.max_fov);
+          lens.updateProjectionMatrix();
+        }
+      }
+      scene.camera.quaternion.copy(lens.quaternion);
+      const fov = liveFov(lens.fov, height, frame.height);
+      if (scene.camera.fov !== fov) {
+        scene.camera.fov = fov;
+        scene.camera.updateProjectionMatrix();
+      }
+      if (photo.aimFrame?.width !== frame.width || photo.aimFrame?.height !== frame.height) {
+        ui.set({ photo: { ...photo, aimFrame: frame } });
+      }
+    };
+    tick();
+    queue.addTicker(tick);
+    try {
+      return await queue.wait('photo_start');
+    } finally {
+      queue.deleteTicker(tick);
+      input.setLookMode(prevMode);
+    }
+  }
+
   async function runPhoto(s: Extract<Step, { kind: 'photo' }>, alive: () => boolean): Promise<void> {
     const scene = getDayScene(), day = getCurrentDay();
     const point = day?.cameras.find((c) => c.id === s.camera_id);
@@ -166,10 +224,66 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       engine.complete(s.id);
       return;
     }
+    if (day?.id === 'd.g07.03' && s.mode === 'timer') {
+      const rainbow = s.album_entry_id.endsWith('.cover');
+      const style = engine.flag('m1.group_photo_style');
+      const group = rainbow ? 'rainbow_group' : 'phuong_group';
+      for (const [index, actor] of ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'].entries()) {
+        scene.teleportActor(actor, 'spot.thcs.' + group + '_' + (index + 1));
+      }
+      scene.teleportActor('player', 'spot.thcs.' + group + '_tripod');
+      const aim = new Euler().setFromQuaternion(cam.quaternion, 'YXZ');
+      const wallet = save.wallet ??= { coin: SHOP_DEMO_CONFIG.demo_wallet.coin, stamp: SHOP_DEMO_CONFIG.demo_wallet.stamp };
+      const backdrop = scene.scene.getObjectByName(rainbow ? 'rainbow' : 'phuong_blossoms');
+      const lines = resolveCountdownLines(s.countdown_lines, PHOTO_CONFIG.timer_seconds, { idx, save, engine });
+      const pending = queue.wait<string>('story_tripod');
+      let attempts = 0;
+      let keptAttempt = 0;
+      deps.openTripod({
+        yaw: aim.y, pitch: -aim.x,
+        friends: !rainbow && style === 'playful' ? { group: true, pose: 'peace', face: 'laugh' }
+          : { group: true, pose: 'stand', face: !rainbow && style === 'deep' ? 'auto' : 'happy' },
+        inFrame(lens) {
+          if (!scene.allInFrame(lens, s.subjects) || !backdrop?.visible) return false;
+          const points = rainbow ? Array.from({ length: 17 }, (_, i) => {
+            const angle = Math.PI * i / 16;
+            return backdrop.localToWorld(new Vector3(51 * Math.cos(angle), 51 * Math.sin(angle), 0));
+          }) : [new Vector3(-12, 4.3, -6), new Vector3(-10, 4.3, -5)];
+          return points.some(p => { p.project(lens); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1; });
+        },
+        attempt(ok) { if (ok) keptAttempt = attempts; bus.emit('photo_attempt', { step_id: s.id, mode: s.mode, retry_index: attempts++, all_in_frame: ok, player_in_zone: ok, posed_in_time: true }); },
+        countdown(seconds) {
+          const line = activeCountdownLine(lines.filter(line => line.at_s <= seconds + 1), seconds);
+          return line ? line.who + ' · ' + line.text : null;
+        },
+        coins: () => wallet.coin,
+        pay() { wallet.coin -= 50; bus.emit('save_requested', { reason: 'settings' }); },
+        async keep(blob) {
+          const key = 'ph_' + crypto.randomUUID();
+          await photos.put(key, blob);
+          if (!alive()) { await photos.delete(key); return; }
+          queue.signal('story_tripod', key);
+        },
+      });
+      const key = await pending;
+      if (key === CANCEL) return;
+      if (!alive()) { await photos.delete(key); return; }
+      const { removed } = album.addVariant(s.album_entry_id, key);
+      if (removed) void photos.delete(removed);
+      revokeUrl(s.album_entry_id);
+      bus.emit('photo_kept', { step_id: s.id, mode: s.mode, retry_index: keptAttempt, all_in_frame: true, player_in_zone: true, posed_in_time: true });
+      if (s.after_lines && !(await queue.playLines(s.after_lines))) return;
+      if (alive() && await queue.hooks.after(s, alive)) engine.complete(s.id);
+      return;
+    }
     const spot = scene.standSpot(s.stand_zone);
     activePhotoFacing = spot?.facing ?? (spot ? Math.atan2(cam.position.x - spot.center[0], cam.position.z - spot.center[1]) : Math.atan2(cam.position.x - scene.playerPosition.x, cam.position.z - scene.playerPosition.z));
     const base = { mode: s.mode, url: null, marks: [], score: 0, display: PHOTO_CONFIG.quality_display, posed: false } as const;
-    const marksOf = (c: PhotoCriteria) => (Object.keys(CRITERIA_LABELS) as (keyof PhotoCriteria)[]).map((k) => ({ label: CRITERIA_LABELS[k], ok: c[k] }));
+    const targetLabel = s.require_base_sign ? 'Biển tên nằm trọn trong ảnh và rõ chữ'
+      : s.require_paper_boats ? 'Đủ năm chiếc thuyền' : null;
+    const marksOf = (c: PhotoCriteria) => targetLabel
+      ? [{ label: targetLabel, ok: c.all_in_frame }]
+      : (Object.keys(CRITERIA_LABELS) as (keyof PhotoCriteria)[]).map((k) => ({ label: CRITERIA_LABELS[k], ok: c[k] }));
     const total = photoShots(s);
     const firstLine = s.first_line;
     const hidePose = !!s.hide_pose;
@@ -206,7 +320,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
               marks: [], phase: 'ready', seconds: s.mode === 'timer' ? PHOTO_CONFIG.timer_seconds : 0,
             },
           });
-          const started = await queue.wait('photo_start');
+          const started = targetLabel ? await aimStoryCamera(scene, cam) : await queue.wait('photo_start');
           scene.lockCamera(null);                           // hẹn giờ: về góc thứ ba để chạy vào vòng sáng
           if (started === CANCEL || !alive()) return;
           if (s.mode === 'timer') {
@@ -234,7 +348,9 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         const inZone = spot ? Math.hypot(scene.playerPosition.x - spot.center[0], scene.playerPosition.z - spot.center[1]) <= spot.radius : true;
         if (s.mode === 'timer' && inZone && activePhotoFacing !== null) scene.setPlayerFacing?.(activePhotoFacing);
         const criteria: PhotoCriteria = {
-          all_in_frame: scene.allInFrame(shotCam, s.subjects),
+          all_in_frame: s.require_base_sign ? baseSignInFrame(scene.scene, shotCam)
+            : s.require_paper_boats ? paperBoatsInFrame(scene.scene, shotCam)
+            : scene.allInFrame(shotCam, s.subjects),
           player_in_zone: inZone,
           posed_in_time: s.mode === 'timer' && !hidePose ? photoPosed : true,
         };
@@ -255,11 +371,11 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         const { criteria, blob } = takes[0];
         const q = photoQuality(criteria, PHOTO_CONFIG);
         const url = URL.createObjectURL(blob);
-        ui.set({ photo: { ...base, phase: 'preview', seconds: 0, url, score: q.score, display: q.display, marks: marksOf(criteria) } });
+        ui.set({ photo: { ...base, phase: 'preview', seconds: 0, url, score: q.score, display: targetLabel ? 'marks' : q.display, marks: marksOf(criteria), keepDisabled: !!targetLabel && !criteria.all_in_frame } });
         const decide = await queue.wait<'keep' | 'retry'>('photo_decide');
         URL.revokeObjectURL(url);
         if (decide === CANCEL || !alive()) return;
-        if (decide === 'retry') { scene.setPlayerMotion(null); continue; }
+        if (decide === 'retry' || (targetLabel && !criteria.all_in_frame)) { scene.setPlayerMotion(null); continue; }
       } else if (total > 1) {
         // Màn chọn 1 tấm: mặc định chọn tấm cuối (đúng khung nhất); bấm tấm khác (hoặc phím 1–n) rồi "Giữ ảnh này".
         const urls = takes.map((t) => URL.createObjectURL(t.blob));

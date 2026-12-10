@@ -195,7 +195,7 @@ describe('uiAdapters', () => {
     const unlocked = rulebookView({ save: t.save, fmt: t.fmt });
     expect(unlocked.unlocked).toBe(true);
     expect(unlocked.cipherUnlocked).toBe(true);
-    expect(unlocked.cipher.solution).toBe('RA CHƠI');
+    expect(unlocked.cipher.solution).toBe('XÍU RA CHƠI ĐÁ CẦU GIỮA SÂN TRƯỜNG NHA · CHO TỚ CHƠI CHUNG VỚI ĐƯỢC KHÔNG');
     expect(unlocked.rulesUnlocked).toBe(true);
     expect(unlocked.rules[4].by).toBe('Minh');
     expect(unlocked.notes.map((n) => n.value)).toEqual([

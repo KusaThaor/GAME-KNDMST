@@ -146,3 +146,25 @@ export function makeStrandedPaperBoat(color = '#f28482'): THREE.Group {
 
   return groundAtZero(root);
 }
+
+/** Kiểm đủ cả năm chiếc, gồm các mép thân thuyền, ở tỉ lệ ảnh sẽ lưu. */
+export function paperBoatsInFrame(scene: THREE.Scene, camera: THREE.PerspectiveCamera): boolean {
+  const boats = scene.getObjectByName('paperBoats:instances');
+  if (!(boats instanceof THREE.InstancedMesh) || boats.count !== 5) return false;
+  for (let object: THREE.Object3D | null = boats; object; object = object.parent) {
+    if (!object.visible) return false;
+  }
+  boats.updateWorldMatrix(true, false);
+  camera.updateWorldMatrix(true, false);
+  const instance = new THREE.Matrix4();
+  const point = new THREE.Vector3();
+  const positions = boats.geometry.getAttribute('position');
+  for (let boat = 0; boat < boats.count; boat++) {
+    boats.getMatrixAt(boat, instance);
+    for (let vertex = 0; vertex < positions.count; vertex++) {
+      point.fromBufferAttribute(positions, vertex).applyMatrix4(instance).applyMatrix4(boats.matrixWorld).project(camera);
+      if (Math.abs(point.x) > 0.97 || Math.abs(point.y) > 0.97 || point.z < -1 || point.z >= 1) return false;
+    }
+  }
+  return true;
+}

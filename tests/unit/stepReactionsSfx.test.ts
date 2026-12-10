@@ -417,8 +417,10 @@ describe('m1_base / m1_trang2 / m1_common — biến đổi 3D tức thì & vị
     for (const u of ctx.updates) u(0.5, 0.5);
     expect(book.scale.x).toBeCloseTo(1, 5);
 
-    // Tới bước treo biển / xong mg_rules → hiện biển tên
+    // Hoàn thành luật thì chưa treo biển. Sau cuộc thoại với Đức mới thấy biển.
     bus.emit('minigame_finished', { game_id: 'mg_rules', context: 'story', page_id: 'd.g07.02', opponent_id: null, difficulty: null, result: 'complete', duration_s: 5, stars: 3, hints_used: 0, score: null });
+    expect(sign.visible).toBe(false);
+    bus.emit('step_completed', { quest_id: 'q_m1_main_03', step_id: 'q_m1_main_03.s06', kind: 'talk', quest_type: 'main', memory_day_id: 'd.g07.02', is_replay: false });
     expect(sign.visible).toBe(true);
 
     reactions.dispose();
@@ -433,6 +435,8 @@ describe('m1_base / m1_trang2 / m1_common — biến đổi 3D tức thì & vị
 
     bus.emit('choice_made', { step_id: 'q_m1_main_03.s03', choice_id: 'c_m1_03_decor', option_id: 'flowers', tone: 'gentle', measured: true, is_replay: false });
     bus.emit('minigame_finished', { game_id: 'mg_rules', context: 'story', page_id: 'd.g07.02', opponent_id: null, difficulty: null, result: 'complete', duration_s: 5, stars: 3, hints_used: 0, score: null });
+
+    bus.emit('step_completed', { quest_id: 'q_m1_main_03', step_id: 'q_m1_main_03.s06', kind: 'talk', quest_type: 'main', memory_day_id: 'd.g07.02', is_replay: false });
 
     // dt dao động quanh 60 fps như trong game (stage.ts còn chặn dt ≤ 0,1 s) — 1 giây là quá đủ cho hiệu ứng 0,25 s.
     const frames = [0.0167, 0.012, 0.021, 0.0155, 0.018];

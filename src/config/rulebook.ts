@@ -1,3 +1,4 @@
+import { CIPHERS } from '../content/ciphers';
 /**
  * Cấu hình & nhãn hiển thị cho Cuốn sổ mật mã / Quy tắc Căn cứ (Mốc 1 & Phòng 2026).
  * Tái sử dụng dữ liệu canon từ mg_cipher / mg_rules và mapping lựa chọn trong SaveState / flags.
@@ -5,15 +6,21 @@
 import { CIPHER } from '../game/minigames/games/mg_cipher';
 import { RULES } from '../game/minigames/games/mg_rules';
 
+export const BOAT_SADNESS: Record<string, string> = {
+  friendship: 'Mình sợ mai mốt tụi mình ít gặp nhau.',
+  fun: 'Mình buồn vì hết hè nhanh quá.',
+  secret: 'Mình buồn vì có lúc thấy mình chẳng giỏi gì.',
+};
+
 export const RULEBOOK_CONFIG = {
   title: 'Cuốn sổ mật mã & Quy tắc Căn cứ',
   subtitle: 'Sổ bìa xanh — Lưu giữ mật lệnh, 5 điều luật và dấu ấn nhóm năm đứa',
   locked_hint: 'Chơi qua Trang 1 và Trang 3 để mở khóa thêm nội dung trong cuốn sổ này.',
   cipher: {
     title: 'Mật lệnh số 01 (Lớp 6, 2014)',
-    solution: CIPHER.message,
+    solution: [CIPHERS.duc.answer, CIPHERS.chau.answer].join(" · "),
     symbols: [...CIPHER.symbols],
-    note: 'Mẩu giấy gấp tư toàn hình tròn, hình vuông… giải ra chỉ là lời rủ "RA CHƠI" ngoài sân đá cầu.',
+    note: 'Mẩu giấy gấp tư toàn hình tròn, hình vuông… giữ hai mật lệnh của Đức và Minh Châu.',
   },
   rules: RULES.lines,
   flag_labels: {

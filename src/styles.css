@@ -3114,3 +3114,11 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui[data-device="touch"] .g-placed-sticker-del { display: grid; width: 44px; height: 44px; min-width: 44px; min-height: 44px; top: -22px; right: -22px; padding: 0; background: transparent; border: 0; box-shadow: none; }
 .g-ui[data-device="touch"] .g-placed-sticker-del::after { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #d8332a; border: 1.5px solid #fff; z-index: -1; }
 .g-ui[data-device="touch"] .g-placed-sticker-del { color: #fff; font-size: 15px; position: absolute; z-index: 5; }
+
+/* Khung ngắm chụp thuyền dùng chung lưới và nút chụp với máy ảnh. */
+.g-boat-camera { position: absolute; inset: 0; pointer-events: none; }
+.g-boat-camera p {
+  position: absolute; bottom: calc(3% + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  margin: 0; color: white; text-align: center; font-weight: 800; text-shadow: 0 1px 4px #000;
+}
+.g-boat-camera .g-cam-shoot { left: auto; right: calc(5% + env(safe-area-inset-right)); top: 50%; bottom: auto; transform: translateY(-50%); }

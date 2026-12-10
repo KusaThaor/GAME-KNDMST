@@ -101,7 +101,6 @@ import m1Trang4Set from '../../src/world/dressing/sets/m1_trang4';
 import type { DressingCtx } from '../../src/world/dressing';
 import { placeAtMarker } from '../../src/world/dressing/place';
 import { enableShadows, groundAtZero } from '../../src/world/props/common/helpers';
-import type { Marker, MarkerKind } from '../../src/world/types';
 
 /**
  * Đếm tổng số tam giác của một Object3D (tính cả instancing).
@@ -463,17 +462,9 @@ describe('Bộ gắn đồ trang trí cảnh Mốc 1 (Dressing Sets)', () => {
       expect(obj.getObjectByName('rainbow')).toBeUndefined();
     });
 
-    it('dời marker itr.thcs.tripod_spot thì máy ảnh tự đi theo', async () => {
-      const ctx = makeMockCtx('d.g07.03');
-      const moved: Marker = { id: 'itr.thcs.tripod_spot', kind: 'interact', zone: 'zone.thcs.yard', position: [-10.2, 0, -5], facing: 0, props: {} };
-      ctx.world = {
-        marker: (kind: MarkerKind, id: string) => (kind === 'interact' && id === 'itr.thcs.tripod_spot' ? moved : null),
-      } as unknown as DressingCtx['world'];
-      const obj = (await m1Trang4Set.build(ctx)) as THREE.Group;
-      const cam = obj.children[0];
-      expect(cam.position.x).toBeCloseTo(-10.2, 5);
-      expect(cam.position.y).toBeCloseTo(0.43, 5);
-      expect(cam.position.z).toBeCloseTo(-5, 5);
+    it('sân có hoa phượng và bỏ đạo cụ máy ảnh lơ lửng', async () => {
+      const root = await m1Trang4Set.build(makeMockCtx('d.g07.03'));
+      expect(root.children.map(child => child.name)).toEqual(['phuong_blossoms']);
     });
   });
 

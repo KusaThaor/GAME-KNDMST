@@ -69,25 +69,38 @@ function playAll(t: ReturnType<typeof setup>) {
 
   hub.openArtifact('art_m1_02');
   e.startDay('d.g07.01');
+  e.complete('q_m1_main_02.s08');
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_02.s01');
   e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_02.s02');
+  e.complete('q_m1_main_02.s09', { option_id: 'draw' });
+  e.trigger('interact', 'NPC_D'); e.complete('q_m1_main_02.s10');
   e.recordMinigameChoice('q_m1_main_02.s06', 'friendship');   // R-D5: điều ước chọn trong trò gấp thuyền
   e.complete('q_m1_main_02.s06');
   e.complete('q_m1_main_02.s07');
-  e.trigger('interact', 'itr.thcs.gutter'); e.complete('q_m1_main_02.s04');
+  e.complete('q_m1_main_02.s04');
+  e.complete('q_m1_main_02.s11');
   e.complete('q_m1_main_02.s05');
   e.answerEndPrompt('leave');
   e.enterHub(); hub.refresh(); hub.runPdes();
 
   hub.openArtifact('art_m1_03');
   e.startDay('d.g07.02');
-  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_03.s01');
+  e.trigger('interact', 'NPC_D'); e.complete('q_m1_main_03.s01');
+  e.trigger('interact', 'NPC_B'); e.complete('q_m1_main_03.s08');
+  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_03.s09');
+  e.complete('q_m1_main_03.s10', { option_id: 'ask_where' });
+  e.complete('q_m1_main_03.s16');
   e.trigger('interact', 'itr.thcs.base_survey_roof'); e.trigger('interact', 'itr.thcs.base_survey_stump'); e.trigger('interact', 'itr.thcs.base_survey_boxes');
   e.complete('q_m1_main_03.s04');
+  e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_03.s11');
   e.complete('q_m1_main_03.s03', { option_id: 'photos' });
+  e.trigger('interact', 'NPC_B'); e.complete('q_m1_main_03.s12');
+  e.complete('q_m1_main_03.s13', { option_id: 'tease' });
   e.complete('q_m1_main_03.s05');
-  e.complete('q_m1_main_03.s06');
+  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_03.s06');
   e.complete('q_m1_main_03.s07');
+  e.complete('q_m1_main_03.s14', { option_id: 'photo' });
+  e.complete('q_m1_main_03.s15');
   e.answerEndPrompt('leave');
   e.enterHub(); hub.refresh(); hub.runPdes();
 
@@ -97,13 +110,16 @@ function playAll(t: ReturnType<typeof setup>) {
   // Side giả 02 (thêm ở S2): đi một vòng 5 khu còn lại của bản đồ
   for (const place of ['gutter', 'blackboard', 'snack_cart', 'marble_spot', 'old_table']) e.trigger('arrive', `itr.thcs.${place}`);
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_05.s01');
+  e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_05.s03');
   e.complete('q_m1_main_05.s02', { option_id: 'gentle' });
-  e.trigger('interact', 'itr.thcs.tripod_spot'); e.complete('q_m1_main_05.s03');
-  e.complete('q_m1_main_05.s04');
   bus.emit('photo_attempt', { step_id: 'q_m1_main_05.s05', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_05.s05', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_05.s05');
   e.complete('q_m1_main_05.s06');
+  e.trigger('arrive', 'itr.thcs.rain_shelter');
+  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_05.s10');
+  e.complete('q_m1_main_05.s11');
+  e.trigger('interact', 'itr.thcs.rainbow_photo'); e.complete('q_m1_main_05.s12');
   bus.emit('photo_attempt', { step_id: 'q_m1_main_05.s07', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_05.s07', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_05.s07');

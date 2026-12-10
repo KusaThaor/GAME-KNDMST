@@ -188,7 +188,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     runPhoto: (s, alive) => photo.runPhoto(s, alive), runMinigame, hooks: stepHooks,
     onLine: (st, i) => hubCtrlRef?.onIntroLine(st, i),
   });
-  photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay, toast: (t, ms) => dayCtrl.toast(t, ms) });
+  photo = createPhotoRunner({ openTripod: story => photoMode.open(story), input, idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay, toast: (t, ms) => dayCtrl.toast(t, ms) });
   const setCursor = (cursor: string) => { view.stage.renderer.domElement.style.cursor = cursor; };
   const albumTour = createAlbumTourRuntime({ save, bus, ui });          // GDD §11/§11.1: hồi tưởng + hướng dẫn hai phần Album
   const hubCtrl = createHubController({
@@ -293,7 +293,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     await Promise.all([sleep(480), ...transitionHooks.map((h) => h(kind, { day }))]);
   }
   let pendingRecall: { def: MemoryRecallDef; dayEnd: NonNullable<UiState['dayEnd']> } | null = null;
-  const teardown = () => { photoMode.close(); gallery.close(); pendingRecall = null; ui.set({ memoryBlur: null }); setCursor(''); view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
+  const teardown = () => { photoMode.close(true); gallery.close(); pendingRecall = null; ui.set({ memoryBlur: null }); setCursor(''); view.setScene(null, null); hubCtrl.dispose(); dayCtrl.dispose(); photo.clearUrls(); };
   async function goHub() { queue.cancelAll(); await fadeTo('Năm 2026', 'to_hub'); teardown(); hubCtrl.mount(); }
   async function goDay(dayId: string, replay: boolean, resume: boolean) {
     const day = idx.days.get(dayId);
@@ -373,7 +373,10 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endPrompt: (answer) => { ui.set({ endPrompt: null }); engine.answerEndPrompt(answer); dayCtrl.refreshHud(); },
     continueDayEnd: () => { if (!ui.get().dayEnd) return; ui.set({ dayEnd: null }); flow.dispatch('continue'); void goHub(); },
     endDayNow: () => engine.requestEndDay(),
-    photoStart: () => queue.signal('photo_start'), photoPose: photo.pose,
+    photoStart: () => {
+      const s = ui.get();
+      if (s.photo?.phase === 'ready' && !s.panel && !s.mapOpen && !s.fade.on) queue.signal('photo_start');
+    }, photoPose: photo.pose,
     photoKeep: () => queue.signal('photo_decide', 'keep'), photoRetry: () => queue.signal('photo_decide', 'retry'), photoPick: photo.pick,
     photoAsk: (kind, id) => photo.choose(kind, id), photoAim: (dPitch, dYaw) => { photo.nudge(dPitch, dYaw); },
     interact,
@@ -413,8 +416,16 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ui.set({ bookPage: next });
     },
     phoneOpenThread: hubCtrl.phoneOpenThread, phonePick: hubCtrl.phonePick, phoneErase: hubCtrl.phoneErase, phoneSend: hubCtrl.phoneSend, phoneSendCustom: hubCtrl.phoneSendCustom,
-    menuRestartDay: dayCtrl.menuRestartDay, menuLeaveDay: dayCtrl.menuLeaveDay, menuSafeSpot: dayCtrl.menuSafeSpot,
-    menuWipe: () => { if (!ui.get().wipeArmed) ui.set({ wipeArmed: true }); else void store.wipe(photos).then(() => { location.href = `${location.pathname}?play=1`; }); },
+    menuRestartDay: () => { photoMode.close(true); dayCtrl.menuRestartDay(); }, menuLeaveDay: dayCtrl.menuLeaveDay, menuSafeSpot: dayCtrl.menuSafeSpot,
+    menuWipe: async () => {
+      if (!ui.get().wipeArmed) { ui.set({ wipeArmed: true }); return; }
+      if (wiping) return;
+      wiping = true;
+      const fresh = await store.wipe(photos);
+      // Lưu lượt mới để tài khoản đồng bộ đúng tiến trình khi vào lại game.
+      store.persist(fresh);
+      location.href = `${location.pathname}?play=1`;
+    },
     gfxReload: () => {
       bus.emit('save_requested', { reason: 'gfx_reload' });
       location.href = `${location.pathname}?play=1`;
@@ -616,7 +627,9 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   // Hỏi lại người bỏ dở khi quay lại: chốt điều kiện NGAY khi mở game (trước khi mốc "lần cuối thấy" bị ghi đè).
   const releasePages = RELEASES[__APP_ENV__].memory_day_ids;
   let returnPending = shouldAskReturn(save, Date.now(), exitFeedbackSent(save), releasePages);
+  let wiping = false;
   const touchLastSeen = (persist: boolean) => {
+    if (wiping) return;
     save.flags[LAST_SEEN_FLAG] = Date.now();
     if (persist) store.persist(save);
   };

@@ -153,7 +153,7 @@ function harness(opts: { faces?: () => boolean } = {}) {
     fmt: (t) => t, getDayScene: () => scene, refreshHud: vi.fn(),
     runPhoto: (s, alive) => runner.runPhoto(s, alive), runMinigame: async () => {}, hooks: createStepHooks([]),
   });
-  runner = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style: undefined, getDayScene: () => scene, getCurrentDay: () => pack.days[0], toast: (t) => toasts.push(t) });
+  runner = createPhotoRunner({ openTripod: () => { throw new Error("unexpected tripod"); }, input: { lookMode: "free", releasePointer() {}, setLookMode() {}, takeLook: () => ({ dx: 0, dy: 0, zoom: 0 }) }, idx, save, bus, engine, album, photos, view, ui, queue, style: undefined, getDayScene: () => scene, getCurrentDay: () => pack.days[0], toast: (t) => toasts.push(t) });
   const dayId = pack.days[0].id;
   return { save, bus, album, photos, ui, queue, runner, motions, faces, captured, toasts, dayId, locks };
 }

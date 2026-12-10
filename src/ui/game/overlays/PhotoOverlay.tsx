@@ -8,6 +8,22 @@ type Photo = NonNullable<UiState['photo']>;
 
 export function PhotoOverlay({ photo, touch, a }: { photo: Photo; touch: boolean; a: UiActions }) {
   if (photo.challenge) return <ChallengeOverlay photo={photo} c={photo.challenge} touch={touch} a={a} />;
+  if (photo.phase === 'ready' && photo.aimFrame) {
+    const { width, height } = photo.aimFrame;
+    return (
+      <div class="g-boat-camera" data-testid="photo-ready">
+        <div class="g-cam-frame" data-testid="boat-camera-frame" style={{ width: `${width}px`, height: `${height}px` }}>
+          <i class="g-cam-grid" />
+          <i class="g-cam-corners" />
+          <i class="g-cam-reticle" />
+        </div>
+        <p>{touch ? 'Kéo màn hình để canh góc' : 'Giữ và kéo chuột để canh góc'} · {photo.prompt}</p>
+        <div class="g-cam-shoot">
+          <button type="button" class="g-cam-shutter" data-act="photo-start" aria-label="Chụp" {...touchPress(a.photoStart)}><i>Chụp</i></button>
+        </div>
+      </div>
+    );
+  }
   if (photo.phase === 'ready') {
     const readyPrompt = photo.prompt ?? (photo.mode === 'timer'
       ? (photo.hidePose
@@ -45,7 +61,7 @@ export function PhotoOverlay({ photo, touch, a }: { photo: Photo; touch: boolean
           : <div class="g-marks"><span class="ok">Điểm ảnh: {chosen.score}</span></div>)}
         <div class="g-row">
           <button data-act="photo-retry" onClick={a.photoRetry}>Chụp lại cả {photo.picks.length} tấm</button>
-          <button class="primary" data-act="photo-keep" onClick={a.photoKeep}>Giữ ảnh này</button>
+          <button class="primary" data-act="photo-keep" disabled={photo.keepDisabled} onClick={a.photoKeep}>Giữ ảnh này</button>
         </div>
       </Pop>
     );
@@ -78,7 +94,7 @@ export function PhotoOverlay({ photo, touch, a }: { photo: Photo; touch: boolean
           : <div class="g-marks"><span class="ok">Điểm ảnh: {photo.score}</span></div>}
         <div class="g-row">
           <button data-act="photo-retry" onClick={a.photoRetry}>Chụp lại</button>
-          <button class="primary" data-act="photo-keep" onClick={a.photoKeep}>Giữ ảnh này</button>
+          <button class="primary" data-act="photo-keep" disabled={photo.keepDisabled} onClick={a.photoKeep}>Giữ ảnh này</button>
         </div>
       </Pop>
     );

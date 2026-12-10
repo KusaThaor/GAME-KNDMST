@@ -197,11 +197,11 @@ test.describe('phần khung game', () => {
     const skip02 = at('skip q_m1_main_01.s02', 'bot phải bấm "Bỏ qua" ở trò mật lệnh (q_m1_main_01.s02)');
     expect(at('line Êi, đọc đi, mật lệnh tuyệt mật á.', 'câu mở đầu s02 phải được phát'), 'intro_lines s02 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip02);
     expect(at('line Hai bạn đang làm gì mà rì rào vậy?', 'câu giữa lines s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
-    expect(at('line Đó, hai ông giải thử đi.', 'câu kết s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
+    expect(at('line Đó, hai người giải thử đi.', 'câu kết s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
     // s06 (mì tôm): lời rủ mì TRƯỚC khi bấm "Bỏ qua"; "Quay ngược máy lại, tự sướng!" SAU
     const skip06 = at('skip q_m1_main_01.s06', 'bot phải bấm "Bỏ qua" ở trò mì tôm (q_m1_main_01.s06)');
-    expect(at('line Từ từ, đợi tớ với.', 'câu intro s06 phải được phát'), 'intro_lines s06 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip06);
-    expect(timeline.findIndex((t) => t.startsWith('line ') && t.includes('máy tớ không có màn hình trước')), 'câu dẫn sang bước chụp (lines s06) phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip06);
+    expect(at('line Từ từ, đợi mình với.', 'câu intro s06 phải được phát'), 'intro_lines s06 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip06);
+    expect(timeline.findIndex((t) => t.startsWith('line ') && t.includes('máy mình không có màn hình trước')), 'câu dẫn sang bước chụp (lines s06) phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip06);
     // s08: ba câu bàn về tấm tự sướng chỉ hiện SAU bước ảnh s07 (không còn nằm trước ảnh như bản N-01)
     const step07 = at('step q_m1_main_01.s07', 'bot phải tới bước ảnh s07');
     const step08 = at('step q_m1_main_01.s08', 'bot phải tới bước s08 (cảnh sau ảnh)');

@@ -272,7 +272,12 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
         const report = config.environment === 'production' ? err : warn;
         report('minigame_unknown_id', s.id, `Bước ${s.id} dùng mã trò chưa có trong danh sách: "${s.game}"`);
       }
-      if (s.kind === 'choice') { s.options.forEach((o) => checkFlags(o.set_flags, `bước ${s.id}`)); s.about?.forEach((a) => checkActor(a, `bước ${s.id}`)); if (s.options.length < 2) err('bad_choice', s.id, `bước "${s.id}" cần ít nhất 2 lựa chọn`); }
+      if (s.kind === 'choice') {
+        s.options.forEach((option) => checkFlags(option.set_flags, `bước ${s.id}`));
+        s.about?.forEach((actor) => checkActor(actor, `bước ${s.id}`));
+        if (s.single_response && s.options.length !== 1) err('bad_choice', s.id, `bước "${s.id}" cần đúng một câu đáp`);
+        if (!s.single_response && s.options.length < 2) err('bad_choice', s.id, `bước "${s.id}" cần ít nhất 2 lựa chọn`);
+      }
       if (s.kind === 'setFlag') checkFlags({ [s.flag]: s.value }, `bước ${s.id}`);
       if (s.kind === 'compose_message') { need(threads, s.thread_id, `bước ${s.id}`); if (s.openers.length < 2) err('bad_choice', s.id, `bước "${s.id}" cần ít nhất 2 cách mở lời`); }
       if (s.kind === 'phone_ui' && s.thread_id) need(threads, s.thread_id, `bước ${s.id}`);
@@ -315,6 +320,8 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
       }
       if (s.kind === 'collect') s.targets.forEach(tgt);
       if (s.kind === 'talk') act(s.with);
+      for (const actor of s.followers ?? []) act(actor);
+      if (s.playerGuide) act(s.playerGuide.actor);
       if (s.kind === 'photo') { s.subjects.forEach(act); if (cameras && !cameras.has(s.camera_id)) err('missing_ref', s.camera_id, `máy ảnh "${s.camera_id}" không có trong ${where} (bước ${s.id})`); }
     }
   };

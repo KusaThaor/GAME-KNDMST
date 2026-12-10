@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import type { DressingCtx, DressingSet } from '../index';
-import { placeAtMarker } from '../place';
-import { makeCompactCamera } from '../../props/m1/handProps';
 
 /**
- * Trang 4 (d.g07.03): chỉ đặt máy ảnh compact theo marker `itr.thcs.tripod_spot`.
+ * Trang 4 (d.g07.03): điểm vài chùm hoa đỏ quanh tán phượng.
  * Cầu vồng được quản lý duy nhất qua `sky.ts` (`rainbowArc`) + `atmosphere.ts` (`after_rain_rainbow`).
  */
 const m1Trang4Set: DressingSet = {
@@ -12,18 +10,19 @@ const m1Trang4Set: DressingSet = {
   appliesTo(ctx: DressingCtx): boolean {
     return ctx.dayId === 'd.g07.03';
   },
-  build(ctx: DressingCtx): THREE.Object3D {
+  build(): THREE.Object3D {
     const root = new THREE.Group();
     root.name = 'dressing:m1_trang4';
 
-    // Máy ảnh compact đặt trên ghế đá / bệ chụp (mặt cao 0.43m)
-    const camera = placeAtMarker(makeCompactCamera(), ctx.world, 'interact', 'itr.thcs.tripod_spot', {
-      offset: [0, 0.43, 0],
-      rotationY: Math.PI,
-      fallback: [4, 0, 8.4],
-    });
-    root.add(camera);
-
+    const blossoms = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.18, 0),
+      new THREE.MeshStandardMaterial({ color: '#d94b39' }), 28);
+    for (let i = 0; i < blossoms.count; i++) {
+      const angle = i * 2.4, radius = 1.2 + (i % 5) * 0.28;
+      blossoms.setMatrixAt(i, new THREE.Matrix4().makeTranslation(
+        -12 + radius * Math.cos(angle), 4.3 + (i % 3) * 0.22, -6 + radius * Math.sin(angle)));
+    }
+    blossoms.name = 'phuong_blossoms';
+    root.add(blossoms);
     return root;
   },
 };
