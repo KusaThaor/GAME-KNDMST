@@ -310,6 +310,7 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
       if (s.kind === 'collect') s.targets.forEach(tgt);
       if (s.kind === 'talk') act(s.with);
       for (const actor of s.followers ?? []) act(actor);
+      if (s.guide) act(s.guide.actor);
       if (s.kind === 'photo') { s.subjects.forEach(act); if (cameras && !cameras.has(s.camera_id)) err('missing_ref', s.camera_id, `máy ảnh "${s.camera_id}" không có trong ${where} (bước ${s.id})`); }
     }
   };

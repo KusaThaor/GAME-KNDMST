@@ -44,6 +44,9 @@ export const day: MemoryDay = {
   completion: 'main_chain',
 };
 
+const guideToChau = ['spot.thcs.quan_yard', 'spot.thcs.quan_gate_in', 'spot.thcs.quan_gate_out', 'spot.thcs.quan_chau'] as const;
+const guideToBase = [...guideToChau, 'spot.thcs.quan_backyard', 'spot.thcs.quan_base_entry', 'spot.thcs.base_quan'] as const;
+
 export const quests: Quest[] = [
   {
     ...meta,
@@ -75,8 +78,9 @@ export const quests: Quest[] = [
         id: 'q_m1_main_03.s08',
         kind: 'talk',
         with: 'NPC_B',
-        followers: ['NPC_D', 'NPC_C'],
-        objective: 'Cùng Quân và Hạ đi tìm Châu',
+        guide: { actor: 'NPC_D', waypoints: guideToChau },
+        followers: ['NPC_C'],
+        objective: 'Đi theo Quân ra sân sau tìm Châu',
         lines: [
           { speaker: 'player', text: 'Sao bà chui ra tít tận đây vậy? Tí Nổ đâu?' },
           { speaker: 'NPC_B', text: 'Tui cũng không biết. Ông Đức rủ tui đi kiếm căn cứ bí mật. Mà tới đây cái ổng mất tiêu. Chắc ổng ở đâu đó quanh đây thôi, tui cũng đang ngó nè.' },
@@ -86,8 +90,9 @@ export const quests: Quest[] = [
         id: 'q_m1_main_03.s09',
         kind: 'talk',
         with: 'NPC_A',
-        followers: ['NPC_D', 'NPC_C', 'NPC_B'],
-        objective: 'Cùng ba bạn đi tìm Đức ở góc sân cũ',
+        guide: { actor: 'NPC_D', waypoints: guideToBase },
+        followers: ['NPC_C', 'NPC_B'],
+        objective: 'Đi theo Quân tới chỗ Đức ở căn cứ',
         stage: [
           { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.base_chau' },
           { cue: 'teleport', actor: 'NPC_C', to: 'spot.thcs.base_ha' },

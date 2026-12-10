@@ -123,8 +123,8 @@ describe('gói nội dung trong repo', () => {
     const base = idx.quests.get('q_m1_main_03')!.steps;
     const step = (suffix: string) => base.find((s) => s.id === `q_m1_main_03.${suffix}`);
     expect(step('s01')).toMatchObject({ kind: 'talk', with: 'NPC_D' });
-    expect(step('s08')).toMatchObject({ kind: 'talk', with: 'NPC_B', followers: ['NPC_D', 'NPC_C'] });
-    expect(step('s09')).toMatchObject({ kind: 'talk', with: 'NPC_A', followers: ['NPC_D', 'NPC_C', 'NPC_B'] });
+    expect(step('s08')).toMatchObject({ kind: 'talk', with: 'NPC_B', guide: { actor: 'NPC_D' }, followers: ['NPC_C'] });
+    expect(step('s09')).toMatchObject({ kind: 'talk', with: 'NPC_A', guide: { actor: 'NPC_D' }, followers: ['NPC_C', 'NPC_B'] });
     expect(step('s10')).toMatchObject({ kind: 'choice', options: [{ id: 'ask_where' }, { id: 'ask_how' }] });
     const ruleReply = step('s13');
     expect(ruleReply?.kind === 'choice' && text(ruleReply.options[0].lines)).toEqual([

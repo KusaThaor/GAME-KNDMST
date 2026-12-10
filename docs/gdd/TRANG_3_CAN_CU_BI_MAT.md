@@ -8,8 +8,8 @@
 
 | Bước | Player thực hiện | Chuyển bước |
 | --- | --- | --- |
-| Tìm Đức và Châu | Từ sân trường, tới tương tác với bong bóng trên đầu Quân. Hạ đứng cùng Quân. | Hết thoại, trả điều khiển. Quân và Hạ đi theo Player tới Châu. |
-| Gặp Châu | Tương tác với bong bóng trên đầu Châu. Châu kể Đức vừa rủ mình đi tìm căn cứ rồi biến mất. | Hết thoại, trả điều khiển. Châu nhập nhóm đi theo Player cùng Hạ và Quân tới Đức. |
+| Tìm Đức và Châu | Từ sân trường, tới tương tác với bong bóng trên đầu Quân. Hạ đứng cùng Quân. | Hết thoại, trả điều khiển. Quân đi trước dẫn đường tới Châu và chờ khi Player tụt lại. Hạ theo Player lệch về một bên. |
+| Gặp Châu | Tương tác với bong bóng trên đầu Châu. Châu kể Đức vừa rủ mình đi tìm căn cứ rồi biến mất. | Hết thoại, trả điều khiển. Quân dẫn tiếp tới Đức. Hạ và Châu đi sau Player ở hai bên, lệch nhau một nhịp. |
 | Gặp Đức | Tương tác với bong bóng trên đầu Đức tại góc sân cũ. Cảnh thoại và hai lựa chọn chỉ bắt đầu khi cả năm đã có mặt tại căn cứ. | Hai nhánh hội tụ ở câu Đức chốt lập căn cứ và phần Player tự nhắc việc cần làm. |
 | Khảo sát | Tự đi xem mái che, gốc cây và thùng giấy. Mỗi điểm dùng câu thoại hiện có. | Đủ ba điểm thì Châu rủ dọn chỗ họp. |
 | Dọn căn cứ | Nghe Châu, Hạ và Player phân công. Trong `mg_base_build`, đặt một bàn và năm thùng giấy vào các vị trí dưới mái che theo cơ chế hiện có. | Châu nhận xét đã sạch, Quân tuyên bố từ hôm nay đây là căn cứ của nhóm. Trả điều khiển. |
@@ -33,7 +33,7 @@ Xưng hô theo [Phụ lục E của kịch bản gốc](scripts/KICH_BAN_DEMO_M1
 - **Hạ** “Vậy mọi người cùng đi kiếm Đức và Châu đi.”
 - **Quân** “Đi theo tớ đi. Mà chỗ đó hơi khó đi. Cậu với Hạ đi cẩn thận nha.”
 
-Quân biết đường trong lời thoại. Player cầm điều khiển khi di chuyển, Quân và Hạ bám theo.
+Quân bắt đầu đi về lối sân sau ngay sau câu cuối. Khi Player tụt lại, Quân đứng chờ và quay nhìn. Player vẫn tự điều khiển. Hạ đi sau lệch một bên, Châu nhập vào phía còn lại sau cuộc gặp.
 
 ### Gặp Châu
 
@@ -147,7 +147,7 @@ Trả điều khiển và hiện bong bóng trên đầu Đức. Khi Player tư�
 
 ## 7. Tiêu chí nghiệm thu sau khi duyệt
 
-- Đi theo thứ tự Quân → Châu → Đức. Xác nhận từng bong bóng xuất hiện đúng lượt, Player tự chạy giữa các điểm, đúng số bạn đi theo và đủ năm người khi cảnh Đức bắt đầu.
+- Đi theo thứ tự Quân → Châu → Đức. Xác nhận từng bong bóng xuất hiện đúng lượt, Quân dẫn trước và chờ nếu Player dừng. Hạ và Châu giữ khoảng cách ở hai bên. Đủ năm người khi cảnh Đức bắt đầu.
 - Thử cả hai nhánh tại Đức. Hai nhánh có thoại riêng rồi cùng chuyển sang ba điểm khảo sát. Kiểm tra từng lời thoại khảo sát, lời thoại mới trước và sau dọn dẹp, ba lựa chọn trang trí, và các lần trả điều khiển giữa Hạ, Châu và Đức.
 - Đối chiếu xưng hô theo người nói và người nghe ở cả hai nhánh. Kiểm tra tên Player trong lời thoại của Hạ và Đức. Với cả Player nam và nữ, câu “Ông nói như có cả trăm người muốn vô vậy” vẫn gọi Đức.
 - Kiểm tra Điều 1–5 theo đúng người nói, câu trêu Đức ngay sau Điều 2, nội dung ghép khớp lời thoại và đủ ba câu sau minigame. Xác nhận tám câu ở cảnh treo biển xuất hiện sau khi tương tác với Đức.

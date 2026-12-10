@@ -129,6 +129,11 @@ export type StageCueKind = StageCue['cue'];
 export type CountdownLine = DialogueLine & { at_s?: number };
 
 // ---------- Bước quest ----------
+export interface PlayerGuide {
+  actor: ActorRef;
+  waypoints: readonly string[];
+}
+
 interface StepBase {
   /** `<quest_id>.sNN` */
   id: string;
@@ -143,6 +148,8 @@ interface StepBase {
   stage?: StageCue[];
   /** Bạn đồng hành bám theo Player trong lúc đang đi tới cuộc thoại. */
   followers?: readonly ActorRef[];
+  /** NPC dẫn đường theo các mốc, đợi Player bắt kịp. */
+  guide?: PlayerGuide;
 }
 export type PhotoMode = 'timer' | 'handheld' | 'auto';
 export type PhoneScreen = 'contacts' | 'group_chat' | 'photos';

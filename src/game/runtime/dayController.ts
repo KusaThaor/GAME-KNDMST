@@ -246,9 +246,15 @@ export function createDayController(deps: DayControllerDeps) {
     const main = engine.mainStep();
     if (day.id !== 'd.g07.02' || !main) return;
     scene.setPlayerFollowers([]);
+    scene.setPlayerGuide(undefined);
     for (const npc of day.npc_placements) {
       if (npc.marker) scene.teleportActor(npc.actor, npc.marker);
       scene.setActorProp(npc.actor, null);
+    }
+    if (main.step.guide && scene.zone === 'zone.thcs.base') {
+      scene.teleportActor(main.step.guide.actor, 'spot.thcs.base_quan');
+    } else if (main.step.guide && (main.step.id === 'q_m1_main_03.s09' || scene.zone === 'zone.thcs.field')) {
+      scene.teleportActor(main.step.guide.actor, 'spot.thcs.quan_chau');
     }
     // Các mốc cũ s02–s07 và các mốc mới sau cuộc gặp đều cần đủ nhóm ở căn cứ.
     const meeting = main.quest.steps.find((step) => step.id === 'q_m1_main_03.s09');
@@ -390,7 +396,9 @@ export function createDayController(deps: DayControllerDeps) {
     if (!dayScene) return;
     const camera = deps.photoMode();
     const storyLocked = getQueue().locked() || camera.active() || !!ui.get().panel || ui.get().mapOpen;
-    dayScene.setPlayerFollowers(storyLocked ? [] : engine.mainStep()?.step.followers ?? []);
+    const step = engine.mainStep()?.step;
+    dayScene.setPlayerGuide(step?.guide, storyLocked);
+    dayScene.setPlayerFollowers(storyLocked ? [] : step?.followers ?? []);
     if (camera.active()) {
       const look = input.takeLook();
       camera.frame(dt, look);

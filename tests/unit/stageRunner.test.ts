@@ -25,6 +25,7 @@ if (typeof document === 'undefined') {
 import { CharacterAnimator, type Motion } from '../../src/actors/character/animate';
 import { buildCharacter } from '../../src/actors/character/build';
 import { indexContent } from '../../src/content/indexContent';
+import { day as trang3, quests as trang3Quests } from '../../src/content/days/d_g07_02';
 import type { MemoryDay, Step } from '../../src/content/types';
 import { createStageRunner, matchesStageAt, type StageSceneApi } from '../../src/game/runtime/stageRunner';
 import { buildDayScene, type DayScene } from '../../src/game/scenes/dayScene';
@@ -284,6 +285,48 @@ describe('DayScene actor director & CharacterAnimator', () => {
       await moveLead;
       expect(doneLead).toBe(true);
     });
+
+    it('Trang 3: Quân đợi rồi dẫn qua cả hai chặng, Hạ và Châu giữ hai bên', async () => {
+      const scene = await buildDayScene(trang3, indexContent(makePack(), makeConfig()), 'male', { fetchAsset: readAsset });
+      try {
+        const step = (suffix: string) => trang3Quests[0].steps.find((s) => s.id.endsWith(suffix))!;
+        const quan = () => scene.actorPose('NPC_D')!;
+        const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+        const followUntil = (target: string) => {
+          const spot = scene.markerSpot(target)!;
+          for (let i = 0; i < 50 && distance(quan(), spot) > 0.55; i++) {
+            const pos = quan();
+            scene.teleport(pos.x, pos.z + 0.65);
+            stepScene(scene, 0.5);
+          }
+          expect(distance(quan(), spot), `Quân ở ${JSON.stringify(quan())} khi dẫn tới ${target}`).toBeLessThan(0.55);
+        };
+        scene.teleport(5.1, 3.8);
+        const start = quan();
+        scene.setPlayerGuide(step('.s08').guide);
+        stepScene(scene, 2);
+        const waiting = quan();
+        expect(distance(start, waiting)).toBeGreaterThan(2);
+        expect(distance(scene.playerPosition, waiting)).toBeLessThan(4.6);
+        stepScene(scene, 9);
+        expect(distance(quan(), waiting)).toBeLessThan(0.01);
+        followUntil('spot.thcs.quan_chau');
+
+        scene.setPlayerGuide(step('.s09').guide);
+        followUntil('spot.thcs.base_quan');
+        scene.setPlayerGuide(undefined);
+
+        scene.teleport(38, -15, Math.PI);
+        scene.setPlayerFollowers(step('.s09').followers!);
+        stepScene(scene, 5);
+        const ha = scene.actorPose('NPC_C')!, chau = scene.actorPose('NPC_B')!;
+        expect(ha.x - scene.playerPosition.x).toBeGreaterThan(0.75);
+        expect(scene.playerPosition.x - chau.x).toBeGreaterThan(0.75);
+        expect(distance(ha, chau)).toBeGreaterThan(1.8);
+      } finally {
+        scene.dispose();
+      }
+    }, 20_000);
 
     it('faceActor quay đúng hướng và setActorMotion trả player về điều khiển tự do khi idle', () => {
       const npcATarget = ds.targets.find((t) => t.id === 'NPC_A')!;

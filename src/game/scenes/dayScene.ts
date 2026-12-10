@@ -17,7 +17,7 @@ import { CAMERA_PRESETS, DEFAULT_CAMERA_PRESET, type CameraPreset } from '../../
 import type { OutfitStyle } from '../../config/cosmetics';
 import { GAME_CONFIG } from '../../config/game';
 import type { ContentIndex } from '../../content/indexContent';
-import type { CameraPoint, Gender, MemoryDay, StandZone } from '../../content/types';
+import type { CameraPoint, Gender, MemoryDay, PlayerGuide, StandZone } from '../../content/types';
 import { toon, flat } from '../../render/materials';
 import { canvasTexture } from '../../render/canvasTex';
 import { createFx } from '../../render/fx';
@@ -195,6 +195,7 @@ export interface DayScene {
    */
   approachPlayer(actor: string): Promise<boolean>;
   setPlayerFollowers(actors: readonly string[]): void;
+  setPlayerGuide(guide: PlayerGuide | undefined, paused?: boolean): void;
   /** Vị trí + hướng mặt hiện tại của một nhân vật; null = không có nhân vật đó. */
   actorPose(actor: string): MarkerSpot | null;
   /** Bong bóng thoại "…" trên đầu các NPC trong danh sách (NPC bị ẩn / đang chạy thì không hiện). Danh sách rỗng = ẩn hết. */
@@ -511,11 +512,12 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     lastSyncZ: number;
     /** Đuổi theo người chơi: đích cập nhật mỗi khung, tới cách ngần này mét thì dừng. */
     follow?: number;
-    companion?: boolean;
+    companion?: { side: number; back: number };
     resolve: () => void;
   }
   const activeMoves = new Map<string, ActiveMove>();
   let playerFollowers: readonly string[] = [];
+  let playerGuide: { route: PlayerGuide; cursor: number; paused: boolean } | undefined;
   let disposed = false;
 
   const finishMove = (m: ActiveMove) => {
@@ -542,7 +544,12 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       let cz = isPlayer ? ctl.z : av.root.position.z;
       let cf = isPlayer ? ctl.facing : av.root.rotation.y;
 
-      if (m.follow !== undefined) m.to = { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 };
+      if (playerGuide?.paused && playerGuide.route.actor === m.actor) {
+        av.setMotion('idle', 0);
+        continue;
+      }
+      if (m.companion) m.to = companionDestination(m.companion);
+      else if (m.follow !== undefined) m.to = { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 };
       const dx = m.to.x - cx, dz = m.to.z - cz;
       const dist = Math.hypot(dx, dz);
       if (m.follow !== undefined && dist <= m.follow) { finishMove(m); continue; }
@@ -678,10 +685,10 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
    * Chỗ đứng trống cách người chơi khoảng `radius` mét, cùng mặt sàn, không bị che. Ưu tiên phía camera đang đứng
    * (sau lưng người chơi theo góc nhìn) để nhân vật chạy vào khung hình từ phía sau.
    */
-  const spotNearPlayer = (actor: string, radius: number): { x: number; y: number; z: number } | null => {
+  const spotNearPlayer = (actor: string, radius: number, yaw = cam.yaw): { x: number; y: number; z: number } | null => {
     for (const r of [radius, radius * 0.7, radius * 0.45]) {
       for (const off of [0.5, -0.5, 1.2, -1.2, 0, 2, -2, 2.7, -2.7, Math.PI]) {
-        const a = cam.yaw + off;
+        const a = yaw + off;
         const x = ctl.x + Math.sin(a) * r, z = ctl.z + Math.cos(a) * r;
         const g = world.ground(x, z, ctl.y);
         if (g === null || Math.abs(g - ctl.y) > 0.3) continue;
@@ -695,27 +702,40 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const facingPlayer = (x: number, z: number) => Math.atan2(ctl.x - x, ctl.z - z);
   const putActor = (actor: string, p: { x: number; y: number; z: number }) => updateNpcState(actor, p.x, p.y, p.z, facingPlayer(p.x, p.z), true);
 
+  const companionDestination = ({ side, back }: NonNullable<ActiveMove['companion']>): MarkerSpot => {
+    const sin = Math.sin(ctl.facing), cos = Math.cos(ctl.facing);
+    const x = ctl.x - back * sin + side * cos;
+    const z = ctl.z - back * cos - side * sin;
+    const y = world.ground(x, z, ctl.y);
+    if (y !== null && Math.abs(ctl.y - y) < 0.5 && clearFromPlayer(x, y, z)) return { x, y, z, facing: ctl.facing };
+    // Khi qua khe hẹp, thu đội hình lại và mở ra sau khi qua.
+    return { x: ctl.x - back * sin, y: ctl.y, z: ctl.z - back * cos, facing: ctl.facing };
+  };
+
   const advanceFollowers = () => {
-    for (const actor of playerFollowers) {
+    for (const [index, actor] of playerFollowers.entries()) {
       const av = actors.get(actor);
       if (!av?.root.visible) continue;
       const at = av.root.position;
-      const distance = Math.hypot(at.x - ctl.x, at.z - ctl.z);
+      const spacing = { side: index % 2 === 0 ? -1.35 : 1.35, back: 1.45 + index * 0.75 };
+      const destination = companionDestination(spacing);
+      const distance = Math.hypot(at.x - destination.x, at.z - destination.z);
       const current = activeMoves.get(actor);
-      // Qua cổng dịch chuyển hoặc qua đoạn không thể đi bộ, tìm chỗ trống gần Player.
+      // Khi cần bắt kịp, ưu tiên phía đội hình của chính người đó.
       if (distance > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.7 || (current?.companion && current.elapsed > 3 && distance > 6)) {
-        const spot = spotNearPlayer(actor, 2.4);
+        const yaw = Math.atan2(destination.x - ctl.x, destination.z - ctl.z);
+        const spot = spotNearPlayer(actor, 2.4, yaw);
         if (spot) {
           if (current?.companion) finishMove(current);
           putActor(actor, spot);
           continue;
         }
       }
-      if (current || distance < 2.7) continue;
+      if (current || distance < 0.9) continue;
       releaseFriend(actor);
       activeMoves.set(actor, {
-        actor, to: { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 }, pace: 'run', follow: 1.9,
-        companion: true, opts: { maxDuration: Infinity }, steerSign: 0,
+        actor, to: destination, pace: ctl.state === 'run' || distance > 3 ? 'run' : 'walk', follow: 0.4,
+        companion: spacing, opts: { maxDuration: Infinity }, steerSign: 0,
         elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
         lastSyncX: at.x, lastSyncZ: at.z, resolve: () => undefined,
       });
@@ -784,7 +804,24 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         if (c.move) handle(tracker.update(ctl.x, ctl.z));
         sync();
       }
-      if (dt > 0) advanceFollowers();
+      if (dt > 0) {
+        advanceFollowers();
+        const guide = playerGuide;
+        if (guide && !guide.paused && !activeMoves.has(guide.route.actor)) {
+          const { actor, waypoints } = guide.route;
+          const at = actors.get(actor)?.root.position;
+          while (at && guide.cursor < waypoints.length) {
+            const to = markerSpot(waypoints[guide.cursor]);
+            if (to && Math.hypot(to.x - at.x, to.z - at.z) > 0.45) {
+              void this.moveActor(actor, waypoints[guide.cursor], 'walk', {
+                leadPlayer: true, leadDistance: 4.4, leadTimeout: Infinity, maxDuration: Infinity,
+              });
+              break;
+            }
+            guide.cursor++;
+          }
+        }
+      }
       stepActorMoves(dt);
       // Đang chụp ảnh tự do: bước đi thì đi/chạy bình thường, đứng lại thì vào tư thế đã chọn.
       const motion: Motion = photoRig ? (ctl.state === 'idle' ? photoRig.motion ?? 'idle' : ctl.state) : forcedMotion ?? ctl.state;
@@ -1051,6 +1088,25 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         if (move.companion && !next.includes(move.actor)) finishMove(move);
       }
     },
+    setPlayerGuide(route, paused = false) {
+      if (playerGuide?.route === route) {
+        if (playerGuide) playerGuide.paused = paused;
+        return;
+      }
+      const previous = playerGuide && activeMoves.get(playerGuide.route.actor);
+      if (previous) finishMove(previous);
+      const at = route && actors.get(route.actor)?.root.position;
+      if (!route || !at) { playerGuide = undefined; return; }
+      let cursor = 0;
+      let nearest = Infinity;
+      for (const [index, id] of route.waypoints.entries()) {
+        const spot = markerSpot(id);
+        if (!spot) continue;
+        const distance = Math.hypot(spot.x - at.x, spot.z - at.z);
+        if (distance < nearest) { nearest = distance; cursor = index; }
+      }
+      playerGuide = { route, cursor, paused };
+    },
     actorPose(actor) {
       const av = actors.get(actor);
       return av ? { x: av.root.position.x, y: av.root.position.y, z: av.root.position.z, facing: actor === 'player' ? ctl.facing : av.root.rotation.y } : null;
@@ -1162,8 +1218,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     },
     debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing, weather: atmosphere.preset }),
     setActorProp(actor, propId) { actors.get(actor)?.setProp?.(propId); },
-    busy: () => activeMoves.size > 0,
-    directing: () => cam.isLocked || [...activeMoves.values()].some((move) => !move.companion),
+    busy: () => [...activeMoves.values()].some((move) => !move.companion && move.actor !== playerGuide?.route.actor),
+    directing: () => cam.isLocked || [...activeMoves.values()].some((move) => !move.companion && move.actor !== playerGuide?.route.actor),
     setPlayerOutfit(outfit) {
       const prev = player;
       scene.remove(prev.root);

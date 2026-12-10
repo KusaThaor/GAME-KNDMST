@@ -202,6 +202,12 @@ export const EXTRAS: WorldExtras = {
     marker('interact', 'itr.thcs.base_survey_stump', Z.base, [41, 0, -25]),                          // gốc cây
     marker('interact', 'itr.thcs.base_survey_boxes', Z.base, [49.5, 0, -26]),                        // đống thùng giấy
     marker('spot', 'spot.thcs.field_chau', Z.field, [35, 0, -13], PI),
+    marker('spot', 'spot.thcs.quan_yard', Z.yard, [15, 0, -4]),
+    marker('spot', 'spot.thcs.quan_gate_in', Z.yard, [23.5, 0, -12]),
+    marker('spot', 'spot.thcs.quan_gate_out', Z.field, [29, 0, -12]),
+    marker('spot', 'spot.thcs.quan_chau', Z.field, [34, 0, -11.4]),
+    marker('spot', 'spot.thcs.quan_backyard', Z.field, [40.2, 0, -17.4]),
+    marker('spot', 'spot.thcs.quan_base_entry', Z.field, [45, 0, -20.6]),
     marker('spot', 'spot.thcs.base_duc', Z.base, [47.1, 0, -26.7], PI / 2),
     marker('spot', 'spot.thcs.base_chau', Z.base, [43, 0, -26], PI / 2),
     marker('spot', 'spot.thcs.base_ha', Z.base, [43.4, 0, -24.4], PI / 2),
