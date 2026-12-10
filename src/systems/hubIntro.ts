@@ -30,7 +30,7 @@ const me = (text: string): DialogueLine => ({ speaker: 'player', text });
 /** Quest 1: ba lượt đọc sổ (mỗi lượt một lần bấm). */
 export const NOTEBOOK_LINES: readonly DialogueLine[] = [
   me('Toàn ảnh hồi cấp 2… Lâu lắm không gặp nhau rồi, không biết giờ bọn nó ra sao.'),
-  me('Ảnh với chữ mờ nhoè hết trơn. Hình như mình cất mấy món đồ hồi đó trong cái thùng đằng kia.'),
+  me('Cũ hết rồi, ảnh với chữ mờ nhoè hết trơn, ai viết cái gì đây ta, nhìn không ra chữ gì hết. Nếu nhớ không nhầm hình như mình có cất mấy món đồ hồi đó lại, trong cái thùng đằng kia thì phải.'),
   me('Để đi xem lại coi có gì còn giữ lại gì được không.'),
 ];
 
