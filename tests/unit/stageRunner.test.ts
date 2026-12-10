@@ -310,8 +310,23 @@ describe('DayScene actor director & CharacterAnimator', () => {
         expect(distance(scene.playerPosition, waiting)).toBeLessThan(4.6);
         stepScene(scene, 9);
         expect(distance(quan(), waiting)).toBeLessThan(0.01);
+        // Cố tình rời Quân, đổi hướng ngay cạnh ghế rồi trở lại tuyến ra sân sau.
+        scene.setPlayerFollowers(step('.s08').followers!);
+        for (const [x, z, facing] of [
+          [12.4, -3.6, Math.PI / 2], [14.4, -3.6, Math.PI / 2],
+          [16.9, -4.1, Math.PI], [16.9, -7.1, Math.PI],
+          [14.6, -7.2, -Math.PI / 2], [12.4, -6.4, 0],
+          [12.4, -3.5, 0], [14.6, -2.9, Math.PI / 2],
+        ]) {
+          scene.teleport(x, z, facing);
+          stepScene(scene, 0.32);
+        }
+        stepScene(scene, 4);
+        expect(distance(scene.actorPose('NPC_C')!, scene.playerPosition)).toBeLessThan(3.2);
         followUntil('spot.thcs.quan_chau');
 
+        const waitingChau = scene.actorPose('NPC_B')!;
+        expect(distance(waitingChau, { x: 35.15, z: -13 })).toBeGreaterThan(1);
         scene.setPlayerGuide(step('.s09').guide);
         followUntil('spot.thcs.base_quan');
         scene.setPlayerGuide(undefined);

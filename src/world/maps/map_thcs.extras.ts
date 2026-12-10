@@ -201,17 +201,18 @@ export const EXTRAS: WorldExtras = {
     marker('interact', 'itr.thcs.base_survey_roof', Z.base, [45.3, 0, -32.2]),                       // mái che (bảng thẻ: [46, 0, −32,5] nằm trong vách chòi → dời ra 0,7 m)
     marker('interact', 'itr.thcs.base_survey_stump', Z.base, [41, 0, -25]),                          // gốc cây
     marker('interact', 'itr.thcs.base_survey_boxes', Z.base, [49.5, 0, -26]),                        // đống thùng giấy
-    marker('spot', 'spot.thcs.field_chau', Z.field, [35, 0, -13], PI),
+    // Châu đứng trên đất trống, cách cụm cỏ thấp tại (35.15, -13).
+    marker('spot', 'spot.thcs.field_chau', Z.field, [36.4, 0, -11.8], -PI / 2),
     // Vòng ngoài ghế đá gốc bàng và nhóm học sinh tan trường cạnh ghế.
-    marker('spot', 'spot.thcs.quan_yard', Z.yard, [14.2, 0, 0.4]),
-    marker('spot', 'spot.thcs.quan_clear_bench', Z.yard, [18.5, 0, -4.5]),
+    marker('spot', 'spot.thcs.quan_yard', Z.yard, [12.5, 0, 1.0]),
+    marker('spot', 'spot.thcs.quan_clear_bench', Z.yard, [18.6, 0, -0.8]),
     marker('spot', 'spot.thcs.quan_gate_in', Z.yard, [23.5, 0, -12]),
     marker('spot', 'spot.thcs.quan_gate_out', Z.field, [29, 0, -12]),
-    marker('spot', 'spot.thcs.quan_chau', Z.field, [34, 0, -11.4]),
-    marker('spot', 'spot.thcs.quan_backyard', Z.field, [40.2, 0, -17.4]),
+    marker('spot', 'spot.thcs.quan_chau', Z.field, [34.2, 0, -10.4]),
+    marker('spot', 'spot.thcs.quan_backyard', Z.field, [40.3, 0, -15.6]),
     marker('spot', 'spot.thcs.quan_base_entry', Z.field, [45, 0, -20.6]),
     marker('spot', 'spot.thcs.base_duc', Z.base, [47.1, 0, -26.7], PI / 2),
-    marker('spot', 'spot.thcs.base_chau', Z.base, [43, 0, -26], PI / 2),
+    marker('spot', 'spot.thcs.base_chau', Z.base, [44.1, 0, -25.5], PI / 2),
     marker('spot', 'spot.thcs.base_ha', Z.base, [43.4, 0, -24.4], PI / 2),
     marker('spot', 'spot.thcs.base_quan', Z.base, [47.8, 0, -24.1], -PI / 2),
     ...cameraPair('cam.thcs.base_sign', Z.base, [45, 1.7, -25.7], [45, 1.6, -30.5]),                  // ảnh biển tên

@@ -515,7 +515,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     follow?: number;
     companion?: { side: number; back: number };
     route?: { goal: GroundPoint; points: GroundPoint[]; next: number };
-    progress?: { goal: GroundPoint; distance: number; seconds: number };
+    progress?: { goal: GroundPoint; from: GroundPoint; distance: number; seconds: number };
+    lowProgress?: { from: GroundPoint; seconds: number };
     resolve: () => void;
   }
   const activeMoves = new Map<string, ActiveMove>();
@@ -537,8 +538,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
 
   const routeAroundObstacle = (m: ActiveMove, from: GroundPoint, y: number, distance: number, dt: number): GroundPoint => {
     const goal = m.to;
-    const shifted = (point: GroundPoint) => Math.hypot(goal.x - point.x, goal.z - point.z) > 1;
-    if (m.route && shifted(m.route.goal)) m.route = undefined;
+    // Giữ lối vòng qua đầu ghế khi đích bám chỉ dịch chuyển nhẹ hoặc Player đổi hướng.
+    if (m.route && Math.hypot(goal.x - m.route.goal.x, goal.z - m.route.goal.z) > 3.5) m.route = undefined;
     if (m.route) {
       const { points } = m.route;
       let next = m.route.next;
@@ -551,14 +552,18 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       m.progress = undefined;
     }
     const progress = m.progress;
-    if (!progress || shifted(progress.goal)) {
-      m.progress = { goal, distance, seconds: 0 };
+    if (!progress) {
+      m.progress = { goal, from, distance, seconds: 0 };
       return goal;
     }
     progress.seconds += dt;
     if (progress.seconds < 0.65) return goal;
-    m.progress = { goal, distance, seconds: 0 };
-    if (progress.distance - distance > 0.24 || distance > 12) return goal;
+    m.progress = { goal, from, distance, seconds: 0 };
+    const goalMoved = Math.hypot(goal.x - progress.goal.x, goal.z - progress.goal.z) > 1;
+    const advanced = goalMoved
+      ? Math.hypot(from.x - progress.from.x, from.z - progress.from.z) > 0.6
+      : progress.distance - distance > 0.24;
+    if (advanced || distance > 12) return goal;
     // Lượn qua vật cản theo ô đi được, thay vì thử lại cùng một hướng sát mép ghế.
     const field = walkField(from, {
       radius: Math.min(14.5, distance + 2.5),
@@ -624,7 +629,28 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         }
       }
 
-      const storyTravel = m.companion || playerGuide?.route.actor === m.actor;
+      const isGuide = playerGuide?.route.actor === m.actor;
+      const storyTravel = !!m.companion || isGuide;
+      if (storyTravel) {
+        const watch = m.lowProgress;
+        if (!watch || Math.hypot(cx - watch.from.x, cz - watch.from.z) >= 0.85) {
+          m.lowProgress = { from: { x: cx, z: cz }, seconds: 0 };
+        } else {
+          watch.seconds += dt;
+        }
+      }
+      // Guide chỉ đổi chỗ tới mốc đã dựng sẵn khi Player đã theo kịp mốc ấy.
+      if (isGuide && (m.lowProgress?.seconds ?? 0) > 2.5 && Math.hypot(m.to.x - ctl.x, m.to.z - ctl.z) < 3.4) {
+        const ground = world.ground(m.to.x, m.to.z, cy);
+        if (ground !== null) {
+          const resolved = resolveForActor(m.actor, m.to.x, m.to.z, ground);
+          if (Math.hypot(resolved.x - m.to.x, resolved.z - m.to.z) < 0.15) {
+            updateNpcState(m.actor, m.to.x, ground, m.to.z, cf, true);
+            finishMove(m);
+            continue;
+          }
+        }
+      }
       const target = storyTravel ? routeAroundObstacle(m, { x: cx, z: cz }, cy, goalDistance, dt) : m.to;
       const dist = Math.hypot(target.x - cx, target.z - cz);
       if (m.companion) m.pace = ctl.state === 'run' || goalDistance > 3 ? 'run' : 'walk';
@@ -805,10 +831,11 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const destination = current?.to ?? companionDestination(actor, spacing);
       const distance = Math.hypot(at.x - destination.x, at.z - destination.z);
       // Khi cần bắt kịp, ưu tiên phía đội hình của chính người đó.
-      if (distance > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.7 || (current?.companion && current.elapsed > 3 && distance > 6)) {
+      const stalled = (current?.lowProgress?.seconds ?? 0) > 2.1 && distance > 1.15;
+      if (stalled || distance > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.7 || (current?.companion && current.elapsed > 3 && distance > 6)) {
         const yaw = Math.atan2(destination.x - ctl.x, destination.z - ctl.z);
         const spot = spotNearPlayer(actor, 2.4, yaw);
-        if (spot) {
+        if (spot && Math.hypot(spot.x - at.x, spot.z - at.z) > 0.5) {
           if (current?.companion) finishMove(current);
           putActor(actor, spot);
           continue;
