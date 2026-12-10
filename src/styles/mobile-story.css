@@ -32,8 +32,6 @@
   .g-ui .g-dlg-name-oval { min-width: 72px; margin-left: 14px; margin-bottom: -9px; padding: 2px 14px; font-size: 13.5px; }
   .g-ui .g-dlg-box { padding: 13px 16px 8px; border-radius: 14px; }
   .g-ui .g-dlg-row.is-current .g-dlg-box { min-height: 56px; padding-bottom: 20px; }
-  /* Câu thoại rất dài (GDD v0.4) ở chữ lớn: cụm thoại không quá 40% chiều cao màn, phần dư cuộn trong khung (chạm vẫn qua lượt, kéo thì cuộn). */
-  .g-ui .g-dlg-row.is-current .g-dlg-box { max-height: calc(40dvh - 22px); overflow-y: auto; overscroll-behavior: contain; }
   .g-ui .g-dlg-box .text { font-size: clamp(15.5px, 4.5dvh, 18.5px); line-height: 1.36; }
   .g-ui .g-dlg-box .next { right: 12px; bottom: 4px; font-size: 12px; line-height: 1.2; }
   .g-ui .g-dlg-tail { bottom: 14px; }
