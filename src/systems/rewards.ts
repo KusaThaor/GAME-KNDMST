@@ -1,5 +1,5 @@
 /**
- * GDD Trang 1 v0.4 §13 — thưởng +50 Xu Kỷ Niệm theo lượt và bộ đếm thua theo bước.
+ * GDD Trang 1 v0.4 §13 — thưởng +50 Xu Kỷ Niệm (cốt truyện: một lần mỗi bước; Kho: mỗi lượt) và bộ đếm thua theo bước.
  * Hàm thuần trên SaveState: gọi xong thì phát `save_requested` một lần để số dư + dấu đã thưởng ghi cùng lúc.
  */
 import type { SaveState } from '../core/save';
@@ -34,9 +34,9 @@ export function beginDayPlay(save: SaveState, dayId: string): number {
   return r.play[dayId];
 }
 
-/** Khóa thưởng của một bước cốt truyện trong lượt Trang hiện tại. */
-export function storyRunKey(save: SaveState, dayId: string, stepId: string): string {
-  return `story:${stepKey(dayId, stepId)}#${playIndex(save, dayId)}`;
+/** Khóa thưởng của một bước cốt truyện: chỉ thưởng MỘT lần cho mỗi bước, kể cả chơi lại Trang (chủ dự án duyệt 10/12). */
+export function storyRunKey(_save: SaveState, dayId: string, stepId: string): string {
+  return `story:${stepKey(dayId, stepId)}`;
 }
 
 /** Khóa thưởng cho một lượt Kho mới (mỗi lần gọi là một lượt khác). */
