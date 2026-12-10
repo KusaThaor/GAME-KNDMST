@@ -28,6 +28,7 @@ import { buildHubScene, type BoxItemView, type HubScene } from '../scenes/hubSce
 import type { GameView } from '../view';
 import type { PhotoRunner } from './photoRunner';
 import type { PresentationQueue } from './presentationQueue';
+import { controlPermissions, createControlSync } from './controlGate';
 
 /** Cờ CŨ (file lưu trước kỳ đo): đã gửi Form phản hồi ở đâu đó. Vẫn đọc được, không còn ghi. */
 export const FEEDBACK_SENT_FLAG = 'hub.feedback_sent';
@@ -83,6 +84,8 @@ export function createHubController(deps: HubControllerDeps) {
   let boxBusy = false;
   let boxLinesSaid = false;
   let rulebookOpenRequest = false;
+  /** Quyền điều khiển → `UiState.controls` (HUD) + buông phím/nút tròn đang giữ khi đổi lớp. */
+  const syncControls = createControlSync(ui, input);
 
   const firstArtifactId = () => idx.artifactOfDay(idx.releaseDays[0]?.id ?? '')?.id ?? null;
   /** Lần đầu = kỷ vật của Trang đầu tiên đang sáng (chưa chơi Trang 1): chỉ món đó bấm được. */
@@ -379,6 +382,7 @@ export function createHubController(deps: HubControllerDeps) {
 
   function interact(openPanel: (p: NonNullable<UiState['panel']>) => void) {
     if (queue.locked() || !hubScene) return;
+    if (!controlPermissions(ui.get(), { seated: hubScene.isSitting }).interact) return;   // lời dẫn đang chờ: tương tác chờ câu cuối
     const id = hubMouseHover ?? hubScene.nearest();
     if (id) hubClick(id, openPanel);
   }
@@ -718,7 +722,12 @@ export function createHubController(deps: HubControllerDeps) {
     const camera = deps.photoMode();
     if (camera.active()) camera.frame(dt, { dx: 0, dy: 0, zoom: drag.zoom });   // hướng nhìn do phòng 2026 lo, máy ảnh chỉ nhận zoom
     const shooting = camera.active();
-    const free = !queue.locked() && !camera.reviewing();
+    // Quyền tách riêng (controlGate.ts, GDD §12): có thoại vẫn nhìn quanh được, đi lại theo dàn cảnh.
+    const perm = controlPermissions(ui.get(), { seated: hubScene.isSitting });
+    syncControls(perm);
+    const reviewing = camera.reviewing();
+    const free = perm.move && !reviewing;
+    const look = perm.look && !reviewing;
     // Phím mũi tên Left / Right dùng để xoay người (Arrow turn), còn WASD dùng để di chuyển
     const turnKey = (input.down.has('ArrowLeft') ? 1 : 0) - (input.down.has('ArrowRight') ? 1 : 0);
     const mv = moveIntent();
@@ -729,9 +738,9 @@ export function createHubController(deps: HubControllerDeps) {
     } : null;
     hubScene.update(dt, t, {
       move,
-      cursor: free && !shooting ? hubCursor : null,
-      drag: free && (drag.dx || drag.dy) ? drag : null,
-      turn: free ? turnKey : 0,
+      cursor: perm.interact && !reviewing && !shooting ? hubCursor : null,
+      drag: look && (drag.dx || drag.dy) ? drag : null,
+      turn: look ? turnKey : 0,
     });
     if (ui.get().hubSitting !== hubScene.isSitting) {
       ui.set({ hubSitting: hubScene.isSitting });

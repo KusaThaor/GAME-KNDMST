@@ -27,6 +27,7 @@ import {
 } from './navigationHud';
 import { createChecklistRunner } from './checklistRunner';
 import { createDiscoveryRunner } from './discoveryRunner';
+import { controlPermissions, createControlSync } from './controlGate';
 import { createOpeningRunner } from './openingRunner';
 import type { PhotoModeController } from './photoModeController';
 import { isSelfPresenting, type PresentationQueue } from './presentationQueue';
@@ -71,6 +72,9 @@ export function createDayController(deps: DayControllerDeps) {
   const discovery = createDiscoveryRunner({ idx, save, bus, engine, ui, getQueue, env: __APP_ENV__ === 'production' ? 'production' : 'test' });
   /** Bảng "Việc nhỏ trước giờ tan trường" (VKU-R2): việc nhỏ để người chơi luôn có điều tiếp theo để làm. */
   const checklist = createChecklistRunner({ save, bus, ui, env: __APP_ENV__ === 'production' ? 'production' : 'test' });
+
+  /** Quyền điều khiển → `UiState.controls` (HUD) + buông phím/nút tròn đang giữ khi đổi lớp. */
+  const syncControls = createControlSync(ui, input);
 
   /** Cảnh mở đầu (config/opening.ts): hướng dẫn điều khiển → nhân vật tự chạy tới → vào thoại. */
   let openingStepId: string | null = null;
@@ -200,6 +204,7 @@ export function createDayController(deps: DayControllerDeps) {
   function interact() {
     const queue = getQueue();
     if (queue.locked() || opening.frozen() || engine.context?.kind !== 'day') return;
+    if (!controlPermissions(ui.get(), { seated: dayScene?.playerSeated() }).interact) return;   // lời dẫn đang chờ: tương tác chờ câu cuối
     const tgt = nearestUseful();
     if (!tgt) { if (!dayScene?.usePortal()) discovery.interact(); return; }
     const r = engine.trigger('interact', tgt.id);
@@ -381,14 +386,16 @@ export function createDayController(deps: DayControllerDeps) {
         return;
       }
     }
-    // Đang mở Album trong Ngày: đứng yên, khỏi đi lạc vào thoại phía sau cuốn sổ.
-    const free = !getQueue().locked() && ui.get().panel !== 'album';
-    const intent = free && !opening.frozen() ? moveIntent() : null;
+    // Quyền tách riêng (controlGate.ts, GDD §12): thoại trong cảnh 3D vẫn xoay được, đi lại theo dàn cảnh (ngồi = giữ tại ghế).
+    // Bảng đang mở (kể cả Album trong Ngày) → đứng yên, khỏi đi lạc vào thoại phía sau cuốn sổ.
+    const perm = controlPermissions(ui.get(), { seated: dayScene.playerSeated() });
+    syncControls(perm);
+    const free = !getQueue().locked() && ui.get().panel !== 'album';   // nhịp hướng dẫn mở đầu chạy theo khóa cũ
+    const intent = perm.move && !opening.frozen() ? moveIntent() : null;
     const look = input.takeLook();                    // luôn đọc để chuyển động chuột lúc đang khóa không dồn lại
-    const ctl: DayControl = free
-      ? { move: intent, look }
-      : { move: null, look: null };
-    if (!free && input.pointerLocked) input.releasePointer();
+    const ctl: DayControl = { move: intent, look: perm.look ? look : null };
+    // khóa con trỏ chỉ khi đang chơi tự do; lúc chờ qua thoại thì nhường cho giữ-kéo (input.ts)
+    if (!perm.interact && input.pointerLocked) input.releasePointer();
     dayScene.update(dt, t, ctl);
     if (opening.active()) {
       const s = ui.get();

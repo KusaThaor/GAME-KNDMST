@@ -175,11 +175,12 @@ test('mật độ HUD: Phòng 2026', async ({ page }) => {
 test('mật độ HUD: trong Ngày — bình thường, rồi bảng việc mở', async ({ page }) => {
   test.setTimeout(360_000);
   const errors = collectErrors(page);
-  // d.g06.01 sau cảnh mở đầu: đứng tự do giữa sân, có mục tiêu + thanh "Đi tiếp" — đúng trạng thái đi lại bình thường của một Ngày
+  // d.g06.01 sau cảnh mở đầu: đứng tự do giữa sân, có mục tiêu + nút tròn — đúng trạng thái đi lại bình thường của một Ngày (GDD §12: không còn thanh "Đi tiếp")
   await open(page, '&day=d.g06.01');
   await untilFree(page, 'day');
   await expect(page.locator('[data-testid="checklist"]')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-testid="free"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid="stick"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid="free"]')).toHaveCount(0);
   const toggle = page.locator('[data-act="checklist-toggle"]');
   const isOpen = () => page.locator('[data-testid="checklist"] li').count().then((n) => n > 0);
   for (const wantOpen of [false, true]) {
@@ -236,7 +237,7 @@ test('mật độ HUD: ChoiceBox — lựa chọn xếp ngang, mỗi nút cao �
   await open(page, '&day=d.g07.03&step=q_m1_main_05.s02');
   await expect.poll(async () => {
     if (await page.locator('[data-act^="choice-"]').count()) return true;
-    await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+    await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
     return false;
   }, { timeout: 90_000, intervals: [300] }).toBe(true);
   await backToTouch(page);

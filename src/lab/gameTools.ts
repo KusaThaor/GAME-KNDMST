@@ -281,12 +281,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     }
     if (s.minigame) return click('minigame-done') ? 'minigame' : 'wait';
     if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
-    // Khoảng "Tự do di chuyển" sau mỗi đoạn trình diễn (29/11, 87e08fd): người thật dạo làm Side/Daily rồi mới bấm "Đi tiếp";
-    // bot cũng làm hết việc phụ đang mở trước khi bấm, nếu không Trang 1 (mọi bước Main tự hiện) trôi qua mà Side/Daily thành "missed".
-    if (s.free) {
-      if (s.mode === 'day' && !s.dialogue && optionalTargets(opts).length) return botDay(opts);
-      return click('free-continue') ? 'free' : 'wait';
-    }
+    // GDD Trang 1 v0.4 §12: không còn thanh "Tự do di chuyển · Đi tiếp" — các bước tự hiện nối thẳng, bot chỉ chờ bước kế.
     // Cảnh mở đầu: bot đi tắt qua từng bước hướng dẫn (như đi tắt khi di chuyển) rồi đợi nhân vật tự chạy tới.
     if (s.keyHint) { h.actions.skipTutorial(); return 'tutorial-skip'; }
     if (h.openingPhase() !== 'off') return 'wait';

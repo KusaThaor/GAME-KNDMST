@@ -156,6 +156,8 @@ export interface DayScene {
   standSpot(zone: StandZone | null | undefined): StandSpot | null;
   setStandZone(spot: StandSpot | null): void;
   setPlayerMotion(m: Motion | null): void;
+  /** Người chơi đang ngồi theo dàn cảnh (cue `motion: 'sit'`/`'sit_ground'`) — controlGate giữ tại ghế khi có thoại. */
+  playerSeated(): boolean;
   setPlayerFacing(facing: number): void;
   /** Máy ảnh ảo đặt sẵn (khai trong nội dung của Ngày). null = bản đồ không có marker máy ảnh đó. */
   cameraFor(point: CameraPoint): THREE.PerspectiveCamera | null;
@@ -928,6 +930,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (spot) { standRing.position.set(spot.center[0], spot.y + 0.035, spot.center[1]); standRing.scale.setScalar(spot.radius); }
     },
     setPlayerMotion(m) { forcedMotion = m; },
+    playerSeated: () => forcedMotion === 'sit' || forcedMotion === 'sit_ground',
     setPlayerFacing(facing) { ctl.facing = facing; sync(); },
     cameraFor(point) {
       const b = bindCamera(point, world);

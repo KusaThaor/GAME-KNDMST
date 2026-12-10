@@ -3,6 +3,7 @@ import { RULEBOOK_CONFIG } from '../../../config/rulebook';
 import { NOTE_TEXT, NOTE_VIEWERS } from '../../../config/albumTour';
 import { Pop } from '../overlays/NoticeModal';
 import type { UiActions, UiState } from '../store';
+import { useAdvanceTap } from '../useAdvanceTap';
 import { Kbd } from '../Kbd';
 
 const ART_LABEL: Record<string, string> = { hidden: '', dim: 'Chưa nhớ ra', glowing: 'Đang sáng', visited: 'Đã ghé lại', on_shelf: 'Trên kệ' };
@@ -38,13 +39,15 @@ export function Box3dBar({ boxView, touch, a }: { boxView: NonNullable<UiState['
 export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
   const rb = s.box?.rulebook;
   const [showRulebook, setShowRulebook] = useState(!!s.box?.rulebookOpen);
+  // GDD §12: đang có thoại/lời dẫn thì chạm vùng đọc trống của bảng = qua một lượt; nút trên bảng giữ chức năng.
+  const readTap = useAdvanceTap(a.tapAdvance, { enabled: !!(s.dialogue || s.narrator), token: `${s.dialogue?.text ?? ''}|${s.narrator?.text ?? ''}`, ignoreInteractive: true });
   useEffect(() => {
     if (s.box?.rulebookOpen) setShowRulebook(true);
   }, [s.box?.rulebookOpen]);
 
   if (showRulebook && rb) {
     return (
-      <Pop class="g-panel g-rulebook-modal" testid="panel-rulebook">
+      <Pop class="g-panel g-rulebook-modal" testid="panel-rulebook" tap={readTap}>
         <header>
           <div>
             <h2>{RULEBOOK_CONFIG.title}</h2>
@@ -120,7 +123,7 @@ export function BoxPanel({ s, a }: { s: UiState; a: UiActions }) {
   }
 
   return (
-    <Pop class="g-panel" testid="panel-box">
+    <Pop class="g-panel" testid="panel-box" tap={readTap}>
       <header><h2>Hộp Kỷ Vật</h2><button data-act="close" onClick={a.closePanel}>Đóng</button></header>
       {rb && (
         <section class="g-compartment g-rulebook-card">

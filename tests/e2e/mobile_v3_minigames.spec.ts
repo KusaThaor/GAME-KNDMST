@@ -218,7 +218,7 @@ test('màn luật lần đầu (trong Ngày): vừa màn, bấm Bắt đầu và
   await openGame(page, '&day=d.g06.01&step=q_m1_main_01.s03');
   await expect.poll(async () => {
     if (await page.locator(MG).count()) return true;
-    await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+    await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
     return false;
   }, { timeout: 120_000, intervals: [300] }).toBe(true);
   await page.touchscreen.tap(5, 5);

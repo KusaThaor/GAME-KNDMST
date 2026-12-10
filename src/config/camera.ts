@@ -70,6 +70,11 @@ export const CAMERA_OPTIONS = { allow_mode_switch: false, allow_free_look: false
 export const POINTER_INPUT = {
   /** Kéo quá bao nhiêu pixel mới tính là xoay camera (dưới ngưỡng = bấm). */
   drag_threshold_px: { mouse: 6, touch: 10 },
+  /**
+   * GDD Trang 1 v0.4 §12: qua thoại bằng một cú bấm/chạm đơn. Nhả trong ngưỡng di chuyển (`drag_threshold_px`) và trước
+   * bấy nhiêu ms = qua một lượt; giữ lâu hơn tại chỗ rồi nhả = không làm gì. 250 ms là điểm bắt đầu kiểm thử (GDD đề xuất).
+   */
+  tap_hold_ms: 250,
   /** Cảm ứng xoay nhanh hơn chuột bao nhiêu lần (màn điện thoại nhỏ). */
   touch_look_scale: 1.4,
   /** Chụm 2 ngón: khoảng cách 2 ngón đổi bao nhiêu pixel = 1 nấc zoom. */

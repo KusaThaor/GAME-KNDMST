@@ -103,7 +103,7 @@ async function advanceUntil(page: Page, cond: () => Promise<boolean>) {
   await expect.poll(async () => {
     if (await cond()) return true;
     await page.evaluate(() => {
-      const b = document.querySelector<HTMLElement>('[data-act="next-backdrop"], [data-act="next"]');
+      const b = document.querySelector<HTMLElement>('[data-act="next"]');
       if (b) b.click(); else if ((window.__game!.state() as unknown as { ui: { dialogue: string | null } }).ui.dialogue) window.__game!.botStep({ name: 'Tí', optional: false });
     });
     return false;
@@ -113,7 +113,7 @@ async function advanceUntil(page: Page, cond: () => Promise<boolean>) {
 async function untilChoice(page: Page) {
   await expect.poll(async () => {
     if (await page.locator('[data-act^="choice-"]').count()) return true;
-    await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+    await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
     return false;
   }, { timeout: 90_000, intervals: [300] }).toBe(true);
 }
@@ -141,7 +141,7 @@ test.describe('cảm ứng 844×390', () => {
     await scan(page, 'Hộp Kỷ Vật');
     await page.locator('[data-testid="panel-box3d"] [data-act="close"]').tap();
     await expect(page.locator('[data-testid="panel-box3d"]')).toHaveCount(0);
-    await advanceUntil(page, async () => (await page.locator('[data-act="next"], [data-act="next-backdrop"]').count()) === 0 && !(await state(page)).ui.dialogue);
+    await advanceUntil(page, async () => (await page.locator('[data-act="next"]').count()) === 0 && !(await state(page)).ui.dialogue);
 
     // Menu
     await page.locator('[data-act="menu"]').tap();
@@ -258,7 +258,7 @@ test.describe('cảm ứng 844×390', () => {
     await open(page, '&day=d.g06.01&step=q_m1_main_01.s03');
     await expect.poll(async () => {
       if (await page.locator('[data-testid="minigame"]').count()) return true;
-      await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+      await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
       return false;
     }, { timeout: 120_000, intervals: [300] }).toBe(true);
     await backToTouch(page);
