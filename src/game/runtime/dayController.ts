@@ -263,17 +263,25 @@ export function createDayController(deps: DayControllerDeps) {
   }
 
   /** Trình diễn kết quả một lần tương tác (thoại của bước talk/interact) rồi chạy tiếp các bước tự hiện. */
+  const pendingPresentations = new Set<string>();
   function present(r: TriggerResult) {
     const queue = getQueue();
+    const id = r.ref.step.id;
+    if (r.action === 'present') {
+      if (pendingPresentations.has(id)) return;
+      pendingPresentations.add(id);
+    }
+    const epoch = queue.getEpoch();
     void queue.enqueue(async () => {
       if (r.action === 'present') {
         const s = r.ref.step;
+        if (epoch !== queue.getEpoch() || !engine.activeSteps().some(ref => ref.step.id === id)) return;
         const lines = s.kind === 'talk' ? s.lines : s.kind === 'interact' ? s.lines ?? [] : [];
         const ep = queue.getEpoch();
         await queue.runStep(s, () => ep === queue.getEpoch(), () => queue.playLines(lines, s), () => engine.complete(s.id));
       }
       await queue.drain();
-    });
+    }).finally(() => pendingPresentations.delete(id));
   }
 
   /** Đổi kiểu điều khiển camera Chuẩn → A → B → Chuẩn (lưu cục bộ trong file lưu; không vào analytics). */
