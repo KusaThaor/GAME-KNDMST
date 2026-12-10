@@ -43,6 +43,7 @@ describe('gói nội dung trong repo', () => {
 
     const d2 = idx.days.get('d.g07.01')!;
     const d2Steps = idx.quests.get(d2.main_chain[0])!.steps;
+    expect(d2Steps[0].title_card).toMatchObject({ id: 'tc_p2_c1', title: 'Lớp 7. Một chiều mưa.', subtitle: 'Giờ ra chơi, mưa đổ ào xuống sân.', duration_ms: 3000, backdrop: 'assets/backdrops/corridor_rain.jpg' });
     expect(d2Steps.map((s) => s.kind)).toEqual([
       'cutscene', 'talk', 'talk', 'choice', 'talk', 'minigame', 'photo', 'minigame', 'cutscene', 'cutscene',
     ]);

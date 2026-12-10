@@ -92,6 +92,7 @@ export const quests: Quest[] = [
     steps: [
       {
         id: 'q_m1_main_02.s08',
+        title_card: { id: 'tc_p2_c1', title: 'Lớp 7. Một chiều mưa.', subtitle: 'Giờ ra chơi, mưa đổ ào xuống sân.', duration_ms: 3000, backdrop: 'assets/backdrops/corridor_rain.jpg' },
         kind: 'cutscene',
         stage: [{ cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: 'start' }],
         lines: [{ speaker: 'NPC_A', text: 'Êi mày ơi, chạy vào lẹ đi! Mưa ướt hết rồi.' }],

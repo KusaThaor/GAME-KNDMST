@@ -7,6 +7,7 @@ File này mở đầu. Đọc hết trong 2 phút rồi sang [`../NEXT_SPRINT_TA
 - Nhánh `task/trang2-thuyen-giay` dùng nền `dev@9eb09b4`. Trạng thái bàn giao là Preview để chủ dự án chơi thử. Chờ phản hồi từ thiết bị thật trước khi gộp.
 - `b69e22f` cập nhật luồng Đức gọi vào trú mưa → gặp Hạ và Quân → chọn **Vẽ tranh** hoặc **Gấp giấy** → ghi một trong ba nỗi buồn → chụp năm thuyền → đua và chào sau hồi trống. Châu đứng dưới mái hiên.
 - `ff8a677` mở khung ngắm trực tiếp ở rãnh. Giữ và kéo chuột hoặc kéo một ngón để canh góc. Chụp lấy đúng góc đang thấy. Thiếu thuyền thì khóa **Giữ ảnh này**. **Chụp lại** giữ góc vừa canh.
+- Bổ sung lại thẻ mở đầu gốc “Lớp 7. Một chiều mưa.” và “Giờ ra chơi, mưa đổ ào xuống sân.” trước khi Đức gọi vào trú mưa.
 - [Vào đầu Trang 2](https://kndmst-git-task-trang2-thuyen-giay-game-kndmst.vercel.app/?play=1&day=d.g07.01) · [Vào thẳng đoạn chụp thuyền](https://kndmst-git-task-trang2-thuyen-giay-game-kndmst.vercel.app/?play=1&day=d.g07.01&step=q_m1_main_02.s07).
 - Đã kiểm bản sửa camera bằng typecheck, 18 ca unit và 2 ca Playwright Trang 2. Preview đã qua kiểm thử kéo bằng ngón tay, chụp lại và giữ ảnh đủ năm thuyền ở chế độ giả lập điện thoại ngang. Ca Playwright dùng **Bỏ qua** cuộc đua để kiểm đoạn kết. Còn chờ nghiệm thu trên điện thoại thật.
 
