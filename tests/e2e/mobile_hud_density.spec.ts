@@ -53,7 +53,8 @@ async function untilFree(page: Page, mode: 'day' | 'hub') {
     const s = await state(page);
     const ready = await page.evaluate(() => window.__game!.ready());
     if (await page.locator('.g-tut-skip').count()) { await page.locator('.g-tut-skip').click({ timeout: 2_000 }).catch(() => {}); return false; }
-    if (ready && s.mode === mode && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
+    // B2 (GDD v0.4): Trang 1 mở bằng s01 (9 lượt thoại, có khoảng nghỉ giữa các lượt) → chưa "tự do" cho tới khi sang bước sau
+    if (ready && s.mode === mode && (s as { step?: string | null }).step !== 'q_m1_main_01.s01' && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
       && !(await page.locator('[data-testid="narrator-banner"], [data-testid="title-card"]').count())) return true;
     await page.evaluate((m) => {
       const g = window.__game!;
@@ -142,6 +143,8 @@ async function check(page: Page, scenario: Scenario, vp: { width: number; height
   await page.setViewportSize(vp);
   await settle(page);
   const where = `${scenario} ${vp.width}×${vp.height}`;
+  // bong bóng lời Đức khi dẫn đường (GDD Trang 1 v0.4 §6) là thông báo tạm ~6 s, hiện lại theo nhịp nhắc → không phải HUD cố định; kích thước của nó kiểm ở trang1_gdd_v04
+  await page.addStyleTag({ content: '[data-testid="guide-bubble"]{display:none!important}' });
   await page.screenshot({ path: `${SHOTS}/${scenario}-${vp.width}x${vp.height}.png` });
   const m = await page.evaluate(measureInPage);
   const bt = m.buttons.filter((b) => !EXEMPT_NAMES.includes(b.name) && b.act !== 'interact');

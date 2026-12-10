@@ -70,6 +70,17 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     await expect.poll(async () => (await state(page)).mode).toBe('hub');
     await expect(page.locator('[data-testid="keys"]')).toContainText('WASD');
 
+    // ---- GDD Trang 1 v0.4 §3: quest đầu là sổ đỏ — đọc xong (3 lượt, bằng Space) thì thùng mới "sáng" để mở ra lần đầu ----
+    const start = (await hubv(page)).player;
+    await page.evaluate(() => window.__game!.hubTeleport(1.85, -1.2, 0));
+    await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
+    await expect.poll(async () => {
+      const st = (await page.evaluate(() => window.__game!.state())) as unknown as { active: string[]; ui: { panel: string | null } };
+      if (st.active.includes('q_hub_pd_01.s02') || st.ui.panel) await page.keyboard.press('Space');
+      return st.active.includes('q_hub_pd_01.s02') || st.ui.panel !== null;
+    }, { timeout: 30_000, intervals: [250] }).toBe(false);
+    await page.evaluate(([x, z]) => window.__game!.hubTeleport(x, z, 0), [start.x, start.z]);
+
     // ---- nhìn quanh (đổi có chủ ý ở 5d07e15, 28/11: phòng quay 360°): rê con trỏ chỉ LIẾC ±35° quanh hướng người,
     //      để yên ở mép màn hình thì không quay vòng; xoay người thật bằng phím ←/→ hoặc kéo chuột/chạm ----
     const p0 = (await hubv(page)).player;
@@ -133,10 +144,11 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
 
     // bấm mật lệnh → độc thoại B10 của Player (N-08: mở thùng trước, độc thoại sau; chờ Space) → chuyển cảnh → Trang 1
     await clickHub(page, 'art_m1_01');
-    await expect(page.locator('[data-testid="dialogue"] .text')).toContainText('Mật lệnh này', { timeout: 10_000 });
+    // GDD v0.4 §3/§4: chọn mẩu giấy → 4 lượt (lời dẫn tả mẩu giấy trước, rồi thoại Player) → fade vào Trang 1
+    await expect(page.locator('[data-testid="narrator-banner"], [data-testid="dialogue"]').first()).toBeVisible({ timeout: 10_000 });
     await expect.poll(async () => {
       const s = await state(page);
-      if (s.ui.dialogue) await page.keyboard.press('Space');
+      if (s.ui.dialogue || (s.ui as { narrator?: unknown }).narrator) await page.keyboard.press('Space');
       return `${s.mode}|${s.day}`;
     }, { timeout: 60_000, intervals: [250] }).toBe('day|d.g06.01');
 

@@ -20,7 +20,7 @@ const SCENE = { x: 480, y: 200 };
 const NO_BAR = '[data-testid="free"], [data-act="free-continue"]';
 
 test.describe('thoại trong cảnh 3D: bấm đơn qua câu, giữ-kéo xoay', () => {
-  test('d.g06.01 s01 → s02 nối thẳng; tap / kéo / giữ trên vùng cảnh', async ({ page }) => {
+  test('d.g06.01 s01 → s01b (theo Đức) nối thẳng; tap / kéo / giữ trên vùng cảnh', async ({ page }) => {
     test.setTimeout(180_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -86,19 +86,15 @@ test.describe('thoại trong cảnh 3D: bấm đơn qua câu, giữ-kéo xoay', 
     await page.locator('[data-testid="dialogue"]').click();
     await expect.poll(async () => (await state(page)).ui.dialogue, { timeout: 5_000 }).not.toBe(line1);
 
-    // 5. Đọc hết bằng bấm vùng cảnh; hết câu cuối s01 thì s02 tự hiện (thoại mở trò rồi minigame) — không có thanh "Đi tiếp" (ca 12)
+    // 5. Đọc hết bằng bấm vùng cảnh; hết câu cuối s01 thì s01a/s01b (theo Đức, đi lại được) tự hiện — không có thanh "Đi tiếp" (ca 12)
     await expect.poll(async () => {
       const s = await state(page);
       expect(await page.locator(NO_BAR).count()).toBe(0);
-      if (s.step === 'q_m1_main_01.s02') return true;
+      if (s.step === 'q_m1_main_01.s01b') return true;
       if (s.ui.dialogue) await page.mouse.click(SCENE.x, SCENE.y);
       return false;
     }, { timeout: 30_000, intervals: [350] }).toBe(true);
-    await expect.poll(async () => {
-      if (await page.locator('[data-testid="minigame"]').count()) return true;
-      if ((await state(page)).ui.dialogue) await page.keyboard.press('Space');
-      return false;
-    }, { timeout: 30_000, intervals: [400] }).toBe(true);
+    // B2: s01b là bước đi theo Đức — người chơi đi lại được (nút tròn/WASD), không có thanh "Đi tiếp"
     await expect(page.locator(NO_BAR)).toHaveCount(0);
     expect(errors).toEqual([]);
   });

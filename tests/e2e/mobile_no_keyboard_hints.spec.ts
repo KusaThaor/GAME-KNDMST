@@ -41,7 +41,8 @@ async function untilFree(page: Page, mode: 'day' | 'hub', touch = true) {
     const s = await state(page);
     const ready = await page.evaluate(() => window.__game!.ready());
     if (await page.locator('.g-tut-skip').count()) { await page.locator('.g-tut-skip').click({ timeout: 2_000 }).catch(() => {}); return false; }
-    if (ready && s.mode === mode && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
+    // B2 (GDD v0.4): Trang 1 mở bằng s01 (9 lượt thoại, có khoảng nghỉ giữa các lượt) → chưa "tự do" cho tới khi sang bước sau
+    if (ready && s.mode === mode && (s as { step?: string | null }).step !== 'q_m1_main_01.s01' && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
       && !(await page.locator('[data-testid="narrator-banner"], [data-testid="title-card"]').count())) return true;
     await page.evaluate((m) => {
       const g = window.__game!;
@@ -96,6 +97,18 @@ async function toBoxObjective(page: Page, touch = true) {
   }, { timeout: 180_000, intervals: [200] }).toBe(true);
   await page.waitForTimeout(1500);
   if (touch) await backToTouch(page);
+  // GDD Trang 1 v0.4 §3: mục tiêu đầu tiên là sổ đỏ (không còn là thùng) → kiểm chữ gợi ý, rồi đọc sổ để mục tiêu chuyển sang thùng.
+  const ob = await page.locator('[data-testid="objective"]').innerText();
+  expect(ob).toContain(touch ? 'chạm nút ✋ khi tới gần sổ đỏ' : 'nhấn E khi tới gần sổ đỏ');
+  await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
+  await expect.poll(async () => {
+    const s = (await page.evaluate(() => window.__game!.state())) as unknown as { active: string[]; ui: { dialogue: string | null; narrator: string | null; panel: string | null } };
+    if (s.active.includes('q_hub_pd_04.s01') && !s.ui.panel && !s.ui.dialogue && !s.ui.narrator) return true;
+    await page.evaluate(() => window.__game!.botStep({ name: 'Tí', optional: false }));
+    return false;
+  }, { timeout: 60_000, intervals: [200] }).toBe(true);
+  await page.waitForTimeout(800);
+  if (touch) await backToTouch(page);
 }
 
 /** Đóng thoại hộp/sách (bot bấm tiếp) cho tới khi điều kiện đúng. */
@@ -127,7 +140,7 @@ test.describe('cảm ứng 844×390', () => {
     await open(page, '');
     await toBoxObjective(page);
     await expect(page.locator('[data-testid="objective"]')).toBeVisible();
-    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('chạm nút ✋ để mở Hộp Kỷ Vật');
+    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('Tìm kỷ vật của nhóm trong thùng carton cũ · chạm nút ✋ để mở thùng');
     await scan(page, 'Phòng 2026');
 
     // Hộp Kỷ Vật
@@ -298,6 +311,11 @@ test.describe('cảm ứng 844×390', () => {
     }
     await page.locator('[data-act="photo-ask-pose-peace"]').tap();
     await expect(page.locator('[data-act="photo-ask-pose-peace"]')).toHaveAttribute('aria-pressed', 'true');
+    // lời mở đầu của cảnh ảnh (first_line) chặn đồng hồ tới khi chạm qua; chạm vùng cảnh = qua một lượt (GDD §12)
+    await expect.poll(async () => {
+      if (await page.locator('[data-testid="dialogue"]').count()) await page.touchscreen.tap(422, 120);
+      return page.locator('[data-testid="photo-pick"]').count();
+    }, { timeout: 60_000, intervals: [400] }).toBeGreaterThan(0);
     await expect(page.locator('[data-testid="photo-pick"]')).toBeVisible({ timeout: 60_000 });
     await scan(page, 'Ảnh bộ ba, xem lại');
     expect(errors).toEqual([]);
@@ -316,7 +334,7 @@ test.describe('đối chứng laptop 1366×768', () => {
     await expect(keys).toBeVisible();
     expect(await keys.locator('kbd').allInnerTexts()).toEqual(['WASD', 'Shift', '←', '→', 'E']);
     expect(await keys.innerText()).toBe('WASD đi · Shift chạy · kéo chuột hoặc ← → xoay 360° · E hoặc bấm chuột để tương tác');
-    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('Bước tới chiếc thùng cũ góc phòng, nhấn E để mở Hộp Kỷ Vật');
+    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('Tìm kỷ vật của nhóm trong thùng carton cũ · nhấn E để mở thùng');
     expect(await page.locator('.g-buttons kbd').allInnerTexts()).toContain('Esc');
     await page.evaluate(() => window.__game!.hubClick('itr.hub.memory_box'));
     await advanceUntil(page, async () => (await page.locator('[data-testid="box-hint"]').count()) > 0 && !(await state(page)).ui.dialogue);

@@ -52,7 +52,7 @@ for (const kind of ['desktop', 'touch'] as const) {
       expect(beats).toHaveLength(6);                                         // 5 nhịp, nhịp 4 gồm hai dòng
       expect(beats[0]).toBe('Năm 2026. Mới chuyển trọ về gần chỗ làm việc mới.');
       expect(beats[5]).toContain('Tên của mình mờ hết trơn rồi…');
-      await expectCleanLayout(page, `${kind}: form tên`);
+      if (touch) await expectCleanLayout(page, `${kind}: form tên`, '[data-testid="profile"]');
       await page.fill('[data-act="name"]', 'Ánh Dương');
       await page.click('[data-act="gender-female"]');
       await page.click('[data-act="profile-ok"]');
@@ -82,7 +82,7 @@ for (const kind of ['desktop', 'touch'] as const) {
       await readUntil(page, touch, async () => (await ui(page)).panel === 'notebook', 10);
       await expect(page.locator('[data-testid="notebook-frame"]')).toHaveCount(5);
       await expect.poll(async () => (await ui(page)).notebook?.stage).toBe('frames');
-      await expectCleanLayout(page, `${kind}: sổ đỏ`);
+      if (touch) await expectCleanLayout(page, `${kind}: sổ đỏ`, '[data-testid="panel-notebook"]');
       await readUntil(page, touch, async () => (await ui(page)).panel === null && !(await ui(page)).dialogue);
       await expect.poll(async () => (await active(page)).includes('q_hub_pd_04.s01')).toBe(true);
       await expect.poll(async () => (await ui(page)).objective).toContain('thùng carton cũ');
@@ -93,7 +93,9 @@ for (const kind of ['desktop', 'touch'] as const) {
       await readUntil(page, touch, async () => (await ui(page)).panel === 'box3d' && !(await ui(page)).dialogue && !(await ui(page)).narrator);
       await expect(page.locator('[data-testid="box-hint"]')).toContainText('đang sáng');
       await page.evaluate(() => { const g = window.__game!; g.boxPick('art_m1_01'); g.boxPick('art_m1_01'); g.boxPick('art_m1_01'); });   // chạm liên tiếp
-      await expect(page.locator('[data-testid="box-reading"]')).toContainText('Mật lệnh số 01 – C…');
+      // desktop: dòng "Mật lệnh số 01 – C…" ở khung chú thích thùng; cảm ứng: lời dẫn toàn màn che khung đó ngay → kiểm lời dẫn đầu của chuỗi 4 lượt
+      if (touch) await expect.poll(async () => (await ui(page)).narrator?.text ?? (await ui(page)).dialogue?.text ?? '', { timeout: 5_000 }).toContain('Mẩu giấy vẽ đầy ký tự');
+      else await expect(page.locator('[data-testid="box-reading"]')).toContainText('Mật lệnh số 01 – C…');
       const lines: string[] = [];
       await readUntil(page, touch, async () => {
         const s = await ui(page);

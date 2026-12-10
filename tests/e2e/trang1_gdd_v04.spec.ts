@@ -48,7 +48,9 @@ async function typeCipher(page: Page, phrase: 'duc' | 'chau') {
     const path = '/src/content/ciphers.ts';
     return ((await import(/* @vite-ignore */ path)) as { CIPHERS: Record<string, { answer: string }> }).CIPHERS[p].answer;
   }, phrase);
-  for (const ch of answer.replace(/ /g, '')) await page.keyboard.press(ch.toLowerCase());
+  // đáp án có dấu tiếng Việt; trò cho gõ KHÔNG dấu (ô tự hiện đúng dấu)
+  const plain = answer.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').replace(/ /g, '');
+  for (const ch of plain) await page.keyboard.press(ch.toLowerCase());
   await expect(page.getByTestId('mg-cipher-solved')).toBeVisible();
 }
 
@@ -78,7 +80,7 @@ test.describe('Trang 1 GDD v0.4 — máy tính', () => {
     await page.evaluate(() => { void window.__game!.bot; });
     for (let i = 0; i < 60 && (await step(page)) === `${Q}.s01b`; i++) { await bot(page); await page.waitForTimeout(120); }
     expect(await step(page)).toBe(`${Q}.s01c`);
-    expect((await state(page)).ui.objective).toContain('bàn');
+    await expect.poll(async () => (await state(page)).ui.objective, { timeout: 10_000 }).toContain('bàn');
 
     // Chạy ngang qua lớp chưa kích hoạt cảnh; tới bàn thì kích hoạt đúng một lần
     const desk = (await marker(page, 'itr.thcs.desk3'))!;
@@ -89,7 +91,7 @@ test.describe('Trang 1 GDD v0.4 — máy tính', () => {
     await expect.poll(() => step(page), { timeout: 15_000 }).toBe(`${Q}.s02`);
 
     // Mật lệnh của Đức (gõ bàn phím thật) rồi thoại §7.2 rồi mật lệnh của Minh Châu
-    await page.waitForSelector('[data-testid="mg-cipher-cells"]', { timeout: 30_000 });
+    await skipUntilMinigame(page, 'mg-cipher');          // title card + 3 câu intro_lines của Đức phát trước khi trò mở
     await typeCipher(page, 'duc');
     await skipUntilMinigame(page, 'mg-cipher');
     await typeCipher(page, 'chau');
@@ -132,7 +134,8 @@ test.describe('Trang 1 GDD v0.4 — máy tính', () => {
     expect(await step(page)).toBe(`${Q}.s01b`);
     for (let i = 0; i < 60 && (await step(page)) === `${Q}.s01b`; i++) { await bot(page); await page.waitForTimeout(120); }
     expect(await step(page)).toBe(`${Q}.s01c`);
-    await page.reload();
+    // URL gỡ lỗi (&step=) luôn đặt lại bước khi tải → tải lại bằng địa chỉ chỉ có ngày để kiểm đúng điểm lưu
+    await page.goto('/?play=1');
     await page.waitForFunction(() => window.__game?.ready(), null, { timeout: 60_000 });
     expect(await step(page)).toBe(`${Q}.s01c`);
     const door = (await marker(page, 'spot.thcs.class_door'))!;
@@ -178,7 +181,10 @@ test.describe('Trang 1 GDD v0.4 — cảm ứng ngang', () => {
     expect(o2).toContain('Minh Châu');
     expect(o2).not.toMatch(/\bE\b/);
     // mật lệnh bằng phím trong game: mỗi phím ≥ 44 px
-    await open(page, 's02', true);
+    await open(page, 's01c', true);
+    const desk2 = (await marker(page, 'itr.thcs.desk3'))!;
+    await teleport(page, desk2.x + 0.4, desk2.z);                  // tới bàn phát sáng → s02 tự diễn (title card + 3 câu của Đức) rồi mở trò
+    await skipUntilMinigame(page, 'mg-cipher');
     await page.waitForSelector('[data-testid="mg-cipher-keys"]', { timeout: 30_000 });
     for (const b of (await page.locator('.mg-cipher-keys button').all()).slice(0, 6)) {
       const r = await b.boundingBox();
@@ -197,6 +203,9 @@ async function skipUntilMinigame(page: Page, cls: string) {
     }
     const s = await state(page);
     if (s.ui.dialogue || s.ui.narrator) await page.keyboard.press('Space');
+    // màn luật (không còn "Bỏ qua", GDD §13) → bấm "Bắt đầu" để vào ván
+    const start = page.locator('[data-testid="minigame"] [data-act="minigame-done"]', { hasText: 'Bắt đầu' });
+    if (await start.count()) await start.first().click({ timeout: 2_000 }).catch(() => {});
     await page.waitForTimeout(150);
   }
   throw new Error('Không thấy minigame kế tiếp');

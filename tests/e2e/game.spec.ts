@@ -193,13 +193,13 @@ test.describe('phần khung game', () => {
     expect(at('line Mới quen một bữa mà ông mày tao rồi hả?', 'câu s04 phải được phát'), 'thoại s04 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip04);
     // s02 (mật lệnh): intro_lines TRƯỚC khi bấm "Bỏ qua"; câu của Đức & Châu (lines) SAU
     const skip02 = at('skip q_m1_main_01.s02', 'bot phải bấm "Bỏ qua" ở trò mật lệnh (q_m1_main_01.s02)');
-    expect(at('line Ê, đọc đi! Mật lệnh tuyệt mật đó.', 'câu mở đầu s02 phải được phát'), 'intro_lines s02 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip02);
-    expect(at('line Ơ… dạ, Châu Tổng.', 'câu giữa lines s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
-    expect(at('line Lo chép bài đi, chút ra chơi rồi tính tiếp.', 'câu kết s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
+    expect(at('line Êi, đọc đi, mật lệnh tuyệt mật á.', 'câu mở đầu s02 phải được phát'), 'intro_lines s02 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip02);
+    expect(at('line Hai bạn đang làm gì mà rì rào vậy?', 'câu giữa lines s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
+    expect(at('line Đó, hai ông giải thử đi.', 'câu kết s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
     // s06 (mì tôm): lời rủ mì TRƯỚC khi bấm "Bỏ qua"; "Quay ngược máy lại, tự sướng!" SAU
     const skip06 = at('skip q_m1_main_01.s06', 'bot phải bấm "Bỏ qua" ở trò mì tôm (q_m1_main_01.s06)');
-    expect(at('line Ê ê! Còn đúng một gói mì thôi! Lẹ lên mày!', 'câu intro s06 phải được phát'), 'intro_lines s06 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip06);
-    expect(timeline.findIndex((t) => t.startsWith('line ') && t.includes('có máy ảnh mà! Quay ngược máy lại, tự sướng!')), 'câu dẫn sang bước chụp (lines s06) phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip06);
+    expect(at('line Từ từ, đợi tớ với.', 'câu intro s06 phải được phát'), 'intro_lines s06 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip06);
+    expect(timeline.findIndex((t) => t.startsWith('line ') && t.includes('máy tớ không có màn hình trước')), 'câu dẫn sang bước chụp (lines s06) phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip06);
     // s08: ba câu bàn về tấm tự sướng chỉ hiện SAU bước ảnh s07 (không còn nằm trước ảnh như bản N-01)
     const step07 = at('step q_m1_main_01.s07', 'bot phải tới bước ảnh s07');
     const step08 = at('step q_m1_main_01.s08', 'bot phải tới bước s08 (cảnh sau ảnh)');
@@ -326,7 +326,7 @@ test.describe('phần khung game', () => {
     s = await state(page);
     expect(s).toMatchObject({ mode: 'day', day: 'd.g06.01', step: 'q_m1_main_01.s02', attempt_id: before.attempt_id });
     expect(s.quests).toEqual(before.quests);
-    expect(s.ui.objective).toContain('Ghép ký hiệu giải mật lệnh của Đức');   // mục tiêu của q_m1_main_01.s02
+    expect(s.ui.objective).toContain('Giải mật lệnh của Đức');   // mục tiêu của q_m1_main_01.s02
 
     // chơi tiếp được tới hết Ngày và về phòng
     await drive(page, { optional: false }, (_l, x) => x.mode === 'hub' && x.days['d.g06.01'] === 'completed' && x.artifacts['art_m1_01'] === 'on_shelf');
@@ -396,6 +396,9 @@ test.describe('phần khung game', () => {
     await openGame(page);
     // qua lời dẫn + nhập tên, dừng khi tới bước "mở Hộp Kỷ Vật"
     await drive(page, { name: 'Tí', optional: false }, (_l, s) => s.mode === 'hub' && s.active.includes('q_hub_pd_01.s02') && !s.ui.dialogue && s.name_length > 0);
+    // GDD Trang 1 v0.4 §3: đọc sổ đỏ trước (quest 1) thì mẩu giấy trong thùng mới phát sáng
+    await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
+    await drive(page, { name: 'Tí', optional: false }, (_l, s) => s.active.includes('q_hub_pd_04.s01') && !s.ui.panel && !s.ui.dialogue);
     // đứng cạnh hộp (đường đi tới hộp bằng phím W: tests/e2e/hub.spec.ts), rê chuột lên hộp → gợi ý, bấm → mở
     // (28/11, 5d07e15: thêm cuốn hồ sơ `itr.hub.book` ở (-2,85;-0,6), cách chỗ đứng ~1 m — hướng 0,75 rad thì nó vào góc nhìn 75° và gần hơn hộp
     //  nên gợi ý thành "Mở tập hồ sơ…". Quay về 0,3 rad như hub.spec: hộp lệch ~25°, cuốn hồ sơ lệch ~88° → ngoài góc nhìn.)
@@ -441,9 +444,9 @@ test.describe('phần khung game', () => {
     // menu "Chơi lại Ngày từ đầu". N-01: sau s01 Trang 1 là chuỗi bước tự hiện (trò thật, thẻ chữ, ảnh) — menu game không mở được
     // giữa chừng — nên lấy tiến độ ở Side: xong bước 1 (nói chuyện với Châu) rồi chơi lại → Side về bước 1, Main ở s01
     await drive(page, {}, (_l, s) => s.active.includes('q_m1_ai_side_01.s02') && !s.ui.dialogue);
-    // 29/11 (mở màn): s01 là cảnh mở đầu (Đức chạy tới, Châu) tự diễn xong ngay khi vào Ngày nên lúc Side bước 2 mở thì Main đã sang s02;
+    // 29/11 (mở màn): s01 là cảnh mở đầu (Đức chạy tới, Châu) tự diễn xong ngay khi vào Ngày nên lúc Side bước 2 mở thì Main đã sang bước sau (B2: s01c/s02…);
     // chơi lại phải đưa Main về s01 (kiểm ở dưới).
-    expect((await state(page)).step).toBe('q_m1_main_01.s02');
+    expect((await state(page)).step, 'Main đã đi qua s01').not.toBe('q_m1_main_01.s01');
     await page.keyboard.press('Escape');
     await page.locator('[data-act="restart-day"]').click();
     await expect.poll(async () => (await state(page)).active).not.toContain('q_m1_ai_side_01.s02');

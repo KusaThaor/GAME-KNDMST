@@ -37,7 +37,8 @@ export const longestLines = (page: Page) => page.evaluate(async () => {
       if (n.channel || n.speaker === 'narrator') narrator.push(n.text);
       else if (n.speaker) dialogue.push(n.text);
     }
-    Object.values(n).forEach(walk);
+    // lời Đức khi dẫn đường (B2) hiện bằng bong bóng gợi ý, không đi qua khung thoại → không tính vào "lời thoại dài nhất"
+    Object.entries(n).forEach(([k, v]) => { if (!['lost_lines', 'remind_line', 'door_locked_line'].includes(k)) walk(v); });
   };
   mods.forEach((m) => walk({ ...m }));
   const longest = (a: string[]) => a.reduce((x, y) => (y.length > x.length ? y : x), '');
