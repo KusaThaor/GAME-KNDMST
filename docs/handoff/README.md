@@ -2,6 +2,15 @@
 
 File này mở đầu. Đọc hết trong 2 phút rồi sang [`../NEXT_SPRINT_TASK_BOARD.md`](../NEXT_SPRINT_TASK_BOARD.md) — **bảng việc duy nhất** (đã gộp `SPRINT_TASKS.md` cũ).
 
+## Chốt phiên Trang 2 · Thuyền giấy dưới mái hiên
+
+- Nhánh `task/trang2-thuyen-giay` dùng nền `dev@9eb09b4`. Trạng thái bàn giao là Preview để chủ dự án chơi thử. Chờ phản hồi từ thiết bị thật trước khi gộp.
+- `b69e22f` cập nhật luồng Đức gọi vào trú mưa → gặp Hạ và Quân → chọn **Vẽ tranh** hoặc **Gấp giấy** → ghi một trong ba nỗi buồn → chụp năm thuyền → đua và chào sau hồi trống. Châu đứng dưới mái hiên.
+- `ff8a677` mở khung ngắm trực tiếp ở rãnh. Giữ và kéo chuột hoặc kéo một ngón để canh góc. Chụp lấy đúng góc đang thấy. Thiếu thuyền thì khóa **Giữ ảnh này**. **Chụp lại** giữ góc vừa canh.
+- [Vào đầu Trang 2](https://kndmst-git-task-trang2-thuyen-giay-game-kndmst.vercel.app/?play=1&day=d.g07.01) · [Vào thẳng đoạn chụp thuyền](https://kndmst-git-task-trang2-thuyen-giay-game-kndmst.vercel.app/?play=1&day=d.g07.01&step=q_m1_main_02.s07).
+- Đã kiểm bản sửa camera bằng typecheck, 18 ca unit và 2 ca Playwright Trang 2. Preview đã qua kiểm thử kéo bằng ngón tay, chụp lại và giữ ảnh đủ năm thuyền ở chế độ giả lập điện thoại ngang. Ca Playwright dùng **Bỏ qua** cuộc đua để kiểm đoạn kết. Còn chờ nghiệm thu trên điện thoại thật.
+
+
 ## Chốt phiên 30/11 (đợt sau) — NPC nền, khung thoại, Hộp Kỷ Vật (đã gộp `dev`)
 - **Đã gộp** `feat/polish-npc-dialogue-hub` vào `dev` theo lệnh chủ dự án ("gộp và chốt phiên"), sau khi gộp `dev` @`2e22157` vào nhánh (không xung đột). Chưa đụng `main`.
 - **Có gì:**
