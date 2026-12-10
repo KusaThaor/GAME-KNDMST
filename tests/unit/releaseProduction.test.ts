@@ -211,7 +211,7 @@ describe('chơi thử bản production bằng engine', () => {
 
     engine.enterHub();
     engine.complete('q_hub_pd_01.s01');
-    engine.trigger('interact', 'itr.hub.memory_box');
+    engine.trigger('interact', 'itr.hub.notebook');
     expect(idx.releaseDays.map((d) => d.id)).toEqual(MOC1);
     for (const day of idx.releaseDays) {
       hub.refresh();

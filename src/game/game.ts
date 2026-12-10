@@ -167,6 +167,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const setPrompt = (id: string | null, prompt: UiState['prompt']) => { if (id !== promptId) { promptId = id; ui.set({ prompt }); } };
 
   let queue!: PresentationQueue;
+  let hubCtrlRef: { onIntroLine(step: { id: string }, i: number): void } | null = null;
   let narrative!: ReturnType<typeof createNarrativeRunner>;
   let photoMode!: PhotoModeController;
   const dayCtrl = createDayController({ idx, save, bus, engine, flow, ui, input, view, getQueue: () => queue, style, camOpts, fmt, setPrompt, goHub, openTitleCard: (step, alive) => narrative.openTitleCard(step, alive), photoMode: () => photoMode, photoAim: (dt, look, move) => photo.aimLook(dt, look, move) });
@@ -185,6 +186,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   queue = createPresentationQueue({
     idx, save, engine, ui, introId, profile, fmt, getDayScene: dayCtrl.scene, refreshHud: dayCtrl.refreshHud,
     runPhoto: (s, alive) => photo.runPhoto(s, alive), runMinigame, hooks: stepHooks,
+    onLine: (st, i) => hubCtrlRef?.onIntroLine(st, i),
   });
   photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay, toast: (t, ms) => dayCtrl.toast(t, ms) });
   const setCursor = (cursor: string) => { view.stage.renderer.domElement.style.cursor = cursor; };
@@ -193,6 +195,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     idx, save, bus, engine, album, hub, flow, ui, input, view, queue, photo, introId, introDone, profile, fmt, setPrompt, setCursor, refreshHud: dayCtrl.refreshHud, goDay,
     photoMode: () => photoMode,
   });
+  hubCtrlRef = hubCtrl;
 
   // ---- Máy ảnh tự do + ảnh "Khoảnh khắc tự do" trong Album ----
   const photoStorage = new PhotoStorageManager({ save, photos, bus });
@@ -389,7 +392,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
       if (p === 'album' && ui.get().albumTab === 'free') void gallery.open();
     },
-    closePanel: () => { gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null, ...albumTour.closed }); hubCtrl.onClosePanel(); },
+    closePanel: () => { if (hubCtrl.panelLocked()) return; gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null, ...albumTour.closed }); hubCtrl.onClosePanel(); },
     openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, openRulebook: () => hubCtrl.openRulebook(actions.openPanel), albumFlip: hubCtrl.albumFlip, albumSelect: hubCtrl.albumSelect,
     albumPlaceSticker: hubCtrl.albumPlaceSticker, albumMoveSticker: hubCtrl.albumMoveSticker, albumRemoveSticker: hubCtrl.albumRemoveSticker,
     albumSetStyle: hubCtrl.albumSetStyle, albumBuyIap: hubCtrl.albumBuyIap, albumResetIap: hubCtrl.albumResetIap,

@@ -23,7 +23,9 @@ export function Box3dBar({ boxView, touch, a }: { boxView: NonNullable<UiState['
         <button data-act="close" onClick={a.closePanel}>Đóng hộp{!touch && <> <Kbd>Esc</Kbd></>}</button>
       </div>
       <div class="g-box3d-note">
-        {boxView.hover ? (
+        {boxView.reading ? (
+          <span class="g-box3d-reading" data-testid="box-reading"><strong>{boxView.reading}</strong></span>
+        ) : boxView.hover ? (
           <span class="g-box3d-hover" data-testid="box-hover">
             <strong class="g-box3d-hover-name">{boxView.hoverIcon ?? '🔍'} {boxView.hover}</strong>
             {boxView.hoverDesc && <span class="g-box3d-hover-desc">{boxView.hoverDesc}</span>}

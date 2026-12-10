@@ -352,6 +352,7 @@ body.game canvas { display: block; }
 .g-box3d-hover-name { font-weight: 800; color: #8e4b10; }
 .g-box3d-hover-desc { color: #4a382c; font-size: 14.5px; font-style: italic; }
 .g-box3d[data-first="true"] .g-box3d-hint { font-weight: 700; color: #9a5a00; opacity: 1; }
+.g-box3d-reading { display: inline-block; padding: 4px 12px; background: #fff6df; border: 1px dashed #b3262a; border-radius: 6px; color: #7d1a1f; font-family: "Caveat", cursive; font-size: 20px; }
 
 /* --- Báo Cáo Tài Chính 2026 & Mảnh Thơ Con Cóc Học Trò --- */
 .g-corp-modal {

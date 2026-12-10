@@ -240,12 +240,14 @@ export interface UiState {
   minigame: MinigameHost | null;
   notice: { title: string; text: string; effect: string } | null;
   /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức); 'book' = lật xem sách trên kệ. */
-  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | null;
+  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | 'notebook' | null;
   /** Bật chế độ Demo Tiệm Ký Ức / Hệ thống vật phẩm (chỉ bật ở bản test hoặc khi cấu hình cho phép). */
   shopDemo: boolean;
   box: BoxView | null;
   /** Lớp chữ khi đang nhìn vào Hộp Kỷ Vật: dòng hướng dẫn + tên món dưới con trỏ + chú thích. */
-  boxView: { hint: string; hover: string | null; hoverDesc?: string | null; hoverIcon?: string | null; first: boolean; hasRulebook?: boolean } | null;
+  boxView: { hint: string; hover: string | null; hoverDesc?: string | null; hoverIcon?: string | null; first: boolean; hasRulebook?: boolean; reading?: string | null } | null;
+  /** Sổ đỏ ở HUB (GDD Trang 1 v0.4 §3): 'cover' = bìa, 'flipping' = đang tự lật, 'frames' = hiện 5 khung ảnh mờ. */
+  notebook?: { stage: 'cover' | 'flipping' | 'frames' } | null;
   album: AlbumView | null;
   phone: PhoneView | null;
   cosmetics?: CosmeticsView | null;

@@ -229,7 +229,8 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
   function botHub(): string {
     const s = h.ui.get();
     const steps = h.engine.activeSteps();
-    const interactStep = steps.find((r) => r.step.kind === 'interact');
+    // Quest 2 (thùng → chọn mẩu giấy) đi bằng nhánh Hộp Kỷ Vật bên dưới; sổ đỏ cần bấm một lần (chuỗi đọc tự chạy bằng Space ở lớp thoại).
+    const interactStep = steps.find((r) => r.step.kind === 'interact' && r.step.target !== 'itr.hub.memory_box');
     if (interactStep && interactStep.step.kind === 'interact') { h.actions.hubClick(interactStep.step.target); return `hub-click:${interactStep.step.target}`; }
     const phoneStep = steps.find((r) => r.step.kind === 'phone_ui' || r.step.kind === 'compose_message');
     if (phoneStep && (phoneStep.step.kind === 'phone_ui' || phoneStep.step.kind === 'compose_message')) {

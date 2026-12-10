@@ -39,7 +39,7 @@ function playAll(t: ReturnType<typeof setup>) {
   e.enterHub();
   e.complete('q_hub_pd_01.s01');
   bus.emit('profile_set', { gender: 'female' });
-  e.trigger('interact', 'itr.hub.memory_box'); hub.refresh();
+  e.trigger('interact', 'itr.hub.notebook'); e.trigger('interact', 'itr.hub.memory_box'); hub.refresh();
   hub.openArtifact('art_m1_01');
   e.startDay('d.g06.01');
   e.trigger('interact', 'NPC_B'); e.complete('q_m1_ai_side_01.s01'); e.trigger('arrive', 'itr.thcs.flagpole');
@@ -188,7 +188,7 @@ describe('cầu nối analytics (F8)', () => {
 
   it('lời nhắc kết ngày → skip_prompt_answered', () => {
     const t = setup();
-    t.engine.enterHub(); t.engine.complete('q_hub_pd_01.s01'); t.engine.trigger('interact', 'itr.hub.memory_box');
+    t.engine.enterHub(); t.engine.complete('q_hub_pd_01.s01'); t.engine.trigger('interact', 'itr.hub.notebook'); t.engine.trigger('interact', 'itr.hub.memory_box');
     t.engine.startDay('d.g06.01');
     t.engine.trigger('interact', 'NPC_A'); t.engine.complete('q_m1_main_01.s01');
     t.engine.complete('q_m1_main_01.s02');

@@ -1,0 +1,15 @@
+/* Sổ đỏ ở HUB (GDD Trang 1 v0.4 §3). Nằm nửa trên màn hình để khung thoại phía dưới không che 5 khung ảnh. */
+.g-notebook { position: fixed; left: 50%; top: 6vh; transform: translateX(-50%); z-index: 30; width: min(560px, 92vw); max-height: 56vh; display: flex; flex-direction: column; align-items: center; gap: 10px; background: transparent; box-shadow: none; border: 0; padding: 0; }
+.g-nb-book { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 46vh; perspective: 1200px; }
+.g-nb-cover { position: absolute; inset: 0; border-radius: 10px; background: linear-gradient(135deg, #b92c31, #8f1d22); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #f3dcc0; transform-origin: left center; transition: transform .9s ease, opacity .4s ease .5s; backface-visibility: hidden; }
+.g-nb-cover-title { font-family: 'Caveat', cursive; font-size: 40px; }
+.g-nb-cover-name { font-size: 15px; opacity: .45; filter: blur(1.2px); }
+.g-nb-spread { position: absolute; inset: 0; border-radius: 10px; background: #efe3c4; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 10px; padding: 14px; opacity: 0; transition: opacity .5s ease .35s; }
+.g-nb-frame { border: 4px solid #fbf6e6; background: #d9cfb4; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transform: rotate(var(--tilt)); overflow: hidden; }
+.g-nb-frame:nth-child(5) { grid-column: 2; }
+.g-nb-frame-blur { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 40% 35%, #bda98a, #a8946f 60%, #9a8663); filter: blur(5px); }
+.g-nb-book[data-stage='cover'] .g-nb-cover { transform: none; opacity: 1; }
+.g-nb-book[data-stage='flipping'] .g-nb-cover, .g-nb-book[data-stage='frames'] .g-nb-cover { transform: rotateY(-165deg); opacity: 0; pointer-events: none; }
+.g-nb-book[data-stage='flipping'] .g-nb-spread, .g-nb-book[data-stage='frames'] .g-nb-spread { opacity: 1; }
+.g-nb-close { min-height: 44px; min-width: 44px; padding: 8px 18px; border-radius: 22px; border: 0; background: #fff6df; font-weight: 700; cursor: pointer; }
+@media (max-height: 500px) { .g-notebook { top: 3vh; max-height: 50vh; } .g-nb-book { max-height: 40vh; } .g-nb-cover-title { font-size: 28px; } .g-nb-spread { gap: 6px; padding: 8px; } }
