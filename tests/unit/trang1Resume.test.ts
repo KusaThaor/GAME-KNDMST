@@ -45,6 +45,15 @@ describe('LEGACY_STEP_MAP — save cũ của Trang 1 (ca 27)', () => {
     expect(save.current.step_id).toBe(`${Q}.s03a`);
   });
 
+  it('save cũ đã được ánh xạ sang s03a, đi tới s03 rồi tải lại → giữ s03, không lặp đoạn ra sân', () => {
+    const save = saveAt('s03');
+    delete save.flags[T1_FLOW_FLAG];
+    reconcileSave(save, idx);
+    expect(save.flags[T1_FLOW_FLAG]).toBe(true);
+    save.quests[Q].step_id = `${Q}.s03`;
+    expect(reconcileSave(reload(save), idx).quests[Q].step_id).toBe(`${Q}.s03`);
+  });
+
   it('save mới đang ở đá cầu (đã qua s01a đặt cờ) giữ nguyên s03, không bị kéo lùi', () => {
     const save = saveAt('s03');
     expect(save.flags[T1_FLOW_FLAG]).toBe(true);

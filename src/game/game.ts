@@ -603,6 +603,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     return controlPermissions(st).advance ? advanceSeq : null;
   });
   input.onAdvanceTap(() => actions.tapAdvance());
+  input.setAimGate(() => { const p = ui.get().photo; return !!p?.challenge && (p.phase === 'ready' || p.phase === 'countdown'); });
   input.onLockChange((isLocked, byUser) => { ui.set({ pointerLocked: isLocked }); if (!isLocked && byUser && ui.get().mode === 'day' && !ui.get().panel) actions.openPanel('menu'); });
   input.onLockError(() => { if (ui.get().mode === 'day') dayCtrl.toast('Trình duyệt không cho khóa chuột — vẫn xoay được bằng cách bấm giữ rồi kéo', 5000); });
   input.setFreeLook(!!save.settings.free_look);
