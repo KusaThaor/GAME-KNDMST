@@ -126,6 +126,8 @@ export async function inspectLayout(page: Page, root = '.g-ui'): Promise<LayoutR
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const text = (n.textContent ?? '').trim(), host = n.parentElement!;
       if (!text || !shown(host)) continue;
+      const hb = host.getBoundingClientRect();
+      if (hb.width <= 1 && hb.height <= 1) continue;                                                       // chữ chỉ cho trình đọc màn hình (sr-only): cố ý ẩn
       const range = document.createRange(); range.selectNodeContents(n);
       const rects = Array.from(range.getClientRects()); if (!rects.length) continue;
       for (let e: HTMLElement | null = host; e && e !== document.body; e = e.parentElement) {
