@@ -274,6 +274,34 @@ test.describe('cảm ứng 844×390', () => {
     await scan(page, 'Minigame, mở lại luật');
     expect(errors).toEqual([]);
   });
+
+  test('ảnh bộ ba (thử thách hẹn giờ GDD Trang 1 §10.2): khung ngắm, lúc đếm, màn xem lại', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors = collectErrors(page);
+    await open(page, '&day=d.g06.01&step=q_m1_main_01.s07');
+    const start = page.locator('[data-act="photo-start"]');
+    await expect.poll(async () => {
+      if (await start.count()) return true;
+      await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+      return false;
+    }, { timeout: 120_000, intervals: [300] }).toBe(true);
+    await backToTouch(page);
+    await page.waitForTimeout(600);
+    await scan(page, 'Ảnh bộ ba, khung ngắm');
+    await start.tap();
+    await expect(page.locator('[data-testid="photo-asks"]')).toBeVisible({ timeout: 20_000 });
+    await scan(page, 'Ảnh bộ ba, lúc đếm');
+    for (const b of await page.locator('[data-testid="photo-asks"] button').all()) {
+      const bb = (await b.boundingBox())!;
+      expect.soft(Math.min(bb.width, bb.height), 'nút dáng/biểu cảm ≥ 44 px').toBeGreaterThanOrEqual(43.5);
+      expect.soft(bb.x + bb.width, 'nút dáng/biểu cảm nằm trong màn').toBeLessThanOrEqual(844.5);
+    }
+    await page.locator('[data-act="photo-ask-pose-peace"]').tap();
+    await expect(page.locator('[data-act="photo-ask-pose-peace"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid="photo-pick"]')).toBeVisible({ timeout: 60_000 });
+    await scan(page, 'Ảnh bộ ba, xem lại');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('đối chứng laptop 1366×768', () => {

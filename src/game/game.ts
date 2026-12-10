@@ -169,7 +169,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   let queue!: PresentationQueue;
   let narrative!: ReturnType<typeof createNarrativeRunner>;
   let photoMode!: PhotoModeController;
-  const dayCtrl = createDayController({ idx, save, bus, engine, flow, ui, input, view, getQueue: () => queue, style, camOpts, fmt, setPrompt, goHub, openTitleCard: (step, alive) => narrative.openTitleCard(step, alive), photoMode: () => photoMode });
+  const dayCtrl = createDayController({ idx, save, bus, engine, flow, ui, input, view, getQueue: () => queue, style, camOpts, fmt, setPrompt, goHub, openTitleCard: (step, alive) => narrative.openTitleCard(step, alive), photoMode: () => photoMode, photoAim: (dt, look, move) => photo.aimLook(dt, look, move) });
   const runMinigame = createMinigameRunner({ save, bus, engine, ui, getQueue: () => queue });
   let photo!: ReturnType<typeof createPhotoRunner>;
   /**
@@ -186,7 +186,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     idx, save, engine, ui, introId, profile, fmt, getDayScene: dayCtrl.scene, refreshHud: dayCtrl.refreshHud,
     runPhoto: (s, alive) => photo.runPhoto(s, alive), runMinigame, hooks: stepHooks,
   });
-  photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay });
+  photo = createPhotoRunner({ idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene: dayCtrl.scene, getCurrentDay: dayCtrl.currentDay, toast: (t, ms) => dayCtrl.toast(t, ms) });
   const setCursor = (cursor: string) => { view.stage.renderer.domElement.style.cursor = cursor; };
   const albumTour = createAlbumTourRuntime({ save, bus, ui });          // GDD §11/§11.1: hồi tưởng + hướng dẫn hai phần Album
   const hubCtrl = createHubController({
@@ -371,6 +371,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endDayNow: () => engine.requestEndDay(),
     photoStart: () => queue.signal('photo_start'), photoPose: photo.pose,
     photoKeep: () => queue.signal('photo_decide', 'keep'), photoRetry: () => queue.signal('photo_decide', 'retry'), photoPick: photo.pick,
+    photoAsk: (kind, id) => photo.choose(kind, id), photoAim: (dPitch, dYaw) => { photo.nudge(dPitch, dYaw); },
     interact,
     hubClick: (id) => hubCtrl.hubClick(id, actions.openPanel),
     openPanel(p) {

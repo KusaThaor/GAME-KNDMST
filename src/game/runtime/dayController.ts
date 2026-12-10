@@ -52,6 +52,8 @@ export interface DayControllerDeps {
   openTitleCard: (step: Step, alive: () => boolean) => Promise<boolean>;
   /** Máy ảnh tự do (tạo sau controller này nên lấy qua hàm). */
   photoMode: () => PhotoModeController;
+  /** GDD Trang 1 §10.2: thử thách ảnh đang canh thì nhận kéo/phím đi để chỉnh hướng máy; true = đã dùng. */
+  photoAim?: (dt: number, look: { dx: number; dy: number } | null, move: { forward: number; strafe: number } | null) => boolean;
 }
 
 export function createDayController(deps: DayControllerDeps) {
@@ -393,7 +395,9 @@ export function createDayController(deps: DayControllerDeps) {
     const free = !getQueue().locked() && ui.get().panel !== 'album';   // nhịp hướng dẫn mở đầu chạy theo khóa cũ
     const intent = perm.move && !opening.frozen() ? moveIntent() : null;
     const look = input.takeLook();                    // luôn đọc để chuyển động chuột lúc đang khóa không dồn lại
-    const ctl: DayControl = { move: intent, look: perm.look ? look : null };
+    // thử thách ảnh (cốt truyện đang khóa đi lại): kéo/phím đi = chỉnh hướng máy, không xoay cảnh
+    const aimingPhoto = !free && !!deps.photoAim?.(dt, look, moveIntent());
+    const ctl: DayControl = aimingPhoto ? { move: null, look: null } : { move: intent, look: perm.look ? look : null };
     // khóa con trỏ chỉ khi đang chơi tự do; lúc chờ qua thoại thì nhường cho giữ-kéo (input.ts)
     if (!perm.interact && input.pointerLocked) input.releasePointer();
     dayScene.update(dt, t, ctl);

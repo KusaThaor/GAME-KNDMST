@@ -257,6 +257,16 @@ export const quests: Quest[] = [
         subjects: ['player', 'NPC_A', 'NPC_B'],
         album_entry_id: 'alb.d.g06.01.01',
         shots: 3,
+        // GDD v0.4 §10.2: bấm Chụp → đếm 5 giây (kéo chỉnh hướng + chọn dáng/biểu cảm) → chấm vùng canh / đủ mặt / đúng dáng; ≤ 3 tấm mỗi lượt.
+        // `asks` là ĐỀ XUẤT (GDD không chốt dáng cụ thể), lấy từ PHOTO_POSES/PHOTO_FACES — chờ chủ dự án duyệt.
+        challenge: {
+          timer_s: 5,
+          max_shots: 3,
+          aim_zone: 'spot.thcs.grocery_aim',
+          asks: [{ pose: 'peace' }, { face: 'laugh' }, { pose: 'wave', face: 'happy' }],
+        },
+        // §11: Album chỉ giữ đúng tấm đã xác nhận (không có tab Ảnh 1/2/3)
+        keep: 'selected',
         shot_prompts: [
           'Lần 1: Quay ngược máy, đoán khung rồi bấm chụp',
           'Lần 2: Lệch rồi! Chỉnh hướng máy, bấm lại',

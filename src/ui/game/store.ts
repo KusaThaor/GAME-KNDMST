@@ -108,8 +108,30 @@ export interface PhotoView {
   /** Thoại chen không chặn lúc đếm ngược (chỉ hiện trong phase 'countdown'). */
   countdownLine?: { who: string; color: string; text: string } | null;
   /** Màn chọn 1 tấm (phase 'pick'): các tấm vừa chụp và tấm đang chọn. */
-  picks?: { url: string; marks: { label: string; ok: boolean }[]; score: number }[];
+  picks?: { url: string; marks: { label: string; ok: boolean }[]; score: number; /** thử thách: tấm đạt đủ 3 điều kiện */ ok?: boolean }[];
   picked?: number;
+  /** GDD Trang 1 v0.4 §10.2: thử thách ảnh hẹn giờ (ảnh bộ ba). Không có = luồng chụp cũ. */
+  challenge?: PhotoChallengeView;
+}
+
+/** Trạng thái thử thách ảnh hẹn giờ cho PhotoOverlay (photoRunner đặt). */
+export interface PhotoChallengeView {
+  /** Tấm đang chụp (phase ready/countdown) hoặc số tấm đã chụp (phase pick) trong lượt; tối đa `max`. */
+  shot: number; max: number;
+  /** Lượt thử thứ mấy (đếm từ 1). */
+  attempt: number;
+  /** Dáng/biểu cảm được giao cho tấm này (nhãn), id để làm nổi nút. */
+  ask: string | null; askPose?: PhotoPoseId; askFace?: PhotoFaceId;
+  /** Đang chọn. */
+  pose: PhotoPoseId; face: PhotoFaceId;
+  /** Vùng canh trên màn (phần trăm khung cảnh); `ok` = tâm khung đang nằm trong vùng. null = không có vùng canh. */
+  aim: { x: number; y: number; ok: boolean; front: boolean } | null;
+  /** Số lần thua đã ghi của bước; `skip` = đã mở "Bỏ qua". */
+  fails: number; skip: boolean;
+  /** Màn xem lại: còn lượt bấm / hết lượt mà chưa tấm nào đạt / đã có tấm đạt. */
+  more?: boolean; exhausted?: boolean; anyPassed?: boolean;
+  /** Xu thưởng khi giữ ảnh đạt. */
+  reward: number;
 }
 
 /** Chế độ chụp ảnh tự do đang mở (ViewfinderHUD vẽ theo đây). */
@@ -315,6 +337,10 @@ export interface UiActions {
    * qua đúng một lượt thoại nếu đang được phép (không fade). Lời dẫn đang gõ chữ thì chỉ hiện đủ câu.
    */
   tapAdvance(): void;
+  /** Thử thách ảnh: chọn dáng / biểu cảm cho Player trong lúc đếm. */
+  photoAsk(kind: 'pose' | 'face', id: string): void;
+  /** Thử thách ảnh: chỉnh hướng máy (độ) — phím mũi tên, công cụ test. */
+  photoAim(dPitch: number, dYaw: number): void;
   hubClick(id: string): void;
   openPanel(p: NonNullable<UiState['panel']>): void;
   closePanel(): void;
