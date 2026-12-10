@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ADVANCE_TAP_EVENT } from '../../../game/dialogueTap';
 import type { UiActions, UiState } from '../store';
+import { useAdvanceTap } from '../useAdvanceTap';
 
 export function NarratorBanner({
   narrator,
@@ -60,11 +62,13 @@ export function NarratorBanner({
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [fullText]);
 
-  const handleClick = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (isTypingRef.current) finishTyping();   // đang gõ: hiện toàn bộ đoạn chữ
-    else a.next();                             // đã đủ chữ: đóng / sang câu kế ngay
-  };
+  // Cú chạm qua thoại (vùng cảnh, khối chữ, vùng đọc trống): đang gõ thì chỉ hiện đủ câu, đã đủ chữ thì sang câu kế.
+  useEffect(() => {
+    const onTap = (e: Event) => { if (isTypingRef.current) { e.preventDefault(); finishTyping(); } };
+    window.addEventListener(ADVANCE_TAP_EVENT, onTap);
+    return () => window.removeEventListener(ADVANCE_TAP_EVENT, onTap);
+  }, [fullText]);
+  const tapNext = useAdvanceTap(a.tapAdvance, { token: fullText });
 
   const visibleText = fullText.slice(0, displayedLength);
 
@@ -78,7 +82,7 @@ export function NarratorBanner({
       <div
         class="g-narrator-screen-wrap"
         data-act="next"
-        onClick={handleClick}
+        {...tapNext}
       >
         <div
           class={`g-narrator g-click${narrator.channel === 'world_event' ? ' is-world-event' : ''}`}

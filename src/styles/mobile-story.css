@@ -19,8 +19,7 @@
   .g-ui .g-narrator { width: min(680px, 100%); padding: 4px; }
   .g-ui .g-narrator .text { font-size: clamp(16px, 4.5dvh, 21px); line-height: 1.42; letter-spacing: .4px; text-wrap: pretty; }
   .g-ui .g-narrator .next { margin-top: clamp(6px, 2.6dvh, 12px); font-size: 12.5px; }
-  /* Cả màn là chỗ "chạm để tiếp tục": nút đi không dùng được lúc này → ẩn cho chữ đỡ rối */
-  .g-ui:has(.g-narrator-screen-wrap) .g-stick { opacity: 0; }
+  /* Cả màn vẫn là chỗ "chạm để tiếp tục" (chạm vùng cảnh qua lời dẫn, GDD §12); nút tròn hiện theo quyền đi lại (controlGate). */
 
   /* --- Thoại: khung giữa, nhân vật đứng sát mép khung ở CẢ hai bên --- */
   .g-ui .g-dlg-stage { --dlg-model: calc(clamp(132px, 46dvh, 196px) * .75); --dlg-w: min(620px, calc(var(--safe-w) - 24px)); }
@@ -49,7 +48,6 @@
   .g-ui .hud-dialogue.hud-thought .who { font-size: 13px; }
   .g-ui .hud-dialogue.hud-thought .text { font-size: 14.5px; line-height: 1.28; }
   .g-ui.g-ui:has(.hud-thought) .g-touch-e { max-width: 140px; }        /* nhãn ✋ dài không lấn vào câu suy nghĩ */
-  .g-ui:has(.g-free) .hud-dialogue.hud-thought { bottom: calc(62px + var(--sab)); }
 
   /* --- Thẻ chữ mở cảnh --- */
   .g-ui .g-title-card-box { padding: 14px 24px; max-width: min(640px, calc(var(--safe-w) - 32px)); }

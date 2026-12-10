@@ -35,6 +35,14 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
   const wallet = s.cosmetics?.wallet ?? SHOP_DEMO_CONFIG.demo_wallet;
   /** Cảm ứng: điện thoại ngang chỉ hiện icon (CSS ẩn chữ) nên nút cần tên đọc được. Laptop không thêm gì. */
   const named = (name: string, title: string = name) => (touch ? { 'aria-label': name, title } : {});
+  /**
+   * Nút tròn hiện đúng khi được đi lại (controlGate.ts, GDD §12): thoại trong cảnh đi lại được thì vẫn hiện; ẩn đi giữa lúc
+   * đang giữ → TouchStick tự thả (nhân vật không đi mãi). Chưa có `controls` (trước khung hình đầu) → điều kiện cũ.
+   */
+  const canMove = s.controls
+    ? s.controls.move && !s.mapOpen
+    : !blocking && (!s.photo || (s.photo.phase === 'countdown' && !s.photo.posed));
+  const canInteract = s.controls ? s.controls.interact : true;
   const walletName = `${SHOP_DEMO_CONFIG.ui.panel_title}: ${wallet.coin} ${SHOP_DEMO_CONFIG.demo_wallet.coin_label}, ${wallet.stamp} ${SHOP_DEMO_CONFIG.demo_wallet.stamp_label}`;
   return (
     <>
@@ -120,8 +128,8 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
       {s.prompt && !blocking && !touch && (
         <div class="hud-prompt" data-testid="prompt"><Kbd>{s.prompt.key}</Kbd>{s.prompt.text}</div>
       )}
-      {touch && (s.mode === 'day' || s.mode === 'hub') && !s.fade.on && !blocking && (!s.photo || (s.photo.phase === 'countdown' && !s.photo.posed)) && <TouchStick a={a} />}
-      {touch && (s.mode === 'day' || s.mode === 'hub') && s.prompt && !blocking && !s.photo && <TouchInteract a={a} text={s.prompt.text} />}
+      {touch && (s.mode === 'day' || s.mode === 'hub') && !s.fade.on && canMove && <TouchStick a={a} />}
+      {touch && (s.mode === 'day' || s.mode === 'hub') && s.prompt && !blocking && !s.photo && canInteract && <TouchInteract a={a} text={s.prompt.text} />}
       {touch && canCamera && !blocking && <TouchCamera a={a} />}
     </>
   );

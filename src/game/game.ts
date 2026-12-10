@@ -41,7 +41,9 @@ import { ART_STYLES } from '../render/style';
 import { mountGameUi } from '../ui/game/GameUi';
 import { createUiStore, type DecoratedPhoto, type UiActions, type UiState, type UiStore } from '../ui/game/store';
 import { createInput, type GameInput } from './input';
+import { controlPermissions } from './runtime/controlGate';
 import { createDayController } from './runtime/dayController';
+import { announceAdvanceTap } from './dialogueTap';
 import { CONTACT_DONE_FLAG, createHubController, endFeedbackSent, exitFeedbackSent, FEEDBACK_END_FLAG, FEEDBACK_EXIT_FLAG } from './runtime/hubController';
 import { PACK_IDS } from '../../shared/packs';
 import { createMinigameRunner } from './runtime/minigameRunner';
@@ -348,6 +350,12 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
 
     a2hsOpen: () => { if (ui.get().a2hsAvailable && !ui.get().a2hsCard) ui.set({ a2hsCard: 'menu' }); },
     next: () => queue.signal('next'),
+    tapAdvance: () => {
+      // Cú bấm/chạm đơn (đã phân loại là tap) trên ô thoại / vùng cảnh / vùng đọc trống: qua MỘT lượt nếu đang được phép.
+      if (photoMode.active() || !controlPermissions(ui.get()).advance) return;
+      if (!announceAdvanceTap()) return;                    // lời dẫn đang gõ chữ: cú chạm này chỉ hiện đủ câu
+      actions.next();
+    },
     choose: (id) => queue.signal('choice', id),
     submitProfile(name, gender: Gender) {
       const clean = sanitizePlayerName(name);
@@ -361,8 +369,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endDayNow: () => engine.requestEndDay(),
     photoStart: () => queue.signal('photo_start'), photoPose: photo.pose,
     photoKeep: () => queue.signal('photo_decide', 'keep'), photoRetry: () => queue.signal('photo_decide', 'retry'), photoPick: photo.pick,
-    // Đang cầm máy ảnh thì không cho cốt truyện chạy tiếp (kể cả khi lệnh tới từ nút/phím sót lại).
-    freeContinue: () => { if (!photoMode.active()) queue.continueFree(); }, interact,
+    interact,
     hubClick: (id) => hubCtrl.hubClick(id, actions.openPanel),
     openPanel(p) {
       const s = ui.get();
@@ -442,7 +449,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     paidPacks: () => PACK_IDS.filter((id) => save.flags[`measure.pay.${id}`] === true),
     toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),
     toggleCameraMode: dayCtrl.toggleCameraMode, toggleFreeLook: dayCtrl.toggleFreeLook, stick: (v) => {
-      // màn thấp cảm ứng: bảng việc nhỏ đang mở thì tự thu khi người chơi bắt đầu đi (bảng mở còn ẩn tạm bản đồ + thanh "Đi tiếp")
+      // màn thấp cảm ứng: bảng việc nhỏ đang mở thì tự thu khi người chơi bắt đầu đi (bảng mở còn ẩn tạm bản đồ)
       if (v && ui.get().device === 'touch' && !ui.get().checklistCollapsed && window.matchMedia('(max-height: 500px)').matches) ui.set({ checklistCollapsed: true });
       input.setStick(v);
     },
@@ -527,14 +534,13 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
         canEndDay: false,
         prompt: null,
         photo: null,
-        free: null,
       });
       playSfx('sfx_memory_blur');
       dayCtrl.proximity();
       void queue.playLines(rec.blurThought);
       return;
     }
-    ui.set({ dayEnd, endPrompt: null, canEndDay: false, prompt: null, photo: null, free: null });
+    ui.set({ dayEnd, endPrompt: null, canEndDay: false, prompt: null, photo: null });
   });
 
   function continueKey(): boolean {
@@ -545,7 +551,6 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     if (s.dayEnd) { actions.continueDayEnd(); return true; }
     if (s.minigame) return false;
     if (s.photo?.phase === 'countdown') { actions.photoPose(); return true; }
-    if (s.free && !s.choice && !s.endPrompt) { actions.freeContinue(); return true; }
     return false;
   }
   input.onKey((code) => {
@@ -568,7 +573,21 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     else if (isControl('camera_mode', code) && !queue.locked()) dayCtrl.toggleCameraMode();
     else if (isControl('free_look', code) && s.mode === 'day' && !queue.locked()) dayCtrl.toggleFreeLook();
   });
-  input.setLockGuard(() => ui.get().mode === 'day' && !queue.locked() && !ui.get().mapOpen);
+  // Khóa con trỏ chỉ khi đang chơi tự do: lúc chờ qua thoại / lời dẫn, cú bấm đơn là qua thoại, giữ-kéo là xoay.
+  input.setLockGuard(() => ui.get().mode === 'day' && !queue.locked() && !ui.get().mapOpen && controlPermissions(ui.get()).interact);
+  // Qua thoại bằng cú bấm/chạm đơn trên vùng cảnh (GDD §12): mã lớp đổi mỗi khi câu/lớp UI đổi → nhả sau khi đổi lớp = hủy.
+  let advanceSeq = 0;
+  let advanceLayer: unknown[] = [];
+  ui.subscribe((st) => {
+    const layer = [st.dialogue, st.narrator, st.panel, st.fade.on, st.choice, st.notice, st.minigame, st.profile, st.mapOpen, st.camera];
+    if (layer.some((v, i) => v !== advanceLayer[i])) { advanceLayer = layer; advanceSeq++; }
+  });
+  input.setAdvanceGate(() => {
+    const st = ui.get();
+    if (!st.mode || st.mapOpen || st.camera || photoMode.active()) return null;
+    return controlPermissions(st).advance ? advanceSeq : null;
+  });
+  input.onAdvanceTap(() => actions.tapAdvance());
   input.onLockChange((isLocked, byUser) => { ui.set({ pointerLocked: isLocked }); if (!isLocked && byUser && ui.get().mode === 'day' && !ui.get().panel) actions.openPanel('menu'); });
   input.onLockError(() => { if (ui.get().mode === 'day') dayCtrl.toast('Trình duyệt không cho khóa chuột — vẫn xoay được bằng cách bấm giữ rồi kéo', 5000); });
   input.setFreeLook(!!save.settings.free_look);

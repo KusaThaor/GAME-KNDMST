@@ -189,6 +189,16 @@ export interface UiState {
   /** Có cho người chơi đổi kiểu camera / bật Nhìn tự do không (CAMERA_OPTIONS; mặc định tắt). */
   camOptions: { modeSwitch: boolean; freeLook: boolean };
   pointerLocked: boolean;
+  /**
+   * Quyền điều khiển hiện tại (runtime/controlGate.ts, controller Ngày/phòng 2026 cập nhật mỗi khi đổi).
+   * HUD đọc `move` để hiện nút tròn. Chưa có (null) = HUD dùng điều kiện cũ.
+   */
+  controls?: { move: boolean; look: boolean; interact: boolean; advance: boolean } | null;
+  /**
+   * Dàn cảnh khai quyền đi lại / xoay (controlGate.ts): `move: false` khóa đi lại, `move: true` cho đi lại trong lúc thoại,
+   * `look: false` = camera đạo diễn giữ khung. null = mặc định. `cancelAll` tự xóa.
+   */
+  stageControl?: { move?: boolean; look?: boolean } | null;
   dialogue: { who: string; color: string; text: string; speakerId?: string; rigId?: CharacterId; grade?: 6 | 9; thought?: boolean } | null;
   narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
   /** `instant` = thẻ mở màn Ngày: hiện đủ ngay từ khung hình đầu (không mờ dần vào, không lộ cảnh 3D phía sau). */
@@ -204,7 +214,6 @@ export interface UiState {
   dayEnd: { title: string; replay: boolean } | null;
   photo: PhotoView | null;
   minigame: MinigameHost | null;
-  free: { text: string } | null;
   notice: { title: string; text: string; effect: string } | null;
   /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức); 'book' = lật xem sách trên kệ. */
   panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | null;
@@ -276,7 +285,7 @@ export interface UiState {
 
 export const initialUi: UiState = {
   ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
-  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
+  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, notice: null,
   panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
   thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null, memoryBlur: null,
@@ -297,7 +306,11 @@ export interface UiActions {
   photoStart(): void; photoPose(): void; photoKeep(): void; photoRetry(): void;
   /** Màn chọn 1 tấm: đánh dấu tấm thứ `index` (đếm từ 0); "Giữ ảnh này" mới lưu. */
   photoPick(index: number): void;
-  freeContinue(): void;
+  /**
+   * Một cú bấm/chạm đơn (đã phân loại là "tap", không phải kéo/giữ) lên ô thoại, vùng cảnh hoặc vùng đọc trống:
+   * qua đúng một lượt thoại nếu đang được phép (không fade). Lời dẫn đang gõ chữ thì chỉ hiện đủ câu.
+   */
+  tapAdvance(): void;
   hubClick(id: string): void;
   openPanel(p: NonNullable<UiState['panel']>): void;
   closePanel(): void;

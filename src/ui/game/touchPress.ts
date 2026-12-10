@@ -6,11 +6,12 @@
  *  - cảm ứng: chạy lúc nhấc ngón trong nút, rồi bỏ cú `click` trình duyệt bắn theo sau (kẻo trúng nút vừa hiện ra ở chỗ đó);
  *  - chuột, bàn phím, `element.click()`: chạy ở `onClick` như thường.
  */
+import { swallowGhostClick } from '../../game/ghostClick';
+
+export { GHOST_CLICK_MS, swallowGhostClick } from '../../game/ghostClick';
 
 /** Ngón lệch ra ngoài mép nút chừng này (px) vẫn tính là trong nút (nút co lại khi nhấn, ngón hay trượt nhẹ). */
 export const PRESS_SLOP_PX = 12;
-/** Cú `click` ăn theo đến ngay sau khi nhấc ngón; quá chừng này thì thôi chờ. */
-export const GHOST_CLICK_MS = 700;
 
 const presses = new Map<number, HTMLButtonElement>();
 
@@ -24,25 +25,6 @@ const covered = (el: Element) => {
   const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return !!top && !el.contains(top);
 };
-
-/** Bỏ đúng một cú `click` do chạm sinh ra. Chuột, phím (detail 0) và `element.click()` (isTrusted false) vẫn lọt. */
-function swallowGhostClick(): void {
-  const done = () => {
-    clearTimeout(timer);
-    window.removeEventListener('click', onClick, true);
-    window.removeEventListener('pointerdown', done, true);
-  };
-  const onClick = (e: Event) => {
-    const c = e as PointerEvent;
-    if (!c.isTrusted || c.detail === 0 || c.pointerType === 'mouse') return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    done();
-  };
-  const timer = setTimeout(done, GHOST_CLICK_MS);
-  window.addEventListener('click', onClick, true);
-  window.addEventListener('pointerdown', done, true);        // lần chạm mới: click của nó là thật
-}
 
 export function touchPress(fn: () => void) {
   const drop = (e: PointerEvent) => { presses.delete(e.pointerId); };

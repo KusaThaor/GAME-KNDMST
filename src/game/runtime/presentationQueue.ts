@@ -55,7 +55,6 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
   const hooks = deps.hooks ?? createStepHooks();
   let epoch = 0;
   let chain: Promise<void> = Promise.resolve();
-  let pauseBeforeNext = false;
   const presented = new Set<string>();
   const tickers = new Set<(dt: number) => void>();
   const waiters = new Map<string, (v: unknown) => void>();
@@ -71,11 +70,10 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
   };
   const cancelAll = () => {
     epoch++;
-    pauseBeforeNext = false;
     ui.get().minigame?.dispose();
     for (const [slot, w] of [...waiters]) { waiters.delete(slot); w(CANCEL); }
     tickers.clear(); presented.clear();
-    ui.set({ dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, photo: null, minigame: null, free: null, notice: null, endPrompt: null, profile: false });
+    ui.set({ dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, photo: null, minigame: null, notice: null, endPrompt: null, profile: false, stageControl: null });
     const dayScene = getDayScene();
     dayScene?.setStandZone(null); dayScene?.setPlayerMotion(null); dayScene?.lockCamera(null);
   };
@@ -133,14 +131,12 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
    * `body` trả false = bị hủy giữa chừng (không gọi after/complete). Dùng cho cả bước "tự hiện" và talk/interact ở dayController.
    */
   async function runStep(s: Step, alive: () => boolean, body: () => Promise<boolean>, complete: () => void): Promise<boolean> {
-    if (ui.get().free && s.kind !== 'free') ui.set({ free: null });
     if (!(await hooks.before(s, alive))) return false;
     if (s.stage?.length) { await hooks.stage(s, 'start'); if (!alive()) return false; }
     if (!(await body()) || !alive()) return false;
     if (s.stage?.length) { await hooks.stage(s, 'end'); if (!alive()) return false; }
     if (!(await hooks.after(s, alive))) return false;
     complete();
-    if (s.kind !== 'free') pauseBeforeNext = true;
     return true;
   }
 
@@ -186,51 +182,27 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
       if (s.stage?.length) { await hooks.stage(s, 'start'); if (!alive()) return; }
       await runMinigame(s, alive);
     } else if (s.kind === 'free') {
-      await runStep(s, alive, async () => {
-        ui.set({ free: { text: fmt(s.prompt ?? 'Dạo quanh một chút rồi đi tiếp.') } });
-        if ((await wait('free')) === CANCEL || !alive()) return false;
-        ui.set({ free: null });
-        return true;
-      }, () => engine.complete(s.id));
+      // GDD Trang 1 v0.4 §12: bỏ thanh "Tự do di chuyển". Bước `free` (giữ cho nội dung cũ) xong ngay, không chờ nút.
+      await runStep(s, alive, async () => true, () => engine.complete(s.id));
     } else if (s.kind === 'album_restore') {
       await runStep(s, alive, () => notice('Album', 'Một trang Album hiện rõ trở lại.', 'album_restore'), () => engine.complete(s.id));
     }
   }
 
-  /** Trình diễn mọi bước đang chờ thuộc loại "tự hiện", nhường quyền di chuyển/bấm nút sau mỗi đoạn thoại. */
-  async function drain(opts?: { resume?: boolean }): Promise<void> {
-    if (opts?.resume) pauseBeforeNext = false;
+  /**
+   * Trình diễn liền mạch mọi bước "tự hiện" đang chờ: hết câu cuối và dàn cảnh của bước này thì chạy luôn bước kế
+   * (GDD Trang 1 v0.4 §12 — không còn thanh "Tự do di chuyển · Đi tiếp" chen giữa). Bước cần người chơi hành động
+   * (talk/goto/interact…) không tự hiện → vòng lặp dừng, điều khiển trả lại ngay.
+   */
+  async function drain(): Promise<void> {
     for (;;) {
       refreshHud();
       const next = engine.activeSteps().find((r) => PRESENT.has(r.step.kind) && !presented.has(r.step.id));
-      if (!next) {
-        pauseBeforeNext = false;
-        return;
-      }
-      if (pauseBeforeNext && next.step.kind !== 'free') {
-        ui.set({ free: { text: 'Tự do di chuyển · Bấm nút hoặc Đi tiếp khi sẵn sàng' } });
-        return;
-      }
-      pauseBeforeNext = false;
+      if (!next) return;
       presented.add(next.step.id);
       await presentStep(next);
-      if (next.step.kind !== 'free' && !ui.get().dayEnd && !ui.get().endPrompt) {
-        pauseBeforeNext = true;
-      }
     }
   }
-
-  /** Tiếp tục mạch trình diễn sau khoảng tự do di chuyển / tương tác nút. */
-  const continueFree = () => {
-    if (waiters.has('free')) {
-      signal('free');
-      return;
-    }
-    if (ui.get().free) {
-      ui.set({ free: null });
-      void enqueue(() => drain({ resume: true }));
-    }
-  };
 
   return {
     getEpoch: () => epoch,
@@ -242,7 +214,6 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
     playLines,
     notice,
     drain,
-    continueFree,
     runStep,
     hooks,
     addTicker: (fn: (dt: number) => void) => { tickers.add(fn); },
