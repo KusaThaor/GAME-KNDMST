@@ -131,18 +131,8 @@ Thoại mẫu trích từ bản v1.3/v1.4. Vài câu lấy từ bản trước k
 - Đã bỏ câu "Triệu hồi Chaien" (v1.4: tên nhân vật có bản quyền, dễ thành chọc ngoại hình Quân).
 
 #### TRANG 3 · CĂN CỨ BÍ MẬT (lớp 7, đầu học kỳ II)
-**Kỷ vật dẫn vào:** biển tên nguệch ngoạc "CĂN CỨ BÍ MẬT" + sổ bìa xanh ghi "LUẬT". **[PLAYER_NAME]** (2026, lật trang đầu): "Tụi mình còn ra luật nữa hả trời."
 
-**Cảnh A — "Đầu học kỳ II"**
-| Bước | Người chơi làm | Thoại mẫu |
-|---|---|---|
-| 1 · Một chỗ riêng | Nghe Đức rủ; Quân chỉ góc sân sau gần nhà kho (K1) | **Hạ:** "Hạ thấy chỗ đó rồi. Có gốc cây đẹp lắm." |
-| 2 · Khảo sát | Đi xem 3 chỗ: mái che, gốc cây, đống thùng giấy cũ | **Châu:** "Hợp thì hợp, nhưng dọn trước đã. Bụi quá trời." |
-| 3 · Dựng Căn cứ | Nhặt thùng, kê bàn, chọn kiểu trang trí: giấy màu / hoa / ảnh (K3). Quân khiêng, Châu xếp, Hạ trang trí, Đức làm biển | **Đức:** "Bớt khó tính đi trời! Tao đang phát biểu khai trương mà!" · **Châu:** "Không có chuyện đó. Ai cũng bằng nhau." |
-| 4 · Luật Căn cứ | Viết 5 quy tắc vào sổ (K4); quy tắc của Player: "Chụp ảnh thì phải đủ người." | (nội dung 4 quy tắc còn lại: xem bản v1.4) |
-
-- **Hết Trang khi:** ghi xong quy tắc cuối. **Phòng 2026:** biển tên và sổ luật đặt trên kệ.
-- **Lưu:** kiểu trang trí Căn cứ (dùng lại ở Trang 4, 6, 7, 9); tên nhóm và luật (dùng cho nhóm chat 2026).
+Theo [GDD Trang 3 đã duyệt ngày 10/12/2026](TRANG_3_CAN_CU_BI_MAT.md), Player tìm Quân, Châu rồi Đức. Cả năm gặp nhau tại góc sân cũ, khảo sát ba điểm, dọn và trang trí, ghép năm điều luật, treo và chụp biển tên. Sau khi giữ ảnh, Player chọn một hoạt động rồi kết Trang. Kỷ vật là biển tên và sổ luật bìa xanh. Phòng 2026 và Album dùng tiến trình mở khóa hiện có.
 
 #### TRANG 4 · ĐỦ NĂM ĐỨA (cuối lớp 7)
 **Kỷ vật dẫn vào:** ảnh nhóm bị ố (in từ ảnh hẹn giờ, để lâu nên ố).

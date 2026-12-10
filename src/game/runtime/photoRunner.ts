@@ -8,6 +8,7 @@ import { PHOTO_MODE_CONFIG } from '../../config/photoMode';
 import { fitFrame, liveFov } from '../../systems/photoFraming';
 import type { GameInput } from '../input';
 import { paperBoatsInFrame } from '../../world/props/m1/paperBoats';
+import { baseSignInFrame } from '../../world/props/m1/baseSign';
 import { CRITERIA_LABELS, PHOTO_CONFIG, photoQuality } from '../../config/photo';
 import type { ContentIndex } from '../../content/indexContent';
 import type { AlbumEntry, CountdownLine, MemoryDay, StageAt, Step } from '../../content/types';
@@ -136,8 +137,8 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
   let photoPicked = 0;
   let activePhotoFacing: number | null = null;
 
-  /** Giữ ống kính ở vị trí cạnh rãnh, dùng cùng cách kéo/zoom và tỉ lệ khung với Máy ảnh. */
-  async function aimAtBoats(scene: DayScene, lens: DayScene['camera']) {
+  /** Giữ ống kính ở vị trí kịch bản, dùng cùng cách kéo/zoom và tỉ lệ khung với Máy ảnh. */
+  async function aimStoryCamera(scene: DayScene, lens: DayScene['camera']) {
     const canvas = view.stage.renderer.domElement;
     const viewport = canvas.parentElement ?? canvas;
     const aim = new Euler().setFromQuaternion(lens.quaternion, 'YXZ');
@@ -196,8 +197,10 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     const spot = scene.standSpot(s.stand_zone);
     activePhotoFacing = spot?.facing ?? (spot ? Math.atan2(cam.position.x - spot.center[0], cam.position.z - spot.center[1]) : Math.atan2(cam.position.x - scene.playerPosition.x, cam.position.z - scene.playerPosition.z));
     const base = { mode: s.mode, url: null, marks: [], score: 0, display: PHOTO_CONFIG.quality_display, posed: false } as const;
-    const marksOf = (c: PhotoCriteria) => s.require_paper_boats
-      ? [{ label: 'Đủ năm chiếc thuyền', ok: c.all_in_frame }]
+    const targetLabel = s.require_base_sign ? 'Biển tên nằm trọn trong ảnh và rõ chữ'
+      : s.require_paper_boats ? 'Đủ năm chiếc thuyền' : null;
+    const marksOf = (c: PhotoCriteria) => targetLabel
+      ? [{ label: targetLabel, ok: c.all_in_frame }]
       : (Object.keys(CRITERIA_LABELS) as (keyof PhotoCriteria)[]).map((k) => ({ label: CRITERIA_LABELS[k], ok: c[k] }));
     const total = photoShots(s);
     const firstLine = s.first_line;
@@ -228,7 +231,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
               marks: [], phase: 'ready', seconds: s.mode === 'timer' ? PHOTO_CONFIG.timer_seconds : 0,
             },
           });
-          const started = s.require_paper_boats ? await aimAtBoats(scene, cam) : await queue.wait('photo_start');
+          const started = targetLabel ? await aimStoryCamera(scene, cam) : await queue.wait('photo_start');
           scene.lockCamera(null);                           // hẹn giờ: về góc thứ ba để chạy vào vòng sáng
           if (started === CANCEL || !alive()) return;
           if (s.mode === 'timer') {
@@ -256,8 +259,8 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         const inZone = spot ? Math.hypot(scene.playerPosition.x - spot.center[0], scene.playerPosition.z - spot.center[1]) <= spot.radius : true;
         if (s.mode === 'timer' && inZone && activePhotoFacing !== null) scene.setPlayerFacing?.(activePhotoFacing);
         const criteria: PhotoCriteria = {
-          all_in_frame: s.require_paper_boats
-            ? paperBoatsInFrame(scene.scene, shotCam)
+          all_in_frame: s.require_base_sign ? baseSignInFrame(scene.scene, shotCam)
+            : s.require_paper_boats ? paperBoatsInFrame(scene.scene, shotCam)
             : scene.allInFrame(shotCam, s.subjects),
           player_in_zone: inZone,
           posed_in_time: s.mode === 'timer' && !hidePose ? photoPosed : true,
@@ -279,11 +282,11 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         const { criteria, blob } = takes[0];
         const q = photoQuality(criteria, PHOTO_CONFIG);
         const url = URL.createObjectURL(blob);
-        ui.set({ photo: { ...base, phase: 'preview', seconds: 0, url, score: q.score, display: s.require_paper_boats ? 'marks' : q.display, marks: marksOf(criteria), keepDisabled: s.require_paper_boats && !criteria.all_in_frame } });
+        ui.set({ photo: { ...base, phase: 'preview', seconds: 0, url, score: q.score, display: targetLabel ? 'marks' : q.display, marks: marksOf(criteria), keepDisabled: !!targetLabel && !criteria.all_in_frame } });
         const decide = await queue.wait<'keep' | 'retry'>('photo_decide');
         URL.revokeObjectURL(url);
         if (decide === CANCEL || !alive()) return;
-        if (decide === 'retry' || (s.require_paper_boats && !criteria.all_in_frame)) { scene.setPlayerMotion(null); continue; }
+        if (decide === 'retry' || (targetLabel && !criteria.all_in_frame)) { scene.setPlayerMotion(null); continue; }
       } else if (total > 1) {
         // Màn chọn 1 tấm: mặc định chọn tấm cuối (đúng khung nhất); bấm tấm khác (hoặc phím 1–n) rồi "Giữ ảnh này".
         const urls = takes.map((t) => URL.createObjectURL(t.blob));

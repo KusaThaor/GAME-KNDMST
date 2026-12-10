@@ -201,7 +201,12 @@ export const EXTRAS: WorldExtras = {
     marker('interact', 'itr.thcs.base_survey_roof', Z.base, [45.3, 0, -32.2]),                       // mái che (bảng thẻ: [46, 0, −32,5] nằm trong vách chòi → dời ra 0,7 m)
     marker('interact', 'itr.thcs.base_survey_stump', Z.base, [41, 0, -25]),                          // gốc cây
     marker('interact', 'itr.thcs.base_survey_boxes', Z.base, [49.5, 0, -26]),                        // đống thùng giấy
-    ...cameraPair('cam.thcs.base_sign', Z.base, [45, 1.7, -23.5], [45, 1.6, -30.5]),                  // ảnh biển tên
+    marker('spot', 'spot.thcs.field_chau', Z.field, [35, 0, -13], PI),
+    marker('spot', 'spot.thcs.base_duc', Z.base, [47.1, 0, -26.7], PI / 2),
+    marker('spot', 'spot.thcs.base_chau', Z.base, [43, 0, -26], PI / 2),
+    marker('spot', 'spot.thcs.base_ha', Z.base, [43.4, 0, -24.4], PI / 2),
+    marker('spot', 'spot.thcs.base_quan', Z.base, [47.8, 0, -24.1], -PI / 2),
+    ...cameraPair('cam.thcs.base_sign', Z.base, [45, 1.7, -25.7], [45, 1.6, -30.5]),                  // ảnh biển tên
     // Trang 4
     ...cameraPair('cam.thcs.rainbow', Z.yard, [4, 1.3, 10.5], [4, 3.5, -10]),                         // ảnh cầu vồng (gốc phượng)
     // BG-1: vào sân sau từ sân, nhìn về phía đông

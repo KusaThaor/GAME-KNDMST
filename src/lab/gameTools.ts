@@ -199,7 +199,8 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     const st = h.engine.mainStep()?.step;
     if (!st) return null;
     if (st.kind === 'talk') return st.with;
-    return st.kind === 'goto' || st.kind === 'interact' || st.kind === 'place' ? st.target : st.kind === 'collect' ? st.targets[0] ?? null : null;
+    if (st.kind === 'collect') return st.targets.find((id) => h.engine.peek('interact', id)) ?? null;
+    return st.kind === 'goto' || st.kind === 'interact' || st.kind === 'place' ? st.target : null;
   };
 
   /** Việc phụ (Side/Daily) đang mở, không tính đích của bước Main. */
@@ -338,6 +339,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       if (!d) return null;
       return {
         placeholder: d.scene.placeholder,
+        talkBubbles: d.scene.talkBubbles(),
         problems: d.scene.problems.map((p) => `${p.level}:${p.code}:${p.ref ?? ''}`),
         targets: d.scene.targets.map((t) => ({ id: t.id, kind: t.kind, zone: t.zone, x: t.position.x, y: t.position.y, z: t.position.z, radius: t.radius })),
       };

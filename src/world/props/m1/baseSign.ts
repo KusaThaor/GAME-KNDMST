@@ -4,17 +4,30 @@ import { PAL } from '../../school/props';
 import { safeCanvasTexture } from './texHelper';
 import { mergeStatic } from '../../../render/merge';
 
-/**
- * PX-30 · Biển tên "CĂN CỨ BÍ MẬT" treo trên vách gỗ/tôn Căn cứ.
- * Gốc min.y = 0, ngân sách ≤ 150 tam giác.
- */
+const SIGN_WIDTH = 0.72;
+const SIGN_HEIGHT = 0.34;
+const SIGN_DEPTH = 0.024;
+
+export function baseSignInFrame(scene: THREE.Scene, camera: THREE.PerspectiveCamera): boolean {
+  const sign = scene.getObjectByName('dressing:m1_base')?.getObjectByName('baseSign:merged');
+  if (!sign?.visible) return false;
+  sign.updateWorldMatrix(true, false);
+  camera.updateMatrixWorld(true);
+  const corners = [-SIGN_WIDTH / 2, SIGN_WIDTH / 2].flatMap((x) =>
+    [0, SIGN_HEIGHT].map((y) => sign.localToWorld(new THREE.Vector3(x, y, SIGN_DEPTH / 2)).project(camera)));
+  const width = Math.max(...corners.map((point) => point.x)) - Math.min(...corners.map((point) => point.x));
+  // Toàn bộ mặt biển nằm trong ảnh, đủ lớn để đọc chữ.
+  return width >= 0.16 && corners.every(({ x, y, z }) => Math.abs(x) <= 0.98 && Math.abs(y) <= 0.98 && z > -1 && z < 1);
+}
+
+/** Biển tên "CĂN CỨ BÍ MẬT" treo trên vách chòi. */
 export function makeBaseSign(): THREE.Group {
   const root = new THREE.Group();
   root.name = 'baseSign';
 
-  const w = 0.72;
-  const h = 0.34;
-  const t = 0.024;
+  const w = SIGN_WIDTH;
+  const h = SIGN_HEIGHT;
+  const t = SIGN_DEPTH;
 
   // Tấm ván gỗ mộc (đáy tại y = 0, đỉnh tại y = h)
   const boardGeo = new THREE.BoxGeometry(w, h, t);

@@ -2,6 +2,15 @@
 
 File này mở đầu. Đọc hết trong 2 phút rồi sang [`../NEXT_SPRINT_TASK_BOARD.md`](../NEXT_SPRINT_TASK_BOARD.md) — **bảng việc duy nhất** (đã gộp `SPRINT_TASKS.md` cũ).
 
+## Bàn giao Trang 3 · Căn cứ bí mật
+
+- Nhánh `task/trang3-can-cu-bi-mat` nối trên `task/trang2-thuyen-giay@8c9b8d4` (`origin/dev@9eb09b4`) để dùng chung cách canh ảnh, chụp lại và chốt ảnh. Khi tích hợp cả hai Trang, gộp Trang 2 trước hoặc tích hợp theo lịch sử nhánh này. Chưa gộp vào `dev` hoặc `main`.
+- [GDD Trang 3 đã duyệt](../gdd/TRANG_3_CAN_CU_BI_MAT.md) là nguồn thoại cho [mạch chính](../../src/content/days/d_g07_02.ts). Xưng hô theo [Phụ lục E](../gdd/scripts/KICH_BAN_DEMO_M1_M2_v1.md#e-xưng-hô-chủ-dự-án-chỉ-đạo-1911).
+- Mạch chơi `q_m1_main_03` giữ ID `s01–s07` để đọc bản lưu. Các bước mới tách cuộc gặp Châu, Đức, hai nhánh đầu, bong bóng cho Hạ và Châu, câu đáp sau Điều 2 và lựa chọn kết. Các bạn bám theo Player giữa các cuộc gặp và tập hợp quanh Đức trước lời thoại đầu tiên. Hai minigame giữ cơ chế, nội dung ghép Điều 4 và 5 khớp GDD.
+- Ảnh biển ở `s07` lưu vào `alb.d.g07.02.01`. Player có thể kéo/zoom. **Giữ ảnh này** mở khi thấy trọn mặt biển với kích thước đủ đọc. **Chụp lại** giữ góc vừa canh. Ba lựa chọn cuối là lời đáp và hội tụ về suy nghĩ kết Trang.
+- Mở đầu Trang 3 tại `/?play=1&day=d.g07.02` trên bản dev của nhánh. Kiểm riêng ảnh bằng `/?play=1&day=d.g07.02&step=q_m1_main_03.s07`. Bộ kiểm thử trình duyệt ở [trang3.spec.ts](../../tests/e2e/trang3.spec.ts).
+- Đã kiểm typecheck, build Vercel production và bản đồ 6 khu. Ba ca Playwright đạt, gồm hai nhánh hội thoại, hoàn thành cả hai minigame, chụp lại và giữ ảnh bằng chuột, cùng thao tác tương đương trên màn hình cảm ứng ngang giả lập. Lượt unit toàn repo có 1.406 ca đạt, 6 bỏ qua và 3 ca vượt ngưỡng thời gian khi chạy đồng thời. Hai nhóm kiểm UTF-8 và walk field đã đạt cả 13 ca khi chạy riêng. Chưa thử trên điện thoại thật.
+
 ## Chốt phiên Trang 2 · Thuyền giấy dưới mái hiên
 
 - Nhánh `task/trang2-thuyen-giay` dùng nền `dev@9eb09b4`. Trạng thái bàn giao là Preview để chủ dự án chơi thử. Chờ phản hồi từ thiết bị thật trước khi gộp.

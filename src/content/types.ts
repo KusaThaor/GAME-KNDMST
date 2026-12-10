@@ -141,6 +141,8 @@ interface StepBase {
   narrative?: { before?: NarrativeLine[]; after?: NarrativeLine[] };
   /** R-D0: cue đạo diễn NPC / máy quay / thời tiết trong bước. */
   stage?: StageCue[];
+  /** Bạn đồng hành bám theo Player trong lúc đang đi tới cuộc thoại. */
+  followers?: readonly ActorRef[];
 }
 export type PhotoMode = 'timer' | 'handheld' | 'auto';
 export type PhoneScreen = 'contacts' | 'group_chat' | 'photos';
@@ -149,14 +151,14 @@ export type Step =
   | (StepBase & { kind: 'talk'; with: ActorRef; lines: DialogueLine[] })
   | (StepBase & { kind: 'goto'; target: string })
   | (StepBase & { kind: 'interact'; target: string; lines?: DialogueLine[] })
-  | (StepBase & { kind: 'choice'; choice_id: string; prompt?: DialogueLine; options: ChoiceOption[]; about?: ActorRef[]; measured?: boolean })
+  | (StepBase & { kind: 'choice'; choice_id: string; prompt?: DialogueLine; options: ChoiceOption[]; about?: ActorRef[]; measured?: boolean; single_response?: true })
   | (StepBase & { kind: 'collect'; item: string; targets: string[]; count: number;
       /** R-D0: phản ứng khi gom được từng điểm (✓ + câu gắn điểm); khóa = ID trong `targets`. */
       lines_by_target?: Record<string, DialogueLine[]>;
       /** R-D0: hiện bộ đếm "đã gom/count" trên HUD (mặc định true khi có lines_by_target). */
       show_counter?: boolean })
   | (StepBase & { kind: 'place'; item: string; target: string })
-  | (StepBase & { kind: 'photo'; mode: PhotoMode; camera_id: string; subjects: ActorRef[]; require_paper_boats?: boolean; album_entry_id: string; stand_zone?: StandZone; /** handheld: số lần chụp rồi chọn 1 (mặc định 1) */ shots?: number;
+  | (StepBase & { kind: 'photo'; mode: PhotoMode; camera_id: string; subjects: ActorRef[]; require_paper_boats?: boolean; require_base_sign?: boolean; album_entry_id: string; stand_zone?: StandZone; /** handheld: số lần chụp rồi chọn 1 (mặc định 1) */ shots?: number;
       /** R-D6: thoại phát TRƯỚC khi hiện khung ngắm (như `intro_lines` của minigame). */
       intro_lines?: DialogueLine[];
       /** R-D0: một câu phát ngay SAU lần bấm chụp đầu tiên (chỉ ở lượt chụp đầu; Trang 1 dùng). */

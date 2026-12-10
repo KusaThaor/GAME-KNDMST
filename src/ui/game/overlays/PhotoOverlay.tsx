@@ -13,7 +13,7 @@ export function PhotoOverlay({ photo, touch, a }: { photo: NonNullable<UiState['
           <i class="g-cam-corners" />
           <i class="g-cam-reticle" />
         </div>
-        <p>{touch ? 'Kéo màn hình để canh đủ 5 thuyền' : 'Giữ và kéo chuột để canh đủ 5 thuyền'}</p>
+        <p>{touch ? 'Kéo màn hình để canh góc' : 'Giữ và kéo chuột để canh góc'} · {photo.prompt}</p>
         <div class="g-cam-shoot">
           <button type="button" class="g-cam-shutter" data-act="photo-start" aria-label="Chụp" {...touchPress(a.photoStart)}><i>Chụp</i></button>
         </div>

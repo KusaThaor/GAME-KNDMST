@@ -194,6 +194,7 @@ export interface DayScene {
    * Trả false khi cảnh bị hủy giữa chừng.
    */
   approachPlayer(actor: string): Promise<boolean>;
+  setPlayerFollowers(actors: readonly string[]): void;
   /** Vị trí + hướng mặt hiện tại của một nhân vật; null = không có nhân vật đó. */
   actorPose(actor: string): MarkerSpot | null;
   /** Bong bóng thoại "…" trên đầu các NPC trong danh sách (NPC bị ẩn / đang chạy thì không hiện). Danh sách rỗng = ẩn hết. */
@@ -510,9 +511,11 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     lastSyncZ: number;
     /** Đuổi theo người chơi: đích cập nhật mỗi khung, tới cách ngần này mét thì dừng. */
     follow?: number;
+    companion?: boolean;
     resolve: () => void;
   }
   const activeMoves = new Map<string, ActiveMove>();
+  let playerFollowers: readonly string[] = [];
   let disposed = false;
 
   const finishMove = (m: ActiveMove) => {
@@ -692,6 +695,33 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const facingPlayer = (x: number, z: number) => Math.atan2(ctl.x - x, ctl.z - z);
   const putActor = (actor: string, p: { x: number; y: number; z: number }) => updateNpcState(actor, p.x, p.y, p.z, facingPlayer(p.x, p.z), true);
 
+  const advanceFollowers = () => {
+    for (const actor of playerFollowers) {
+      const av = actors.get(actor);
+      if (!av?.root.visible) continue;
+      const at = av.root.position;
+      const distance = Math.hypot(at.x - ctl.x, at.z - ctl.z);
+      const current = activeMoves.get(actor);
+      // Qua cổng dịch chuyển hoặc qua đoạn không thể đi bộ, tìm chỗ trống gần Player.
+      if (distance > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.7 || (current?.companion && current.elapsed > 3 && distance > 6)) {
+        const spot = spotNearPlayer(actor, 2.4);
+        if (spot) {
+          if (current?.companion) finishMove(current);
+          putActor(actor, spot);
+          continue;
+        }
+      }
+      if (current || distance < 2.7) continue;
+      releaseFriend(actor);
+      activeMoves.set(actor, {
+        actor, to: { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 }, pace: 'run', follow: 1.9,
+        companion: true, opts: { maxDuration: Infinity }, steerSign: 0,
+        elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false,
+        lastSyncX: at.x, lastSyncZ: at.z, resolve: () => undefined,
+      });
+    }
+  };
+
   // ---- Bong bóng thoại trên đầu NPC ----
   let bubbleTexture: THREE.CanvasTexture | null = null;
   let bubbleMaterial: THREE.SpriteMaterial | null = null;
@@ -754,6 +784,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         if (c.move) handle(tracker.update(ctl.x, ctl.z));
         sync();
       }
+      if (dt > 0) advanceFollowers();
       stepActorMoves(dt);
       // Đang chụp ảnh tự do: bước đi thì đi/chạy bình thường, đứng lại thì vào tư thế đã chọn.
       const motion: Motion = photoRig ? (ctl.state === 'idle' ? photoRig.motion ?? 'idle' : ctl.state) : forcedMotion ?? ctl.state;
@@ -1013,6 +1044,13 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       putActor(actor, av.root.position);
       return true;
     },
+    setPlayerFollowers(next) {
+      if (playerFollowers === next) return;
+      playerFollowers = next;
+      for (const move of activeMoves.values()) {
+        if (move.companion && !next.includes(move.actor)) finishMove(move);
+      }
+    },
     actorPose(actor) {
       const av = actors.get(actor);
       return av ? { x: av.root.position.x, y: av.root.position.y, z: av.root.position.z, facing: actor === 'player' ? ctl.facing : av.root.rotation.y } : null;
@@ -1125,7 +1163,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     debug: () => ({ yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance, cameraDistance: cam.current, locked: cam.isLocked, preset: presetName(tracker.zone), state: ctl.state, y: ctl.y, facing: ctl.facing, weather: atmosphere.preset }),
     setActorProp(actor, propId) { actors.get(actor)?.setProp?.(propId); },
     busy: () => activeMoves.size > 0,
-    directing: () => activeMoves.size > 0 || cam.isLocked,
+    directing: () => cam.isLocked || [...activeMoves.values()].some((move) => !move.companion),
     setPlayerOutfit(outfit) {
       const prev = player;
       scene.remove(prev.root);

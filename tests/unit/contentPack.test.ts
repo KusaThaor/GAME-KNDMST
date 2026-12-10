@@ -71,7 +71,7 @@ describe('gói nội dung trong repo', () => {
     expect(d2.daily_pool).toHaveLength(0);
 
     const d3 = idx.days.get('d.g07.02')!;
-    expect(idx.quests.get(d3.main_chain[0])!.steps).toHaveLength(7);
+    expect(idx.quests.get(d3.main_chain[0])!.steps).toHaveLength(16);
     expect(d3.side_quests).toHaveLength(0);
     expect(d3.daily_pool).toHaveLength(0);
 
@@ -120,10 +120,22 @@ describe('gói nội dung trong repo', () => {
       'Chốt! Sau này chụp đủ một bộ sưu tập luôn!',
     ]);
     const rules = mg('q_m1_main_03', 'q_m1_main_03.s05');
-    expect(text(rules.intro_lines)).toHaveLength(5);
-    expect(text(rules.intro_lines)[0]).toBe('Phải có luật. Điều 1: không tự lấy đồ của người khác.');
-    expect(text(rules.intro_lines)[3]).toBe('Nếu có ai buồn thì… mọi người đừng bỏ bạn đó ở lại một mình nha.');   // chữ "ở lại" đã chốt ở 2bbf275
-    expect(text(rules.intro_lines)[4]).toBe('Điều 5: chụp ảnh thì phải đủ người.');
+    const base = idx.quests.get('q_m1_main_03')!.steps;
+    const step = (suffix: string) => base.find((s) => s.id === `q_m1_main_03.${suffix}`);
+    expect(step('s01')).toMatchObject({ kind: 'talk', with: 'NPC_D' });
+    expect(step('s08')).toMatchObject({ kind: 'talk', with: 'NPC_B', followers: ['NPC_D', 'NPC_C'] });
+    expect(step('s09')).toMatchObject({ kind: 'talk', with: 'NPC_A', followers: ['NPC_D', 'NPC_C', 'NPC_B'] });
+    expect(step('s10')).toMatchObject({ kind: 'choice', options: [{ id: 'ask_where' }, { id: 'ask_how' }] });
+    const ruleReply = step('s13');
+    expect(ruleReply?.kind === 'choice' && text(ruleReply.options[0].lines)).toEqual([
+      '...Ai tới trước thì dọn chỗ ngồi.',
+      'Và ở căn cứ, mọi người không được cãi nhau nha.',
+      'Điều 5: Chụp ảnh phải có đủ người.',
+    ]);
+    expect(step('s07')).toMatchObject({ require_base_sign: true, album_entry_id: 'alb.d.g07.02.01' });
+    expect(step('s14')).toMatchObject({ kind: 'choice', options: [
+      { id: 'o_an_quan' }, { id: 'shuttlecock', text: 'Đá cầu chung với Quân và Đức.' }, { id: 'photo' },
+    ] });
     expect(text(rules.lines)).toEqual([
       'Chốt! Sổ luật viết xong rồi, ai vô Căn cứ cũng phải tuân thủ!',
       'Ông nói như có cả trăm người muốn vô vậy.',
@@ -131,7 +143,7 @@ describe('gói nội dung trong repo', () => {
     ]);
     const total = (q: string) => idx.quests.get(q)!.steps.reduce((n, s) => n + (s.kind === 'minigame' ? (s.intro_lines?.length ?? 0) + (s.lines?.length ?? 0) : s.kind === 'cutscene' && s.id.endsWith('.s08') ? s.lines.length : 0), 0);
     expect(total('q_m1_main_01')).toBe(30);
-    expect(total('q_m1_main_03')).toBe(11);
+    expect(total('q_m1_main_03')).toBe(8);
   });
   it('kỷ vật Mốc 1 sáng lần lượt: món của Trang N chỉ sáng khi xong đúng Trang N-1 (Hộp Kỷ Vật, hub 2026)', () => {
     const idx = indexContent(CONTENT, contentConfig('test'));

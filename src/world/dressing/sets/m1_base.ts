@@ -133,6 +133,8 @@ const m1BaseSet: DressingSet = {
       }
     };
 
+    const atPhoto = ctx.stepId === 'q_m1_main_03.s07'
+      || ctx.stepId === 'q_m1_main_03.s14' || ctx.stepId === 'q_m1_main_03.s15';
     const initialStyle = parseBaseDecorStyle(ctx.flag('m1.base_decor'));
     if (ctx.dayId === 'd.g07.03') {
       setDecor(initialStyle ?? 'paper', false);
@@ -140,8 +142,10 @@ const m1BaseSet: DressingSet = {
       setDecor(initialStyle, false);
     } else {
       decorHolder.visible = false;
-      book.visible = false;
-      sign.visible = false;
+    }
+    if (ctx.dayId === 'd.g07.02') {
+      book.visible = atPhoto || !!initialStyle;
+      sign.visible = atPhoto;
     }
 
     const setFurnished = (visible: boolean, animate = false) => {
@@ -170,7 +174,7 @@ const m1BaseSet: DressingSet = {
         }
       } else if (name === 'minigame_finished') {
         if (payload.game_id === 'mg_base_build') setFurnished(true, true);
-        else if (payload.game_id === 'mg_rules') { setFurnished(true, true); setSignVisible(true, true); }
+        else if (payload.game_id === 'mg_rules') setFurnished(true, true);
       } else if (name === 'step_activated') {
         const sid = payload.step_id;
         if (sid === 'q_m1_main_03.s01' || sid === 'q_m1_main_03.s02') {
@@ -179,14 +183,16 @@ const m1BaseSet: DressingSet = {
           if (!flagStyle) clearDecor();
         } else if (sid === 'q_m1_main_03.s05' && payload.resumed) {
           setFurnished(true, false);
-        } else if (sid === 'q_m1_main_03.s06') {
+        } else if (sid === 'q_m1_main_03.s06' || sid === 'q_m1_main_03.s11') {
+          setFurnished(true, false);
+        } else if (sid === 'q_m1_main_03.s07') {
           setFurnished(true, false);
           setSignVisible(true, true);
         }
       } else if (name === 'step_completed') {
         const sid = payload.step_id;
         if (sid === 'q_m1_main_03.s04' && payload.kind === 'minigame') setFurnished(true, true);
-        else if (sid === 'q_m1_main_03.s05') { setFurnished(true, true); setSignVisible(true, true); }
+        else if (sid === 'q_m1_main_03.s06') setSignVisible(true, true);
         if (flagStyle && flagStyle !== activeDecor) setDecor(flagStyle, true);
       }
     };

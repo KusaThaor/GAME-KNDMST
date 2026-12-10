@@ -242,6 +242,22 @@ export function createDayController(deps: DayControllerDeps) {
     bus.emit('save_requested', { reason: 'settings' });
   }
 
+  function restoreTrang3Cast(scene: DayScene, day: MemoryDay) {
+    const main = engine.mainStep();
+    if (day.id !== 'd.g07.02' || !main) return;
+    scene.setPlayerFollowers([]);
+    for (const npc of day.npc_placements) {
+      if (npc.marker) scene.teleportActor(npc.actor, npc.marker);
+      scene.setActorProp(npc.actor, null);
+    }
+    // Các mốc cũ s02–s07 và các mốc mới sau cuộc gặp đều cần đủ nhóm ở căn cứ.
+    const meeting = main.quest.steps.find((step) => step.id === 'q_m1_main_03.s09');
+    if (!meeting || main.index <= main.quest.steps.indexOf(meeting)) return;
+    for (const cue of meeting.stage ?? []) {
+      if (cue.cue === 'teleport') scene.teleportActor(cue.actor, cue.to);
+    }
+  }
+
   async function mount(day: MemoryDay, replay: boolean, resume: boolean) {
     const queue = getQueue();
     if (!resume) { engine.startDay(day.id, { replay }); save.current.zone_id = null; }
@@ -257,6 +273,7 @@ export function createDayController(deps: DayControllerDeps) {
     });
     if (ep !== queue.getEpoch()) { scene.dispose(); return; }       // người chơi đã rời đi trong lúc tải
     currentDay = day; dayScene = scene;
+    if (resume) restoreTrang3Cast(scene, day);
     if (scene.problems.length) console.warn(`[world] ${day.map_id}:\n${formatProblems(scene.problems)}`);
     view.setScene(scene.scene, scene.camera);
     discovery.mount(scene, day);
@@ -343,6 +360,7 @@ export function createDayController(deps: DayControllerDeps) {
     queue.cancelAll();
     if (!engine.restartDay()) return;
     dayScene.toSpawn();
+    restoreTrang3Cast(dayScene, currentDay);
     ui.set({ panel: null });
     // Chơi lại từ đầu: người chạy tới ở cảnh mở đầu về lại chỗ đứng ban đầu.
     const actor = findDayOpening(currentDay.id, engine.mainStep()?.step.id)?.actor;
@@ -371,6 +389,8 @@ export function createDayController(deps: DayControllerDeps) {
   function tick(dt: number, t: number, moveIntent: () => { forward: number; strafe: number; run: boolean }) {
     if (!dayScene) return;
     const camera = deps.photoMode();
+    const storyLocked = getQueue().locked() || camera.active() || !!ui.get().panel || ui.get().mapOpen;
+    dayScene.setPlayerFollowers(storyLocked ? [] : engine.mainStep()?.step.followers ?? []);
     if (camera.active()) {
       const look = input.takeLook();
       camera.frame(dt, look);

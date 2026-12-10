@@ -207,7 +207,8 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
         pauseBeforeNext = false;
         return;
       }
-      if (pauseBeforeNext && engine.dayId !== 'd.g07.01' && next.step.kind !== 'free') {
+      const continuousStory = engine.dayId === 'd.g07.01' || engine.dayId === 'd.g07.02';
+      if (pauseBeforeNext && !continuousStory && next.step.kind !== 'free') {
         ui.set({ free: { text: 'Tự do di chuyển · Bấm nút hoặc Đi tiếp khi sẵn sàng' } });
         return;
       }
