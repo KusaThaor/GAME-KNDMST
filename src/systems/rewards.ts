@@ -72,3 +72,45 @@ export function spendClamped(save: SaveState, amount: number): number {
   w.coin -= take;
   return take;
 }
+
+/**
+ * Kết cục một lượt chơi đã chốt — dùng chung cho minigame (host) và thử thách ảnh (photoRunner).
+ * `coin`: số xu vừa cộng (0 nếu không thưởng/đã nhận). `passed`: được đi tiếp/về Kho.
+ * `fails`/`canSkip`: chỉ có nghĩa ở thử thách cốt truyện vừa thua.
+ */
+export interface RoundOutcome { coin: number; passed: boolean; fails: number; canSkip: boolean }
+
+/** Kết quả một lượt do luật trò trả (bỏ ván `quit` không phải kết quả — đừng gọi settle). */
+export type RoundResult = 'win' | 'complete' | 'lose' | 'draw';
+
+/**
+ * Chốt một lượt thử thách cốt truyện (GDD §13):
+ * - `win`/`complete` = đạt: +50 một lần cho lượt Trang này (`storyRunKey`), xóa đếm thua.
+ * - `lose` = một lần thua: tăng đếm thua của bước; chưa được đi tiếp, `canSkip` khi đủ 3 lần.
+ * - `draw` (trò cốt truyện chưa có luật hòa): đi tiếp, 0 xu, giữ đếm thua.
+ * Gọi xong phát `save_requested` một lần.
+ */
+export function settleStoryRound(save: SaveState, dayId: string, stepId: string, result: RoundResult): RoundOutcome {
+  const key = stepKey(dayId, stepId);
+  if (result === 'lose') {
+    const fails = addFail(save, key);
+    return { coin: 0, passed: false, fails, canSkip: fails >= FAILS_TO_SKIP };
+  }
+  if (result === 'draw') return { coin: 0, passed: true, fails: failCount(save, key), canSkip: false };
+  const coin = grantRun(save, storyRunKey(save, dayId, stepId));
+  clearFails(save, key);
+  return { coin, passed: true, fails: 0, canSkip: false };
+}
+
+/** Người chơi bấm "Bỏ qua" (đã đủ 3 lần thua): đi tiếp, 0 xu, xóa đếm thua. Trả false nếu chưa đủ điều kiện. */
+export function skipStoryRound(save: SaveState, dayId: string, stepId: string): boolean {
+  const key = stepKey(dayId, stepId);
+  if (!canSkip(save, key)) return false;
+  clearFails(save, key);
+  return true;
+}
+
+/** Chốt một lượt Kho Minigame: mọi kết quả hợp lệ (thắng/thua/hòa/hoàn thành) đều +50 một lần cho `runKey` của lượt đó. */
+export function settleVaultRound(save: SaveState, runKey: string): RoundOutcome {
+  return { coin: grantRun(save, runKey), passed: true, fails: 0, canSkip: false };
+}

@@ -55,9 +55,8 @@ test.describe('bàn phím thật', () => {
     const t0 = Date.now();
     while (!(await page.locator('[data-testid="day-end"]').count())) {        // bot chơi tới màn kết Trang (không bấm nút ở đó)
       await page.evaluate(() => {
-        // N-01: Trang 1 có trò thật — bot không chơi được nên bấm "Bỏ qua" như người chơi
-        const skip = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="minigame"] button')].find((b) => b.textContent?.trim() === 'Bỏ qua');
-        if (skip) skip.click(); else window.__game!.botStep({ name: 'Tí', optional: false });
+        // N-01: Trang 1 có trò thật — bot không chơi được nên chốt lượt đạt (botStep → passMinigame; màn luật không còn "Bỏ qua")
+        window.__game!.botStep({ name: 'Tí', optional: false });
       });
       await page.waitForTimeout(60);
       if (Date.now() - t0 > 150_000) throw new Error('không tới màn kết Trang');

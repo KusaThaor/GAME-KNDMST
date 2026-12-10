@@ -23,6 +23,7 @@ import type { QuestEngine } from '../../systems/questEngine';
 import type { UiState, UiStore } from '../../ui/game/store';
 import type { GameInput } from '../input';
 import { MinigameHost } from '../minigames/host';
+import { nextVaultRunKey, settleVaultRound } from '../../systems/rewards';
 import { getMinigame } from '../minigames/registry';
 import { buildHubScene, type BoxItemView, type HubScene } from '../scenes/hubScene';
 import type { GameView } from '../view';
@@ -595,6 +596,9 @@ export function createHubController(deps: HubControllerDeps) {
   function playVaultMinigame(gameId: string, opponentId: string | null, difficulty: MinigameDifficulty) {
     if (!isMinigameUnlocked(save, gameId)) return;
     ui.set({ panel: null });
+    /** GDD §13: mỗi lượt Kho có khóa thưởng riêng (tạo khi bắt đầu lượt) → callback lặp/mở lại kết quả không cộng lần hai. */
+    let runKey: string | null = null;
+    const backToVault = () => ui.set({ minigame: null, panel: 'vault', vault: currentVaultView(), cosmetics: currentCosmeticsView() });
     const host = new MinigameHost(getMinigame(gameId), true, {
       opponentId,
       difficulty,
@@ -612,10 +616,18 @@ export function createHubController(deps: HubControllerDeps) {
       },
     }, {
       changed: () => ui.set({ minigame: host }),
-      started: () => bus.emit('minigame_started', { game_id: gameId, context: 'hub', page_id: null, opponent_id: opponentId, difficulty }),
+      started: () => {
+        runKey = nextVaultRunKey(save, gameId);
+        bus.emit('minigame_started', { game_id: gameId, context: 'hub', page_id: null, opponent_id: opponentId, difficulty });
+      },
       finished(round, duration_s) {
-        recordMg(save, gameId, round, opponentId, 'hub', difficulty);
-        recordDailyQuestProgress(save, { gameId, result: round.result, difficulty });
+        // Bỏ ván (quit) không phải kết quả: 0 xu, không ghi thành tích/nhiệm vụ ngày; vẫn báo analytics như cũ.
+        const quit = round.result === 'quit';
+        if (!quit) {
+          recordMg(save, gameId, round, opponentId, 'hub', difficulty);
+          recordDailyQuestProgress(save, { gameId, result: round.result, difficulty });
+        }
+        const outcome = !quit && runKey ? settleVaultRound(save, runKey) : undefined;
         bus.emit('minigame_finished', {
           game_id: gameId,
           context: 'hub',
@@ -630,10 +642,10 @@ export function createHubController(deps: HubControllerDeps) {
         });
         bus.emit('save_requested', { reason: 'vault_minigame' });
         ui.set({ cosmetics: currentCosmeticsView(), vault: currentVaultView() });
+        return outcome;
       },
-      next: () => {
-        ui.set({ minigame: null, panel: 'vault', vault: currentVaultView(), cosmetics: currentCosmeticsView() });
-      },
+      next: backToVault,
+      close: backToVault,
     });
     ui.set({ minigame: host });
   }
