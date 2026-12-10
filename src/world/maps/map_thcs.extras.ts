@@ -202,7 +202,9 @@ export const EXTRAS: WorldExtras = {
     marker('interact', 'itr.thcs.base_survey_stump', Z.base, [41, 0, -25]),                          // gốc cây
     marker('interact', 'itr.thcs.base_survey_boxes', Z.base, [49.5, 0, -26]),                        // đống thùng giấy
     marker('spot', 'spot.thcs.field_chau', Z.field, [35, 0, -13], PI),
-    marker('spot', 'spot.thcs.quan_yard', Z.yard, [15, 0, -4]),
+    // Vòng ngoài ghế đá gốc bàng và nhóm học sinh tan trường cạnh ghế.
+    marker('spot', 'spot.thcs.quan_yard', Z.yard, [14.2, 0, 0.4]),
+    marker('spot', 'spot.thcs.quan_clear_bench', Z.yard, [18.5, 0, -4.5]),
     marker('spot', 'spot.thcs.quan_gate_in', Z.yard, [23.5, 0, -12]),
     marker('spot', 'spot.thcs.quan_gate_out', Z.field, [29, 0, -12]),
     marker('spot', 'spot.thcs.quan_chau', Z.field, [34, 0, -11.4]),

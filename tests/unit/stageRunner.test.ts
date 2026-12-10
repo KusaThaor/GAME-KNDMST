@@ -323,6 +323,19 @@ describe('DayScene actor director & CharacterAnimator', () => {
         expect(ha.x - scene.playerPosition.x).toBeGreaterThan(0.75);
         expect(scene.playerPosition.x - chau.x).toBeGreaterThan(0.75);
         expect(distance(ha, chau)).toBeGreaterThan(1.8);
+
+        // Đặt lại hai bạn ở phía nam ghế gốc bàng, Player đứng yên phía bắc.
+        scene.setPlayerFollowers([]);
+        scene.teleportActor('NPC_C', 'spot.thcs.quan_yard');
+        scene.teleportActor('NPC_B', 'spot.thcs.quan_yard');
+        scene.teleport(14.6, -7.2, Math.PI);
+        scene.setPlayerFollowers(step('.s09').followers!);
+        stepScene(scene, 8);
+        for (const actor of ['NPC_C', 'NPC_B']) {
+          const at = scene.actorPose(actor)!;
+          expect(distance(at, scene.playerPosition), `${actor} ở ${JSON.stringify(at)}`).toBeLessThan(2.9);
+        }
+        expect(distance(scene.actorPose('NPC_C')!, scene.actorPose('NPC_B')!)).toBeGreaterThan(0.6);
       } finally {
         scene.dispose();
       }

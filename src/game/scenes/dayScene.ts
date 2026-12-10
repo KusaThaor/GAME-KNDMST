@@ -37,7 +37,7 @@ import { disposeScene } from '../view';
 import { PHOTO_MODE_CONFIG, type PhotoFaceId, type PhotoFriendPoseId } from '../../config/photoMode';
 import { bodyInFrame, headTooClose, keepWithin, type Anchor, type Vec3 } from '../../systems/photoRig';
 import { chooseRunSpot, findStandSpot, guideHome } from '../../systems/photoRun';
-import type { WalkField } from '../../systems/walkField';
+import { walkField, type WalkField } from '../../systems/walkField';
 import { friendExpression, friendMotion, isFriendNear } from '../../systems/photoFriends';
 import { createTripod, type Tripod } from '../../world/props/tripod';
 
@@ -498,6 +498,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     }
   };
 
+  type GroundPoint = { x: number; z: number };
   interface ActiveMove {
     actor: string;
     to: MarkerSpot;
@@ -513,6 +514,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     /** Đuổi theo người chơi: đích cập nhật mỗi khung, tới cách ngần này mét thì dừng. */
     follow?: number;
     companion?: { side: number; back: number };
+    route?: { goal: GroundPoint; points: GroundPoint[]; next: number };
+    progress?: { goal: GroundPoint; distance: number; seconds: number };
     resolve: () => void;
   }
   const activeMoves = new Map<string, ActiveMove>();
@@ -532,6 +535,47 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     m.resolve();
   };
 
+  const routeAroundObstacle = (m: ActiveMove, from: GroundPoint, y: number, distance: number, dt: number): GroundPoint => {
+    const goal = m.to;
+    const shifted = (point: GroundPoint) => Math.hypot(goal.x - point.x, goal.z - point.z) > 1;
+    if (m.route && shifted(m.route.goal)) m.route = undefined;
+    if (m.route) {
+      const { points } = m.route;
+      let next = m.route.next;
+      while (next < points.length && Math.hypot(points[next].x - from.x, points[next].z - from.z) < 0.18) next++;
+      if (next < points.length) {
+        m.route.next = next;
+        return points[next];
+      }
+      m.route = undefined;
+      m.progress = undefined;
+    }
+    const progress = m.progress;
+    if (!progress || shifted(progress.goal)) {
+      m.progress = { goal, distance, seconds: 0 };
+      return goal;
+    }
+    progress.seconds += dt;
+    if (progress.seconds < 0.65) return goal;
+    m.progress = { goal, distance, seconds: 0 };
+    if (progress.distance - distance > 0.24 || distance > 12) return goal;
+    // Lượn qua vật cản theo ô đi được, thay vì thử lại cùng một hướng sát mép ghế.
+    const field = walkField(from, {
+      radius: Math.min(14.5, distance + 2.5),
+      cell: 0.45,
+      isFree(x, z) {
+        const ground = world.ground(x, z, y);
+        if (ground === null || Math.abs(ground - y) > move.max_step_up) return false;
+        const resolved = resolveForActor(m.actor, x, z, ground);
+        return Math.hypot(resolved.x - x, resolved.z - z) < 0.035;
+      },
+    });
+    const points = field.path(goal.x, goal.z)?.reverse();
+    if (!points || points.length < 2) return goal;
+    m.route = { goal, points, next: 1 };
+    return points[1];
+  };
+
   const stepActorMoves = (dt: number) => {
     if (disposed || dt <= 0 || activeMoves.size === 0) return;
     const STEER_ANGLES = [0.65, 1.15, 1.65];
@@ -548,12 +592,12 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         av.setMotion('idle', 0);
         continue;
       }
-      if (m.companion) m.to = companionDestination(m.companion);
+      if (m.companion) m.to = companionDestination(m.actor, m.companion);
       else if (m.follow !== undefined) m.to = { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 };
       const dx = m.to.x - cx, dz = m.to.z - cz;
-      const dist = Math.hypot(dx, dz);
-      if (m.follow !== undefined && dist <= m.follow) { finishMove(m); continue; }
-      if (dist <= 0.25) {
+      const goalDistance = Math.hypot(dx, dz);
+      if (m.follow !== undefined && goalDistance <= m.follow) { finishMove(m); continue; }
+      if (goalDistance <= 0.25) {
         const r = resolveForActor(m.actor, m.to.x, m.to.z, cy);
         const g = world.ground(r.x, r.z, cy);
         if (g !== null && g - cy <= move.max_step_up && Math.hypot(r.x - m.to.x, r.z - m.to.z) < 0.2) {
@@ -580,7 +624,10 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         }
       }
 
-      if (m.companion) m.pace = ctl.state === 'run' || dist > 3 ? 'run' : 'walk';
+      const storyTravel = m.companion || playerGuide?.route.actor === m.actor;
+      const target = storyTravel ? routeAroundObstacle(m, { x: cx, z: cz }, cy, goalDistance, dt) : m.to;
+      const dist = Math.hypot(target.x - cx, target.z - cz);
+      if (m.companion) m.pace = ctl.state === 'run' || goalDistance > 3 ? 'run' : 'walk';
       const speed = m.pace === 'run' ? move.run : move.walk;
       m.elapsed += dt;
       if (m.elapsed >= (m.opts.maxDuration ?? 20)) { finishMove(m); continue; }
@@ -597,7 +644,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const subLen = stepTotal / subCount;
       let nx = cx, ny = cy, nz = cz;
       for (let i = 0; i < subCount; i++) {
-        const sdx = m.to.x - nx, sdz = m.to.z - nz, sdist = Math.hypot(sdx, sdz);
+        const sdx = target.x - nx, sdz = target.z - nz, sdist = Math.hypot(sdx, sdz);
         if (sdist <= 0.05) break;
         const ux = sdx / sdist, uz = sdz / sdist;
         const direct = tryStep(nx, ny, nz, nx + ux * subLen, nz + uz * subLen);
@@ -641,7 +688,11 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const moved = Math.hypot(nx - cx, nz - cz);
       if (moved < speed * dt * 0.12) {
         m.stuckTime += dt;
-        if (m.stuckTime >= 1.5) { finishMove(m); continue; }
+        if (m.stuckTime >= 1.5) {
+          if (!storyTravel) { finishMove(m); continue; }
+          m.stuckTime = 0;
+          m.route = undefined;
+        }
       } else {
         m.stuckTime = 0;
       }
@@ -728,14 +779,20 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   const facingPlayer = (x: number, z: number) => Math.atan2(ctl.x - x, ctl.z - z);
   const putActor = (actor: string, p: { x: number; y: number; z: number }) => updateNpcState(actor, p.x, p.y, p.z, facingPlayer(p.x, p.z), true);
 
-  const companionDestination = ({ side, back }: NonNullable<ActiveMove['companion']>): MarkerSpot => {
+  const companionDestination = (actor: string, { side, back }: NonNullable<ActiveMove['companion']>): MarkerSpot => {
     const sin = Math.sin(ctl.facing), cos = Math.cos(ctl.facing);
-    const x = ctl.x - back * sin + side * cos;
-    const z = ctl.z - back * cos - side * sin;
-    const y = world.ground(x, z, ctl.y);
-    if (y !== null && Math.abs(ctl.y - y) < 0.5 && clearFromPlayer(x, y, z)) return { x, y, z, facing: ctl.facing };
-    // Khi qua khe hẹp, thu đội hình lại và mở ra sau khi qua.
-    return { x: ctl.x - back * sin, y: ctl.y, z: ctl.z - back * cos, facing: ctl.facing };
+    // Ưu tiên vị trí đúng bên, sau đó thu hàng hoặc nhích lên nếu đích trùng vật cản.
+    for (const [offset, depth] of [[side, back], [0, back], [side * 0.6, back * 0.6]]) {
+      const x = ctl.x - depth * sin + offset * cos;
+      const z = ctl.z - depth * cos - offset * sin;
+      const y = world.ground(x, z, ctl.y);
+      if (y === null || Math.abs(ctl.y - y) > 0.5 || !clearFromPlayer(x, y, z)) continue;
+      const resolved = resolveForActor(actor, x, z, y);
+      if (Math.hypot(resolved.x - x, resolved.z - z) < 0.1) return { x, y, z, facing: ctl.facing };
+    }
+    const at = actors.get(actor)!.root.position;
+    const nearby = spotNearPlayer(actor, Math.hypot(side, back), ctl.facing + Math.atan2(-side, -back));
+    return { x: nearby?.x ?? at.x, y: nearby?.y ?? at.y, z: nearby?.z ?? at.z, facing: ctl.facing };
   };
 
   const advanceFollowers = () => {
@@ -744,9 +801,9 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (!av?.root.visible) continue;
       const at = av.root.position;
       const spacing = { side: index % 2 === 0 ? -1.35 : 1.35, back: 1.45 + index * 0.75 };
-      const destination = companionDestination(spacing);
-      const distance = Math.hypot(at.x - destination.x, at.z - destination.z);
       const current = activeMoves.get(actor);
+      const destination = current?.to ?? companionDestination(actor, spacing);
+      const distance = Math.hypot(at.x - destination.x, at.z - destination.z);
       // Khi cần bắt kịp, ưu tiên phía đội hình của chính người đó.
       if (distance > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.7 || (current?.companion && current.elapsed > 3 && distance > 6)) {
         const yaw = Math.atan2(destination.x - ctl.x, destination.z - ctl.z);

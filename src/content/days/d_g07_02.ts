@@ -44,7 +44,7 @@ export const day: MemoryDay = {
   completion: 'main_chain',
 };
 
-const guideToChau = ['spot.thcs.quan_yard', 'spot.thcs.quan_gate_in', 'spot.thcs.quan_gate_out', 'spot.thcs.quan_chau'] as const;
+const guideToChau = ['spot.thcs.quan_yard', 'spot.thcs.quan_clear_bench', 'spot.thcs.quan_gate_in', 'spot.thcs.quan_gate_out', 'spot.thcs.quan_chau'] as const;
 const guideToBase = [...guideToChau, 'spot.thcs.quan_backyard', 'spot.thcs.quan_base_entry', 'spot.thcs.base_quan'] as const;
 
 export const quests: Quest[] = [
