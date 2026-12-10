@@ -36,7 +36,13 @@ async function skipTalk(page: Page, until: string, max = 80) {
   for (let i = 0; i < max; i++) {
     const s = await state(page);
     if (s.step === until) return;
-    if (s.ui.dialogue || s.ui.narrator) { await page.keyboard.press('Space'); await page.waitForTimeout(120); } else await page.waitForTimeout(150);
+    if (s.ui.dialogue || s.ui.narrator) { await page.keyboard.press('Space'); await page.waitForTimeout(120); }
+    else {
+      // thẻ kết quả minigame ("Đi tiếp") nằm giữa các đoạn thoại
+      const next = page.locator('[data-testid="minigame"] [data-act="minigame-done"]');
+      if (await next.count()) await next.first().click({ timeout: 2_000 }).catch(() => {});
+      await page.waitForTimeout(150);
+    }
   }
   throw new Error(`Không tới được ${until}: ${JSON.stringify(await state(page))}`);
 }
@@ -121,7 +127,7 @@ test.describe('Trang 1 GDD v0.4 — máy tính', () => {
     expect(await step(page)).toBe(`${Q}.s05`);
     expect((await state(page)).ui.objective).toContain('tiệm tạp hóa');
     // tới bậc thềm → bóp mì → ảnh bộ ba (chọn tấm thứ 2) → về HUB
-    for (let i = 0; i < 400 && (await state(page)).mode === 'day'; i++) { await bot(page); await page.waitForTimeout(100); }
+    for (let i = 0; i < 1500 && (await state(page)).mode === 'day'; i++) { await bot(page); await page.waitForTimeout(100); }
     expect((await state(page)).mode).toBe('hub');
     expect(errors).toEqual([]);
   });
@@ -203,8 +209,8 @@ async function skipUntilMinigame(page: Page, cls: string) {
     }
     const s = await state(page);
     if (s.ui.dialogue || s.ui.narrator) await page.keyboard.press('Space');
-    // màn luật (không còn "Bỏ qua", GDD §13) → bấm "Bắt đầu" để vào ván
-    const start = page.locator('[data-testid="minigame"] [data-act="minigame-done"]', { hasText: 'Bắt đầu' });
+    // màn luật (không còn "Bỏ qua", GDD §13) → "Bắt đầu"; màn kết quả sau khi giải → "Đi tiếp"
+    const start = page.locator('[data-testid="minigame"] [data-act="minigame-done"]');
     if (await start.count()) await start.first().click({ timeout: 2_000 }).catch(() => {});
     await page.waitForTimeout(150);
   }

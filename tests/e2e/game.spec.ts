@@ -131,10 +131,12 @@ test.describe('phần khung game', () => {
     await page.evaluate(() => {
       const w = window as unknown as { __tl: string[] };
       w.__tl = [];
-      let lastStep = '', lastLine = '';
+      let lastStep = '', lastLine = '', lastMg = '';
       new MutationObserver(() => {
         const step = (window.__game!.state() as unknown as { step: string | null }).step ?? '';
         if (step && step !== lastStep) { lastStep = step; w.__tl.push(`step ${step}`); }
+        // trò mở ra lần đầu ở bước này → ghi mốc (bot có thể chốt trò ngay trong cùng nhịp nên không dựa vào hook skipMinigame)
+        if (step && document.querySelector('[data-testid="minigame"]') && lastMg !== step) { lastMg = step; w.__tl.push(`skip ${step}`); }
         const t = document.querySelector('[data-testid="dialogue"] .text')?.textContent ?? '';
         if (t && t !== lastLine) w.__tl.push(`line ${t}`);
         lastLine = t;
