@@ -45,6 +45,8 @@ export interface DialogueLine {
    * Chủ dự án chốt gắn vào câu nào sau khi rà content — chưa tự gắn.
    */
   thought?: boolean;
+  /** GDD Trang 1 v0.4: nhãn hiện thay tên người nói (vd. "Bạn học" cho tới khi nhân vật xưng tên). Mặc định = tên nhân vật. */
+  label?: string;
 }
 
 export interface ChoiceOption {
@@ -287,6 +289,8 @@ export interface MemoryDay {
   interactables: Interactable[];
   cameras: CameraPoint[];
   album_page_id: string;
+  /** ID cửa khóa (WorldExtras.doors của bản đồ) dựng sẵn ở trạng thái đóng khi vào Ngày; Ngày mở bằng `DayScene.setDoorOpen`. */
+  closed_doors?: string[];
   /** Ngày xong khi chuỗi Main xong. */
   completion: 'main_chain';
 }

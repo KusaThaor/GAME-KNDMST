@@ -371,6 +371,15 @@ export class SaveStore {
  * - Ngày đã `completed` không bao giờ bị mở lại;
  * - ID không còn trong nội dung (deprecated) được giữ nguyên, không xóa.
  */
+/**
+ * Id bước CŨ → bước mới tương đương (GDD Trang 1 v0.4). Chỉ áp cho save chưa đi theo luồng mới (không có cờ `m1.t1_flow`),
+ * vì id `s03` vẫn tồn tại (đá cầu) trong luồng mới. Id còn lại (s01, s02 trong lớp, s04, s05, s06…) giữ nguyên nên không cần ánh xạ:
+ * s02 cũ → s02 mới (mật lệnh của Đức, vẫn trong lớp); s05 cũ → s05 mới (đi tới tiệm).
+ */
+export const LEGACY_STEP_MAP: Record<string, Record<string, string>> = {
+  'q_m1_main_01': { 'q_m1_main_01.s03': 'q_m1_main_01.s03a' },   // đá cầu cũ được dời người chơi tới sân → nay tự đi ra vòng đá cầu trước
+};
+
 export function reconcileSave(save: SaveState, idx: ContentIndex): SaveState {
   const fix = (records: Record<string, QuestRecord>) => {
     for (const [qid, rec] of Object.entries(records)) {
@@ -379,6 +388,13 @@ export function reconcileSave(save: SaveState, idx: ContentIndex): SaveState {
     }
   };
   fix(save.quests);
+  if (!save.flags['m1.t1_flow']) {
+    for (const [qid, map] of Object.entries(LEGACY_STEP_MAP)) {
+      const rec = save.quests[qid];
+      const to = rec?.state === 'active' && rec.step_id ? map[rec.step_id] : undefined;
+      if (rec && to && idx.steps.get(to)?.quest.id === qid) { rec.step_id = to; rec.progress = []; }
+    }
+  }
   if (save.current.replay) {
     if (!idx.days.has(save.current.replay.memory_day_id)) save.current.replay = null;
     else fix(save.current.replay.quests);

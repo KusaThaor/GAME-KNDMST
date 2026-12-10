@@ -104,7 +104,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
         ui.set({
           narrator: null,
           dialogue: {
-            who: speakerName(l.speaker, idx, profile()),
+            who: l.label ? fmt(l.label) : speakerName(l.speaker, idx, profile()),
             color: chr?.ui_color ?? '#3a2c26',
             text: fmt(l.text),
             speakerId: l.speaker,

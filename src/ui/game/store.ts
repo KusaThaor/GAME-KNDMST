@@ -288,6 +288,8 @@ export interface UiState {
   noteViewer?: string | null;
   /** GDD §8: đồng hồ về lớp trễ trên HUD — giây tới lần trừ kế, số xu đã trừ. */
   lateTimer?: { next_s: number; lost: number } | null;
+  /** GDD §6: bong bóng ngắn tự biến mất của Đức khi dẫn đường (nhắc/quay lại đón) hoặc suy nghĩ "cửa khóa" — không chặn đi lại. */
+  guideBubble?: { who: string; text: string; thought?: boolean } | null;
   /** Câu báo kết quả khi tải/chia sẻ một ảnh trong tab ảnh tự chụp. */
   albumMessage?: string | null;
   /** Đã nhận ô ảnh mở rộng từ Tiệm Ký Ức chưa. */

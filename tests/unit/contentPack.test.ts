@@ -37,7 +37,7 @@ describe('gói nội dung trong repo', () => {
     expect(idx.artifactOfDay('d.g07.02')?.id).toBe('art_m1_03');
     expect(idx.artifactOfDay('d.g07.03')?.id).toBe('art_m1_05');
     const d1 = idx.days.get('d.g06.01')!;
-    expect(idx.quests.get(d1.main_chain[0])!.steps).toHaveLength(8);   // N-01b: thêm s08 (3 câu bàn về ảnh tự sướng, sau ảnh s07)
+    expect(idx.quests.get(d1.main_chain[0])!.steps).toHaveLength(15);   // GDD v0.4: 15 bước (s01, s01a–c, s02, s02b, s03a, s03, s03b, s03c, s04–s08)
     expect(d1.side_quests).toEqual(['q_m1_ai_side_01']);
     expect(d1.daily_pool).toEqual(['q_m1_ai_daily_01']);
 
@@ -72,23 +72,30 @@ describe('gói nội dung trong repo', () => {
       if (s.kind !== 'minigame') throw new Error(`${sid} không phải minigame`);
       return s;
     };
+    // GDD Trang 1 v0.4 §7–§10: thoại nguyên văn đã duyệt
     const cipher = mg('q_m1_main_01', 'q_m1_main_01.s02');
-    expect(text(cipher.intro_lines)).toEqual(['Ê, đọc đi! Mật lệnh tuyệt mật đó.']);
-    expect(text(cipher.lines)).toHaveLength(7);
-    expect(text(cipher.lines)[6]).toBe('Lo chép bài đi, chút ra chơi rồi tính tiếp.');
+    expect(cipher.params).toEqual({ phrase: 'duc' });
+    expect(text(cipher.intro_lines)).toEqual(['Êi, đọc đi, mật lệnh tuyệt mật á.', 'Tớ nghĩ mãi mới ra.', 'Chỉ có người thông minh mới giải được thôi.']);
+    expect(text(cipher.lines)).toHaveLength(10);
+    expect(text(cipher.lines)[9]).toBe('Đó, hai ông giải thử đi.');
+    expect((cipher.lines ?? [])[2].label).toBe('Bạn học bàn trên');
+    expect((cipher.lines ?? [])[7].label).toBeUndefined();   // đổi thành Minh Châu sau câu tự giới thiệu
+    const cipher2 = mg('q_m1_main_01', 'q_m1_main_01.s02b');
+    expect(cipher2.params).toEqual({ phrase: 'chau' });
+    expect(text(cipher2.lines)).toHaveLength(11);
     const footbag = mg('q_m1_main_01', 'q_m1_main_01.s03');
-    expect(text(footbag.intro_lines)).toEqual(['Cậu cứ nhìn là biết tớ đá cầu giỏi cỡ nào!']);
-    expect(text(footbag.lines)).toHaveLength(3);
+    expect(text(footbag.intro_lines)).toHaveLength(3);
+    expect(text(footbag.lines)).toHaveLength(5);
     const wipe = mg('q_m1_main_01', 'q_m1_main_01.s04');
-    expect(text(wipe.intro_lines)).toEqual(['Ghế tui xếp xong rồi. Bảng là phần hai người nha.']);
-    expect(text(wipe.lines)).toHaveLength(6);
+    expect(wipe.intro_lines).toBeUndefined();
+    expect(text(wipe.lines)).toHaveLength(10);
     const noodle = mg('q_m1_main_01', 'q_m1_main_01.s06');
-    expect(text(noodle.intro_lines)).toEqual(['Ê ê! Còn đúng một gói mì thôi! Lẹ lên mày!']);
-    expect(text(noodle.lines)).toHaveLength(6);
+    expect(text(noodle.intro_lines)).toEqual(['Từ từ, đợi tớ với.', 'Đưa mì đây, tớ bóp cho.']);
+    expect(text(noodle.lines)).toHaveLength(7);
     const steps = idx.quests.get('q_m1_main_01')!.steps;
-    expect(steps.map((s) => s.id)).toEqual(['s01', 's02', 's03', 's04', 's05', 's06', 's07', 's08'].map((n) => `q_m1_main_01.${n}`));
-    expect(steps[6].kind).toBe('photo');
-    const after = steps[7];
+    expect(steps.map((s) => s.id)).toEqual(['s01', 's01a', 's01b', 's01c', 's02', 's02b', 's03a', 's03', 's03b', 's03c', 's04', 's05', 's06', 's07', 's08'].map((n) => `q_m1_main_01.${n}`));
+    expect(steps.map((s) => s.kind)).toEqual(['talk', 'setFlag', 'follow', 'goto', 'minigame', 'minigame', 'goto', 'minigame', 'late_return', 'talk', 'minigame', 'goto', 'minigame', 'photo', 'cutscene']);
+    const after = steps[14];
     expect(after.kind).toBe('cutscene');
     expect(after.kind === 'cutscene' && text(after.lines)).toEqual([
       'Tấm này hư cấu quá! Chụp lại đi!',
@@ -107,7 +114,7 @@ describe('gói nội dung trong repo', () => {
       'Biết đâu sau này tụi mình nổi tiếng thiệt!',
     ]);
     const total = (q: string) => idx.quests.get(q)!.steps.reduce((n, s) => n + (s.kind === 'minigame' ? (s.intro_lines?.length ?? 0) + (s.lines?.length ?? 0) : s.kind === 'cutscene' && s.id.endsWith('.s08') ? s.lines.length : 0), 0);
-    expect(total('q_m1_main_01')).toBe(30);
+    expect(total('q_m1_main_01')).toBe(55);
     expect(total('q_m1_main_03')).toBe(11);
   });
   it('kỷ vật Mốc 1 sáng lần lượt: món của Trang N chỉ sáng khi xong đúng Trang N-1 (Hộp Kỷ Vật, hub 2026)', () => {

@@ -252,9 +252,9 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
     checkFlags(q.rewards?.flags, `quest ${q.id}`);
     q.rewards?.fragment_ids?.forEach((f) => need(fragments, f, `quest ${q.id}`));
     q.rewards?.album_entry_ids?.forEach((e) => need(entries, e, `quest ${q.id}`));
-    const stepRe = new RegExp(`^${q.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.s\\d{2}$`);
+    const stepRe = new RegExp(`^${q.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.s\\d{2}[a-z]?$`);
     for (const s of q.steps) {
-      if (!stepRe.test(s.id)) err('bad_id', s.id, `bước "${s.id}" phải có dạng ${q.id}.sNN`);
+      if (!stepRe.test(s.id)) err('bad_id', s.id, `bước "${s.id}" phải có dạng ${q.id}.sNN (có thể thêm 1 chữ thường: sNNa)`);
       if (steps.has(s.id)) err('duplicate_id', s.id, `bước "${s.id}" bị trùng`);
       steps.set(s.id, { quest: q, step: s });
       for (const l of stepLines(s)) {
@@ -302,6 +302,17 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
         if (c.cue === 'camera' && c.camera_id !== null && cameras && !cameras.has(c.camera_id)) err('missing_ref', c.camera_id, `máy ảnh "${c.camera_id}" không có trong ${where} (cue ở bước ${s.id})`);
       }
       if (s.kind === 'goto' || s.kind === 'interact' || s.kind === 'place') tgt(s.target);
+      // GDD Trang 1 v0.4: bước theo-dõi (Đức dẫn tới cửa) và phạt về lớp trễ trỏ marker thật trên bản đồ
+      if (s.kind === 'follow') {
+        act(s.guide);
+        if (s.route.length < 2) err('bad_follow', s.id, `bước "${s.id}": tuyến dẫn đường cần ít nhất 2 điểm`);
+        for (const m of [...s.route, s.door]) place(m, s, ['spot', 'interact']);
+        if (s.remind_after_s !== undefined && s.remind_after_s <= 0) err('bad_follow', s.id, `bước "${s.id}": remind_after_s phải > 0`);
+      }
+      if (s.kind === 'late_return') {
+        place(s.target, s, ['spot', 'interact']);
+        if (!(s.penalty_per_min >= 0) || !(s.grace_s >= 0)) err('bad_late_return', s.id, `bước "${s.id}": penalty_per_min và grace_s phải ≥ 0`);
+      }
       if (s.kind === 'collect') s.targets.forEach(tgt);
       if (s.kind === 'talk') act(s.with);
       if (s.kind === 'photo') { s.subjects.forEach(act); if (cameras && !cameras.has(s.camera_id)) err('missing_ref', s.camera_id, `máy ảnh "${s.camera_id}" không có trong ${where} (bước ${s.id})`); }

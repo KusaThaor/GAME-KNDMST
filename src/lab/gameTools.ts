@@ -160,6 +160,8 @@ export interface GameToolsApi {
   teleportTo(targetId: string): boolean;
   /** Đặt người chơi tới một điểm (qua đúng hàm của game: bám sàn, đẩy khỏi vật cản). */
   teleport(x: number, z: number, facing?: number): boolean;
+  /** Tọa độ marker (`spot.*`/`itr.*`…) của bản đồ Ngày đang chơi; null nếu không có. */
+  marker(id: string): { x: number; z: number } | null;
   /** Đưa người chơi tới điểm xuất hiện mang ID này. */
   toSpawn(id: string): boolean;
   /** Bản đồ đang nạp: khu, marker, lỗi — để test đối chiếu. */
@@ -213,6 +215,22 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
   function botDay(opts: BotOptions): string {
     const d = h.day();
     if (!d) return 'wait';
+    // GDD Trang 1 v0.4: bước theo-dõi / về lớp trễ không có "đích để bấm E" — bot đưa Đức + người chơi tới cửa / ngưỡng lớp.
+    const cur = h.engine.mainStep()?.step;
+    if (cur?.kind === 'follow') {
+      const door = d.scene.markerSpot(cur.door);
+      const end = cur.route[cur.route.length - 1];
+      if (!door) return 'missing-door';
+      d.scene.teleportActor(cur.guide, end);
+      d.scene.teleport(door.x, door.z + 0.5);
+      return 'follow-door';
+    }
+    if (cur?.kind === 'late_return') {
+      const to = d.scene.markerSpot(cur.target);
+      if (!to) return 'missing-late-target';
+      d.scene.teleport(to.x, to.z);
+      return 'late-return';
+    }
     const main = mainTarget();
     // Việc phụ (Side/Daily) làm trước bước Main kế tiếp, để bot đi qua hết nội dung của Ngày.
     const optional = optionalTargets(opts);
@@ -333,6 +351,10 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       pages: Object.fromEntries(h.album.pages().map((p) => [p.page_id, p.state])),
       album_progress: h.album.progress(),
       flags: { ...h.save.flags },
+      wallet: h.save.wallet ? { ...h.save.wallet } : null,
+      late: h.save.late ? { ...h.save.late } : null,
+      late_timer: h.ui.get().lateTimer ?? null,
+      guide_bubble: h.ui.get().guideBubble ?? null,
       tone_counts: Object.fromEntries(Object.entries(h.save.relationships).map(([k, v]) => [k, v.tone_counts])),
       phone: Object.fromEntries(Object.entries(h.save.phone).map(([k, v]) => [k, v.length])),
       pde_done: [...h.save.pde_done],
@@ -359,6 +381,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     botStep, passMinigame, teleportTo,
     teleport: (x, z, facing) => { const d = h.day(); if (!d) return false; d.scene.teleport(x, z, facing); return true; },
     toSpawn: (id) => { const d = h.day(); if (!d) return false; d.scene.toSpawn(id); return true; },
+    marker: (id) => { const m = h.day()?.scene.markerSpot(id); return m ? { x: m.x, z: m.z } : null; },
     world: () => {
       const d = h.day();
       if (!d) return null;

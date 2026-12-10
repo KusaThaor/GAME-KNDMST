@@ -224,6 +224,7 @@ export class QuestEngine {
       if (!s) continue;
       if (s.kind === 'goto' || s.kind === 'interact' || s.kind === 'place') out.add(s.target);
       else if (s.kind === 'talk') out.add(s.with);
+      else if (s.kind === 'follow') out.add(s.guide);                // GDD §6: đánh dấu người dẫn đường
       else if (s.kind === 'collect') s.targets.filter((x) => !(r?.progress ?? []).includes(x)).forEach((x) => out.add(x));
     }
     return [...out];
