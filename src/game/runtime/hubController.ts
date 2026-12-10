@@ -13,6 +13,7 @@ import type { AlbumEntry, DialogueLine } from '../../content/types';
 import type { EventBus } from '../../core/eventBus';
 import { recordMg, type MinigameDifficulty, type SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
+import { albumMarkerVisible } from '../../systems/albumTour';
 import type { PhotoModeController } from './photoModeController';
 import { claimDailyQuest as claimDailyQuestReward, countClaimableDailyQuests, ensureDailyQuests, recordDailyQuestProgress } from '../../systems/dailyQuests';
 import type { PlayerProfile } from '../../systems/dialogue';
@@ -188,6 +189,7 @@ export function createHubController(deps: HubControllerDeps) {
     hubScene.setShelf(hub.shelf());
     hubScene.setBoxItems(boxItems());
     hubScene.setBoxHint(!introDone() && ui.get().panel !== 'box3d');
+    hubScene.setAlbumHint(albumMarkerVisible(save));
     hubScene.setRoomDecor(save.room_decor ?? DEFAULT_ROOM_DECOR);
   }
 
@@ -457,6 +459,7 @@ export function createHubController(deps: HubControllerDeps) {
     rulebookOpenRequest = false;
     hubScene?.setBoxOpen(false);
     hubScene?.setBoxHint(!introDone());
+    hubScene?.setAlbumHint(albumMarkerVisible(save));
     hubScene?.setRoomDecor(save.room_decor ?? DEFAULT_ROOM_DECOR);
   }
 

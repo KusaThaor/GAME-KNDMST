@@ -1,0 +1,42 @@
+/* GDD §11 — trình đọc mẩu giấy mật lệnh (NoteViewer.tsx). Nổi trên bảng Hộp/Album (z 3), dưới màn chuyển cảnh (z 5). */
+.g-note-viewer {
+  position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; pointer-events: auto;
+  padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  background: rgba(18, 11, 8, .6);
+}
+.g-note-card {
+  display: flex; flex-direction: column; gap: 10px; width: min(560px, 100%); max-height: 100%; min-height: 0;
+  padding: 14px 16px 16px; border: 3px solid var(--ink); border-radius: 16px; background: #fffaf0; box-shadow: 0 4px 0 rgba(58, 44, 38, .3);
+}
+.g-note-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.g-note-head h2 { margin: 0; min-width: 0; font-size: 18px; line-height: 1.2; }
+.g-ui .g-note-head button { flex: none; }
+/* tờ giấy kẻ ô gấp tư: vùng cuộn duy nhất của bảng */
+.g-note-paper {
+  flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 18px;
+  border: 1px solid #d8c9a8; border-radius: 6px; transform: rotate(-.6deg);
+  background-color: #fdf8ea;
+  background-image: linear-gradient(rgba(70, 120, 200, .16) 1px, transparent 1px), linear-gradient(90deg, rgba(70, 120, 200, .16) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.g-note-headline { margin: 0; font: 700 17px Nunito, sans-serif; letter-spacing: .02em; color: #3a2c26; }
+/* Mật lệnh: giữ NGUYÊN ký tự (không đổi hoa/thường, không nối chữ, xuống dòng chỉ ở khoảng trắng) */
+.g-note-code { margin: 0; text-transform: none; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.25; }
+.g-note-code.ink-black { font: 700 28px Caveat, 'Patrick Hand', cursive; color: #1d1a18; transform: rotate(-1.6deg) skewX(-4deg); letter-spacing: .04em; }
+.g-note-code.ink-red { font: 400 25px 'Patrick Hand', Caveat, cursive; color: #c62828; transform: rotate(.8deg); letter-spacing: .02em; }
+.g-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@media (pointer: coarse) and (hover: none) {
+  .g-ui .g-note-head button { min-width: 44px; min-height: 44px; }
+}
+/* Điện thoại ngang: thẻ ăn trọn chiều cao còn lại, chữ mật lệnh nhỏ lại cho vừa một dòng */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-note-viewer { padding: calc(4px + var(--sat, 0px)) calc(6px + var(--sar, 0px)) calc(4px + var(--sab, 0px)) calc(6px + var(--sal, 0px)); }
+  .g-note-card { gap: 6px; padding: 6px 10px 8px; border-width: 2.5px; height: auto; max-height: 100%; }
+  .g-note-head h2 { font-size: 15px; }
+  .g-note-paper { gap: 8px; padding: 8px 12px 10px; }
+  .g-note-headline { font-size: 14.5px; }
+  .g-note-code.ink-black { font-size: 22px; }
+  .g-note-code.ink-red { font-size: 20px; }
+}

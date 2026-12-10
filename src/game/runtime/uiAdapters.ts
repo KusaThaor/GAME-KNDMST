@@ -9,6 +9,7 @@ import { CLAUSE_6_META, MEMORY_RECALL_CONFIG, MEMORY_RECALL_ORDER, resolveMemory
 import type { ContentIndex } from '../../content/indexContent';
 import type { SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
+import { keepsSelectedOnly } from '../../systems/albumTour';
 import { formatText, speakerName, type PlayerProfile } from '../../systems/dialogue';
 import type { HubModel } from '../../systems/hub';
 import type { QuestEngine } from '../../systems/questEngine';
@@ -140,6 +141,7 @@ export function albumView(deps: {
             url: photoUrls.get(entry.id) ?? null,
             variants: record?.variants.length ?? 0,
             selected: record?.selected ?? 0,
+            keepSelected: isPhoto && keepsSelectedOnly(idx, entry.id),
           };
         }),
       };

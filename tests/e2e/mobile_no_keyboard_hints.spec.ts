@@ -178,6 +178,29 @@ test.describe('cảm ứng 844×390', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Album sau Trang 1: hồi tưởng + hướng dẫn hai tab · mẩu giấy mật lệnh (GDD §11)', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors = collectErrors(page);
+    await open(page, '&hub=1&done=1');
+    await untilFree(page, 'hub');
+    await page.locator('[data-act="album-open"]').tap();
+    await expect(page.locator('[data-testid="album-tour"]')).toHaveAttribute('data-beat', 'recall');
+    await page.waitForTimeout(600);
+    await scan(page, 'Album · hồi tưởng');
+    await page.locator('[data-act="album-tour-next"]').tap();
+    await scan(page, 'Album · hướng dẫn nhịp 1');
+    await page.locator('[data-act="album-tab-free"]').tap();
+    await expect(page.locator('[data-testid="album-tour"]')).toHaveAttribute('data-beat', '2');
+    await page.waitForTimeout(400);
+    await scan(page, 'Album · hướng dẫn nhịp 2');
+    await page.locator('[data-act="album-tab-story"]').tap();
+    await expect(page.locator('[data-testid="album-tour"]')).toHaveCount(0);
+    await page.locator('[data-act="note-open-art_m1_01"]').tap();
+    await expect(page.locator('[data-testid="note-viewer"]')).toBeVisible();
+    await scan(page, 'Mẩu giấy mật lệnh');
+    expect(errors).toEqual([]);
+  });
+
   test('trong Ngày: đứng gần vật (nút ✋) · Sổ tay · Menu', async ({ page }) => {
     test.setTimeout(360_000);
     const errors = collectErrors(page);

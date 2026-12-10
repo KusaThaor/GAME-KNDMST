@@ -66,6 +66,8 @@ export interface HubScene {
   setBoxItems(items: BoxItemView[]): void;
   /** Bật/tắt vòng sáng và mũi tên gợi ý bấm vào Hộp Kỷ Vật. */
   setBoxHint(visible: boolean): void;
+  /** GDD §11: vòng sáng + mũi tên trên Album ở bàn khi hướng dẫn hai phần Album chưa xong. */
+  setAlbumHint(visible: boolean): void;
   /** Áp dụng gói/màu trang trí phòng 2026 theo thời gian thực. */
   setRoomDecor(decor: RoomDecorStyle): void;
   /** Bật / tắt đèn bàn làm việc. */
@@ -392,6 +394,18 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   boxHintGroup.add(boxHintRing, boxHintGem);
   boxHintGroup.visible = false;
   room.add(boxHintGroup);
+  // Cùng kiểu cho Album trên bàn (GDD §11): vòng nằm trên mặt bàn quanh cuốn Album, mũi tên nổi phía trên.
+  const albumHintRingMat = flat('#f2b53a', { transparent: true, opacity: 0.85 });
+  const albumHintRing = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 32), albumHintRingMat);
+  albumHintRing.rotation.x = -Math.PI / 2; albumHintRing.position.y = 0.905;
+  const albumHintGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), toon('#f2b53a', { emissive: '#9a6200' }));
+  albumHintGem.position.y = 1.3;
+  const albumHintGroup = new THREE.Group();
+  albumHintGroup.name = 'hub:album-hint';
+  albumHintGroup.position.set(L.album.x, 0, L.album.z);
+  albumHintGroup.add(albumHintRing, albumHintGem);
+  albumHintGroup.visible = false;
+  room.add(albumHintGroup);
 
   room.add(mergeStatic(decor));
 
@@ -538,6 +552,11 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
         boxHintGem.position.y = 0.85 + Math.sin(t * 3) * 0.06;
         boxHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
       }
+      if (albumHintGroup.visible) {
+        albumHintGem.rotation.y = t * 1.8;
+        albumHintGem.position.y = 1.3 + Math.sin(t * 3) * 0.05;
+        albumHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
+      }
       for (const [id, it] of boxItems) {
         const s = id === hover && boxOpen ? 1.15 : 1;
         it.obj.scale.setScalar(THREE.MathUtils.lerp(it.obj.scale.x, s, 0.25));
@@ -604,6 +623,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     },
     setBoxOpen(open) { boxOpen = open; if (!open) hover = null; },
     setBoxHint(visible) { boxHintGroup.visible = visible; },
+    setAlbumHint(visible) { albumHintGroup.visible = visible; },
     setRoomDecor(d) {
       wallMat.color.set(d.wallColor);
       wallSideMat.color.set(d.wallColor).multiplyScalar(0.95);
