@@ -90,7 +90,7 @@ export const M1_MARKERS = [
   marker('spot', 'spot.thcs.grocery_watch', Z.gate, [-5.6, 0, 24.0], -0.59),
   // Trang 1 — Cảnh 8 (BUG-T1-B): người chơi đứng giữa Đức (spot.thcs.grocery_1) và Châu (spot.thcs.grocery_2) trên bậc thềm,
   // nhìn về máy cam.thcs.grocery (ảnh tự sướng bộ ba)
-  marker('spot', 'spot.thcs.grocery_group', Z.gate, [-7.75, 0, 27.0], 2.45),
+  marker('spot', 'spot.thcs.grocery_group', Z.gate, [-7.75, 0, 26.4], Math.PI),
   // Trang 2 — Cảnh 4: đứng lùi 2,7 m chụp 5 thuyền ở mép rãnh; Cảnh 5–6: cuối rãnh (thuyền Hạ mắc lại)
   marker('spot', 'spot.thcs.gutter_photo', Z.yard, [-14, 0, -15.4], PI),
   marker('interact', 'itr.thcs.gutter_end', Z.yard, [-6.0, 0, -17.6], PI),                         // vớt thuyền, ký tên lên buồm
@@ -205,11 +205,11 @@ export const EXTRAS: WorldExtras = {
     // Trang 1
     marker('interact', 'itr.thcs.class_list', Z.corridor, [-6, CORRIDOR_Y, -20.4]),                 // bảng phân lớp, hành lang
     marker('interact', 'itr.thcs.grocery_steps', Z.gate, [-7.75, 0, 27.2]),                          // trước tiệm tạp hóa
-    ...cameraPair('cam.thcs.grocery', Z.gate, [-5.5, 1.6, 24.5], [-7.75, 0.8, 27.6]),                // ảnh bộ ba
-    marker('spot', 'spot.thcs.grocery_1', Z.gate, [-8.6, 0, 27.5], 2.4),                              // Đức, bậc thềm tiệm: trong khung cam.thcs.grocery, nhìn về máy [N-01]
-    marker('spot', 'spot.thcs.grocery_2', Z.gate, [-6.9, 0, 27.6], 2.6),                              // Châu, như trên [N-01]
+    ...cameraPair('cam.thcs.grocery', Z.gate, [-7.75, 1.6, 22.2], [-7.75, 0.85, 26.4]),                // ảnh bộ ba
+    marker('spot', 'spot.thcs.grocery_1', Z.gate, [-8.85, 0, 26.4], 2.89),                              // Đức, bậc thềm tiệm: trong khung cam.thcs.grocery, nhìn về máy [N-01]
+    marker('spot', 'spot.thcs.grocery_2', Z.gate, [-6.65, 0, 26.4], -2.89),                              // Châu, như trên [N-01]
     // GDD Trang 1 v0.4 §10.2: vùng canh của thử thách ảnh bộ ba — giữa ba chỗ đứng (grocery_group/_1/_2); điểm canh = marker + PHOTO_CHALLENGE_CONFIG.aim_height
-    marker('spot', 'spot.thcs.grocery_aim', Z.gate, [-7.75, 0, 27.35], 2.45),
+    marker('spot', 'spot.thcs.grocery_aim', Z.gate, [-7.75, 0, 26.4], Math.PI),
     // Trang 2 — 5 chỗ đứng trú mưa dưới hiên, nhìn ra rãnh nước (+z)
     ...[-16, -14.8, -13.6, -12.4, -11.2].map((x, i) => marker('spot', `spot.thcs.eave_${i + 1}`, Z.corridor, [x, CORRIDOR_Y, -20.4], 0)),
     ...cameraPair('cam.thcs.gutter', Z.yard, [-12, 2.0, -16.5], [-14, 0, -18.1]),                    // ảnh 5 thuyền
