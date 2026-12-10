@@ -87,6 +87,11 @@ const SPECS: Spec[] = [
   { name: 'chọn một tấm ảnh', root: '[data-testid="photo-pick"]', close: '[data-act="photo-keep"]',
     open: async (p) => { await setUi(p, { ...CLEAR, photo: { phase: 'pick', mode: 'solo', seconds: 0, posed: false, url: null, marks: [], score: 0, display: 'marks',
       picks: [0, 1, 2].map(() => ({ url: PNG, marks: [{ label: 'Có khăn quàng', ok: true }, { label: 'Nhìn thẳng ống kính', ok: false }], score: 3 })), picked: 0 } }); } },
+  // GDD Trang 1 §10.2: màn xem lại của thử thách ảnh bộ ba (3 điều kiện, dòng trạng thái, "Chụp tiếp"/"Bỏ qua")
+  { name: 'xem lại ảnh bộ ba', root: '[data-testid="photo-pick"]', close: '[data-act="photo-keep"]',
+    open: async (p) => { await setUi(p, { ...CLEAR, photo: { phase: 'pick', mode: 'handheld', seconds: 0, posed: false, url: null, marks: [], score: 0, display: 'marks', hidePose: true,
+      picks: [0, 1].map((i) => ({ url: PNG, ok: i === 1, marks: [{ label: 'Đúng vùng canh', ok: true }, { label: 'Đủ mặt ba đứa', ok: i === 1 }, { label: 'Đúng dáng/biểu cảm', ok: true }], score: 2 + i })), picked: 1,
+      challenge: { shot: 2, max: 3, attempt: 1, ask: '😆 Cười tít', askFace: 'laugh', pose: 'stand', face: 'laugh', aim: null, fails: 3, skip: true, more: true, exhausted: false, anyPassed: true, reward: 50 } } }); } },
 ];
 
 test.use({ viewport: SIZES[0], hasTouch: true, isMobile: true });

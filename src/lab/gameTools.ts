@@ -267,6 +267,23 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     }
     if (s.endPrompt) return click('leave') ? 'end-prompt' : 'wait';
     if (s.dayEnd) return click('day-end-continue') ? 'day-end' : 'wait';
+    if (s.photo?.challenge) {
+      // GDD Trang 1 §10.2 ảnh bộ ba: chọn đúng dáng/biểu cảm được giao, kéo tâm khung vào vùng canh; xem lại thì giữ tấm đạt
+      // (không có thì chụp tiếp / lượt mới; sau 3 lần thua thì "Bỏ qua — giữ ảnh này").
+      const c = s.photo.challenge;
+      if (s.photo.phase === 'ready') return click('photo-start') ? 'photo-start' : 'wait';
+      if (s.photo.phase === 'countdown') {
+        if (c.askPose && c.pose !== c.askPose) { h.actions.photoAsk('pose', c.askPose); return 'photo-ask'; }
+        if (c.askFace && c.face !== c.askFace) { h.actions.photoAsk('face', c.askFace); return 'photo-ask'; }
+        if (c.aim && !c.aim.ok) { h.actions.photoAim(-(c.aim.y - 50) * 0.3, -(c.aim.x - 50) * 0.3); return 'photo-aim'; }
+        return 'photo-wait';
+      }
+      const picks = s.photo.picks ?? [];
+      const good = picks.findIndex((p) => p.ok);
+      if (good >= 0 && !picks[s.photo.picked ?? 0]?.ok) { h.actions.photoPick(good); return 'photo-pick'; }
+      if (good >= 0 || c.skip) return click('photo-keep') ? (good >= 0 ? 'photo-keep' : 'photo-skip') : 'wait';
+      return click('photo-retry') ? 'photo-retry' : 'wait';
+    }
     if (s.photo) {
       if (s.photo.phase === 'ready') return click('photo-start') ? 'photo-start' : 'wait';
       if (s.photo.phase === 'countdown') {

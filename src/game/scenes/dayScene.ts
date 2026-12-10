@@ -40,6 +40,7 @@ import { chooseRunSpot, findStandSpot, guideHome } from '../../systems/photoRun'
 import type { WalkField } from '../../systems/walkField';
 import { friendExpression, friendMotion, isFriendNear } from '../../systems/photoFriends';
 import { createTripod, type Tripod } from '../../world/props/tripod';
+import { faceVisibility, type FaceInfo, type FaceResult } from '../../systems/photoChallenge';
 
 export interface DayTarget { id: string; label: string; position: THREE.Vector3; kind: 'npc' | 'object' | 'marker'; radius: number; zone: string | null }
 /** Ý định của người chơi trong một khung hình. `null` = đang khóa (thoại, bảng, ảnh xem trước…). */
@@ -166,6 +167,10 @@ export interface DayScene {
   lockWeatherCamera(stepId: string): boolean;
   /** Mọi nhân vật trong danh sách có nằm trong khung của máy ảnh không. */
   allInFrame(cam: THREE.PerspectiveCamera, actors: string[]): boolean;
+  /** GDD Trang 1 §10.2 (b): mặt từng nhân vật có trong khung, không bị cắt/che quá ngưỡng (lấy mẫu + raycast vật che). */
+  faceCheck?(cam: THREE.PerspectiveCamera, actors: string[]): Record<string, FaceResult>;
+  /** Khóa biểu cảm của người chơi (thử thách ảnh); null = mặt theo dáng. */
+  setPlayerExpression?(face: Expression | null): void;
   /** Ẩn/hiện các thứ không được dính vào ảnh (vòng đánh dấu, mũi tên). */
   setGizmosVisible(v: boolean): void;
   /** Đọc tọa độ marker (`spot.*`, `itr.*`, `spawn.*`, …) theo ID từ bản đồ. */
@@ -964,6 +969,45 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         return [head, feet].every((v) => Math.abs(v.x) <= 0.97 && Math.abs(v.y) <= 0.97 && v.z < 1);
       });
     },
+    faceCheck(c, refs) {
+      c.updateMatrixWorld(true); c.updateProjectionMatrix();
+      scene.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster();
+      ray.camera = c;
+      const shown = (o: THREE.Object3D | null): boolean => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+      const out: Record<string, FaceResult> = {};
+      for (const ref of refs) {
+        const a = actors.get(ref);
+        if (!a) continue;
+        const rig = a.root.children.find((ch) => ch.userData.rig)?.userData.rig as { face?: THREE.Object3D; dims?: { headR: number } } | undefined;
+        let face: FaceInfo;
+        if (rig?.face && rig.dims) {
+          const ctr = rig.face.getWorldPosition(new THREE.Vector3());
+          const fwd = rig.face.getWorldDirection(new THREE.Vector3());
+          const scale = rig.face.getWorldScale(new THREE.Vector3()).y;
+          face = { center: [ctr.x, ctr.y, ctr.z], radius: rig.dims.headR * scale, forward: [fwd.x, fwd.y, fwd.z] };
+        } else {
+          const b = a.root.position, f = a.root.rotation.y;
+          face = { center: [b.x, b.y + a.height * 0.8, b.z], radius: a.height * 0.2, forward: [Math.sin(f), 0, Math.cos(f)] };
+        }
+        const self = a.root;
+        out[ref] = faceVisibility(c, face, (from, to) => {
+          const d = to.clone().sub(from);
+          const len = d.length();
+          ray.set(from, d.normalize()); ray.near = 0.05; ray.far = Math.max(0, len - 0.02);
+          return ray.intersectObject(scene, true).some((h) => {
+            const o = h.object as THREE.Mesh;
+            if (!o.isMesh || !shown(o)) return false;
+            for (let x: THREE.Object3D | null = o; x; x = x.parent) if (x === self || x === gizmos || x === sky) return false;
+            const m = o.material as THREE.Material | THREE.Material[];
+            const mat = Array.isArray(m) ? m[0] : m;
+            return !(mat && mat.transparent && mat.opacity < 0.5);
+          });
+        });
+      }
+      return out;
+    },
+    setPlayerExpression(face) { player.setExpression?.(face); },
     setGizmosVisible(v) { gizmos.visible = v; },
     markerSpot,
     moveActor(actor, toMarkerId, pace = 'walk', opts = {}) {

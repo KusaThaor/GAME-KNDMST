@@ -246,10 +246,16 @@ test.describe('phần khung game', () => {
       'album_page_restored', 'album_viewed', 'photo_back_viewed', 'pd_quest_step', 'public_demo_completed', 'feedback_shown', 'feedback_skipped']) {
       expect(names, `thiếu event ${n}`).toContain(n);
     }
-    // ảnh bộ ba Trang 1 (cam.thcs.grocery, 3 lần chụp N-14): Đức + Châu đứng ở bậc thềm tiệm → tấm cuối (đúng khung) đủ người
+    // ảnh bộ ba Trang 1 (GDD v0.4 §10.2, thử thách hẹn giờ ≤ 3 tấm/lượt): bot chọn đúng dáng/biểu cảm + canh vùng → giữ một tấm.
+    // (payload analytics giữ nguyên: all_in_frame = đủ mặt, player_in_zone = vùng canh, posed_in_time = đúng dáng)
     const groceryShots = events.filter((e) => e.name === 'photo_attempt' && e.props?.step_id === 'q_m1_main_01.s07');
-    expect(groceryShots.length).toBeGreaterThanOrEqual(3);
-    expect(groceryShots[groceryShots.length - 1].props?.all_in_frame, 'ảnh bộ ba: tấm cuối thiếu người trong khung').toBe(true);
+    expect(groceryShots.length).toBeGreaterThanOrEqual(1);
+    const groceryKept = events.filter((e) => e.name === 'photo_kept' && e.props?.step_id === 'q_m1_main_01.s07');
+    expect(groceryKept).toHaveLength(1);
+    if (!log.includes('photo-skip')) {                                    // giữ tấm đạt (không phải "Bỏ qua")
+      expect(groceryKept[0].props?.all_in_frame, 'ảnh bộ ba: tấm giữ thiếu mặt trong khung').toBe(true);
+      expect(groceryKept[0].props?.player_in_zone, 'ảnh bộ ba: tấm giữ lệch vùng canh').toBe(true);
+    }
     expect(names.indexOf('public_demo_completed')).toBeLessThan(names.indexOf('feedback_shown'));   // ghi hoàn thành TRƯỚC form
     expect(names.filter((n) => n === 'public_demo_completed')).toHaveLength(1);
     for (const e of events.filter((x) => /^(quest_|memory_day_)/.test(x.name) || x.name === 'artifact_opened')) expect(typeof e.props?.is_replay, e.name).toBe('boolean');

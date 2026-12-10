@@ -51,6 +51,8 @@ export interface DayControllerDeps {
   openTitleCard: (step: Step, alive: () => boolean) => Promise<boolean>;
   /** Máy ảnh tự do (tạo sau controller này nên lấy qua hàm). */
   photoMode: () => PhotoModeController;
+  /** GDD Trang 1 §10.2: thử thách ảnh đang canh thì nhận kéo/phím đi để chỉnh hướng máy; true = đã dùng. */
+  photoAim?: (dt: number, look: { dx: number; dy: number } | null, move: { forward: number; strafe: number } | null) => boolean;
 }
 
 export function createDayController(deps: DayControllerDeps) {
@@ -385,6 +387,7 @@ export function createDayController(deps: DayControllerDeps) {
     const free = !getQueue().locked() && ui.get().panel !== 'album';
     const intent = free && !opening.frozen() ? moveIntent() : null;
     const look = input.takeLook();                    // luôn đọc để chuyển động chuột lúc đang khóa không dồn lại
+    if (!free) deps.photoAim?.(dt, look, moveIntent());   // thử thách ảnh: kéo/phím đi = chỉnh hướng máy (cốt truyện đang khóa đi lại)
     const ctl: DayControl = free
       ? { move: intent, look }
       : { move: null, look: null };

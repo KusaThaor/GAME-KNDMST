@@ -21,6 +21,23 @@ export interface PageView {
 export const autoPhotoKey = (entryId: string) => `auto:${entryId}`;
 const PHOTO_SLOTS = new Set(['main_photo', 'free_photo']);
 
+/**
+ * GDD Trang 1 v0.4 §11: ô ảnh chỉ giữ ĐÚNG tấm người chơi xác nhận (bước ảnh khai `keep: 'selected'`).
+ * Album dùng cờ này để không hiện tab "Ảnh 1 / Ảnh 2 / Ảnh 3" — kể cả save cũ còn 3 biến thể (dữ liệu giữ nguyên, chỉ hiện tấm đã chọn).
+ */
+export function albumEntryKeepsSelected(idx: Pick<ContentIndex, 'pack'>, entryId: string): boolean {
+  for (const q of idx.pack.quests) {
+    for (const s of q.steps) if (s.kind === 'photo' && s.album_entry_id === entryId && s.keep === 'selected') return true;
+  }
+  return false;
+}
+
+/** Khóa ảnh đang được chọn của một ô (null = chưa có ảnh người chơi; Album dùng ảnh tự chụp `auto:`). */
+export function selectedPhoto(save: Pick<SaveState, 'album'>, entryId: string): string | null {
+  const r = save.album[entryId];
+  return r?.variants[r.selected] ?? r?.variants[0] ?? null;
+}
+
 export class AlbumModel {
   private readonly idx: ContentIndex;
   private readonly save: SaveState;
@@ -111,6 +128,29 @@ export class AlbumModel {
   }
 
   /**
+   * `keep: 'selected'` (ảnh bộ ba Trang 1): chỉ ghi đúng tấm đã xác nhận làm biến thể duy nhất của ô.
+   * Trả các khóa ảnh cũ của ô (lượt chơi trước, save cũ 3 biến thể) để xóa khỏi máy.
+   */
+  keepSelected(entryId: string, key: string): { removed: string[] } {
+    if (!this.idx.entries.has(entryId)) return { removed: [key] };
+    const r = this.rec(entryId);
+    const removed = r.variants.filter((k) => k !== key);
+    r.variants = [key];
+    r.selected = 0;
+    r.status = 'owned';
+    return { removed };
+  }
+
+  /** Ô chỉ hiện một ảnh đã chọn (ẩn tab biến thể) — xem `albumEntryKeepsSelected`. */
+  keepsSelected(entryId: string): boolean {
+    return (this.keepSel ??= new Set(this.idx.pack.album_entries.map((e) => e.id).filter((id) => albumEntryKeepsSelected(this.idx, id)))).has(entryId);
+  }
+  private keepSel: Set<string> | undefined;
+
+  /** Khóa ảnh đang được chọn của ô; null = chưa có ảnh người chơi. */
+  selectedPhoto(entryId: string): string | null { return selectedPhoto(this.save, entryId); }
+
+  /**
    * Ô ảnh trên bìa Album (Trang 4: ảnh cầu vồng). Lấy ô đầu tiên trong cấu hình CÓ trong nội dung và là ô ảnh;
    * ô dự phòng chỉ dùng khi ô chính chưa có trong nội dung. null = bìa trống (chưa nhận ô đó).
    */
@@ -127,11 +167,18 @@ export class AlbumModel {
     return true;
   }
 
-  /** Thứ tự tìm ảnh hiển thị: ảnh đang chọn → các ảnh khác → ảnh tự chụp. */
+  /**
+   * Thứ tự tìm ảnh hiển thị: ảnh đang chọn → các ảnh khác → ảnh tự chụp.
+   * Ô `keep: 'selected'`: chỉ ảnh đang chọn → ảnh tự chụp (không lấy tấm người chơi đã không chọn của save cũ).
+   */
   photoCandidates(entryId: string): string[] {
     const e = this.idx.entries.get(entryId);
     if (!e || !PHOTO_SLOTS.has(e.slot_type)) return [];
     const r = this.save.album[entryId];
+    if (this.keepsSelected(entryId)) {
+      const sel = selectedPhoto(this.save, entryId);
+      return [...(sel ? [sel] : []), autoPhotoKey(entryId)];
+    }
     const variants = r ? [r.variants[r.selected], ...r.variants.filter((_, i) => i !== r.selected)].filter(Boolean) : [];
     return [...variants, autoPhotoKey(entryId)];
   }

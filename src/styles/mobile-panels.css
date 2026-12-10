@@ -73,6 +73,12 @@
   .g-countdown b { font-size: clamp(38px, 15dvh, 62px); }
   .g-countdown button { margin-top: 5px; padding: 4px 22px; font-size: 16px; }
   .g-countdown .g-countdown-line { margin-top: 6px !important; padding: 4px 12px !important; font-size: 14.5px !important; line-height: 1.25; max-width: min(460px, 100%) !important; }
+  /* thử thách ảnh bộ ba (GDD Trang 1 §10.2): hàng dáng/biểu cảm chỉ còn biểu tượng, nằm giữa hai vùng ngón cái */
+  .g-photo-asks { max-width: calc(100% - 220px - var(--sal) - var(--sar)) !important; bottom: calc(8px + var(--sab)) !important; gap: 4px !important; }
+  .g-photo-asks .lbl { display: none; }
+  .g-photo-asks .g-row { flex-wrap: nowrap !important; gap: 4px !important; }
+  .g-photo-asks button { padding: 2px 6px !important; font-size: 19px; line-height: 1; }
+  .g-countdown.g-photo-challenge span { font-size: 14px; }
 
   /* --- Thẻ nhập tên: lựa chọn Nam/Nữ và "Bắt đầu" chung một hàng để thẻ thấp, còn chỗ cho bàn phím --- */
   .g-card.g-profile { display: grid; grid-template-columns: auto minmax(0, 1fr); width: min(420px, calc(100% - 16px - var(--sal) - var(--sar))); }

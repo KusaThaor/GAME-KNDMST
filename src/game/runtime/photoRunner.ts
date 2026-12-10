@@ -2,16 +2,24 @@
  * Điều phối chụp ảnh trong Ngày ký ức: đếm ngược, tự sướng nhiều tấm, chọn/chụp lại,
  * cache URL ảnh từ IndexedDB và máy ảnh ảo tự chụp dự phòng khi bước hoàn thành.
  */
-import { CRITERIA_LABELS, PHOTO_CONFIG, photoQuality } from '../../config/photo';
+import type * as THREE from 'three';
+import { CRITERIA_LABELS, PHOTO_CHALLENGE_CONFIG as CH, PHOTO_CONFIG, photoQuality } from '../../config/photo';
+import { PHOTO_FACES, PHOTO_POSES, type PhotoFaceId, type PhotoPoseId } from '../../config/photoMode';
 import type { ContentIndex } from '../../content/indexContent';
-import type { AlbumEntry, CountdownLine, MemoryDay, StageAt, Step } from '../../content/types';
+import type { AlbumEntry, CameraPoint, CountdownLine, MemoryDay, PhotoChallenge, StageAt, Step } from '../../content/types';
 import type { EventBus, PhotoCriteria } from '../../core/eventBus';
 import type { PhotoStore, SaveState } from '../../core/save';
 import type { ArtStyle } from '../../render/style';
 import { AlbumModel, autoPhotoKey } from '../../systems/album';
+import {
+  aimedCamera, aimInZone, allFacesOk, askFor, askLabel, askMatches, cameraPose, challengeFails, challengeMaxShots, challengeTimer,
+  DEFAULT_CHOICE, defaultPick, keepVerdict, nudgeAim, projectPoint, recordChallengeFail, reviewRules, settleChallenge, shotPassed,
+  startOffset, type ChallengeChoice, type ShotChecks, type Vec3,
+} from '../../systems/photoChallenge';
+import { RUN_REWARD_COIN } from '../../systems/rewards';
 import { resolveLines, speakerName } from '../../systems/dialogue';
 import type { QuestEngine } from '../../systems/questEngine';
-import type { UiStore } from '../../ui/game/store';
+import type { PhotoChallengeView, PhotoView, UiStore } from '../../ui/game/store';
 import { buildDayScene, type DayScene } from '../scenes/dayScene';
 import type { GameView } from '../view';
 import { CANCEL, type PresentationQueue } from './presentationQueue';
@@ -120,7 +128,17 @@ export interface PhotoRunnerDeps {
   style: ArtStyle | undefined;
   getDayScene: () => DayScene | null;
   getCurrentDay: () => MemoryDay | null;
+  /** Báo ngắn trên màn (vd. "+50 Xu Kỷ Niệm"); không truyền = đặt `ui.toast` rồi tự tắt. */
+  toast?: (text: string, ms?: number) => void;
 }
+
+type PhotoStep = Extract<Step, { kind: 'photo' }>;
+/** Nhãn ba điều kiện của thử thách, theo thứ tự hiển thị. */
+const CHALLENGE_MARKS = (c: ShotChecks) => [
+  { label: CH.labels.aim, ok: c.aim }, { label: CH.labels.faces, ok: c.faces }, { label: CH.labels.pose, ok: c.pose },
+];
+/** Ánh xạ sang tiêu chí cũ để KHÔNG đổi payload event analytics `photo_attempt` / `photo_kept`. */
+const challengeCriteria = (c: ShotChecks): PhotoCriteria => ({ all_in_frame: c.faces, player_in_zone: c.aim, posed_in_time: c.pose });
 
 export function createPhotoRunner(deps: PhotoRunnerDeps) {
   const { idx, save, bus, engine, album, photos, view, ui, queue, style, getDayScene, getCurrentDay } = deps;
@@ -128,6 +146,15 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
   let photoPosed = false;
   let photoPicked = 0;
   let activePhotoFacing: number | null = null;
+  /** Thử thách ảnh đang canh: máy gốc, hướng lệch [ngửa, ngang] (độ), điểm canh. */
+  let aiming: { scene: DayScene; base: THREE.PerspectiveCamera; point: CameraPoint; aim: [number, number]; aimPoint: Vec3 | null } | null = null;
+  let choice: ChallengeChoice = { ...DEFAULT_CHOICE };
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const toast = deps.toast ?? ((text: string, ms = 3200) => {
+    clearTimeout(toastTimer);
+    ui.set({ toast: text });
+    toastTimer = setTimeout(() => { if (ui.get().toast === text) ui.set({ toast: null }); }, ms);
+  });
 
   async function runPhoto(s: Extract<Step, { kind: 'photo' }>, alive: () => boolean): Promise<void> {
     const scene = getDayScene(), day = getCurrentDay();
@@ -156,6 +183,13 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     };
     // R-D6: thoại mở đầu TRƯỚC khi hiện khung ngắm; bị hủy (chơi lại Ngày…) thì không mở khung.
     if (s.intro_lines?.length && (!(await queue.playLines(s.intro_lines)) || !alive())) return;
+    if (s.challenge && s.mode !== 'auto') {
+      const ok = await runChallenge(s, s.challenge, scene, point, cam, alive);
+      endAiming(scene);
+      if (!ok || !alive()) return;
+      await finishStep(s, scene, alive);
+      return;
+    }
     for (let retry = 0; ; retry++) {
       const takes: { blob: Blob; criteria: PhotoCriteria }[] = [];
       for (let n = 0; n < total; n++) {
@@ -249,17 +283,183 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       for (const k of removed) if (k) void photos.delete(k).catch(() => undefined);
       revokeUrl(s.album_entry_id);
       bus.emit('photo_kept', { step_id: s.id, mode: s.mode, retry_index: retry, ...takes[pick].criteria });
-      ui.set({ photo: null });
-      if (s.after_lines?.length) {
-        scene.setStandZone(null); scene.setPlayerMotion(null);
-        if (!(await queue.playLines(s.after_lines)) || !alive()) return;
-      }
-      if (s.stage?.length) { await queue.hooks.stage(s, 'end'); if (!alive()) return; }
-      if (!(await queue.hooks.after(s, alive))) return;
-      engine.complete(s.id);          // ảnh tự chụp dự phòng được chụp trong lúc này (nhân vật còn đang tạo dáng)
-      scene.setStandZone(null); scene.setPlayerMotion(null);
+      await finishStep(s, scene, alive);
       return;
     }
+  }
+
+  /** Sau khi giữ ảnh: thoại sau ảnh → dàn cảnh 'end' → hook after → hoàn thành bước. */
+  async function finishStep(s: PhotoStep, scene: DayScene, alive: () => boolean): Promise<void> {
+    ui.set({ photo: null });
+    if (s.after_lines?.length) {
+      scene.setStandZone(null); scene.setPlayerMotion(null);
+      if (!(await queue.playLines(s.after_lines)) || !alive()) return;
+    }
+    if (s.stage?.length) { await queue.hooks.stage(s, 'end'); if (!alive()) return; }
+    if (!(await queue.hooks.after(s, alive))) return;
+    engine.complete(s.id);          // ảnh tự chụp dự phòng được chụp trong lúc này (nhân vật còn đang tạo dáng)
+    scene.setStandZone(null); scene.setPlayerMotion(null);
+  }
+
+  // ---------------------------------------------------------------- GDD Trang 1 v0.4 §10.2: thử thách ảnh hẹn giờ
+
+  function endAiming(scene: DayScene) {
+    aiming = null;
+    choice = { ...DEFAULT_CHOICE };
+    scene.setPlayerExpression?.(null);
+    scene.lockCamera(null);
+  }
+
+  /** Khóa camera theo hướng đang canh và cập nhật vùng canh trên màn. */
+  function applyAim() {
+    const a = aiming;
+    if (!a) return;
+    const c = aimedCamera(a.base, a.aim);
+    a.scene.lockCamera({ id: `${a.point.id}#aim`, ...cameraPose(c) });
+    const p = ui.get().photo;
+    if (!p?.challenge) return;
+    let aim: PhotoChallengeView['aim'] = null;
+    if (a.aimPoint) {
+      const screen = a.scene.camera;
+      screen.updateMatrixWorld(true);
+      const pr = projectPoint(screen, a.aimPoint);
+      aim = { x: Math.round((pr.x + 1) * 500) / 10, y: Math.round((1 - pr.y) * 500) / 10, ok: aimInZone(c, a.aimPoint), front: pr.front };
+    }
+    const cur = p.challenge.aim;
+    if (cur?.x === aim?.x && cur?.y === aim?.y && cur?.ok === aim?.ok && cur?.front === aim?.front) return;
+    ui.set({ photo: { ...p, challenge: { ...p.challenge, aim } } });
+  }
+
+  function applyChoice(scene: DayScene) {
+    scene.setPlayerMotion(PHOTO_POSES.find((x) => x.id === choice.pose)?.motion ?? null);
+    scene.setPlayerExpression?.(choice.face === 'auto' ? null : choice.face);
+  }
+
+  /**
+   * Một lượt thử thách (tối đa `max_shots` tấm, mỗi tấm: bấm Chụp → đếm `timer_s` giây, kéo để chỉnh hướng, chọn dáng/biểu cảm
+   * → chụp lúc hết giờ → chấm 3 điều kiện → màn xem lại). Trả true khi người chơi đã xác nhận một tấm (đạt hoặc Bỏ qua).
+   */
+  async function runChallenge(s: PhotoStep, ch: PhotoChallenge, scene: DayScene, point: CameraPoint, cam: THREE.PerspectiveCamera, alive: () => boolean): Promise<boolean> {
+    const dayId = getCurrentDay()?.id ?? '';
+    const max = challengeMaxShots(ch), timer = challengeTimer(ch);
+    const zone = scene.markerSpot(ch.aim_zone);
+    if (!zone) console.warn(`[photo] thử thách ${s.id}: không thấy marker vùng canh "${ch.aim_zone}" — bỏ qua điều kiện vùng canh`);
+    const aimPoint: Vec3 | null = zone ? [zone.x, zone.y + CH.aim_height, zone.z] : null;
+    const stepPrompt = s.prompt ? formatGameText(s.prompt, save) : undefined;
+    const base = { mode: s.mode, url: null, marks: [], score: 0, display: PHOTO_CONFIG.quality_display, posed: false } as const;
+    scene.setStandZone(null);
+
+    for (let attempt = 0; ; attempt++) {
+      const shots: { blob: Blob; url: string; checks: ShotChecks; ok: boolean }[] = [];
+      const revokeAll = () => shots.forEach((t) => URL.revokeObjectURL(t.url));
+      const cview = (n: number, extra: Partial<PhotoChallengeView> = {}): PhotoChallengeView => {
+        const ask = askFor(ch, n);
+        return {
+          shot: n + 1, max, attempt: attempt + 1, ask: askLabel(ask), askPose: ask?.pose as PhotoPoseId | undefined, askFace: ask?.face as PhotoFaceId | undefined,
+          pose: choice.pose, face: choice.face, aim: null, ...challengeFails(save, dayId, s.id), reward: RUN_REWARD_COIN, ...extra,
+        };
+      };
+      let needShot = true;
+      for (;;) {
+        if (needShot && shots.length < max) {
+          const n = shots.length;
+          // ---- khung ngắm: máy lệch sẵn, chọn lại dáng/biểu cảm từ đầu
+          choice = { ...DEFAULT_CHOICE };
+          applyChoice(scene);
+          aiming = { scene, base: cam, point, aim: startOffset(n), aimPoint };
+          const rawPrompt = s.shot_prompts?.[n];
+          const prompt = rawPrompt ? formatGameText(rawPrompt, save) : stepPrompt;
+          ui.set({ photo: { ...base, marks: [], shot: { index: n + 1, total: max }, prompt, hidePose: true, countdownLine: null, phase: 'ready', seconds: timer, challenge: cview(n) } });
+          applyAim();
+          if ((await queue.wait('photo_start')) === CANCEL || !alive()) { revokeAll(); return false; }
+          // ---- đếm giờ: vẫn kéo xoay hướng máy + chọn dáng/biểu cảm; `posed: true` để hàng đợi coi như đang khóa (không đi lại)
+          let left = timer;
+          ui.set({ photo: { ...(ui.get().photo as PhotoView), phase: 'countdown', seconds: left, posed: true } });
+          const done = queue.wait('photo_shutter');
+          const tick = (dt: number) => {
+            const before = Math.ceil(left); left -= dt;
+            const cur = ui.get().photo;
+            if (cur && Math.ceil(left) !== before) ui.set({ photo: { ...cur, seconds: Math.max(0, left) } });
+            if (left <= 0) { queue.deleteTicker(tick); queue.signal('photo_shutter'); }
+          };
+          queue.addTicker(tick);
+          if ((await done) === CANCEL || !alive()) { queue.deleteTicker(tick); revokeAll(); return false; }
+          // ---- hết giờ: chụp đúng hướng máy + dáng/biểu cảm lúc này
+          const a = aiming!;
+          aiming = null;
+          const shotCam = aimedCamera(cam, a.aim);
+          const faces = scene.faceCheck ? allFacesOk(scene.faceCheck(shotCam, s.subjects), s.subjects) : scene.allInFrame(shotCam, s.subjects);
+          const checks: ShotChecks = {
+            aim: aimPoint ? aimInZone(shotCam, aimPoint) : true,
+            faces,
+            pose: askMatches(askFor(ch, n), choice),
+          };
+          scene.setGizmosVisible(false);
+          const shot = view.capture(scene.scene, shotCam, PHOTO_CONFIG.jpeg);
+          scene.setGizmosVisible(true);
+          const blob = await shot;
+          if (!alive()) { revokeAll(); return false; }
+          shots.push({ blob, url: URL.createObjectURL(blob), checks, ok: shotPassed(checks) });
+          bus.emit('photo_attempt', { step_id: s.id, mode: s.mode, retry_index: attempt, ...challengeCriteria(checks) });
+          // hết lượt mà chưa tấm nào đạt = một lần thua (ghi ngay để tải lại vẫn giữ)
+          if (shots.length >= max && !shots.some((t) => t.ok)) {
+            recordChallengeFail(save, dayId, s.id);
+            bus.emit('save_requested', { reason: 'photo_challenge_fail' });
+          }
+          if (n === 0 && attempt === 0 && s.first_line) {   // câu ngay sau lần chụp đầu (chỉ ở lượt đầu)
+            ui.set({ photo: null });
+            if (!(await queue.playLines([s.first_line])) || !alive()) { revokeAll(); return false; }
+          }
+        }
+        needShot = false;
+        // ---- màn xem lại: đạt/chưa từng điều kiện trên từng tấm
+        const passed = shots.map((t) => t.ok);
+        const fails = challengeFails(save, dayId, s.id);
+        const rules = reviewRules(passed, max, fails.skip);
+        photoPicked = Math.min(Math.max(0, ui.get().photo?.phase === 'pick' ? photoPicked : defaultPick(passed)), shots.length - 1);
+        ui.set({
+          photo: {
+            ...base, marks: [], phase: 'pick', seconds: 0, picked: photoPicked, hidePose: true,
+            picks: shots.map((t) => ({ url: t.url, marks: CHALLENGE_MARKS(t.checks), score: Number(t.checks.aim) + Number(t.checks.faces) + Number(t.checks.pose), ok: t.ok })),
+            challenge: cview(shots.length - 1, { shot: shots.length, ...fails, more: rules.more, exhausted: rules.exhausted, anyPassed: rules.anyPassed, skip: rules.skip }),
+          },
+        });
+        const decide = await queue.wait<'keep' | 'retry'>('photo_decide');
+        if (decide === CANCEL || !alive()) { revokeAll(); return false; }
+        if (decide === 'retry') {
+          if (rules.more) { needShot = true; continue; }
+          if (!rules.anyPassed) break;                         // lượt mới 3 tấm
+          continue;                                            // đã có tấm đạt, hết lượt bấm: chỉ còn chọn
+        }
+        const picked = Math.min(Math.max(0, photoPicked), shots.length - 1);
+        const verdict = keepVerdict(passed, picked, rules.skip);
+        if (!verdict) continue;                                // tấm chưa đạt, chưa mở Bỏ qua: không giữ được
+        await keepChallengePhoto(s, shots.map((t) => t.blob), picked);
+        revokeAll();
+        const coins = settleChallenge(save, dayId, s.id, verdict);
+        bus.emit('save_requested', { reason: 'photo_challenge' });
+        if (coins > 0) toast(CH.reward_text.replace('{n}', String(coins)));
+        bus.emit('photo_kept', { step_id: s.id, mode: s.mode, retry_index: attempt, ...challengeCriteria(shots[picked].checks) });
+        return true;
+      }
+      revokeAll();
+    }
+  }
+
+  /** Ghi ảnh đã xác nhận. `keep: 'selected'` = chỉ tấm được chọn vào ô (1 biến thể), các tấm khác không ghi xuống máy. */
+  async function keepChallengePhoto(s: PhotoStep, blobs: Blob[], picked: number): Promise<void> {
+    let removed: (string | null)[];
+    if (s.keep === 'selected') {
+      const key = `ph_${crypto.randomUUID()}`;
+      await photos.put(key, blobs[picked]).catch(() => undefined);
+      removed = album.keepSelected(s.album_entry_id, key).removed;
+    } else {
+      const keys = blobs.map(() => `ph_${crypto.randomUUID()}`);
+      await Promise.all(blobs.map((b, i) => photos.put(keys[i], b).catch(() => undefined)));
+      removed = album.keepShots(s.album_entry_id, keys, picked).removed;
+    }
+    for (const k of removed) if (k) void photos.delete(k).catch(() => undefined);
+    revokeUrl(s.album_entry_id);
   }
 
   // Máy ảnh ảo tự chụp ở khoảnh khắc chốt (nguồn B / ảnh dự phòng).
@@ -335,6 +535,35 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     ui.set({ photo: { ...p, picked: index } });
   }
 
+  /** Thử thách ảnh: chọn dáng / biểu cảm (chỉ trong lúc đếm hoặc ở khung ngắm trước khi bấm). */
+  function choose(kind: 'pose' | 'face', id: string) {
+    const p = ui.get().photo, scene = getDayScene();
+    if (!p?.challenge || (p.phase !== 'countdown' && p.phase !== 'ready') || !scene) return;
+    if (kind === 'pose' && PHOTO_POSES.some((x) => x.id === id)) choice = { ...choice, pose: id as PhotoPoseId };
+    else if (kind === 'face' && PHOTO_FACES.some((x) => x.id === id)) choice = { ...choice, face: id as PhotoFaceId };
+    else return;
+    applyChoice(scene);
+    ui.set({ photo: { ...p, challenge: { ...p.challenge, pose: choice.pose, face: choice.face } } });
+  }
+
+  /** Thử thách ảnh: chỉnh hướng máy thêm (độ). Trả false khi không đang canh. */
+  function nudge(dPitch: number, dYaw: number): boolean {
+    const p = ui.get().photo;
+    if (!aiming || !p?.challenge || (p.phase !== 'countdown' && p.phase !== 'ready')) return false;
+    if (dPitch || dYaw) { aiming.aim = nudgeAim(aiming.aim, dPitch, dYaw); applyAim(); }
+    return true;
+  }
+
+  /**
+   * Mỗi khung hình khi cốt truyện đang khóa điều khiển (dayController): đang canh ảnh thử thách thì kéo chuột/ngón
+   * (và phím đi / nút tròn) chỉnh hướng máy. Trả true = đã dùng đầu vào này.
+   */
+  function aimLook(dt: number, look: { dx: number; dy: number } | null, move: { forward: number; strafe: number } | null): boolean {
+    const dYaw = -(look?.dx ?? 0) * CH.drag_deg_per_px - (move?.strafe ?? 0) * CH.key_deg_per_s * dt;
+    const dPitch = -(look?.dy ?? 0) * CH.drag_deg_per_px + (move?.forward ?? 0) * CH.key_deg_per_s * dt;
+    return nudge(dPitch, dYaw);
+  }
+
   return {
     photoUrls: photoUrls as ReadonlyMap<string, string>,
     runPhoto,
@@ -343,6 +572,9 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     clearUrls,
     pose,
     pick,
+    choose,
+    nudge,
+    aimLook,
   };
 }
 
