@@ -96,8 +96,14 @@ function ChallengeOverlay({ photo, c, touch, a }: { photo: Photo; c: PhotoChalle
       <Pop class="g-card g-photo-ready g-photo-challenge" testid="photo-ready">
         <h2>Ảnh bộ ba — tấm {c.shot}/{c.max}</h2>
         {photo.prompt && <p>{photo.prompt}</p>}
-        <p>Bấm Chụp: máy đếm {photo.seconds} giây. Trong lúc đếm, {touch ? 'kéo ngón trên màn' : 'kéo chuột (hoặc phím đi)'} để đưa tâm khung vào vùng canh và chọn dáng/biểu cảm.</p>
         {c.ask && <p data-testid="photo-ask"><b>Tấm này cần:</b> {c.ask}</p>}
+        <p>Bấm <b>Chụp</b>, máy đếm {photo.seconds} giây rồi tự chụp. Trong lúc đếm, làm đủ 3 việc:</p>
+        <ol class="g-photo-howto" data-testid="photo-howto" style={{ margin: '0 0 4px', paddingLeft: '1.3em', textAlign: 'left' }}>
+          <li>{touch ? 'Kéo ngón trên màn' : 'Kéo chuột (hoặc phím đi)'} để đưa dấu <b>+</b> giữa màn vào <b>vòng nét đứt</b> — vòng chuyển <b>xanh</b> là đúng chỗ.</li>
+          <li>Giữ <b>cả ba bạn</b> trong khung, không ai bị che mặt.</li>
+          <li>Chạm nút dáng/biểu cảm có dấu <b>★</b> ở cuối màn.</li>
+        </ol>
+        <p class="g-photo-tries">Mỗi lượt được chụp {c.max} tấm; chỉ cần một tấm đạt là chọn giữ được.</p>
         {c.fails > 0 && <p class="g-photo-fails" data-testid="photo-fails">Đã thua {c.fails} lượt{c.skip ? ' · đã mở Bỏ qua' : ''}</p>}
         <button class="primary" data-act="photo-start" data-shot={c.shot} onClick={a.photoStart}>Chụp</button>
       </Pop>
@@ -124,7 +130,7 @@ function ChallengeOverlay({ photo, c, touch, a }: { photo: Photo; c: PhotoChalle
         <div class="g-countdown g-photo-challenge" data-testid="photo-countdown">
           <b>{Math.max(0, Math.ceil(photo.seconds))}</b>
           <span data-testid="photo-aim-state" data-ok={String(!!aim?.ok)}>{aim ? (aim.ok ? '✓ Đúng vùng canh' : '✗ Chưa vào vùng canh') : ''}</span>
-          {c.ask && <span data-testid="photo-ask">Cần: {c.ask}</span>}
+          {c.ask && <span data-testid="photo-ask">Cần: {c.ask}{(c.askPose || c.askFace) && ((!c.askPose || c.pose === c.askPose) && (!c.askFace || c.face === c.askFace) ? ' ✓' : ' — chạm nút có ★')}</span>}
         </div>
         <div class="g-photo-asks" data-testid="photo-asks" style={{
           position: 'absolute', left: '50%', bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)',

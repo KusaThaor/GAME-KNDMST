@@ -258,7 +258,7 @@ export const quests: Quest[] = [
         album_entry_id: 'alb.d.g06.01.01',
         shots: 3,
         // GDD v0.4 §10.2: bấm Chụp → đếm 5 giây (kéo chỉnh hướng + chọn dáng/biểu cảm) → chấm vùng canh / đủ mặt / đúng dáng; ≤ 3 tấm mỗi lượt.
-        // `asks` là ĐỀ XUẤT (GDD không chốt dáng cụ thể), lấy từ PHOTO_POSES/PHOTO_FACES — chờ chủ dự án duyệt.
+        // `asks` (GDD không chốt dáng cụ thể): lấy từ PHOTO_POSES/PHOTO_FACES — chủ dự án đã duyệt 10/12/2026.
         challenge: {
           timer_s: 5,
           max_shots: 3,
