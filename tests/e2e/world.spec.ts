@@ -428,7 +428,7 @@ test.describe('S2 Chặng 2 — cảm ứng mô phỏng (điện thoại)', () =
     await page.screenshot({ path: `${SHOTS}/11-nut-E.png` });
     await e.tap();
     await expect(page.locator('[data-testid="dialogue"]')).toBeVisible();
-    await expect(page.locator('[data-testid="dialogue"] .next')).toHaveText('Chạm ▸');
+    await expect(page.locator('[data-testid="dialogue"] .next')).toHaveText('Tiếp ▸');
     for (let i = 0; i < 10 && (await page.locator('[data-testid="dialogue"]').count()); i++) {
       await page.locator('[data-testid="dialogue"]').tap();
       await page.waitForTimeout(200);

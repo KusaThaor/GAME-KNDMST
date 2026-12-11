@@ -4,6 +4,7 @@
  * bấm đơn vùng cảnh qua đúng MỘT câu; hết câu cuối thì bước tự hiện kế tiếp (minigame s02) chạy luôn.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { READ_NEXT, waitReadNext } from './helpers/readRule';
 
 type St = {
   mode: string | null;
@@ -74,7 +75,8 @@ test.describe('thoại trong cảnh 3D: bấm đơn qua câu, giữ-kéo xoay', 
     await page.waitForTimeout(400);
     expect((await state(page)).ui.dialogue).toBe(line0);
 
-    // 3. Bấm đơn vùng cảnh: qua đúng MỘT câu, không xin khóa con trỏ (ca 13)
+    // 3. Bấm đơn vùng cảnh: qua đúng MỘT câu, không xin khóa con trỏ (ca 13). Luật đọc: chờ "Tiếp" rồi mới bấm.
+    await waitReadNext(page);
     await page.mouse.click(SCENE.x, SCENE.y);
     await expect.poll(async () => (await state(page)).ui.dialogue, { timeout: 5_000 }).not.toBe(line0);
     const line1 = (await state(page)).ui.dialogue;
@@ -83,6 +85,7 @@ test.describe('thoại trong cảnh 3D: bấm đơn qua câu, giữ-kéo xoay', 
     expect((await state(page)).camera!.pointerLocked).toBe(false);
 
     // 4. Bấm đơn ô thoại cũng qua đúng một câu
+    await waitReadNext(page);
     await page.locator('[data-testid="dialogue"]').click();
     await expect.poll(async () => (await state(page)).ui.dialogue, { timeout: 5_000 }).not.toBe(line1);
 
@@ -91,9 +94,9 @@ test.describe('thoại trong cảnh 3D: bấm đơn qua câu, giữ-kéo xoay', 
       const s = await state(page);
       expect(await page.locator(NO_BAR).count()).toBe(0);
       if (s.step === 'q_m1_main_01.s01b') return true;
-      if (s.ui.dialogue) await page.mouse.click(SCENE.x, SCENE.y);
+      if (s.ui.dialogue && (await page.locator(READ_NEXT).count())) await page.mouse.click(SCENE.x, SCENE.y);
       return false;
-    }, { timeout: 30_000, intervals: [350] }).toBe(true);
+    }, { timeout: 90_000, intervals: [350] }).toBe(true);
     // B2: s01b là bước đi theo Đức — người chơi đi lại được (nút tròn/WASD), không có thanh "Đi tiếp"
     await expect(page.locator(NO_BAR)).toHaveCount(0);
     expect(errors).toEqual([]);

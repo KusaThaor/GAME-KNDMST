@@ -19,6 +19,7 @@ import type { GameHandle, RunOptions } from '../game/game';
 import { AlbumModel } from '../systems/album';
 import { HubModel } from '../systems/hub';
 import { QuestEngine } from '../systems/questEngine';
+import { choiceReadGate, readGate } from '../game/readGate';
 import { attachInputDiagnostics, type InputDiagnostics } from './inputDiagnostics';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -285,9 +286,11 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
     const s = h.ui.get();
     if (!s.ready) return 'wait';
     if (s.fade.on || s.titleCard) return 'wait';
-    if (s.dialogue) { key('Space'); return 'dialogue'; }
-    if (s.narrator) { key('Space'); return 'narrator'; }
+    // bot đọc nhanh: bỏ nhịp chờ 500 ms của luật đọc (chỉ lab; luật thật có unit test + spec riêng)
+    if (s.dialogue) { readGate.skipWait(); key('Space'); return 'dialogue'; }
+    if (s.narrator) { readGate.skipWait(); key('Space'); return 'narrator'; }
     if (s.notice) return click('next') ? `notice:${s.notice.effect}` : 'wait';
+    if (s.choice) choiceReadGate.skipWait();
     if (s.choice) return click(`choice-${s.choice.options[choiceTurn++ % s.choice.options.length].id}`) ? 'choice' : 'wait';
     if (s.profile) {
       const input = q<HTMLInputElement>('[data-act="name"]');

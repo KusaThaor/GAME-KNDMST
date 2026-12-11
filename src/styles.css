@@ -3200,3 +3200,13 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-ui.g-ui .g-album.g-album .g-album-head .g-album-close-btn { font-size: 24px; }
 .g-ui.g-ui[data-device="touch"] .g-album.g-album .g-album-head .g-album-icon-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
 .g-ui.g-ui .g-album.g-album .g-album-head .g-album-icon-btn:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+
+/* Luật đọc chung: phần chữ chưa hiện vẫn giữ chỗ để khung không nhảy cao khi chữ chạy */
+.g-read-rest { visibility: hidden; }
+/* Suy nghĩ (GDD "lại chơi và fix" tr.18): popup giữa màn như lúc mở Hộp Kỷ Vật, cùng luật đọc */
+.g-card.g-thought-pop { width: min(520px, calc(100% - 32px)); cursor: pointer; text-align: center; gap: 8px; animation: g-dlg-enter .22s ease-out; }
+.g-thought-pop .g-thought-who { font-weight: 800; font-size: 15px; opacity: .85; }
+.g-thought-pop .text { font-style: italic; font-size: 19px; line-height: 1.5; font-weight: 600; margin: 0; }
+.g-thought-pop .next { font-size: 12.5px; font-weight: 800; opacity: .58; min-height: 1.2em; text-align: right; }
+.g-thought-pop .g-thought-actions { display: flex; justify-content: flex-end; min-height: 40px; align-items: center; }
+.g-card.g-thought-pop.is-recall { z-index: 40; }

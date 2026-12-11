@@ -6,11 +6,11 @@ import type { UiActions, UiState } from '../store';
 import type { AdvanceTapHandlers } from '../useAdvanceTap';
 
 /** `tap` = vùng đọc trống của bảng nhận cú chạm qua thoại (useAdvanceTap, GDD §12). */
-export function Pop(props: { class: string; children: preact.ComponentChildren; testid?: string; tap?: AdvanceTapHandlers }) {
+export function Pop(props: { class: string; children: preact.ComponentChildren; testid?: string; act?: string; tap?: AdvanceTapHandlers }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (ref.current) fadeIn(ref.current); }, []);
   useKeyboardAvoid(ref);                                   // cảm ứng: bàn phím ảo mở thì thẻ nhường chỗ cho ô nhập
-  return <div ref={ref} class={props.class} data-testid={props.testid} {...props.tap}>{props.children}</div>;
+  return <div ref={ref} class={props.class} data-testid={props.testid} data-act={props.act} {...props.tap}>{props.children}</div>;
 }
 
 export function NoticeModal({ notice, a }: { notice: NonNullable<UiState['notice']>; a: UiActions }) {
