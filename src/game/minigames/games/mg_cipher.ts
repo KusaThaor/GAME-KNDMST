@@ -2,7 +2,7 @@
  * Giải mật lệnh — Trang 1 · K4 (GDD Trang 1 v0.4 §7.1).
  * Mật lệnh ở giữa, dưới là dãy ô theo cụm từ (sinh từ đáp án, mỗi ô một chữ tiếng Việt hoàn chỉnh), rồi bàn phím game
  * đảo thứ tự (xáo theo lượt, ổn định trong lượt) có đủ chữ, chữ có dấu và số lần lặp. Gõ bàn phím thật hoặc chạm phím game;
- * gõ chữ không dấu thì ô tự hiện đúng chữ có dấu. Đồng hồ 40/60 s chạy sau khi bắt đầu, dừng khi trợ giúp/menu mở và khi tab ẩn.
+ * gõ chữ không dấu thì ô tự hiện đúng chữ có dấu. Đồng hồ 60/90 s chạy sau khi bắt đầu, dừng khi trợ giúp/menu mở và khi tab ẩn.
  * Điền đúng cả câu = `win`; hết giờ = `lose` (một lần thua, host cho chơi lại / bỏ qua sau 3 lần).
  * Câu chọn theo `params.phrase` ('duc' | 'chau', mặc định 'duc') từ `src/content/ciphers.ts`.
  */
@@ -95,8 +95,8 @@ export class CipherVnLogic {
   get timeMs() { return this.phrase.time_s * 1000; }
   get full() { return this.filled.every(c => c !== null); }
   get solved() { return this.filled.every((c, i) => c === this.cells[i]); }
-  /** Ô sai — chỉ đánh dấu khi đã điền kín mà chưa đúng (không lộ đáp án từng ô khi đang gõ). */
-  wrong(i: number) { return this.full && this.filled[i] !== this.cells[i]; }
+  /** Ô sai — chỉ đánh dấu ô đã có chữ. */
+  wrong(i: number) { return this.filled[i] != null && this.filled[i] !== this.cells[i]; }
 
   /** Số lần còn dùng được phím game `key` (= số ô cần chữ đó − số ô đang điền đúng chữ đó). */
   remaining(key: string) {
@@ -270,7 +270,7 @@ export default {
       let i = 0;
       cellsEl.innerHTML = logic.words.map(w => `<span class="mg-cipher-word">${w.map(() => {
         const k = i++, ch = logic.filled[k];
-        const cls = ['mg-cipher-cell', k === logic.cursor && !logic.solved ? 'is-cursor' : '', logic.locked.has(k) ? 'is-locked' : '', ch ? 'is-filled' : '', logic.wrong(k) ? 'is-wrong' : '', logic.solved ? 'is-solved' : ''].filter(Boolean).join(' ');
+        const cls = ['mg-cipher-cell', k === logic.cursor && !logic.solved ? 'is-cursor' : '', logic.locked.has(k) ? 'is-locked' : '', ch ? 'is-filled' : '', ch ? (logic.wrong(k) ? 'is-wrong' : 'is-correct') : '', logic.solved ? 'is-solved' : ''].filter(Boolean).join(' ');
         return `<span class="${cls}" data-cell="${k}" role="img" aria-label="Ô ${k + 1}${ch ? `: ${ch}` : ''}">${ch ?? ''}</span>`;
       }).join('')}</span>`).join('');
       keysEl.innerHTML = logic.keys.map(key => {

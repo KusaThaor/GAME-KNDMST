@@ -44,7 +44,7 @@ describe('CipherVnLogic — ô, bàn phím, gõ', () => {
     expect(logic.cursor).toBe(14);
   });
 
-  it('gõ chữ có dấu (kể cả dạng tổ hợp) đúng ô thì nhận; sai dấu thì giữ chữ đã gõ và chỉ báo sai khi điền kín', () => {
+  it('gõ chữ có dấu (kể cả dạng tổ hợp) đúng ô thì nhận; sai dấu thì giữ chữ đã gõ và báo sai ngay khi điền', () => {
     const logic = new CipherVnLogic(CIPHERS.chau, 1);
     for (const k of ['c', 'h', 'o', 't']) logic.type(k);
     expect(logic.type('ớ'.normalize('NFD'))).toBe('filled');
@@ -52,7 +52,9 @@ describe('CipherVnLogic — ô, bàn phím, gõ', () => {
     logic.type('c'); logic.type('h');
     expect(logic.type('ô')).toBe('filled');          // ô cần Ơ: gõ Ô (có dấu, khác) → giữ Ô
     expect(logic.filled[7]).toBe('Ô');
-    expect(logic.wrong(7)).toBe(false);              // chưa kín thì chưa lộ ô sai
+    expect(logic.full).toBe(false);
+    expect(logic.wrong(7)).toBe(true);
+    expect(logic.wrong(8)).toBe(false);
     for (let i = logic.cursor; i < logic.cells.length; i++) logic.type(logic.cells[i]);
     expect(logic.full).toBe(true);
     expect(logic.solved).toBe(false);
@@ -140,9 +142,9 @@ describe('mg_cipher — đồng hồ, thua khi hết giờ, tạm dừng', () =>
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it('câu của Đức: hết 40 s chưa xong ⇒ lose; câu của Châu: 60 s', () => {
+  it('câu của Đức: hết 60 s chưa xong ⇒ lose; câu của Châu: 90 s', () => {
     const duc = mount({ phrase: 'duc' });
-    step(39_900);
+    step(59_900);
     expect(duc.results).toEqual([]);
     step(200);
     expect(duc.results).toEqual([{ result: 'lose' }]);
@@ -151,7 +153,7 @@ describe('mg_cipher — đồng hồ, thua khi hết giờ, tạm dừng', () =>
     const chau = mount({ phrase: 'chau' });
     step(45_000);
     expect(chau.results).toEqual([]);
-    step(15_100);
+    step(45_100);
     expect(chau.results).toEqual([{ result: 'lose' }]);
     chau.inst.dispose();
   });
@@ -167,7 +169,7 @@ describe('mg_cipher — đồng hồ, thua khi hết giờ, tạm dừng', () =>
     step(60_000);
     expect(g.results).toEqual([]);
     g.setHidden(false);
-    step(9_900);
+    step(29_900);
     expect(g.results).toEqual([]);
     step(300);
     expect(g.results).toEqual([{ result: 'lose' }]);
