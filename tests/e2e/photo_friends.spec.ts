@@ -32,7 +32,7 @@ for (const device of [
 ]) {
   test(`chụp cùng bạn: tạo dáng, đặt chân máy rồi chạy vào khung — ${device.name}`, async ({ browser }) => {
     test.setTimeout(600_000);
-    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, baseURL: 'http://localhost:5174' });
+    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -187,7 +187,7 @@ for (const device of [
  */
 test('ô Ống kính không để lại hình sót: màn chính được xóa trước mỗi lượt vẽ', async ({ browser }) => {
   test.setTimeout(240_000);
-  const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   await context.addInitScript(() => {
     const w = window as unknown as { __glog: unknown[][] | null };
     w.__glog = null;

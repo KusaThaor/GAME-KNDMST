@@ -94,7 +94,7 @@ const AFTER_DRAG_MS = 500;
 for (const device of DEVICES) {
   test(`máy ảnh + album bằng nút trên màn hình — ${device.name}`, async ({ browser }) => {
     test.setTimeout(480_000);                            // màn 1920×1080 vẽ 3D bằng phần mềm rất chậm
-    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, acceptDownloads: true, baseURL: 'http://localhost:5174' });
+    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, acceptDownloads: true, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -392,7 +392,7 @@ for (const device of DEVICES) {
 
 test('điện thoại cầm dọc chỉ thấy màn nhắc xoay; xoay ngang thì mở được máy ảnh, khung đúng', async ({ browser }) => {
   test.setTimeout(180_000);
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -567,7 +567,7 @@ test('phòng 2026: chỉ chụp cầm tay, chân máy bị khóa, chụp và lư
 test('lần đầu mở máy ảnh bảng Hướng dẫn tự hiện; đóng rồi mở lại (kể cả tải lại trang) thì không hiện nữa', async ({ browser }) => {
   test.skip(!PHOTO_MODE_CONFIG.help_enabled, 'Hướng dẫn máy ảnh đang tạm ẩn');
   test.setTimeout(240_000);
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -610,7 +610,7 @@ test('lần đầu mở máy ảnh bảng Hướng dẫn tự hiện; đóng r�
 test('đang tạm ẩn Hướng dẫn: lần đầu mở máy ảnh không tự hiện bảng, cả hai chế độ không có nút "?"', async ({ browser }) => {
   test.skip(PHOTO_MODE_CONFIG.help_enabled, 'Hướng dẫn máy ảnh đang bật');
   test.setTimeout(240_000);
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
