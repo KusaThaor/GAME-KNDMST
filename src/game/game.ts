@@ -44,7 +44,7 @@ import { createInput, type GameInput } from './input';
 import { controlPermissions } from './runtime/controlGate';
 import { createDayController } from './runtime/dayController';
 import { createAlbumTourRuntime } from './runtime/albumTourRuntime';
-import { announceAdvanceTap } from './dialogueTap';
+import { choiceReadGate, readGate } from './readGate';
 import { CONTACT_DONE_FLAG, createHubController, endFeedbackSent, exitFeedbackSent, FEEDBACK_END_FLAG, FEEDBACK_EXIT_FLAG } from './runtime/hubController';
 import { PACK_IDS } from '../../shared/packs';
 import { createMinigameRunner, writeMgData } from './runtime/minigameRunner';
@@ -346,6 +346,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ui.set({ accountGate: false }); queue.signal('gate');
   };
 
+  const choiceGate = choiceReadGate;
   const actions: GameHandle['actions'] = {
     a2hsClose: (stay) => { if (stay) a2hsRememberDismissed(); ui.set({ a2hsCard: false }); queue.signal('a2hs'); },
     accountGateSkip: () => {
@@ -363,14 +364,18 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     },
 
     a2hsOpen: () => { if (ui.get().a2hsAvailable && !ui.get().a2hsCard) ui.set({ a2hsCard: 'menu' }); },
-    next: () => queue.signal('next'),
+    next: () => {
+      // Luật đọc chung (readGate.ts): đang gõ chữ → chỉ hiện đủ; trong 500 ms sau khi hiện đủ → bỏ; sau đó mới qua một lượt.
+      const s = ui.get();
+      if ((s.dialogue || s.narrator) && readGate.press() !== 'advance') return;
+      queue.signal('next');
+    },
     tapAdvance: () => {
-      // Cú bấm/chạm đơn (đã phân loại là tap) trên ô thoại / vùng cảnh / vùng đọc trống: qua MỘT lượt nếu đang được phép.
+      // Cú bấm/chạm đơn (đã phân loại là tap) trên ô thoại / vùng cảnh / vùng đọc trống: một lần bấm mới cho `next` quyết định.
       if (photoMode.active() || !controlPermissions(ui.get()).advance) return;
-      if (!announceAdvanceTap()) return;                    // lời dẫn đang gõ chữ: cú chạm này chỉ hiện đủ câu
       actions.next();
     },
-    choose: (id) => queue.signal('choice', id),
+    choose: (id) => { if (ui.get().choice && !choiceGate.ready()) return; queue.signal('choice', id); },
     submitProfile(name, gender: Gender) {
       const clean = sanitizePlayerName(name);
       if (!clean) return;
@@ -611,6 +616,15 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   // Khóa con trỏ chỉ khi đang chơi tự do: lúc chờ qua thoại / lời dẫn, cú bấm đơn là qua thoại, giữ-kéo là xoay.
   input.setLockGuard(() => ui.get().mode === 'day' && !queue.locked() && !ui.get().mapOpen && controlPermissions(ui.get()).interact);
   // Qua thoại bằng cú bấm/chạm đơn trên vùng cảnh (GDD §12): mã lớp đổi mỗi khi câu/lớp UI đổi → nhả sau khi đổi lớp = hủy.
+  // Khung đọc: mỗi lần ui.dialogue / ui.narrator đổi đối tượng là một khung mới (kể cả câu giống chữ); khung chọn có nhịp chờ riêng.
+  let gateD: unknown = null, gateN: unknown = null, gateC: unknown = null;
+  ui.subscribe((st) => {
+    if (st.dialogue !== gateD || st.narrator !== gateN) {
+      gateD = st.dialogue; gateN = st.narrator;
+      if (st.dialogue || st.narrator) readGate.begin(); else readGate.end();
+    }
+    if (st.choice !== gateC) { gateC = st.choice; if (st.choice) choiceGate.begin(true); else choiceGate.end(); }
+  });
   let advanceSeq = 0;
   let advanceLayer: unknown[] = [];
   ui.subscribe((st) => {

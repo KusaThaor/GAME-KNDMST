@@ -3,7 +3,11 @@
  * nên không bao giờ che hai tab, nút Đóng hay nút được làm nổi. Chuyển nhịp chỉ bằng tab thật (AlbumPanel → a.albumTab);
  * dải này chỉ có "Tiếp" (qua lời hồi tưởng) và "Bỏ qua hướng dẫn".
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { ReadGate } from '../../../game/readGate';
+import { useAdvanceTap } from '../useAdvanceTap';
+import { useReadFrame } from '../useReadFrame';
+import { Pop } from '../overlays/NoticeModal';
 import { ALBUM_TOUR_TEXT as T } from '../../../config/albumTour';
 import './albumTour.css';
 
@@ -18,6 +22,38 @@ export function spaceClicks(e: KeyboardEvent) {
   e.preventDefault();
   e.stopPropagation();
   if (e.type === 'keydown' && !e.repeat) (e.currentTarget as HTMLElement).click();
+}
+
+/** Khung đọc riêng của câu hồi tưởng (popup suy nghĩ, "lại chơi và fix" tr.18) — cùng luật đọc với thoại. */
+const recallGate = new ReadGate();
+
+/** Suy nghĩ hồi tưởng: popup giữa bảng như lúc mở Hộp Kỷ Vật; chữ hiện dần, 500 ms sau khi đủ chữ mới hiện "Tiếp", một lần bấm mới mới đóng. */
+function RecallPopup({ recall, onDone }: { recall: string; onDone: () => void }) {
+  const frame = useRef({});                                   // một khung cho mỗi lần mở
+  const read = useReadFrame(recall, frame.current, recallGate);
+  const press = () => { if (recallGate.press() === 'advance') onDone(); };
+  useEffect(() => { recallGate.begin(); return () => recallGate.end(); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || (e.code !== 'Space' && e.code !== 'Enter')) return;   // giữ phím không phải lần bấm mới
+      e.preventDefault(); e.stopPropagation();
+      press();
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, []);
+  const tap = useAdvanceTap(press, {});
+  return (
+    <Pop class="g-card g-thought-pop is-recall g-click" testid="album-recall" act="album-recall" tap={tap}>
+      <div class="g-thought-who">{T.recall_label}</div>
+      <p class="text" data-full-text={recall}>
+        <span>“{recall.slice(0, read.shown)}</span>{read.typing ? <span class="g-read-rest" aria-hidden="true">{recall.slice(read.shown)}</span> : null}<span>{read.typing ? '' : '”'}</span>
+      </p>
+      <div class="g-thought-actions">
+        {read.ready ? <button type="button" class="primary" data-act="album-tour-next" onClick={onDone}>{T.next}</button> : <span class="next">&nbsp;</span>}
+      </div>
+    </Pop>
+  );
 }
 
 export function AlbumTour({ beat, recall, onSkip }: { beat: 1 | 2 | 3 | null; recall: string | null; onSkip: () => void }) {
@@ -35,10 +71,9 @@ export function AlbumTour({ beat, recall, onSkip }: { beat: 1 | 2 | 3 | null; re
       role="region"
       aria-label="Hướng dẫn Album"
     >
+      {showRecall && <RecallPopup recall={recall!} onDone={() => setRecallOpen(false)} />}
       <p class="g-album-tour-text" aria-live="polite">
-        {showRecall ? (
-          <span class="g-album-tour-recall" data-testid="album-recall"><span class="g-album-tour-who">{T.recall_label}</span> “{recall}”</span>
-        ) : (
+        {showRecall ? null : (
           <>
             <span class="g-album-tour-line">{richText(line)}</span>{' '}
             <span class="g-album-tour-hint" data-testid="album-tour-hint">{richText(hint)}</span>
@@ -46,11 +81,6 @@ export function AlbumTour({ beat, recall, onSkip }: { beat: 1 | 2 | 3 | null; re
         )}
       </p>
       <div class="g-album-tour-actions">
-        {showRecall && (
-          <button type="button" class="primary" data-act="album-tour-next" onClick={() => setRecallOpen(false)} onKeyDown={spaceClicks} onKeyUp={spaceClicks}>
-            {T.next}
-          </button>
-        )}
         <button type="button" class="g-album-tour-skip" data-act="album-tour-skip" onClick={onSkip} onKeyDown={spaceClicks} onKeyUp={spaceClicks}>
           {T.skip}
         </button>

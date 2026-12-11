@@ -1,34 +1,116 @@
-import { describe, expect, it, vi } from 'vitest';
-import { confirmIntro, introReady, latchReached, signupMissing } from '../../src/landing/readGate';
+/**
+ * Luật đọc chung (game/readGate.ts): hiện đủ → 500 ms bỏ mọi cú bấm (không xếp hàng) → "Tiếp" → một lần bấm mới.
+ * Mốc thời gian kiểm bằng fake timer, không chờ thật.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { READ_SETTLE_MS, ReadGate } from '../../src/game/readGate';
+import { dialogueFrames } from '../../src/systems/dialogueFrames';
 
-describe('readGate', () => {
-  it('latchReached chỉ lên, không xuống', () => {
-    expect(latchReached(false, false)).toBe(false);
-    expect(latchReached(false, true)).toBe(true);
-    expect(latchReached(true, false)).toBe(true);
-    expect(latchReached(true, true)).toBe(true);
+describe('ReadGate', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const make = () => new ReadGate(() => performance.now());
+
+  it('không có khung thì không can thiệp', () => { expect(make().press()).toBe('none'); });
+
+  it('bấm lúc chữ đang chạy: chỉ hiện đủ, chưa chuyển; mốc 500 ms tính từ lúc bấm đó', () => {
+    const g = make(); g.begin();
+    expect(g.press()).toBe('reveal');
+    expect(g.revealed).toBe(true);
+    vi.advanceTimersByTime(READ_SETTLE_MS - 1);
+    expect(g.press()).toBe('ignore');
+    expect(g.ready()).toBe(false);
   });
-  it('introReady cần đủ ba điều kiện', () => {
-    for (const reached of [false, true]) for (const read of [false, true]) for (const agree of [false, true]) {
-      expect(introReady({ reached, read, agree })).toBe(reached && read && agree);
-    }
+
+  it('499 ms sau khi hiện đủ tự nhiên: bỏ; đúng 500 ms: cho qua một lần', () => {
+    const g = make(); const f = g.begin();
+    g.reveal(f);
+    vi.advanceTimersByTime(499);
+    expect(g.press()).toBe('ignore');
+    expect(g.ready()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(g.ready()).toBe(true);
+    expect(g.press()).toBe('advance');
   });
-  it('confirmIntro chưa đủ thì không gọi gì', () => {
-    const a = { count: vi.fn(), write: vi.fn(), go: vi.fn() };
-    expect(confirmIntro({ reached: false, read: true, agree: true }, a)).toBe(false);
-    expect(confirmIntro({ reached: true, read: true, agree: false }, a)).toBe(false);
-    expect(a.count).not.toHaveBeenCalled(); expect(a.write).not.toHaveBeenCalled(); expect(a.go).not.toHaveBeenCalled();
+
+  it('bấm dồn trong 500 ms không xếp hàng: hết 500 ms vẫn phải có một lần bấm mới', () => {
+    const g = make(); const f = g.begin();
+    g.reveal(f);
+    for (let i = 0; i < 5; i++) { vi.advanceTimersByTime(90); expect(g.press()).toBe('ignore'); }
+    vi.advanceTimersByTime(60);                       // đã quá 500 ms, nhưng chưa có lần bấm mới nào
+    expect(g.ready()).toBe(true);
+    expect(g.press()).toBe('advance');
   });
-  it('confirmIntro đủ thì gọi đúng thứ tự count, write, go', () => {
-    const order: string[] = [];
-    const ok = confirmIntro({ reached: true, read: true, agree: true }, { count: () => order.push('count'), write: () => order.push('write'), go: () => order.push('go') });
-    expect(ok).toBe(true);
-    expect(order).toEqual(['count', 'write', 'go']);
+
+  it('một khung chỉ qua đúng một lần; bấm thêm trước khi khung kế hiện bị bỏ', () => {
+    const g = make(); const f = g.begin(); g.reveal(f);
+    vi.advanceTimersByTime(600);
+    expect(g.press()).toBe('advance');
+    expect(g.press()).toBe('ignore');
   });
-  it('signupMissing', () => {
-    expect(signupMissing({ reached: true, age16: true, account: true })).toEqual([]);
-    expect(signupMissing({ reached: false, age16: true, account: true })).toEqual(['notice']);
-    expect(signupMissing({ reached: true, age16: false, account: true })).toEqual(['age16']);
-    expect(signupMissing({ reached: false, age16: false, account: false })).toEqual(['notice', 'age16', 'account']);
+
+  it('hai câu giống chữ vẫn có vòng đời riêng: begin mới xóa mốc cũ', () => {
+    const g = make(); const f1 = g.begin(); g.reveal(f1);
+    vi.advanceTimersByTime(600);
+    expect(g.press()).toBe('advance');
+    const f2 = g.begin();
+    expect(f2).toBe(f1 + 1);
+    expect(g.revealed).toBe(false);
+    g.reveal(f1);                                     // tín hiệu muộn của khung cũ không được tính cho khung mới
+    expect(g.revealed).toBe(false);
+    expect(g.press()).toBe('reveal');
+  });
+
+  it('khung chọn (hiện sẵn): nút chỉ nhận sau 500 ms kể từ lúc mở', () => {
+    const g = make(); g.begin(true);
+    vi.advanceTimersByTime(499);
+    expect(g.ready()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(g.ready()).toBe(true);
+  });
+
+  it('báo giao diện vẽ lại đúng lúc hết 500 ms ("Tiếp" hiện)', () => {
+    const g = make(); const seen: boolean[] = [];
+    g.subscribe(() => seen.push(g.ready()));
+    const f = g.begin(); g.reveal(f);
+    seen.length = 0;
+    vi.advanceTimersByTime(499); expect(seen).toEqual([]);
+    vi.advanceTimersByTime(1); expect(seen).toEqual([true]);
+  });
+});
+
+describe('dialogueFrames', () => {
+  it('mỗi câu là một khung, không gộp câu ngắn', () => {
+    expect(dialogueFrames('Ừ. Mình đi thôi! Cậu có đi không?')).toEqual(['Ừ.', 'Mình đi thôi!', 'Cậu có đi không?']);
+  });
+  it('dấu chấm lửng/ngoặc kép đi cùng câu của nó', () => {
+    expect(dialogueFrames('Tớ… không biết. "Thật mà!"')).toEqual(['Tớ…', 'không biết.', '"Thật mà!"']);
+  });
+});
+
+describe('lời dẫn không tự chuyển câu', () => {
+  it('chờ người chơi (slot next), quá duration_ms vẫn đứng yên; thẻ bối cảnh vẫn chạy theo giờ', async () => {
+    const { createNarrativeRunner } = await import('../../src/game/runtime/narrativeRunner');
+    const { createUiStore } = await import('../../src/ui/game/store');
+    vi.useFakeTimers();
+    try {
+      let release: (v: unknown) => void = () => {};
+      const waits: string[] = [];
+      const ui = createUiStore();
+      const runner = createNarrativeRunner({
+        ui, fmt: (t) => t, conditions: { flag: () => undefined, questCompleted: () => false, dayCompleted: () => false },
+        getQueue: () => ({ wait: (slot: string) => { waits.push(slot); return new Promise((r) => { release = r; }) as never; }, signal: () => {} }),
+      });
+      const step = { id: 's', kind: 'talk', narrative: { before: [{ text: 'Một câu dẫn.', duration_ms: 100 }] } } as never;
+      let done = false;
+      void Promise.resolve(runner.before!(step, () => true)).then(() => { done = true; });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(waits).toEqual(['next']);
+      expect(done).toBe(false);
+      expect(ui.get().narrator?.text).toBe('Một câu dẫn.');
+      release(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
 });

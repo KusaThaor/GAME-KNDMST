@@ -83,6 +83,20 @@ export function createNarrativeRunner(deps: NarrativeRunnerDeps): NarrativeRunne
     return true;
   };
 
+  /**
+   * Chờ người chơi qua lời dẫn (luật đọc chung, game/readGate.ts): KHÔNG có hẹn giờ tự chuyển — `duration_ms` của dòng chỉ còn
+   * là nhịp dự phòng khi không có hàng đợi (unit test / lab không giao diện). Timer của thẻ bối cảnh và cue dàn cảnh (waitOrSkip)
+   * tách riêng, vẫn chạy theo thời lượng khai báo.
+   */
+  const waitForReader = async (ms: number, alive: () => boolean): Promise<boolean> => {
+    if (!alive()) return false;
+    if (deps.waitMs) return deps.waitMs('next', ms, alive);
+    const queue = getQueue?.();
+    if (!queue) return waitOrSkip('next', ms, alive);
+    const result = await queue.wait('next');
+    return result !== CANCEL && alive();
+  };
+
   const playNarrative = async (lines: readonly NarrativeLine[], alive: () => boolean): Promise<boolean> => {
     for (const line of lines) {
       if (!alive()) return false;
@@ -96,7 +110,7 @@ export function createNarrativeRunner(deps: NarrativeRunnerDeps): NarrativeRunne
         },
       });
       if (line.sfx) sfx(line.sfx);
-      const ok = await waitOrSkip('next', line.duration_ms ?? DEFAULT_NARRATOR_MS, alive);
+      const ok = await waitForReader(line.duration_ms ?? DEFAULT_NARRATOR_MS, alive);
       if (!ok) {
         ui.set({ narrator: null });
         return false;
