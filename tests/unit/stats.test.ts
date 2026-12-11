@@ -152,19 +152,20 @@ describe('GET /api/stats?view=players', () => {
   });
   it('người đồng ý nghiên cứu: có từng bước, phút, ngày chơi, gói đã bấm', async () => {
     const r = (await (await run()).json()).rows[0];
-    expect(r).toEqual(['an_nhien', '06/12/2026', 'Có', 'threads', '06/12/2026', '06/12/2026', '', '', '', '07/12/2026', '07/12/2026', '', '', '', 12, 2, 'P2']);
+    expect(r).toEqual(['an_nhien', '06/12/2026', 'Có', 'threads', '06/12/2026', '06/12/2026', '', '', '', '07/12/2026', '07/12/2026', '', '', '', 12, 2, 'P2', 'aid1']);
   });
   it('người từ chối hoặc đã rút: chỉ tên + ngày tạo + trạng thái, hành vi để trống dù server có số đếm', async () => {
     const rows = (await (await run()).json()).rows;
-    expect(rows[1]).toEqual(['bao_chau', '06/12/2026', 'Không', ...Array(14).fill('')]);
-    expect(rows[2]).toEqual(['cuong', '06/12/2026', 'Đã rút', ...Array(14).fill('')]);
+    expect(rows[1]).toEqual(['bao_chau', '06/12/2026', 'Không', ...Array(15).fill('')]);
+    expect(rows[2]).toEqual(['cuong', '06/12/2026', 'Đã rút', ...Array(15).fill('')]);
   });
-  it('đồng ý nhưng chưa vào game: dòng trống hành vi; không có Email/Zalo/mã tài khoản trong phản hồi', async () => {
+  it('đồng ý nhưng chưa vào game: không gắn mã khi chưa có hành vi nghiên cứu', async () => {
     const store = setup();
     store.cols.contacts.set('x', { value: 'a@b.vn', aid: 'aid1' });
     const text = await (await run(store)).text();
-    expect(JSON.parse(text).rows[3]).toEqual(['dung', '06/12/2026', 'Có', ...Array(14).fill('')]);
-    for (const secret of ['aid1', 'aid2', 'aid5', 'a@b.vn', 'scrypt', '"hash"']) expect(text).not.toContain(secret);
+    expect(JSON.parse(text).rows[3]).toEqual(['dung', '06/12/2026', 'Có', ...Array(15).fill('')]);
+    expect(text).toContain('aid1');
+    for (const secret of ['aid2', 'aid5', 'a@b.vn', 'scrypt', '"hash"']) expect(text).not.toContain(secret);
   });
   it('khách đồng ý nghiên cứu: một dòng khach_xxxxxx, có hành vi, không có tên đăng nhập; khách thường và nội bộ không có dòng', async () => {
     const store = setup();
@@ -174,10 +175,10 @@ describe('GET /api/stats?view=players', () => {
     store.people.set('noi-bo', person('research', { internal: true, first: { enter: DAY1 } }));
     const rows = (await (await run(store)).json()).rows;
     const r = rows.find((x: string[]) => x[0].startsWith('khach_'));
-    expect(r).toEqual(['khach_abcdef', '07/12/2026', 'Có (khách)', 'facebook', '07/12/2026', '07/12/2026', '', '', '', '', '', '', '', '', 1.5, 1, '']);
+    expect(r).toEqual(['khach_abcdef', '07/12/2026', 'Có (khách)', 'facebook', '07/12/2026', '07/12/2026', '', '', '', '', '', '', '', '', 1.5, 1, '', gid]);
     expect(rows).toHaveLength(5);
     expect(rows[rows.length - 1][0]).toBe('khach_abcdef');           // sắp theo ngày tạo/đồng ý
-    expect(JSON.stringify(rows)).not.toContain(gid);
+    expect(r[17]).toBe(gid);
   });
 });
 
@@ -194,10 +195,10 @@ describe('GET /api/stats?view=survey', () => {
   };
 
   it('sai khóa → 404', async () => { expect((await run([doc()], 'sai')).status).toBe(404); });
-  it('mỗi phiếu một dòng: ngày, loại, nguồn, đủ/chỉ phần A, đáp án đổi ra chữ; bỏ phiếu nội bộ', async () => {
-    const j = await (await run([doc(), doc({ internal: true }), doc({ placement: 'exit', trigger: 'return', stage: 'a', kind: 'guest', answers: { notify: 'no' } })])).json();
+  it('mỗi phiếu một dòng, giữ nguyên cột cũ và nối mã đối soát; bỏ phiếu nội bộ', async () => {
+    const j = await (await run([doc({ carried: true, page1_attempt_id: '11111111-1111-4111-8111-111111111111' }), doc({ internal: true }), doc({ placement: 'exit', trigger: 'return', stage: 'a', kind: 'guest', answers: { notify: 'no' } })])).json();
     expect(j.ok).toBe(true);
-    expect(j.rows).toHaveLength(2);
+    expect(j.rows.filter((r: unknown[]) => r[0] !== '')).toHaveLength(2);          // các dòng sau chỉ chứa khối đếm phiếu
     expect(j.rows.every((r: unknown[]) => r.length === j.columns.length)).toBe(true);
     const col = (name: string) => j.columns.indexOf(name);
     const r = j.rows[0];
@@ -206,16 +207,31 @@ describe('GET /api/stats?view=survey', () => {
     expect(r[col('Gợi nhớ kỷ niệm (sao 1–5, trước 09/12)')]).toBe(4);
     expect(r[col('Gợi nhớ kỷ niệm (1–10)')]).toBe(9);
     expect(r[col('Sẵn lòng giới thiệu (1–10)')]).toBe(8);
-    expect(j.columns.slice(-2)).toEqual(['Gợi nhớ kỷ niệm (1–10)', 'Sẵn lòng giới thiệu (1–10)']);
+    expect(j.columns.slice(18, 23)).toEqual(['Gợi nhớ kỷ niệm (1–10)', 'Sẵn lòng giới thiệu (1–10)', 'Mức hoàn thành', 'Số câu Phần B đã trả lời', 'Nguồn câu 1']);
+    expect(j.columns.slice(20, 23)).toEqual(['Mức hoàn thành', 'Số câu Phần B đã trả lời', 'Nguồn câu 1']); // U–W
+    expect(j.columns.slice(24, 29)).toEqual(['Đếm phiếu: loại', 'Số phiếu đã lưu', 'Số phiếu đã gửi Phần B', 'Số phiếu chỉ Phần A / bỏ qua Phần B', 'Số phiếu có điểm NPS hợp lệ']); // Y–AC
+    expect(j.columns.slice(29)).toEqual(['Mã phiếu (attempt_id)', 'Mã người (aid)', 'Mang từ Trang 1', 'Mã phiếu gốc Trang 1 (page1_attempt_id)']); // AD–AG
+    expect(j.columns).toHaveLength(33);
+    expect(r[col('Mã phiếu (attempt_id)')]).toBe('f0');
+    expect(r[col('Mã người (aid)')]).toBe('SECRET-AID');
+    expect(r[col('Mang từ Trang 1')]).toBe('Có');
+    expect(r[col('Mã phiếu gốc Trang 1 (page1_attempt_id)')]).toBe('11111111-1111-4111-8111-111111111111');
     for (const q of SURVEY.questions) if (q.type !== 'contact') expect(SURVEY_SHORT[q.id]).toBeTruthy();
     expect(r[col('Chi tiết chạm cảm xúc')]).toBe('Cốt truyện và các đoạn hội thoại gợi nhớ kỷ niệm cũ; Phòng Hub 2026');
     expect(r[col('Gói hấp dẫn nhất')]).toBe('Hộp Tem Thanh Xuân, 49.000đ (gói sưu tầm, trang trí gắn với album)');
     expect(r[col('Giá thấy hợp lý (đ)')]).toBe(39000);
     expect(j.rows[1].slice(1, 5)).toEqual(['Thoát / bỏ dở', 'Hỏi lại khi quay lại', 'Chỉ Phần A', 'Khách không đồng ý nghiên cứu']);
   });
-  it('không lộ mã người, Email/Zalo hay giờ phút', async () => {
-    const text = await (await run([doc({ answers: { notify: 'yes', contact: 'a@b.vn' } })])).text();
-    for (const secret of ['SECRET-AID', 'aid', 'T05:30', '05:30']) expect(text).not.toContain(secret);
+  it('hiện đúng nguồn và loại phiếu ngắn sau Trang 1 với dữ liệu đã lưu', async () => {
+    const j = await (await run([doc({ placement: 'page1', trigger: 'end', stage: 'ab', answers: { notify: 'no' } })])).json();
+    expect(j.rows[0].slice(1, 4)).toEqual(['Sau Trang 1', 'Sau Trang 1', 'Phiếu ngắn Trang 1']);
+  });
+  it('chỉ lộ aid giả danh để đối soát, không lộ liên hệ hay giờ phút', async () => {
+    const response = await run([doc({ answers: { notify: 'yes', contact: 'a@b.vn' } })]);
+    const text = await response.text();
+    const row = JSON.parse(text).rows[0];
+    expect(row[JSON.parse(text).columns.indexOf('Mã người (aid)')]).toBe('SECRET-AID');
+    for (const secret of ['a@b.vn', 'T05:30', '05:30']) expect(text).not.toContain(secret);
   });
 });
 

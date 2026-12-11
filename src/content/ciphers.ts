@@ -25,7 +25,7 @@ export const CIPHERS: Record<CipherPhrase['id'], CipherPhrase> = {
     author: 'NPC_A',
     code: "xj'u r4 ch0j +)4' c4`u gju4 s@^n tru0`ng nh4",
     answer: 'XÍU RA CHƠI ĐÁ CẦU GIỮA SÂN TRƯỜNG NHA',
-    time_s: 40,
+    time_s: 60,
     ink: 'black',
   },
   chau: {
@@ -33,7 +33,7 @@ export const CIPHERS: Record<CipherPhrase['id'], CipherPhrase> = {
     author: 'NPC_B',
     code: '(|-|0 +0\' (|-|0j (|-|un9 v0\'j +)u\'0\'.( |<|-|0n9?',
     answer: 'CHO TỚ CHƠI CHUNG VỚI ĐƯỢC KHÔNG',
-    time_s: 60,
+    time_s: 90,
     ink: 'red',
     // trang 12: C của CHO → H của CHƠI → K của KHÔNG
     hints: [[0, 0], [2, 1], [6, 0]],

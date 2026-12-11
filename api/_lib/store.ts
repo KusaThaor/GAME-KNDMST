@@ -67,12 +67,14 @@ export interface CachedStats { at_ms: number; ttl_ms: number; body: unknown }
 export interface ProgressDoc { save: string; rev: number; updated_at: number }
 export type PutProgressOutcome = { status: 'ok'; rev: number; updated_at: number } | { status: 'conflict'; current: ProgressDoc | null };
 
-/** Phiếu khảo sát như ghi bởi api/_lib/feedback.ts. `aid` có thể có nhưng KHÔNG bao giờ đưa ra Sheet. */
+/** Phiếu khảo sát như ghi bởi api/_lib/feedback.ts. `aid` chỉ được xuất dạng mã giả danh cho research. */
 export interface FeedbackDoc {
   survey_version: string; placement: 'demo_end' | 'exit' | 'page1'; finished: boolean; kind: string; internal: boolean; created_ms: number;
-  stage?: 'a' | 'ab' | 'b'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
+  attempt_id?: string; stage?: 'a' | 'ab' | 'b'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
   /** Đáp án `notify` lấy lại từ phiếu sau Trang 1. */
   carried?: boolean;
+  /** Mã của phiếu Trang 1 có đáp án được mang sang phiếu này. */
+  page1_attempt_id?: string;
 }
 
 export interface Store {

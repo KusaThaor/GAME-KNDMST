@@ -8,6 +8,10 @@ const logOf = (page: Page) => page.evaluate(() => (window as unknown as { __surv
 /** Phiếu đủ hai phần (Phần A đã được gửi riêng lúc bấm Tiếp tục). */
 const fullOf = async (page: Page) => (await logOf(page)).filter((e) => e.body.stage === 'ab');
 const eventsOf = (page: Page) => page.evaluate(() => (window as unknown as { __survey: { events: string[] } }).__survey.events);
+const continueIfPrompted = async (page: Page) => {
+  const button = page.getByRole('button', { name: 'Chơi tiếp' });
+  if (await button.count()) await button.click();
+};
 async function lab(page: Page, q: string) {
   await page.goto(`/?lab=survey&${q}`);
   await expect(page.locator('[data-testid="feedback"]')).toBeVisible();
@@ -76,6 +80,7 @@ test('pay_intent = free_only ẩn "pack" và xóa đáp án; số tiền là inp
   await expect(num).toHaveAttribute('step', '1000');
   await num.fill('39000');
   await f.locator('[data-q="nostalgia10"] [data-score="5"]').click();
+  await f.locator('[data-q="recommend"] [data-score="8"]').click();
   await f.locator('[data-act="feedback-submit"]').click();
   await expect.poll(async () => (await fullOf(page)).length).toBe(1);
   const a = (await fullOf(page))[0].body.answers as Record<string, unknown>;
@@ -125,6 +130,7 @@ test.describe('hỏi lại khi quay lại (game thật)', () => {
     await p0.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
     await p0.goto('/?play=1&hub=1&done=1');
     await p0.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+    await continueIfPrompted(p0);
     await expect.poll(() => p0.evaluate(() => (window.__game!.state() as { mode: string | null }).mode), { timeout: 90_000 }).toBe('hub');
     await p0.waitForTimeout(1500);
     const saveJson = await p0.evaluate(() => localStorage.getItem('htx.save')!);
@@ -139,6 +145,8 @@ test.describe('hỏi lại khi quay lại (game thật)', () => {
     await page.addInitScript(([s]) => { if (!sessionStorage.getItem('i')) { sessionStorage.setItem('i', '1'); localStorage.setItem('vku.identity', JSON.stringify({ mode: 'guest' })); localStorage.setItem('htx.save', s); } }, [JSON.stringify(save)]);
     await page.route('**/api/**', (r) => { if (r.request().url().includes('/api/feedback')) feedback.push(r.request().postDataJSON()); return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); });
     await page.goto('/?play=1');
+    await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+    await continueIfPrompted(page);
     const form = page.locator('[data-testid="feedback"]');
     await expect(form).toBeVisible({ timeout: 90_000 });
     await expect(form.locator('[data-testid="feedback-intro"]')).toContainText('Trang 1');

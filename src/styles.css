@@ -1592,6 +1592,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-survey-fields { display: grid; gap: 12px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .g-survey-q { display: grid; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; font-weight: 700; }
 .g-survey-q > legend, .g-survey-label { padding: 0; margin-bottom: 4px; font-weight: 800; line-height: 1.35; }
+.g-survey-req { font-weight: 400; font-size: .88em; opacity: .75; }
 .g-survey-opt { display: flex; gap: 10px; align-items: center; min-height: 44px; box-sizing: border-box; padding: 6px 10px; border: 2px solid rgba(58,44,38,.35); border-radius: 12px; background: #fff; font-weight: 600; line-height: 1.35; cursor: pointer; }
 .g-survey-opt.on { border-color: var(--ink); background: #fff1c7; }
 .g-survey-opt.off { opacity: .5; cursor: not-allowed; }

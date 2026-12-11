@@ -15,6 +15,9 @@ Trong kỳ đo chỉ sửa lỗi, không đổi định nghĩa số, mã khu v�
 | 8 | 11/12/2026 20:00 | `9def3dd` | PR #53 (ghi bù): bản playtest 4 Trang, khảo sát hai mốc (sau Trang 1 và cuối game; người đã trả lời sau Trang 1 chỉ bị hỏi Phần B), sửa độ nhạy camera, nút Tiệm, ẩn link ở trang giới thiệu | Thêm ba cột "Sau Trang 1" ở tab "Số liệu bổ sung". Từ bản này đến lần 9: người đã trả lời sau Trang 1 không được tính vào NSM và G3 | Chủ dự án (đẩy 11/12) | |
 | 9 | 11/12/2026 khoảng 23:00 | `b6a7ff8` | Sửa lỗi đếm khảo sát: đáp án nhận thông báo trả lời sau Trang 1 được gửi kèm vào phiếu cuối game, hoặc phiếu "thoát giữa chừng" khi rời game (không hỏi lại, không đổi giao diện); quay lại chơi hết thì phiếu chuyển sang cuối game | NSM, G3 đếm lại được người đã trả lời sau Trang 1 (không bù cho người trả lời trước bản này). Cột "Khảo sát khi thoát" có thêm những người rời game này. Không đổi định nghĩa số, không đổi cột | Chủ dự án ("đẩy thẳng lên main" 11/12) | `/api/health` production báo `b6a7ff8` |
 
+## Bản chờ kiểm tra Preview
+Nhánh `wip/p6-8-1112` (sau khi gộp `origin/main`) giữ ba phiếu riêng `page1`, `exit`, `demo_end`, mỗi phiếu có `attempt_id` riêng; phiếu thoát/cuối game mang liên kết về phiếu Trang 1. Tab Khảo sát giữ nguyên các cột hiện có, gồm đối soát U–W và Y–AC; các trường nối mới nằm sau đó. Không ghi đây là lần phát hành production cho đến khi Preview được kiểm tra và PR được duyệt. Sau khi cập nhật mã, cần dán/lưu lại `tools/sheets/Code.gs` trong Apps Script để áp dụng các cột nối mới.
+
 ## Sự cố trong kỳ đo
 Ghi cả lúc không phải do mình (hết hạn mức Firestore, Vercel lỗi…), vì nó giải thích chỗ số bị hụt.
 

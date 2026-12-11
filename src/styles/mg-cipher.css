@@ -19,6 +19,7 @@
 }
 .mg-cipher-cell.is-cursor { background: #ffd978; box-shadow: 0 0 0 3px #3a2c26; }
 .mg-cipher-cell.is-wrong { color: #c8241c; border-color: #c8241c; background: #ffe3df; }
+.mg-cipher-cell.is-correct { color: #1f6b30; }
 .mg-cipher-cell.is-solved { color: #1f6b30; border-color: #2f8f3a; background: #e4f6e2; }
 
 .mg-cipher-cell.is-locked { color: #1f6b30; border-color: #2f8f3a; border-style: double; border-width: 4px; background: #e4f6e2; }

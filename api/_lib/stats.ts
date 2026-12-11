@@ -3,13 +3,13 @@
  * `buildStats` THUẦN (không đụng Firestore). Kết quả chỉ chứa số: không liên hệ, tên đăng nhập, mã người nào.
  * NGOẠI LỆ có chủ ý: `?view=players` (buildPlayers) trả danh sách tài khoản kèm tên đăng nhập, cùng khóa x-stats-key.
  * Hành vi từng người chỉ có với tài khoản ĐỒNG Ý nghiên cứu; người từ chối/khách không có dữ liệu theo người (xem docs/MEASUREMENT_MVP.md).
- * `?view=survey` (buildSurvey): mỗi phiếu khảo sát một dòng, không tên đăng nhập, không mã người, chỉ ngày.
+ * `?view=survey` (buildSurvey): mỗi phiếu khảo sát một dòng, chỉ ngày và mã giả danh của người đồng ý nghiên cứu.
  * `?view=retention` (buildRetention): giữ chân D1/D7 theo ngày vào đầu, chỉ số gộp, không mã người.
- * Không bao giờ có Email/Zalo, mật khẩu, mã tài khoản (aid) ở đây.
+ * Không bao giờ có Email/Zalo hay mật khẩu; aid chỉ xuất ở hai bảng đối soát cho người đồng ý nghiên cứu.
  */
 import type { AppEnvironment } from '../../shared/events.js';
 import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
-import { SURVEY } from '../../src/config/survey.js';
+import { SURVEY, setOfPlacement, surveyQuestionsOf } from '../../src/config/survey.js';
 import { buildExtra } from './extraStats.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
@@ -106,7 +106,7 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
 }
 
 export const PLAYER_COLUMNS = ['Tên đăng nhập', 'Ngày tạo', 'Đồng ý nghiên cứu', 'Nguồn vào', 'Ngày vào game', 'Ngày xong màn 1', 'Ngày xong màn 2', 'Ngày xong màn 3', 'Ngày xong màn 4',
-  'Ngày xem bảng giá', 'Ngày bấm thanh toán', 'Ngày để lại Email/Zalo', 'Ngày khảo sát cuối game', 'Ngày khảo sát khi thoát', 'Phút chơi', 'Số ngày chơi', 'Gói đã bấm thanh toán'] as const;
+  'Ngày xem bảng giá', 'Ngày bấm thanh toán', 'Ngày để lại Email/Zalo', 'Ngày khảo sát cuối game', 'Ngày khảo sát khi thoát', 'Phút chơi', 'Số ngày chơi', 'Gói đã bấm thanh toán', 'Mã người (aid)'] as const;
 export interface PlayersResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
 
 const dmy = (day: string | undefined): string => (day && DAY_RE.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '');
@@ -130,18 +130,18 @@ export function buildPlayers(accounts: readonly { name: string; acc: Account }[]
     const asked = acc.consent.research === true;
     const withdrawn = !!p?.withdrawn;
     const tracked = asked && !withdrawn && p?.kind === 'research' && !p.internal ? p : null;
-    list.push({ at: acc.created_ms, name, row: [name, dmy(vnDay(acc.created_ms)), !asked ? 'Không' : withdrawn ? 'Đã rút' : 'Có', ...behaviour(tracked)] });
+    list.push({ at: acc.created_ms, name, row: [name, dmy(vnDay(acc.created_ms)), !asked ? 'Không' : withdrawn ? 'Đã rút' : 'Có', ...behaviour(tracked), tracked ? acc.aid : ''] });
   }
   for (const [id, p] of people) {                                   // khách đồng ý nghiên cứu: người research không thuộc tài khoản nào
     if (aids.has(id) || p.kind !== 'research' || p.internal || p.withdrawn) continue;
     const at = p.consent?.at_ms ?? p.updated_ms, name = `khach_${id.slice(0, 6)}`;
-    list.push({ at, name, row: [name, dmy(vnDay(at)), 'Có (khách)', ...behaviour(p)] });
+    list.push({ at, name, row: [name, dmy(vnDay(at)), 'Có (khách)', ...behaviour(p), id] });
   }
   list.sort((x, y) => x.at - y.at || (x.name < y.name ? -1 : 1));
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: PLAYER_COLUMNS, rows: list.map((x) => x.row) };
 }
 
-/** Tab "Khảo sát": mỗi phiếu một dòng. KHÔNG có tên đăng nhập, mã người, Email/Zalo, giờ phút (chỉ ngày). Bỏ phiếu nội bộ. */
+/** Tab "Khảo sát": mỗi phiếu một dòng. Bỏ tên đăng nhập, Email/Zalo, giờ phút; aid chỉ là mã giả danh của research. Bỏ phiếu nội bộ. */
 export const SURVEY_SHORT: Readonly<Record<string, string>> = {
   notify: 'Muốn nhận thông báo', notify_reason: 'Vì sao (nhận / không nhận)', stop_reason: 'Vì sao dừng giữa chừng', feelings: 'Cảm xúc, ấn tượng',
   nostalgia: 'Gợi nhớ kỷ niệm (sao 1–5, trước 09/12)', touching: 'Chi tiết chạm cảm xúc', length: 'Độ dài bản chơi', pay_intent: 'Sẵn sàng chi trả',
@@ -150,7 +150,32 @@ export const SURVEY_SHORT: Readonly<Record<string, string>> = {
 };
 // Thứ tự cột = thứ tự khóa trong SURVEY_SHORT: câu mới thêm ở CUỐI để cột cũ trên Sheet không xê dịch; mã đã bỏ khỏi form vẫn giữ cột.
 const SURVEY_ANSWER_IDS = Object.keys(SURVEY_SHORT);
-export const SURVEY_COLUMNS = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id])] as const;
+// Ba cột đối soát đứng sau đáp án; khối "Đếm phiếu" nằm bên phải, trên mấy dòng đầu.
+const SURVEY_CHECK_COLUMNS = ['Mức hoàn thành', 'Số câu Phần B đã trả lời', 'Nguồn câu 1'];
+const SURVEY_SUMMARY_COLUMNS = ['', 'Đếm phiếu: loại', 'Số phiếu đã lưu', 'Số phiếu đã gửi Phần B', 'Số phiếu chỉ Phần A / bỏ qua Phần B', 'Số phiếu có điểm NPS hợp lệ'];
+const SURVEY_LINK_COLUMNS = ['Mã phiếu (attempt_id)', 'Mã người (aid)', 'Mang từ Trang 1', 'Mã phiếu gốc Trang 1 (page1_attempt_id)'];
+export const SURVEY_COLUMNS: readonly string[] = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id]),
+  ...SURVEY_CHECK_COLUMNS, ...SURVEY_SUMMARY_COLUMNS, ...SURVEY_LINK_COLUMNS];
+
+/** Số câu Phần B có đáp án, theo đúng bản câu hỏi của phiếu. Phiếu ngắn Trang 1 không có Phần B (câu "vì sao" thuộc Phần A). */
+const partBCount = (d: FeedbackDoc): number => (d.placement === 'page1' ? 0
+  : surveyQuestionsOf(d.survey_version, setOfPlacement(d.placement)).filter((q) => q.part === 'b' && d.answers?.[q.id] !== undefined).length);
+/** Phiếu đã gửi Phần B? Phiếu cũ không có `stage` thì xét theo đáp án. */
+const sentPartB = (d: FeedbackDoc): boolean => d.placement !== 'page1' && (d.stage ? d.stage !== 'a' : partBCount(d) > 0);
+const validNps = (d: FeedbackDoc): boolean => { const v = d.answers?.recommend; return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10; };
+
+/** Khối đếm PHIẾU (không phải người): một người có thể có cả phiếu Trang 1, phiếu thoát và phiếu cuối game. */
+function surveySummary(list: readonly FeedbackDoc[]): (string | number)[][] {
+  const of = (p: FeedbackDoc['placement']) => list.filter((d) => d.placement === p);
+  const [page1, exit, end] = [of('page1'), of('exit'), of('demo_end')];
+  const row = (label: string, docs: readonly FeedbackDoc[], nps: string | number) => ['', label, docs.length, docs.filter(sentPartB).length, docs.filter((d) => !sentPartB(d)).length, nps];
+  return [
+    ['', 'Sau Trang 1', page1.length, '—', '—', '—'],
+    row('Thoát / bỏ dở', exit, '—'),
+    row('Cuối game', end, end.filter(validNps).length),
+    ['', 'Đây là số phiếu; không cộng ba loại để ra số người.', '', '', '', ''],
+  ];
+}
 export interface SurveyResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
 
 const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở', page1: 'Sau Trang 1' };
@@ -170,9 +195,24 @@ export function buildSurvey(docs: readonly FeedbackDoc[], now: number, env: AppE
   };
   const list = docs.filter((d) => !d.internal).sort((x, y) => x.created_ms - y.created_ms);
   const rows = list.map((d) => [
-    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '', d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
+    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.placement === 'page1' ? 'Sau Trang 1' : d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '',
+    d.placement === 'page1' ? 'Phiếu ngắn Trang 1' : d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
     KIND_LABEL[d.kind] ?? d.kind, d.survey_version, ...SURVEY_ANSWER_IDS.map((id) => cell(id, d.answers?.[id])),
+    d.placement === 'page1' ? 'Phiếu ngắn Trang 1' : sentPartB(d) ? 'Đã gửi Phần B' : 'Chỉ gửi Phần A / bỏ qua Phần B',
+    partBCount(d),
+    d.answers?.notify === undefined ? '' : d.carried && d.placement !== 'page1' ? 'Mang từ Trang 1' : 'Trả lời tại phiếu này',
+    d.attempt_id ?? '', d.kind === 'research' ? d.aid ?? '' : '', d.carried ? 'Có' : 'Không', d.page1_attempt_id ?? '',
   ]);
+  const summary = surveySummary(list);
+  const width = SURVEY_COLUMNS.length - SURVEY_SUMMARY_COLUMNS.length - SURVEY_LINK_COLUMNS.length;
+  for (let i = 0; i < Math.max(rows.length, summary.length); i++) {
+    const row = rows[i];
+    rows[i] = [
+      ...(row?.slice(0, width) ?? Array<string>(width).fill('')),
+      ...(summary[i] ?? SURVEY_SUMMARY_COLUMNS.map(() => '')),
+      ...(row?.slice(width) ?? Array<string>(SURVEY_LINK_COLUMNS.length).fill('')),
+    ];
+  }
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: SURVEY_COLUMNS, rows };
 }
 

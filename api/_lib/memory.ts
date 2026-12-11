@@ -60,7 +60,7 @@ export function memoryStore(): MemoryStore {
     async listPeople() { return [...s.people.values()].map((p) => structuredClone(p)); },
     async listAccounts() { return [...s.accounts].map(([name, acc]) => ({ name, acc: structuredClone(acc) })); },
     async listPeopleById() { return new Map([...s.people].map(([k, v]) => [k, structuredClone(v)])); },
-    async listFeedback() { return [...s.cols.feedback.values()].map((d) => structuredClone(d) as unknown as FeedbackDoc); },
+    async listFeedback() { return [...s.cols.feedback].map(([id, d]) => ({ ...structuredClone(d), attempt_id: id }) as unknown as FeedbackDoc); },
     async listDaily() { return Object.fromEntries([...s.daily].map(([k, v]) => [k, { ...v }])); },
     async getStatsCache() { return s.cache; },
     async setStatsCache(c) { s.cache = c; },

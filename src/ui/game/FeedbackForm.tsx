@@ -4,7 +4,7 @@ import { normalizeEmail, normalizeZalo, type AnswerValue, type ContactRequest, t
 import { readIdentity } from '../../account/identity';
 import { CONSENT_VERSION, CONTACT_TEXT } from '../../config/consent';
 import { SURVEY, setOfPlacement, surveyQuestions, surveyVisible, type SurveyQuestion } from '../../config/survey';
-import { keepCarry, readCarry } from './page1Carry';
+import { attemptFor, keepCarry, readCarry } from './page1Carry';
 import { getTmp } from './tmp';
 
 type Answers = Record<string, AnswerValue>;
@@ -15,20 +15,8 @@ type Q<T extends SurveyQuestion['type']> = Extract<SurveyQuestion, { type: T }>;
 const EMAIL_HINT = 'Email chưa đúng (ví dụ ten@gmail.com). Sửa lại hoặc để trống ô này.';
 const ZALO_HINT = 'Số Zalo chưa đúng (số di động Việt Nam, ví dụ 0912345678). Sửa lại hoặc để trống ô này.';
 
-/**
- * Một mã phiếu cho mỗi (lần chơi trong tab, loại phiếu): Phần A đã lưu sớm, nên mở lại phiếu (huỷ rồi Thoát lại, tải lại trang)
- * phải cập nhật đúng phiếu cũ chứ không thành người thứ hai. Đổi cách chơi thì `tmp` đổi → mã mới.
- */
-function attemptFor(placement: string): string {
-  const key = `vku.survey.${getTmp()}.${placement}`;
-  try {
-    const old = sessionStorage.getItem(key);
-    if (old) return old;
-    const id = crypto.randomUUID();
-    sessionStorage.setItem(key, id);
-    return id;
-  } catch { return crypto.randomUUID(); }
-}
+/** Nhãn bắt buộc / không bắt buộc ở tiêu đề câu hỏi. Câu liên hệ đã ghi sẵn trong chữ của nó. */
+const mark = (q: SurveyQuestion) => <span class="g-survey-req"> {q.required ? '(bắt buộc)' : '(không bắt buộc)'}</span>;
 
 /** Bỏ đáp án của câu đang ẩn (show_if) — gọi sau mỗi lần đổi đáp án. */
 function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers {
@@ -44,7 +32,7 @@ function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers 
 /**
  * Khảo sát cuối game, 2 bước, dựng từ SURVEY (src/config/survey.ts).
  * Bước 1 = Phần A (nhận thông báo; ai chọn Có / Có thể cũng để lại được Email/Zalo → POST /api/contact RIÊNG, không vào phiếu).
- * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); gửi Phần B dùng cùng attempt_id nên server cập nhật đúng phiếu đó.
+ * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); Phần B dùng cùng attempt_id của chính loại phiếu đó.
  * Bước 2 = Phần B. `placement` là loại phiếu về số liệu, `trigger` là phiếu mở từ đâu.
  */
 export function FeedbackForm({ placement, trigger, heading, intro, skip, submitted, cancel, partADone, paidPacks, onlyB = false }: {
@@ -59,7 +47,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const isAccount = identity?.mode === 'account';
   const [carry] = useState(() => (onlyB ? readCarry(identity) : null));             // đáp án Phần A đã trả lời sau Trang 1
   const carried = carry?.notify ?? null;
-  const [attemptId] = useState(() => carry?.id ?? attemptFor(placement));
+  const [attemptId] = useState(() => attemptFor(placement));
   const [step, setStep] = useState<1 | 2>(onlyB ? 2 : 1);
   const page1 = placement === 'page1';                          // một màn: Phần A + câu 2, gửi luôn
   const [answers, setAnswers] = useState<Answers>({});
@@ -89,7 +77,12 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
 
   function partAAnswers(): Answers {
     const out: Answers = carried ? { notify: carried } : {};
-    for (const q of qa) if (q.type !== 'contact' && answers[q.id] !== undefined) out[q.id] = answers[q.id];
+    for (const q of qa) {
+      const v = answers[q.id];
+      if (q.type === 'contact' || v === undefined) continue;
+      const clean = typeof v === 'string' && q.type === 'text' ? cleanComment(v).slice(0, q.max_length) : v;
+      if (clean !== '') out[q.id] = clean;
+    }
     return out;
   }
   function partABAnswers(): Answers {
@@ -108,6 +101,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const bodyFor = (stage: Stage, a: Answers): SurveyRequest => ({
     attempt_id: attemptId, survey_version: SURVEY.version, placement, stage, trigger,
     who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a, ...(carried ? { carried: true } : {}),
+    ...(carry?.page1_attempt_id ? { page1_attempt_id: carry.page1_attempt_id } : {}),
   });
 
   async function postFeedback(stage: Stage, a: Answers): Promise<boolean> {
@@ -196,7 +190,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   }
 
   async function finishPage1() {
-    if (await postFeedback('ab', partABAnswers())) { keepCarry(identity, answers.notify); partADone?.(); submitted(true); }
+    if (await postFeedback('ab', partABAnswers())) { keepCarry(identity, answers.notify, attemptId); partADone?.(); submitted(true); }
   }
 
   async function submitAll() {
@@ -220,9 +214,9 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   }
 
   // ---------- trình bày từng loại câu ----------
-  const single = (q: Q<'single'> & { id: string; label: string }, cls = '') => (
+  const single = (q: SurveyQuestion & Q<'single'>, cls = '') => (
     <fieldset key={q.id} class={`g-survey-q ${cls}`} data-q={q.id} role="radiogroup">
-      <legend>{q.label}</legend>
+      <legend>{q.label}{mark(q)}</legend>
       {q.options.map((o) => <label key={o.id} class={`g-survey-opt${answers[q.id] === o.id ? ' on' : ''}`}>
         <input type="radio" name={q.id} value={o.id} checked={answers[q.id] === o.id} onChange={() => setAnswer(q.id, o.id)} />
         <span>{o.label}</span>
@@ -240,7 +234,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
       setAnswer(q.id, nextSel);
     };
     return <fieldset key={q.id} class="g-survey-q" data-q={q.id}>
-      <legend>{q.label}</legend>
+      <legend>{q.label}{mark(q)}</legend>
       {q.options.map((o) => {
         const on = chosen.includes(o.id);
         const full = !on && o.id !== q.exclusive && chosen.filter((c) => c !== q.exclusive).length >= q.max_choices;
@@ -264,7 +258,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
       queueMicrotask(() => (document.querySelector(`[data-q="${q.id}"] [data-score="${n}"]`) as HTMLElement | null)?.focus());
     };
     return <div key={q.id} class="g-survey-q" data-q={q.id}>
-      <div class="g-survey-label" id={`lbl-${q.id}`}>{q.label}</div>
+      <div class="g-survey-label" id={`lbl-${q.id}`}>{q.label}{mark(q)}</div>
       <div class="g-scale" role="radiogroup" aria-labelledby={`lbl-${q.id}`} onKeyDown={onKey as never}>
         {vals.map((n) => <button key={n} type="button" role="radio" aria-checked={cur === n} aria-label={`${n} trên ${q.max}`} data-score={n}
           tabIndex={cur === n || (!cur && n === q.min) ? 0 : -1} class={n === cur ? 'on' : ''} onClick={() => setAnswer(q.id, n)}>{n}</button>)}
@@ -274,7 +268,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   };
 
   const numberQ = (q: SurveyQuestion & Q<'number'>) => (
-    <label key={q.id} class="g-survey-q" data-q={q.id}>{q.label}
+    <label key={q.id} class="g-survey-q" data-q={q.id}><span>{q.label}{mark(q)}</span>
       <span class="g-survey-num">
         <input type="number" inputMode="numeric" min={q.min} max={q.max} step={1000} placeholder={q.placeholder}
           value={typeof answers[q.id] === 'number' ? String(answers[q.id]) : ''}
@@ -285,7 +279,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   );
 
   const textQ = (q: SurveyQuestion & Q<'text'>) => (
-    <label key={q.id} class="g-survey-q" data-q={q.id}>{q.label}
+    <label key={q.id} class="g-survey-q" data-q={q.id}><span>{q.label}{mark(q)}</span>
       <textarea name={q.id} maxLength={q.max_length} placeholder={q.placeholder} value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
         onInput={(e) => setAnswer(q.id, e.currentTarget.value)} />
       <small class="g-hint" data-testid="feedback-privacy-note">{SURVEY.text_note}</small>
@@ -305,9 +299,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   }
 
   const cq = contactQ;
-  const stepA = <>
-    {qa.map(field)}
-    {showContactField && cq && <div class="g-survey-q g-survey-contact" data-q="contact">
+  const contactBlock = showContactField && cq && <div key="contact" class="g-survey-q g-survey-contact" data-q="contact">
       <div class="g-survey-label">{cq.label}</div>
       <label>{cq.email_label}
         <input name="email" type="text" inputMode="email" autoComplete="off" autoCapitalize="off" spellcheck={false} maxLength={cq.max_length}
@@ -321,8 +313,8 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
         <input type="checkbox" name="agree" checked={agree} onChange={(e) => setAgree(e.currentTarget.checked)} />
         <span>{CONTACT_TEXT.agree}</span>
       </label>
-    </div>}
-  </>;
+    </div>;
+  const stepA = <>{qa.map((q) => (q.type === 'contact' ? contactBlock : field(q)))}</>;   // câu liên hệ đứng đúng chỗ, trước câu "vì sao"
 
   return <form class="g-survey" data-step={step} onSubmit={(e) => { e.preventDefault(); void (step === 1 ? next() : submitAll()); }}>
     <h2>{step === 1 ? (heading ?? SURVEY.title[set]) : SURVEY.part_title.b}</h2>

@@ -6,7 +6,7 @@
  *   "Dữ liệu tự động" : B..X của dòng có ngày khớp (cột A, dòng 2–11); B..Q như cũ, R..X là cột nối thêm
  *   "Dữ liệu gói giá" : D..J của dòng có mã gói P1..P5 (dòng 2–6); D..H như cũ, I..J (checkouts, checkout_share) nối thêm
  *   "Dữ liệu khu vực" : A..F từ dòng 2 tới tối đa dòng 200 (cột G trở đi là công thức của bạn)
- *   "Khảo sát" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD2001: dòng 1 là tiêu đề, mỗi phiếu khảo sát một dòng (chỉ ngày, không có tên người, không có Email/Zalo).
+ *   "Khảo sát" : TÙY CHỌN (không có tab thì bỏ qua). A1:AG2001: dòng 1 là tiêu đề, mỗi phiếu khảo sát một dòng; có mã giả danh để đối soát người đã đồng ý nghiên cứu.
  *   "Số liệu bổ sung" : TÙY CHỌN (caiDat tự tạo). A1:W12: theo ngày + cả kỳ: Có/Có thể/Không, Email/Zalo, NPS, Landing_u theo nguồn.
  *   "Giữ chân" : TÙY CHỌN (không có tab thì bỏ qua). A1:H21: giữ chân D1/D7 của người có mã, chỉ số gộp theo ngày vào đầu.
  *   "Danh sách người chơi" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD1001: dòng 1 là tiêu đề, mỗi tài khoản một dòng. Có tên đăng nhập → chỉ chia sẻ Sheet cho người được phân công.
@@ -24,6 +24,7 @@ var TAB_EXTRA = 'Số liệu bổ sung';       // TÙY CHỌN: lấy từ data.e
 var EXTRA_MAX = 20;                   // số dòng tối đa (10 ngày + dòng Cả kỳ)
 var RETENTION_MAX = 20;               // số dòng tối đa (10 ngày + dòng Cả kỳ)
 var SURVEY_MAX = 2000;                // số phiếu tối đa ghi được (dòng 2..2001)
+var SURVEY_COLS_MAX = 40;             // dành riêng cho tab Khảo sát (các cột nối thêm sau AC)
 var PLAYERS_MAX = 1000;               // số tài khoản tối đa ghi được (dòng 2..1001)
 var PLAYERS_COLS_MAX = 30;
 var TZ_DEFAULT = 'Asia/Ho_Chi_Minh';
@@ -195,7 +196,7 @@ function kiemTraKhaoSat_(data, choPhepTest) {
   if (!data || typeof data !== 'object' || data.ok !== true) throw loi_('Máy chủ không trả bảng khảo sát (không "ok").');
   if (data.environment !== 'production' && data.environment !== 'test') throw loi_('Bảng khảo sát không ghi rõ môi trường.');
   if (data.environment !== 'production' && !choPhepTest) throw loi_('Bảng khảo sát là của môi trường "' + data.environment + '", không phải số thật. Chưa ghi gì.');
-  if (!Array.isArray(data.columns) || data.columns.length < 1 || data.columns.length > PLAYERS_COLS_MAX) throw loi_('Bảng khảo sát: số cột không hợp lệ.');
+  if (!Array.isArray(data.columns) || data.columns.length < 1 || data.columns.length > SURVEY_COLS_MAX) throw loi_('Bảng khảo sát: số cột không hợp lệ.');
   if (!Array.isArray(data.rows)) throw loi_('Bảng khảo sát: thiếu các dòng.');
   if (data.rows.length > SURVEY_MAX) throw loi_('Có ' + data.rows.length + ' phiếu khảo sát, nhiều hơn chỗ trong tab "' + TAB_SURVEY + '" (' + SURVEY_MAX + ' dòng). Chưa ghi gì.');
   for (var i = 0; i < data.rows.length; i++) {
@@ -254,7 +255,7 @@ function lapKeHoachKhaoSat_(data) {
   var cell = function (v) { return typeof v === 'string' ? vanBan_(v) : v; };
   var values = [data.columns.map(cell)].concat(data.rows.map(function (r) { return r.map(cell); }));
   var plan = [{ tab: TAB_SURVEY, row: 1, col: 1, rows: n + 1, cols: cols, values: values }];
-  if (SURVEY_MAX - n > 0) plan.push({ tab: TAB_SURVEY, row: n + 2, col: 1, rows: SURVEY_MAX - n, cols: PLAYERS_COLS_MAX, clear: true });
+  if (SURVEY_MAX - n > 0) plan.push({ tab: TAB_SURVEY, row: n + 2, col: 1, rows: SURVEY_MAX - n, cols: Math.max(cols, PLAYERS_COLS_MAX), clear: true });
   return plan;
 }
 
