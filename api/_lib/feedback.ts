@@ -78,7 +78,8 @@ export function makeFeedbackHandler(deps: Deps) {
     if (b && typeof b === 'object') ctx = { placement: b.placement === 'demo_end' || b.placement === 'exit' || b.placement === 'page1' ? b.placement : undefined, who: b.who === 'account' || b.who === 'guest' ? b.who : undefined };
     if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || (b.survey_version !== SURVEY.version && b.survey_version !== PREVIOUS_VERSION && b.survey_version !== OPTIONAL_NPS_VERSION)
       || (b.placement !== 'demo_end' && b.placement !== 'exit' && b.placement !== 'page1') || (b.stage !== 'a' && b.stage !== 'ab' && b.stage !== 'b') || (b.stage === 'b' && b.placement !== 'demo_end')
-      || (b.trigger !== 'end' && b.trigger !== 'menu' && b.trigger !== 'return') || (b.placement === 'demo_end' && b.trigger === 'return') || (b.who !== 'account' && b.who !== 'guest')) return fail(400, 'bad_request');
+      || (b.trigger !== 'end' && b.trigger !== 'menu' && b.trigger !== 'return') || (b.placement === 'demo_end' && b.trigger === 'return') || (b.who !== 'account' && b.who !== 'guest')
+      || (b.page1_attempt_id !== undefined && (!isUuid(b.page1_attempt_id) || b.carried !== true || b.placement === 'page1'))) return fail(400, 'bad_request');
 
     const t = now();
     const secret = (deps.secret ?? sessionSecret)();
@@ -91,6 +92,7 @@ export function makeFeedbackHandler(deps: Deps) {
     if (!answers) return fail(400, 'bad_answers');
     const internal = !!secret && (!!session?.int || isTeamMachine(req, secret, t));
     const carried = b.carried === true && b.placement !== 'page1';
+    const page1AttemptId = carried && isUuid(b.page1_attempt_id) ? b.page1_attempt_id.toLowerCase() : undefined;
     const placement = b.placement, stage = b.stage, trigger = b.trigger, who = b.who, attemptId = b.attempt_id.toLowerCase();
 
     try {
@@ -102,6 +104,7 @@ export function makeFeedbackHandler(deps: Deps) {
             created_ms: kind === 'research' ? t : vnDayStart(t),          // phiếu ẩn danh chỉ giữ tới ngày, khỏi nối với giờ để lại liên hệ
             ...(kind === 'research' ? { aid: researchAid } : {}),         // người không research tuyệt đối không có aid
             ...(carried ? { carried: true } : {}),
+            ...(page1AttemptId ? { page1_attempt_id: page1AttemptId } : {}),
           };
           const step = () => applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : placement === 'page1' ? 'survey_page1' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
           if (claim === 'dup') {

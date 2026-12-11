@@ -78,6 +78,8 @@ export interface SurveyRequest {
   answers: Record<string, AnswerValue>;
   /** `notify` là đáp án đã trả lời sau Trang 1, gửi kèm chứ không hỏi lại (src/ui/game/page1Carry.ts). */
   carried?: boolean;
+  /** Mã riêng của phiếu Trang 1 gốc; chỉ gửi kèm phiếu exit/demo_end đã mang đáp án đó. */
+  page1_attempt_id?: string;
 }
 
 // ---------- tiến độ tài khoản: GET/PUT /api/progress (cần cookie phiên vku_s) ----------

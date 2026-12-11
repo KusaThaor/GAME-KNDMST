@@ -20,12 +20,12 @@ describe('Trang 1 — đăng ký trò', () => {
 });
 
 describe('mg_cipher — giải mật lệnh (GDD §7.1)', () => {
-  it('chọn câu theo params.phrase, mặc định câu của Đức; đồng hồ 40/60 s', () => {
+  it('chọn câu theo params.phrase, mặc định câu của Đức; đồng hồ 60/90 s', () => {
     expect(phraseFor(undefined).id).toBe('duc');
     expect(phraseFor({ phrase: 'chau' }).id).toBe('chau');
     expect(phraseFor({ phrase: 'khong-co' }).id).toBe('duc');
-    expect(new CipherVnLogic(CIPHERS.duc, 1).timeMs).toBe(40_000);
-    expect(new CipherVnLogic(CIPHERS.chau, 1).timeMs).toBe(60_000);
+    expect(new CipherVnLogic(CIPHERS.duc, 1).timeMs).toBe(60_000);
+    expect(new CipherVnLogic(CIPHERS.chau, 1).timeMs).toBe(90_000);
   });
 
   it('điền đúng cả câu bằng phím game là thắng', () => {

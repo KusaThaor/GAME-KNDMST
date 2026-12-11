@@ -385,6 +385,11 @@ describe('Code.gs: tab Danh sách người chơi (tùy chọn)', () => {
     expect(w[0].values).toEqual([['Ngày', 'Loại phiếu', 'Góp ý'], ['07/12/2026', 'Cuối game', 'Hay'], ['07/12/2026', 'Thoát / bỏ dở', `'=HYPERLINK("x")`]]);
     expect(w[1]).toMatchObject({ op: 'clear', row: 4, col: 1, rows: 1998, cols: 30 });
   });
+  it('chấp nhận tab Khảo sát có thêm cột nối mã đối soát nhưng vẫn giới hạn độ rộng', () => {
+    const api = harness().api;
+    expect(() => api.kiemTraKhaoSat_(makeSurvey({ columns: Array(33).fill('cột'), rows: [] }), false)).not.toThrow();
+    expect(() => api.kiemTraKhaoSat_(makeSurvey({ columns: Array(41).fill('cột'), rows: [] }), false)).toThrow(/số cột không hợp lệ/);
+  });
   it('phản hồi khảo sát hỏng hoặc quá 2000 phiếu → số liệu chính vẫn ghi, báo lỗi, không ghi tab Khảo sát', () => {
     const h = harness({ withSurvey: true, surveyBody: makeSurvey({ rows: [['chi_mot_o']] }) });
     expect(() => h.api.capNhatTuDong()).toThrow(/Số liệu chính đã cập nhật.*Khảo sát.*sai số cột/);

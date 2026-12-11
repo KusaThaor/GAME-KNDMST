@@ -8,8 +8,8 @@ Nó chỉ ghi vào 3 vùng (và các tab "Danh sách người chơi", "Khảo s�
 | Dữ liệu tự động | Cột B đến X (B–Q như cũ, R–X nối thêm), đúng dòng có ngày khớp (ngày nằm ở cột A, dòng 2 đến 11) |
 | Dữ liệu gói giá | Cột D đến J (D–H như cũ, I–J nối thêm), đúng dòng có mã gói P1 đến P5 (dòng 2 đến 6) |
 | Dữ liệu khu vực | Cột A đến F, từ dòng 2 đến dòng 200 (cột G trở đi là của bạn) |
-| Danh sách người chơi (tùy chọn) | Cột A đến AD, dòng 1 đến 1001: tiêu đề và mỗi tài khoản một dòng (có tên đăng nhập, chỉ người đồng ý nghiên cứu mới có hành vi). Không có tab này thì bỏ qua. Chỉ chia sẻ Sheet cho người được phân công |
-| Khảo sát (tùy chọn) | Cột A đến AD, dòng 1 đến 2001: tiêu đề và mỗi phiếu khảo sát một dòng (ngày, loại phiếu, nguồn mở, đã làm Phần A hay cả hai, loại người chơi, bản câu hỏi, 12 cột đáp án). Không có tên, mã người, giờ, Email/Zalo. Không có tab này thì bỏ qua |
+| Danh sách người chơi (tùy chọn) | Cột A đến AD, dòng 1 đến 1001: tiêu đề và mỗi tài khoản một dòng (có tên đăng nhập; chỉ người đồng ý nghiên cứu mới có hành vi và mã `aid`). Khách đồng ý nghiên cứu có mã giả danh để đối soát, không có tên đăng nhập. Không có tab này thì bỏ qua. Chỉ chia sẻ Sheet cho người được phân công |
+| Khảo sát (tùy chọn) | Cột A đến AG, dòng 1 đến 2001: mỗi phiếu một dòng, giữ nguyên các cột cũ A–AC (câu trả lời, đối soát U–W, tổng hợp Y–AC), nối thêm AD–AG (`attempt_id`, mã `aid`, `carried`, mã phiếu Trang 1). Không có tên đăng nhập, Email/Zalo hay giờ. `aid` chỉ có với người đồng ý nghiên cứu; các mã phiếu cho phép đối soát ba phiếu cùng một lượt chơi. |
 
 Cần có sẵn: địa chỉ số liệu (`STATS_URL`, dạng `https://…/api/stats`) và khóa (`STATS_KEY`). `STATS_KEY` là chuỗi bạn đã dán vào Vercel ([docs/HUONG_DAN_MO_BAN_DO.md](../../docs/HUONG_DAN_MO_BAN_DO.md)): bản sao để thử dùng khóa **Preview**, file thật dùng khóa **Production**.
 Đừng gửi khóa qua chat hay email công khai.

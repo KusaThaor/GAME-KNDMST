@@ -3,7 +3,7 @@ import { cleanComment } from '../../api/feedback';
 import { makeFeedbackHandler, validateAnswers } from '../../api/_lib/feedback';
 import { signToken } from '../../api/_lib/http';
 import { memoryStore } from '../../api/_lib/memory';
-import { OPTIONAL_NPS_VERSION, PREVIOUS_VERSION, SURVEY, surveyQuestions } from '../../src/config/survey';
+import { OPTIONAL_NPS_VERSION, PREVIOUS_VERSION, SURVEY, surveyQuestions, surveyQuestionsOf } from '../../src/config/survey';
 import { buildStats, buildSurvey } from '../../api/_lib/stats';
 import { PRICE_PACKS } from '../../shared/packs';
 
@@ -28,6 +28,12 @@ const V = (raw: unknown, set: 'end' | 'exit' = 'end', stage: 'a' | 'ab' = 'ab') 
 const base = { notify: 'no', nostalgia10: 3, recommend: 8 };
 
 describe('SURVEY', () => {
+  it('giữ nguyên bộ ngày 11/12: vì sao sau liên hệ và recommend bắt buộc', () => {
+    expect(SURVEY.version).toBe('mvp-2026-12-11');
+    expect(surveyQuestions('page1', 'a').map((q) => q.id)).toEqual(['notify', 'contact', 'notify_reason']);
+    expect(SURVEY.questions.find((q) => q.id === 'recommend')?.required).toBe(true);
+    expect(surveyQuestionsOf(SURVEY.version, 'end').find((q) => q.id === 'recommend')?.required).toBe(true);
+  });
   it('nhãn gói khớp giá PRICE_PACKS (P1..P5 + none)', () => {
     const q = SURVEY.questions.find((x) => x.id === 'pack')!;
     if (q.type !== 'single') throw new Error('pack phải là single');
@@ -98,7 +104,7 @@ describe('POST /api/feedback', () => {
   it('từ chối: trigger/stage sai, demo_end + return, thiếu notify, contact, ab thiếu nostalgia10', async () => {
     const { store, h } = make();
     const c = { cookie: cookie(true) };
-    for (const over of [{ trigger: 'x' }, { stage: 'abc' }, { placement: 'demo_end', trigger: 'return' }, { answers: { nostalgia10: 3 } }, { answers: { ...answers, contact: 'a@b.co' } }, { answers: { notify: 'no' } }]) {
+    for (const over of [{ trigger: 'x' }, { stage: 'abc' }, { placement: 'demo_end', trigger: 'return' }, { page1_attempt_id: 'bad', carried: true }, { answers: { nostalgia10: 3 } }, { answers: { ...answers, contact: 'a@b.co' } }, { answers: { notify: 'no' } }]) {
       expect((await h(request(payload(over), c))).status).toBe(400);
     }
     expect((await h(request(payload({ placement: 'demo_end', trigger: 'menu' }), c))).status).toBe(200);
@@ -177,20 +183,31 @@ describe('đáp án gửi kèm từ phiếu sau Trang 1', () => {
     expect((await store.listPeople()).some((p) => p.first.survey_end)).toBe(true);
   });
 
-  it('một lượt giữ đủ ba phiếu riêng; bỏ qua Phần B vẫn đúng loại; bảng phân biệt phiếu có NPS', async () => {
+  it('ba loại phiếu có mã riêng, phiếu exit/cuối game nối về Trang 1 dù cuối game bỏ qua Phần B', async () => {
     const { store, h } = make();
-    await post(h, { placement: 'page1', answers: { notify: 'yes', notify_reason: 'Vì thích game' } });
-    await post(h, { placement: 'exit', stage: 'a', trigger: 'menu', answers: { notify: 'yes' }, carried: true });
-    await post(h, { stage: 'a', answers: { notify: 'yes' }, carried: true });
-    await post(h, { answers: { notify: 'no', nostalgia10: 7, recommend: 8 } });
+    const page1Id = crypto.randomUUID(), exitId = crypto.randomUUID(), endId = crypto.randomUUID();
+    await post(h, { attempt_id: page1Id, placement: 'page1', answers: { notify: 'yes', notify_reason: 'Vì thích game' } });
+    await post(h, { attempt_id: exitId, placement: 'exit', stage: 'a', trigger: 'menu', answers: { notify: 'yes' }, carried: true, page1_attempt_id: page1Id });
+    await post(h, { attempt_id: endId, stage: 'a', answers: { notify: 'yes' }, carried: true, page1_attempt_id: page1Id });
+    const docs = await store.listFeedback();
+    expect(docs).toHaveLength(3);
+    expect(new Set(docs.map((d) => d.attempt_id)).size).toBe(3);
+    expect(docs.find((d) => d.attempt_id === page1Id)).toMatchObject({ placement: 'page1' });
+    expect(docs.find((d) => d.attempt_id === exitId)).toMatchObject({ placement: 'exit', carried: true, page1_attempt_id: page1Id });
+    expect(docs.find((d) => d.attempt_id === endId)).toMatchObject({ placement: 'demo_end', stage: 'a', carried: true, page1_attempt_id: page1Id });
     const t = buildSurvey(await store.listFeedback(), NOW, 'test');
     const col = (name: string) => t.columns.indexOf(name);
-    const pick = (name: string) => t.rows.map((r) => r[col(name)]);
-    expect(pick('Mức hoàn thành')).toEqual(['Phiếu ngắn Trang 1', 'Chỉ gửi Phần A / bỏ qua Phần B', 'Chỉ gửi Phần A / bỏ qua Phần B', 'Đã gửi Phần B']);
-    expect(pick('Số câu Phần B đã trả lời')).toEqual([0, 0, 0, 2]);
-    expect(pick('Nguồn câu 1')).toEqual(['Trả lời tại phiếu này', 'Mang từ Trang 1', 'Mang từ Trang 1', 'Trả lời tại phiếu này']);
+    const pick = (name: string) => t.rows.slice(0, 3).map((r) => r[col(name)]);
+    expect(pick('Mức hoàn thành')).toEqual(['Phiếu ngắn Trang 1', 'Chỉ gửi Phần A / bỏ qua Phần B', 'Chỉ gửi Phần A / bỏ qua Phần B']);
+    expect(pick('Số câu Phần B đã trả lời')).toEqual([0, 0, 0]);
+    expect(pick('Nguồn câu 1')).toEqual(['Trả lời tại phiếu này', 'Mang từ Trang 1', 'Mang từ Trang 1']);
     const from = col('Đếm phiếu: loại');
-    expect(t.rows.slice(0, 3).map((r) => r.slice(from, from + 5))).toEqual([['Sau Trang 1', 1, '—', '—', '—'], ['Thoát / bỏ dở', 1, 0, 1, '—'], ['Cuối game', 2, 1, 1, 1]]);
+    expect(t.rows.slice(0, 3).map((r) => r.slice(from, from + 5))).toEqual([['Sau Trang 1', 1, '—', '—', '—'], ['Thoát / bỏ dở', 1, 0, 1, '—'], ['Cuối game', 1, 0, 1, 0]]);
+    expect(t.rows.slice(0, 3).map((r) => r.slice(col('Mã phiếu (attempt_id)'), col('Mã phiếu (attempt_id)') + 4))).toEqual([
+      [page1Id, '', 'Không', ''],
+      [exitId, '', 'Có', page1Id],
+      [endId, '', 'Có', page1Id],
+    ]);
     expect(t.rows.every((r) => r.length === t.columns.length)).toBe(true);
   });
 

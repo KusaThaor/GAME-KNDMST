@@ -4,7 +4,7 @@ import { normalizeEmail, normalizeZalo, type AnswerValue, type ContactRequest, t
 import { readIdentity } from '../../account/identity';
 import { CONSENT_VERSION, CONTACT_TEXT } from '../../config/consent';
 import { SURVEY, setOfPlacement, surveyQuestions, surveyVisible, type SurveyQuestion } from '../../config/survey';
-import { keepCarry, readCarry } from './page1Carry';
+import { attemptFor, keepCarry, readCarry } from './page1Carry';
 import { getTmp } from './tmp';
 
 type Answers = Record<string, AnswerValue>;
@@ -14,21 +14,6 @@ type Q<T extends SurveyQuestion['type']> = Extract<SurveyQuestion, { type: T }>;
 
 const EMAIL_HINT = 'Email chưa đúng (ví dụ ten@gmail.com). Sửa lại hoặc để trống ô này.';
 const ZALO_HINT = 'Số Zalo chưa đúng (số di động Việt Nam, ví dụ 0912345678). Sửa lại hoặc để trống ô này.';
-
-/**
- * Một mã phiếu cho mỗi (lần chơi trong tab, loại phiếu): Phần A đã lưu sớm, nên mở lại phiếu (huỷ rồi Thoát lại, tải lại trang)
- * phải cập nhật đúng phiếu cũ chứ không thành người thứ hai. Đổi cách chơi thì `tmp` đổi → mã mới.
- */
-function attemptFor(placement: string): string {
-  const key = `vku.survey.${getTmp()}.${placement}`;
-  try {
-    const old = sessionStorage.getItem(key);
-    if (old) return old;
-    const id = crypto.randomUUID();
-    sessionStorage.setItem(key, id);
-    return id;
-  } catch { return crypto.randomUUID(); }
-}
 
 /** Nhãn bắt buộc / không bắt buộc ở tiêu đề câu hỏi. Câu liên hệ đã ghi sẵn trong chữ của nó. */
 const mark = (q: SurveyQuestion) => <span class="g-survey-req"> {q.required ? '(bắt buộc)' : '(không bắt buộc)'}</span>;
@@ -47,7 +32,7 @@ function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers 
 /**
  * Khảo sát cuối game, 2 bước, dựng từ SURVEY (src/config/survey.ts).
  * Bước 1 = Phần A (nhận thông báo; ai chọn Có / Có thể cũng để lại được Email/Zalo → POST /api/contact RIÊNG, không vào phiếu).
- * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); gửi Phần B dùng cùng attempt_id nên server cập nhật đúng phiếu đó.
+ * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); Phần B dùng cùng attempt_id của chính loại phiếu đó.
  * Bước 2 = Phần B. `placement` là loại phiếu về số liệu, `trigger` là phiếu mở từ đâu.
  */
 export function FeedbackForm({ placement, trigger, heading, intro, skip, submitted, cancel, partADone, paidPacks, onlyB = false }: {
@@ -62,7 +47,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const isAccount = identity?.mode === 'account';
   const [carry] = useState(() => (onlyB ? readCarry(identity) : null));             // đáp án Phần A đã trả lời sau Trang 1
   const carried = carry?.notify ?? null;
-  const [attemptId] = useState(() => carry?.id ?? attemptFor(placement));
+  const [attemptId] = useState(() => attemptFor(placement));
   const [step, setStep] = useState<1 | 2>(onlyB ? 2 : 1);
   const page1 = placement === 'page1';                          // một màn: Phần A + câu 2, gửi luôn
   const [answers, setAnswers] = useState<Answers>({});
@@ -116,6 +101,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const bodyFor = (stage: Stage, a: Answers): SurveyRequest => ({
     attempt_id: attemptId, survey_version: SURVEY.version, placement, stage, trigger,
     who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a, ...(carried ? { carried: true } : {}),
+    ...(carry?.page1_attempt_id ? { page1_attempt_id: carry.page1_attempt_id } : {}),
   });
 
   async function postFeedback(stage: Stage, a: Answers): Promise<boolean> {
