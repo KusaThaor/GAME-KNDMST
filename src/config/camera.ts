@@ -75,6 +75,8 @@ export const POINTER_INPUT = {
    * bấy nhiêu ms = qua một lượt; giữ lâu hơn tại chỗ rồi nhả = không làm gì. 250 ms là điểm bắt đầu kiểm thử (GDD đề xuất).
    */
   tap_hold_ms: 250,
+  /** Một sự kiện rê chuột (`movementX/Y`: khóa con trỏ, giữ chuột phải) cộng tối đa bấy nhiêu px — chặn cú nhảy bất thường trên Chrome Windows. */
+  max_movement_px: 200,
   /** Cảm ứng xoay nhanh hơn chuột bao nhiêu lần (màn điện thoại nhỏ). */
   touch_look_scale: 1.4,
   /** Chụm 2 ngón: khoảng cách 2 ngón đổi bao nhiêu pixel = 1 nấc zoom. */

@@ -69,7 +69,7 @@ test.describe('laptop 1366×768', () => {
     const slow = await walkDistance(page);
     expect(slow / base).toBeGreaterThan(0.38); expect(slow / base).toBeLessThan(0.62);
     const slowYaw = await dragYaw(page);
-    expect(slowYaw / baseYaw).toBeGreaterThan(0.18); expect(slowYaw / baseYaw).toBeLessThan(0.33);
+    expect(slowYaw / baseYaw).toBeGreaterThan(0.1); expect(slowYaw / baseYaw).toBeLessThan(0.23);
 
     await page.reload();
     await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });

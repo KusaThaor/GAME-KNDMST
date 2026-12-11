@@ -24,6 +24,7 @@ describe('motionSettings', () => {
     expect(clampField('speed', 10)).toBe(MOTION_LIMITS.speed.min);
     expect(clampField('speed', 999)).toBe(MOTION_LIMITS.speed.max);
     expect(clampField('look', 24)).toBe(25);
+    expect(clampField('look', 3)).toBe(MOTION_LIMITS.look.min);
     expect(clampField('look', 151)).toBe(150);
     expect(clampField('speed', 77)).toBe(75);
     expect(clampField('look', NaN)).toBe(100);
@@ -46,7 +47,7 @@ describe('motionSettings', () => {
     resetMotionCache();
     expect(effectiveMotion()).toEqual(MOTION_DEFAULT);      // localStorage thật không có trong môi trường test → mặc định
     setDraftMotion({ speed: 50, look: 25 });
-    expect(speedScale()).toBe(0.5); expect(lookScale()).toBe(0.25);
+    expect(speedScale()).toBe(0.5); expect(lookScale()).toBeCloseTo(0.25 ** 1.3, 6);
     setDraftMotion(null);                                    // Hủy
     expect(speedScale()).toBe(1); expect(lookScale()).toBe(1);
     setDraftMotion({ speed: 125, look: 150 });

@@ -11,7 +11,7 @@ export interface MotionSettings { speed: number; look: number }
 export const MOTION_KEY = 'htx.motion';
 export const MOTION_LIMITS = {
   speed: { min: 50, max: 125, step: 5, def: 100 },
-  look: { min: 25, max: 150, step: 5, def: 100 },
+  look: { min: 10, max: 150, step: 5, def: 100 },
 } as const;
 export type MotionField = keyof MotionSettings;
 
@@ -70,5 +70,10 @@ export function resetMotionCache(): void { saved = null; draft = null; }
 
 /** Hệ số nhân tốc độ đi/chạy (1 = như hiện hành). Đi và chạy cùng hệ số nên giữ nguyên tỷ lệ. */
 export const speedScale = (): number => effectiveMotion().speed / 100;
-/** Hệ số nhân độ nhạy xoay ngang/dọc (không áp cho zoom). */
-export const lookScale = (): number => effectiveMotion().look / 100;
+/** Độ cong của vùng dưới 100%: >1 = kéo thanh xuống thì chậm nhanh hơn tỷ lệ thẳng (25% ≈ 0,16 lần; 50% ≈ 0,41 lần). */
+export const LOOK_CURVE_BELOW_DEFAULT = 1.3;
+/** Hệ số nhân độ nhạy xoay ngang/dọc (không áp cho zoom). 100% = 1; trên 100% tỷ lệ thẳng, dưới 100% theo đường cong. */
+export const lookScale = (): number => {
+  const v = effectiveMotion().look / 100;
+  return v < 1 ? v ** LOOK_CURVE_BELOW_DEFAULT : v;
+};

@@ -589,12 +589,14 @@ export function buildHubScene(hub: HubContent, config: HubConfig, opts: { start?
       if (ctl?.turn) {
         bodyYaw += ctl.turn * 2.5 * lookScale() * dt;
       }
-      // 3. Rê chuột (cursor): liếc nhìn tự nhiên theo vị trí con trỏ chuột trong góc cố định (±35°),
+      // 3. Rê chuột (cursor): liếc nhìn tự nhiên theo vị trí con trỏ chuột trong góc cố định (±35°, thu hẹp theo độ nhạy),
       // TUYỆT ĐỐI KHÔNG quay vòng vòng liên tục khi chuột ở mép màn hình.
       if (ctl?.cursor && !boxOpen) {
-        const cy = curve(ctl.cursor.y);
+        // Độ nhạy thấp = cùng một quãng rê chuột thì xoay ít hơn. Trên 100% giữ biên độ gốc. Trục dọc giữ sàn cao để vẫn cúi nhìn được bàn.
+        const ls = Math.min(1, lookScale()), floor = lookCfg.cursor_min_scale;
+        const cy = curve(ctl.cursor.y) * Math.max(floor.pitch, ls);
         pitchT = cy >= 0 ? pitchBase + cy * (pUp - pitchBase) : pitchBase + cy * (pitchBase - pDown);
-        const headYaw = -curve(ctl.cursor.x) * (35 * D2R);
+        const headYaw = -curve(ctl.cursor.x) * (lookCfg.cursor_yaw_deg * D2R) * Math.max(floor.yaw, ls);
         yawT = bodyYaw + headYaw;
       } else {
         yawT = bodyYaw;

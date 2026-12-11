@@ -777,8 +777,9 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
    * (và phím đi / nút tròn) chỉnh hướng máy. Trả true = đã dùng đầu vào này.
    */
   function aimLook(dt: number, look: { dx: number; dy: number } | null, move: { forward: number; strafe: number } | null): boolean {
-    const dYaw = -(look?.dx ?? 0) * CH.drag_deg_per_px - (move?.strafe ?? 0) * CH.key_deg_per_s * dt;
-    const dPitch = -(look?.dy ?? 0) * CH.drag_deg_per_px + (move?.forward ?? 0) * CH.key_deg_per_s * dt;
+    const perPx = CH.drag_deg_per_px * lookScale();
+    const dYaw = -(look?.dx ?? 0) * perPx - (move?.strafe ?? 0) * CH.key_deg_per_s * dt;
+    const dPitch = -(look?.dy ?? 0) * perPx + (move?.forward ?? 0) * CH.key_deg_per_s * dt;
     return nudge(dPitch, dYaw);
   }
 

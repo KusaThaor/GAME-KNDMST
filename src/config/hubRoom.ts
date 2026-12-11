@@ -26,7 +26,7 @@ export const HUB_ROOM = {
   /**
    * Góc nhìn thứ nhất 360 độ tự do từ tầm mắt cố định: xoay người nhìn mọi hướng trong phòng (kéo chuột/chạm, rê mép, phím mũi tên).
    */
-  look: { max_yaw_deg: 360, pitch_up_deg: 28, pitch_down_deg: 45, base_pitch_deg: -6, dead_zone: 0.08, follow: 10, touch_deg_per_px: 0.32 },
+  look: { max_yaw_deg: 360, pitch_up_deg: 28, pitch_down_deg: 45, base_pitch_deg: -6, dead_zone: 0.08, follow: 10, touch_deg_per_px: 0.32, cursor_yaw_deg: 35, cursor_min_scale: { yaw: 0.2, pitch: 0.6 } },
   /** Lại gần trong khoảng này (m) và vật nằm trong góc nhìn (độ) thì hiện gợi ý tương tác. */
   reach: 1.7,
   view_cone_deg: 75,

@@ -9,7 +9,7 @@ import { MOTION_DEFAULT, MOTION_GENTLE, MOTION_LIMITS, clampField, presetOf, ste
 
 const ROWS: { field: MotionField; label: string; hint: string }[] = [
   { field: 'speed', label: 'Tốc độ di chuyển', hint: '100% là tốc độ đi và chạy hiện nay. Thấp hơn thì đi chậm hơn, tỷ lệ đi/chạy giữ nguyên.' },
-  { field: 'look', label: 'Độ nhạy xoay camera', hint: 'Thấp hơn thì camera xoay chậm, êm hơn khi kéo chuột hoặc vuốt. Áp cho camera đi lại, máy ảnh và canh ảnh nhiệm vụ.' },
+  { field: 'look', label: 'Độ nhạy xoay camera', hint: 'Thấp hơn thì camera xoay chậm, êm hơn khi rê, kéo chuột hoặc vuốt. Áp cho phòng 2026, camera đi lại, máy ảnh và canh ảnh nhiệm vụ.' },
 ];
 
 function Row({ field, label, hint, value, onChange }: { field: MotionField; label: string; hint: string; value: MotionSettings; onChange(v: MotionSettings): void }) {

@@ -267,7 +267,8 @@ export function createInput(el: HTMLElement): GameInput {
     advanceTap.move(e.pointerId, e.clientX, e.clientY);
     const mouse = e.pointerType !== 'touch' && e.pointerType !== 'pen';
     if (mouse && (lockWanted() ? isLocked() : mode === 'drag' && dragging)) {
-      dx += e.movementX; dy += e.movementY;
+      const cap = POINTER_INPUT.max_movement_px;
+      dx += Math.max(-cap, Math.min(cap, e.movementX)); dy += Math.max(-cap, Math.min(cap, e.movementY));
       if (debugTap) tap(e, isLocked() ? 'khóa con trỏ: cộng movementX/Y' : 'A: cộng movementX/Y');
     }
     if (mouse && mouseDrag.active === e.pointerId) {
