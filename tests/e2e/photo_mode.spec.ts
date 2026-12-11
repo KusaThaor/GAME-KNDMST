@@ -296,7 +296,8 @@ for (const device of DEVICES) {
     await expect.poll(async () => Math.round((await note.boundingBox())!.y)).toBeLessThan(Math.round(before.y) - 25);
     await expect(page.getByTestId('free-note-editor')).toHaveCount(0);   // kéo thì không mở hộp sửa
     // giấy & bìa dùng chung với tab Kỷ niệm
-    await hit(page.getByRole('button', { name: 'Giấy & Bìa' }));
+    await press('album-decor-toggle');                     // thanh trang trí thu gọn mặc định
+    await hit(page.getByRole('button', { name: 'Giấy', exact: true }));
     await hit(page.locator('.g-style-chip', { hasText: 'Giấy trơn' }));
     await expect(page.getByTestId('panel-album')).toHaveClass(/pattern-blank/);
     await hit(page.getByRole('button', { name: 'Sticker', exact: true }));

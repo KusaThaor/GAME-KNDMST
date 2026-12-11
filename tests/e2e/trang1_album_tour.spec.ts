@@ -127,7 +127,7 @@ test.describe('máy tính', () => {
     await openDeskAlbum(page);
     await page.locator('[data-act="album-tour-next"]').press('Enter');          // Enter trên nút "Tiếp"
     await expect(tour(page)).toHaveAttribute('data-beat', '1');
-    const folio = page.locator('.g-album-hint > span').first();
+    const folio = page.locator('[data-testid="album-folio"]').first();
     const before = await folio.textContent();
 
     await expect(tabStory(page)).toHaveAttribute('tabindex', '0');

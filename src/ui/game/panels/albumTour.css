@@ -37,17 +37,9 @@
   .g-ui .g-album-tabs button, .g-ui .g-album-tour-actions button, .g-ui .g-scrap-read { min-height: 44px; }
 }
 
-/* Điện thoại ngang: thêm một hàng "tour" vào lưới của Album (styles/mobile-panels.css), chữ gọn, nút giữ 44 px. */
+/* Điện thoại ngang: dải hướng dẫn gọn, nút giữ 44 px. */
 @media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
-  .g-ui .g-panel.g-album-book.g-album.has-tour {
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "head head" "tour tour" "book tools" "book nav";
-  }
-  .g-ui .g-panel.g-album-book.g-album.has-tour:has(> .g-preview-banner) {
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "head head" "tour tour" "try try" "book tools" "book nav";
-  }
-  .g-album > .g-album-tour { grid-area: tour; gap: 6px; padding: 2px 4px 2px 9px; border-width: 1.5px; border-radius: 10px; }
+  .g-album > .g-album-tour { gap: 6px; padding: 2px 4px 2px 9px; border-width: 1.5px; border-radius: 10px; }
   .g-album-tour-text { font-size: 13px; line-height: 1.22; }
   .g-album-tour-who { font-size: 12px; }
   .g-album-tour-actions { gap: 8px; }

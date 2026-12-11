@@ -28,6 +28,9 @@ export function attachReviewControls(game: GameHandle) {
     if (enabled) url.searchParams.delete('review'); else url.searchParams.set('review','1');
     location.assign(url.href);
   });
+  // Nút duyệt (chỉ bản thử) nằm đúng góc phải thanh Album, che mất nút Đóng: ẩn khi Album đang mở.
+  const hideOverAlbum = () => { root.style.display = game.ui.get().panel === 'album' ? 'none' : 'flex'; };
+  game.ui.subscribe(hideOverAlbum); hideOverAlbum();
   if (!enabled) return;
   root.append(bar);
   let last = '', busy = false;

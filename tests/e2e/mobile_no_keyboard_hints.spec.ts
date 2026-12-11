@@ -99,7 +99,7 @@ async function toBoxObjective(page: Page, touch = true) {
   if (touch) await backToTouch(page);
   // GDD Trang 1 v0.4 §3: mục tiêu đầu tiên là sổ đỏ (không còn là thùng) → kiểm chữ gợi ý, rồi đọc sổ để mục tiêu chuyển sang thùng.
   const ob = await page.locator('[data-testid="objective"]').innerText();
-  expect(ob).toContain(touch ? 'chạm nút ✋ khi tới gần sổ đỏ' : 'nhấn E khi tới gần sổ đỏ');
+  expect(ob).toContain(touch ? 'chạm nút ✋ khi tới gần Album' : 'nhấn E khi tới gần Album');
   await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
   await expect.poll(async () => {
     const s = (await page.evaluate(() => window.__game!.state())) as unknown as { active: string[]; ui: { dialogue: string | null; narrator: string | null; panel: string | null } };

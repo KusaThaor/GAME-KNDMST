@@ -156,6 +156,9 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     await finishDay(page);
     await spaceThrough(page, 30_000);                                           // thông báo Album / kệ
     h = await hubv(page);
+    // chủ dự án 11/12: sau mỗi ký ức về giữa phòng, không về ghế bàn học
+    expect(h.player.x).toBeCloseTo(0, 1);
+    expect(h.player.z).toBeCloseTo(0.4, 1);
     expect(item(h, 'art_m1_01')).toBeUndefined();
     expect(item(h, 'art_m1_02')).toMatchObject({ state: 'glow', clickable: true });
     expect(item(h, 'art_m1_03')).toMatchObject({ state: 'dim' });
