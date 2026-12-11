@@ -4,6 +4,7 @@ import { makeFeedbackHandler, validateAnswers } from '../../api/_lib/feedback';
 import { signToken } from '../../api/_lib/http';
 import { memoryStore } from '../../api/_lib/memory';
 import { PREVIOUS_VERSION, SURVEY, surveyQuestions } from '../../src/config/survey';
+import { buildStats } from '../../api/_lib/stats';
 import { PRICE_PACKS } from '../../shared/packs';
 
 const SECRET = 'test-secret-'.padEnd(40, 'x');
@@ -155,5 +156,37 @@ describe('POST /api/feedback', () => {
     expect((await h(request({ ...payload(), pad: 'ế'.repeat(17000) }, { cookie: cookie(true) }))).status).toBe(413);
     expect((await h(request(payload(), { origin: 'https://other.example', cookie: cookie(true) }))).status).toBe(403);
     expect(store.cols.feedback.size).toBe(0);
+  });
+});
+
+describe('đáp án gửi kèm từ phiếu sau Trang 1', () => {
+  const post = async (h: ReturnType<typeof make>['h'], over: Record<string, unknown>) =>
+    (await h(request(payload({ who: 'guest', ...over })))).status;
+  const kpi = async (store: ReturnType<typeof make>['store']) =>
+    buildStats([], {}, NOW, 'test', '2026-12-06', await store.listFeedback()).areas.find((a) => a.code === 'notify.kpi_yes')!.people;
+
+  it('rời game ghi vào "thoát"; chơi hết thì cùng phiếu chuyển sang "cuối game"', async () => {
+    const { store, h } = make();
+    const attempt_id = crypto.randomUUID();
+    expect(await post(h, { attempt_id, placement: 'exit', stage: 'a', trigger: 'menu', answers: { notify: 'yes' }, carried: true })).toBe(200);
+    expect(await store.listFeedback()).toMatchObject([{ placement: 'exit', carried: true }]);
+    expect(await post(h, { attempt_id, answers: { notify: 'yes', nostalgia10: 7 }, carried: true })).toBe(200);
+    expect(await store.listFeedback()).toMatchObject([{ placement: 'demo_end', stage: 'ab', carried: true }]);
+    expect((await store.listPeople()).some((p) => p.first.survey_end)).toBe(true);
+  });
+
+  it('phiếu thường không đổi được loại phiếu', async () => {
+    const { store, h } = make();
+    const attempt_id = crypto.randomUUID();
+    await post(h, { attempt_id, placement: 'exit', stage: 'a', trigger: 'menu', answers: { notify: 'yes' } });
+    await post(h, { attempt_id, answers: { notify: 'yes', nostalgia10: 7 } });
+    expect(await store.listFeedback()).toMatchObject([{ placement: 'exit' }]);
+  });
+
+  it('KPI hứng thú không đếm đôi người ẩn danh', async () => {
+    const { store, h } = make();
+    await post(h, { placement: 'page1', answers: { notify: 'yes' } });
+    await post(h, { answers: { notify: 'yes', nostalgia10: 7 }, carried: true });
+    expect(await kpi(store)).toBe(1);
   });
 });

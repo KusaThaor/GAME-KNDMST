@@ -90,6 +90,7 @@ export function makeFeedbackHandler(deps: Deps) {
     const answers = validateAnswers(b.answers, { set: setOfPlacement(b.placement), stage: b.stage, env: deps.environment, version: b.survey_version });
     if (!answers) return fail(400, 'bad_answers');
     const internal = !!secret && (!!session?.int || isTeamMachine(req, secret, t));
+    const carried = b.carried === true && b.placement !== 'page1';
     const placement = b.placement, stage = b.stage, trigger = b.trigger, who = b.who, attemptId = b.attempt_id.toLowerCase();
 
     try {
@@ -100,14 +101,19 @@ export function makeFeedbackHandler(deps: Deps) {
             survey_version: b.survey_version, placement, finished: placement === 'demo_end', kind, stage, trigger, answers, internal,
             created_ms: kind === 'research' ? t : vnDayStart(t),          // phiếu ẩn danh chỉ giữ tới ngày, khỏi nối với giờ để lại liên hệ
             ...(kind === 'research' ? { aid: researchAid } : {}),         // người không research tuyệt đối không có aid
+            ...(carried ? { carried: true } : {}),
           };
+          const step = () => applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : placement === 'page1' ? 'survey_page1' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
           if (claim === 'dup') {
-            const upgrade = !!old && old.stage === 'a' && old.placement === placement && old.aid === data.aid
-              && (stage === 'ab' || JSON.stringify(old.answers) !== JSON.stringify(answers));
-            return upgrade ? { writes: [{ col: 'feedback', id: attemptId, data: { ...data, created_ms: old.created_ms, internal: internal || old.internal === true } }] } : null;
+            // Phiếu "thoát" gửi kèm → người đó quay lại chơi hết: chuyển chính phiếu đó thành "cuối game".
+            const moved = carried && old?.carried === true && old.placement === 'exit' && placement === 'demo_end';
+            const upgrade = !!old && old.stage === 'a' && old.aid === data.aid
+              && (moved || (old.placement === placement && (stage === 'ab' || JSON.stringify(old.answers) !== JSON.stringify(answers))));
+            if (!upgrade) return null;
+            const writes = [{ col: 'feedback' as const, id: attemptId, data: { ...data, created_ms: old.created_ms, internal: internal || old.internal === true } }];
+            return moved ? { doc: step(), writes } : { writes };
           }
-          const doc = applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : placement === 'page1' ? 'survey_page1' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
-          return { doc, writes: [{ col: 'feedback', id: attemptId, data }] };
+          return { doc: step(), writes: [{ col: 'feedback', id: attemptId, data }] };
         },
         { col: 'feedback', ids: [attemptId] },
       );

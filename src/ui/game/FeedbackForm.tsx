@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cleanComment } from '../../../shared/comment';
 import { normalizeEmail, normalizeZalo, type AnswerValue, type ContactRequest, type SurveyRequest } from '../../../shared/api';
-import { readIdentity, saveSuffix, type Identity } from '../../account/identity';
+import { readIdentity } from '../../account/identity';
 import { CONSENT_VERSION, CONTACT_TEXT } from '../../config/consent';
 import { SURVEY, setOfPlacement, surveyQuestions, surveyVisible, type SurveyQuestion } from '../../config/survey';
+import { keepCarry, readCarry } from './page1Carry';
 import { getTmp } from './tmp';
 
 type Answers = Record<string, AnswerValue>;
@@ -27,21 +28,6 @@ function attemptFor(placement: string): string {
     sessionStorage.setItem(key, id);
     return id;
   } catch { return crypto.randomUUID(); }
-}
-
-/**
- * Đáp án "nhận thông báo" đã gửi sau Trang 1: cuối game không hỏi lại nhưng gửi kèm, để phiếu cuối game vẫn có Phần A.
- * Chỉ giữ trên máy, mỗi ô lưu một khóa — không đưa vào file lưu vì file lưu đồng bộ lên server theo tài khoản.
- */
-const page1NotifyKey = (id: Identity | null) => `vku.survey.p1notify${saveSuffix(id)}`;
-function readPage1Notify(id: Identity | null): string | null {
-  try {
-    const v = localStorage.getItem(page1NotifyKey(id));
-    return v === 'yes' || v === 'maybe' || v === 'no' ? v : null;
-  } catch { return null; }
-}
-function keepPage1Notify(id: Identity | null, v: AnswerValue | undefined): void {
-  try { if (typeof v === 'string') localStorage.setItem(page1NotifyKey(id), v); } catch { /* bị chặn */ }
 }
 
 /** Bỏ đáp án của câu đang ẩn (show_if) — gọi sau mỗi lần đổi đáp án. */
@@ -71,10 +57,11 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const all = [...qa, ...qb];
   const identity = readIdentity();
   const isAccount = identity?.mode === 'account';
-  const [attemptId] = useState(() => attemptFor(placement));
+  const [carry] = useState(() => (onlyB ? readCarry(identity) : null));             // đáp án Phần A đã trả lời sau Trang 1
+  const carried = carry?.notify ?? null;
+  const [attemptId] = useState(() => carry?.id ?? attemptFor(placement));
   const [step, setStep] = useState<1 | 2>(onlyB ? 2 : 1);
   const page1 = placement === 'page1';                          // một màn: Phần A + câu 2, gửi luôn
-  const [carried] = useState(() => (onlyB ? readPage1Notify(identity) : null));   // đáp án Phần A đã trả lời sau Trang 1
   const [answers, setAnswers] = useState<Answers>({});
   const [email, setEmail] = useState('');                      // Email/Zalo KHÔNG đi vào answers, không ghi log
   const [zalo, setZalo] = useState('');
@@ -120,7 +107,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const review = __DEV_TOOLS__ && new URLSearchParams(location.search).get('review') === '1';
   const bodyFor = (stage: Stage, a: Answers): SurveyRequest => ({
     attempt_id: attemptId, survey_version: SURVEY.version, placement, stage, trigger,
-    who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a,
+    who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a, ...(carried ? { carried: true } : {}),
   });
 
   async function postFeedback(stage: Stage, a: Answers): Promise<boolean> {
@@ -209,7 +196,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   }
 
   async function finishPage1() {
-    if (await postFeedback('ab', partABAnswers())) { keepPage1Notify(identity, answers.notify); partADone?.(); submitted(true); }
+    if (await postFeedback('ab', partABAnswers())) { keepCarry(identity, answers.notify); partADone?.(); submitted(true); }
   }
 
   async function submitAll() {

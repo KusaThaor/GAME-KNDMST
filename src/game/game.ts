@@ -15,6 +15,7 @@ import { isVaultEnabled } from '../config/minigameVault';
 import { attachAnalytics } from '../analytics/bridge';
 import { ActivePlaytime } from '../analytics/heartbeat';
 import { bindMeasure, measure } from '../analytics/measure';
+import { sendCarriedExit } from '../ui/game/page1Carry';
 import { Tracker } from '../analytics/tracker';
 import { readIdentity, saveSuffix, writeIdentity, type Identity } from '../account/identity';
 import { attachProgressSync, bootSync, consumeCarryFlag, copyPhotos } from '../account/progressSync';
@@ -499,7 +500,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       bus.emit('save_requested', { reason: 'exit' });
       // Đã xong bản thử → phiếu này là 'demo_end' về số liệu (và không hỏi lại nếu đã gửi); chưa xong → phiếu 'exit'.
       const done = save.public_demo_done;
-      if (done ? endFeedbackSent(save) : exitFeedbackSent(save)) { leaveGame(); return; }
+      if (done ? endFeedbackSent(save) : exitFeedbackSent(save)) { sendPage1Answer(); leaveGame(); return; }
       ui.set({ feedback: done ? 'exit_done' : 'exit', surveyOnlyB: !!save.flags[FEEDBACK_PAGE1_FLAG] });
       bus.emit('feedback_shown', { placement: done ? 'demo_end' : 'exit' });
     },
@@ -615,6 +616,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   };
 
   bus.on('day_end_prompt', (e) => ui.set({ endPrompt: { open: e.open_side_quests.length } }));
+  /** Đã trả lời sau Trang 1 mà rời game khi chưa chơi hết → ghi đáp án đó vào "thoát giữa chừng" (không hiện câu hỏi). */
+  const sendPage1Answer = () => { if (!save.public_demo_done && save.flags[FEEDBACK_PAGE1_FLAG]) sendCarriedExit(); };
   /** Xong Trang 1 (lần đầu) → xin khảo sát. Trang 2–3 không hỏi; sau Trang 4 do phòng 2026 hỏi (hubController). Đã gửi phiếu rồi thì thôi. */
   const askPageSurvey = (dayId: string, replay: boolean) => {
     if (replay || dayId !== idx.releaseDays[0]?.id || endFeedbackSent(save) || exitFeedbackSent(save)) return;
@@ -729,7 +732,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     if (due) { lastSeenWritten = Date.now(); touchLastSeen(false); }
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && ui.get().mode) touchLastSeen(true); });
-  window.addEventListener('pagehide', () => { if (ui.get().mode) touchLastSeen(true); });
+  window.addEventListener('pagehide', () => { if (ui.get().mode) { sendPage1Answer(); touchLastSeen(true); } });
   const tryAskReturn = () => {
     if (!returnPending) return;
     const s = ui.get();
