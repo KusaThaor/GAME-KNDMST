@@ -266,8 +266,11 @@ for (const device of DEVICES) {
     await expect(page.getByTestId('free-decor')).toBeVisible();
     await page.locator('[data-act="free-caption-input"]').fill('Giờ ra chơi vui nhất');
     await press('free-note-style-ink');
+    await press('free-tool-frame');
     await press('free-frame-stamp');
+    await press('free-tool-washi');
     await press('free-washi-none');
+    await press('free-tool-tilt');
     await press('free-tilt-zero');
     await press('free-tilt-right');
     await page.waitForTimeout(300);

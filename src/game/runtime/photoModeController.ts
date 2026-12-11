@@ -14,6 +14,7 @@ import {
 import type { Expression } from '../../actors/character/build';
 import type { BakeOptions } from '../../render/photoProcess';
 import { cssFilter, fitFrame, liveFov } from '../../systems/photoFraming';
+import { friendChoiceFor, withFriendChoice, type FriendBy, type FriendsSetting } from '../../systems/photoFriends';
 import { bodyInFrame, type Vec3 } from '../../systems/photoRig';
 import type { PhotoStorageManager } from '../../systems/photoStorage';
 import type { CameraView, UiState, UiStore } from '../../ui/game/store';
@@ -33,7 +34,7 @@ export interface StageFrame {
   /** Mặt người chơi tự chọn; null = đi theo dáng. */
   face: Expression | null;
   /** Bạn đứng gần tạo dáng thế nào. */
-  friends: { group?: boolean; pose: PhotoFriendPoseId; face: PhotoFaceId };
+  friends: FriendsSetting;
   /** Giữ nhân vật đứng yên (đã vào thế mà người chơi còn đang bấm đi). */
   hold: boolean;
 }
@@ -72,6 +73,10 @@ export interface PhotoStage {
   facingOff(): number;
   /** Số bạn đứng gần đang tạo dáng cùng được. */
   friendCount(): number;
+  /** Các bạn đang tạo dáng cùng (mã + tên ngắn); thiếu = cảnh không cho chọn từng bạn. */
+  friendList?(): { id: string; name: string }[];
+  /** Bạn nào nằm dưới điểm chạm (NDC của khung 3D); null = không trúng ai. */
+  pickFriend?(ndcX: number, ndcY: number): string | null;
   /** Người chơi đang bấm đi (nút tròn / WASD), kể cả khi đang bị giữ yên. */
   pushing(): boolean;
   /** Gọi `draw` khi cảnh đang ăn mặc đúng như lúc ống kính `camera` chụp (không chân máy, không vòng đứng). */
@@ -182,6 +187,9 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   /** Lựa chọn khung/màu/tư thế/giờ được giữ giữa các lần mở trong phiên chơi. */
   const options = { ratio: '4:3' as PhotoRatioId, filter: 'standard' as PhotoFilterId, pose: 'stand' as PhotoPoseId, timer: CFG.default_timer, face: 'auto' as PhotoFaceId, friendPose: 'auto' as PhotoFriendPoseId, friendFace: 'auto' as PhotoFaceId };
   let published = '';
+  /** Dáng/mặt riêng từng bạn (theo mã nhân vật) và bạn đang được chọn để chỉnh; chỉ giữ trong một lần mở máy. */
+  let friendBy: FriendBy = {};
+  let selectedFriend: string | null = null;
 
   const ratioOf = () => PHOTO_RATIOS.find((r) => r.id === options.ratio) ?? PHOTO_RATIOS[0];
 
@@ -219,6 +227,9 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     const view: CameraView = {
       story: !!s.story, retryLabel: s.story && s.attempts >= 3 ? (s.story.coins() >= 50 ? 'Chụp thêm · 50 xu' : s.best ? 'Hết xu' : 'Chơi lại cảnh chụp') : undefined, mode: s.mode, view: s.view, tripodAvailable: s.stage.tripodAvailable,
       ...options,
+      ...(selectedFriend ? ((c) => ({ friendPose: c.pose, friendFace: c.face }))(friendChoiceFor({ pose: options.friendPose, face: options.friendFace, by: friendBy }, selectedFriend)) : {}),
+      friendList: (s.stage.friendList?.() ?? []).map((f) => ({ ...f, ...friendChoiceFor({ pose: options.friendPose, face: options.friendFace, by: friendBy }, f.id) })),
+      selectedFriend,
       step: s.mode !== 'tripod' ? null : !s.tripod ? 'frame' : s.running ? 'run' : 'stand',
       placed: !!s.tripod, inFrame: s.inFrame, posed: s.posed, facingAway: facingAway(s), friends: s.stage.friendCount(), help: s.help,
       countdown: s.countdown === null ? null : Math.max(1, Math.ceil(s.countdown)),
@@ -252,6 +263,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     deps.preview('none');
     s.stage.removeTripod();
     s.stage.exit();
+    friendBy = {}; selectedFriend = null;
     Object.assign(options, { face: 'auto', friendPose: 'auto', friendFace: 'auto' });   // mặt và dáng của bạn chỉ giữ trong một lần mở máy
     ui.set({ camera: null });
     deps.onToggle(false);
@@ -275,6 +287,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   }
 
   function update(s: Session) {
+    if (selectedFriend && !s.stage.friendList?.().some((f) => f.id === selectedFriend)) selectedFriend = null;   // bạn đã đi khỏi tầm
     const pose = PHOTO_POSES.find((p) => p.id === options.pose);
     s.stage.update({
       mode: s.mode, view: s.view, yaw: s.yaw, pitch: s.pitch, tripod: s.tripod,
@@ -282,7 +295,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       motion: s.tripod && s.posed ? pose?.motion ?? null : null,
       hold: s.hold !== null,
       face: s.tripod && options.face !== 'auto' ? options.face : null,
-      friends: s.story?.friends ?? { pose: options.friendPose, face: options.friendFace },
+      friends: s.story?.friends ?? { pose: options.friendPose, face: options.friendFace, by: friendBy, selected: selectedFriend },
     });
     s.stage.setFrameMark(s.running && s.countdown !== null);   // vòng sáng chỉ khi đang chạy về
     s.inFrame = s.tripod ? standsInFrame(s) : null;
@@ -385,8 +398,41 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     }
   }
 
+  /**
+   * Đổi dáng/mặt của bạn: đang chọn một bạn thì CHỈ bạn đó đổi (phần riêng); không chọn ai thì cả nhóm đổi
+   * và các phần riêng được xóa (bấm "Hưởng ứng" là quay lại chế độ tự động cho cả nhóm).
+   */
+  function routeFriendPatch(patch: Partial<typeof options>): Partial<typeof options> {
+    const { friendPose, friendFace, ...rest } = patch;
+    if (friendPose === undefined && friendFace === undefined) return patch;
+    if (selectedFriend) {
+      friendBy = withFriendChoice(friendBy, selectedFriend, { ...(friendPose !== undefined && { pose: friendPose }), ...(friendFace !== undefined && { face: friendFace }) });
+      return rest;
+    }
+    friendBy = {};
+    return patch;
+  }
+
+  /** Chọn bạn để chỉnh (hoặc bỏ chọn bằng null). Chỉ chọn được bạn đang đứng trong tầm chụp. */
+  function selectFriend(id: string | null) {
+    const s = session;
+    if (!s || s.review || s.help) return;
+    if (id !== null && !s.stage.friendList?.().some((f) => f.id === id)) return;
+    selectedFriend = id;
+    update(s);
+    publish();
+  }
+
   return {
     active: () => session !== null,
+    selectFriend,
+    /** Chạm lên cảnh (không phải kéo): trúng bạn nào thì chọn bạn đó; chạm lại bạn đang chọn hoặc chạm khoảng trống thì bỏ chọn. */
+    pickFriendAt(ndcX: number, ndcY: number) {
+      const s = session;
+      if (!s || s.review || s.help || s.shooting || !s.stage.pickFriend) return;
+      const id = s.stage.pickFriend(ndcX, ndcY);
+      selectFriend(id === selectedFriend ? null : id);
+    },
     /** Đang xem lại ảnh vừa chụp → cảnh phía sau đứng yên. */
     reviewing: () => !!session?.review,
     /** Cần vẽ ô ống kính không, và vẽ bằng gì: chỉ khi đã đặt máy và người chơi đang nhìn quanh để đi vào khung. */
@@ -478,6 +524,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     setOption(patch: Partial<typeof options>) {
       const s = session;
       if (!s || s.review) return;
+      patch = routeFriendPatch(patch);
       Object.assign(options, patch);
       s.message = null;
       s.frame = frameSize();

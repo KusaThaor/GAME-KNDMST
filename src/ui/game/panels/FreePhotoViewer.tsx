@@ -11,6 +11,14 @@ import { renderCard, renderPage, useDecoratedExport, type FreeExportKind } from 
 import { photoDateLabel } from './freePhotoDate';
 import { DraftText, NoteStyleChips, SnapTape, TiltControl } from './FreePhotoAlbumUI';
 
+type DecorTool = 'text' | 'frame' | 'washi' | 'tilt';
+const TOOLS: { id: DecorTool; icon: string; label: string }[] = [
+  { id: 'text', icon: '✎', label: T.decor_tool_text },
+  { id: 'frame', icon: '🖼', label: T.decor_frame },
+  { id: 'washi', icon: '🎀', label: T.decor_washi },
+  { id: 'tilt', icon: '↻', label: T.decor_tilt },
+];
+
 const EXPORTS: { id: FreeExportKind; label: string; suffix: string }[] = [
   { id: 'original', label: T.export_original, suffix: '' },
   { id: 'card', label: T.export_card, suffix: '-co-khung' },
@@ -27,6 +35,8 @@ export function FreePhotoViewer({ photo, view, albumStyle, a, message, startDeco
   const [kind, setKind] = useState<FreeExportKind>('original');
   const [decorating, setDecorating] = useState(startDecorating);
   const [armed, setArmed] = useState(false);
+  /** Công cụ đang mở trong thanh icon: chỉ bảng của nó hiện ra. */
+  const [tool, setTool] = useState<DecorTool>('text');
   /** Băng dính đang khóa: chỉ xem thử, không lưu. */
   const [tryOn, setTryOn] = useState<{ id: string; rule: UnlockRule } | null>(null);
   const date = photoDateLabel(photo.taken_at);
@@ -80,30 +90,47 @@ export function FreePhotoViewer({ photo, view, albumStyle, a, message, startDeco
         {(made.status === 'busy' || made.status === 'error') && <p class="g-hint" role="status">{made.status === 'busy' ? T.export_preparing : T.export_error}</p>}
         {message && <p class="g-free-message" role="status" data-testid="free-message">{message}</p>}
         {decorating && (
-          <div class="g-free-decor" data-testid="free-decor">
-            <DraftText key={photo.id} value={photo.caption} max={CFG.caption_max} label={T.caption_label} act="free-caption-input" autoFocus={startDecorating} onChange={(caption) => set({ caption })} />
-            <NoteStyleChips value={photo.noteStyle} onPick={(note_style) => set({ note_style })} />
-            <div class="g-decor-row">
-              <span>{T.decor_frame}</span>
-              {FREE_FRAME_STYLES.map((f) => (
-                <button type="button" key={f.id} class={`g-decor-chip ${photo.frame === f.id ? 'on' : ''}`} data-act={`free-frame-${f.id}`} aria-pressed={photo.frame === f.id} onClick={() => set({ frame_style: f.id })}>{f.label}</button>
+          <div class="g-free-decor" data-testid="free-decor" data-tool={tool}>
+            <div class="g-free-tools" role="toolbar" aria-label={T.decor_tools}>
+              {TOOLS.map((t) => (
+                <button type="button" key={t.id} class={tool === t.id ? 'on' : ''} data-act={`free-tool-${t.id}`} aria-pressed={tool === t.id} aria-label={t.label} title={t.label} onClick={() => setTool(t.id)}>
+                  <i aria-hidden="true">{t.icon}</i><span>{t.label}</span>
+                </button>
               ))}
             </div>
-            <div class="g-decor-row">
-              <span>{T.decor_washi}</span>
-              {washiChoices.map((w) => {
-                const open = isUnlocked(w.unlock, pagesRestored, iapPacks);
-                const on = (tryOn?.id ?? photo.washi) === w.id;
-                return (
-                  <button type="button" key={w.id} class={`g-decor-chip ${on ? 'on' : ''} ${open ? '' : 'locked'}`} data-act={`free-washi-${w.id}`} aria-pressed={on} onClick={() => { if (!open) { setTryOn({ id: w.id, rule: w.unlock }); return; } setTryOn(null); set({ washi_style: w.id }); }}>
-                    {w.swatch && <i class="g-style-swatch" style={{ background: w.swatch }} />}
-                    {w.label}{open ? '' : ' 🔒'}
-                  </button>
-                );
-              })}
-            </div>
-            {tryOn && <p class="g-hint" role="status">{tryOn.rule.type === 'milestone' ? T.washi_locked_milestone.replace('{n}', String(tryOn.rule.pagesRequired)) : T.washi_locked_shop}</p>}
-            <TiltControl tilt={photo.tilt} onChange={(tilt) => set({ tilt })} />
+            {tool === 'text' && (
+              <>
+                <DraftText key={photo.id} value={photo.caption} max={CFG.caption_max} label={T.caption_label} act="free-caption-input" autoFocus={startDecorating} onChange={(caption) => set({ caption })} />
+                <NoteStyleChips value={photo.noteStyle} onPick={(note_style) => set({ note_style })} />
+              </>
+            )}
+            {tool === 'frame' && (
+              <div class="g-decor-row">
+                <span>{T.decor_frame}</span>
+                {FREE_FRAME_STYLES.map((f) => (
+                  <button type="button" key={f.id} class={`g-decor-chip ${photo.frame === f.id ? 'on' : ''}`} data-act={`free-frame-${f.id}`} aria-pressed={photo.frame === f.id} onClick={() => set({ frame_style: f.id })}>{f.label}</button>
+                ))}
+              </div>
+            )}
+            {tool === 'washi' && (
+              <>
+                <div class="g-decor-row">
+                  <span>{T.decor_washi}</span>
+                  {washiChoices.map((w) => {
+                    const open = isUnlocked(w.unlock, pagesRestored, iapPacks);
+                    const on = (tryOn?.id ?? photo.washi) === w.id;
+                    return (
+                      <button type="button" key={w.id} class={`g-decor-chip ${on ? 'on' : ''} ${open ? '' : 'locked'}`} data-act={`free-washi-${w.id}`} aria-pressed={on} onClick={() => { if (!open) { setTryOn({ id: w.id, rule: w.unlock }); return; } setTryOn(null); set({ washi_style: w.id }); }}>
+                        {w.swatch && <i class="g-style-swatch" style={{ background: w.swatch }} />}
+                        {w.label}{open ? '' : ' 🔒'}
+                      </button>
+                    );
+                  })}
+                </div>
+                {tryOn && <p class="g-hint" role="status">{tryOn.rule.type === 'milestone' ? T.washi_locked_milestone.replace('{n}', String(tryOn.rule.pagesRequired)) : T.washi_locked_shop}</p>}
+              </>
+            )}
+            {tool === 'tilt' && <TiltControl tilt={photo.tilt} onChange={(tilt) => set({ tilt })} />}
           </div>
         )}
       </div>

@@ -491,6 +491,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     cameraMode: (mode) => photoMode.setMode(mode),
     cameraView: (v) => photoMode.setView(v),
     cameraOption: (patch) => photoMode.setOption(patch),
+    cameraFriend: (id) => photoMode.selectFriend(id),
     cameraZoom: (direction) => photoMode.zoom(direction),
     cameraZoomReset: () => photoMode.zoomReset(),
     freePhotoDecorate: (id, patch) => gallery.decorate(id, patch),
@@ -627,7 +628,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   input.onLockChange((isLocked, byUser) => { ui.set({ pointerLocked: isLocked }); if (!isLocked && byUser && ui.get().mode === 'day' && !ui.get().panel) actions.openPanel('menu'); });
   input.onLockError(() => { if (ui.get().mode === 'day') dayCtrl.toast('Trình duyệt không cho khóa chuột — vẫn xoay được bằng cách bấm giữ rồi kéo', 5000); });
   input.setFreeLook(!!save.settings.free_look);
-  input.onPointer((kind, x, y) => { if (photoMode.active()) return; if (!hubCtrl.handlePointer(kind, x, y, interact) && kind === 'click') interact(); });
+  input.onPointer((kind, x, y) => { if (photoMode.active()) { if (kind === 'click') photoMode.pickFriendAt(x, y); return; } if (!hubCtrl.handlePointer(kind, x, y, interact) && kind === 'click') interact(); });
   // đổi thiết bị giữa chừng: chữ đã dựng sẵn (mục tiêu, gợi ý hộp) có token theo máy → dựng lại để đổi theo
   input.onDeviceChange((d) => { setTextDevice(d); ui.set({ device: d }); if (ui.get().mode) { dayCtrl.refreshHud(); if (ui.get().mode === 'hub') hubCtrl.refreshPanels(); } });
   ui.set({ freeLook: !!save.settings.free_look, camOptions: camOpts, device: input.device, cosmetics: hubCtrl.currentCosmeticsView() });

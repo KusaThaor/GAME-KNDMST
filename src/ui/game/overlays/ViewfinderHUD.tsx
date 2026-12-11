@@ -98,6 +98,14 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
   const [part, setPart] = useState<'pose' | 'face'>('pose');
   // cầm tay không thấy mình trong ảnh → chỉ chỉnh được cho bạn; không có bạn nào thì chỉ có mình
   const who = !tripod ? 'friends' : cam.friends > 0 ? wantWho : 'me';
+  const chosen = cam.friendList.find((f) => f.id === cam.selectedFriend) ?? null;
+
+  // chạm vào một bạn trên cảnh → mở sẵn bảng dáng của bạn đó
+  useEffect(() => {
+    if (!cam.selectedFriend) return;
+    setWho('friends');
+    setTray('pose');
+  }, [cam.selectedFriend]);
 
   // bấm bất cứ đâu ngoài dock (kéo ngắm, nút khác) thì dải chọn tự đóng
   useEffect(() => {
@@ -124,7 +132,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
   );
   /** Nửa đang chọn không đổi gì; nửa còn lại mang `cam-view` — bấm là chuyển góc nhìn. */
   const viewButton = (view: 'lens' | 'follow', label: string) => (
-    <button type="button" class={cam.view === view ? 'on' : ''} aria-pressed={cam.view === view} data-act={cam.view === view ? 'cam-view-current' : 'cam-view'} onClick={() => a.cameraView(view)}>{label}</button>
+    <button type="button" class={cam.view === view ? 'on' : ''} aria-pressed={cam.view === view} data-act={cam.view === view ? 'cam-view-current' : 'cam-view'} aria-label={label} title={label} onClick={() => a.cameraView(view)}><i class="g-cam-seg-ico" aria-hidden="true">{view === 'lens' ? '👁' : '🎥'}</i><span class="g-cam-lbl">{label}</span></button>
   );
   const pick = (touchText: string, keysText: string) => (touch ? touchText : keysText);
   const hint = cam.message ?? (!cam.tripodAvailable ? T.tripod_unavailable
@@ -135,7 +143,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
   const shutterLabel = counting ? T.cancel_timer : framing ? T.place : T.shutter;
   /** Một ô chọn dáng/mặt: hình trên, chữ dưới (hẹp, để cả bốn cột vừa màn điện thoại ngang). */
   const tile = (act: string, on: boolean, icon: string, label: string, pick: () => void) => (
-    <button type="button" key={act} class={`g-cam-chip g-cam-tile ${on ? 'on' : ''}`} data-act={act} aria-pressed={on} onClick={pick}>
+    <button type="button" key={act} class={`g-cam-chip g-cam-tile ${on ? 'on' : ''}`} data-act={act} aria-pressed={on} aria-label={label} title={label} onClick={pick}>
       <i aria-hidden="true">{icon}</i>
       <span>{label}</span>
     </button>
@@ -157,6 +165,18 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
           {tab('cam-part-face', part === 'face', T.part_face, () => setPart('face'))}
         </div>
       </div>
+      {who === 'friends' && cam.friendList.length > 0 && (
+        <div class="g-cam-friends" role="group" aria-label={T.who_friends} data-testid="cam-friends">
+          <button type="button" class={`g-cam-chip g-cam-friend ${!chosen ? 'on' : ''}`} data-act="cam-friend-all" aria-pressed={!chosen} aria-label={T.who_group} title={T.who_group} onClick={() => a.cameraFriend(null)}>
+            <i aria-hidden="true">👥</i><span class="g-cam-lbl">{T.who_group}</span>
+          </button>
+          {cam.friendList.map((f) => (
+            <button type="button" key={f.id} class={`g-cam-chip g-cam-friend ${chosen?.id === f.id ? 'on' : ''}`} data-act={`cam-friend-${f.id}`} aria-pressed={chosen?.id === f.id} aria-label={`${T.who_editing}: ${f.name}`} title={f.name} onClick={() => a.cameraFriend(chosen?.id === f.id ? null : f.id)}>
+              <i aria-hidden="true">{PHOTO_FRIEND_POSES.find((p) => p.id === f.pose)?.icon ?? '🎉'}</i><span class="g-cam-lbl">{f.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div class="g-cam-tiles">
         {part === 'pose' && who === 'me' && PHOTO_POSES.map((p) => tile(`cam-pose-${p.id}`, p.id === cam.pose, p.icon, p.label, () => a.cameraOption({ pose: p.id })))}
         {part === 'pose' && who === 'friends' && PHOTO_FRIEND_POSES.map((p) => tile(`cam-friend-pose-${p.id}`, p.id === cam.friendPose, p.icon, p.label, () => a.cameraOption({ friendPose: p.id })))}
@@ -188,8 +208,8 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
 
           <div class="g-cam-modes">
             <div class="g-cam-seg" role="group">
-              <button type="button" class={tripod ? '' : 'on'} disabled={cam.story} data-act="cam-mode-pov" aria-pressed={!tripod} onClick={() => a.cameraMode('pov')}><i class="g-cam-seg-ico">✋</i> {T.mode_pov}</button>
-              <button type="button" class={tripod ? 'on' : ''} data-act="cam-mode-tripod" data-state={cam.placed ? 'placed' : undefined} aria-pressed={tripod} disabled={!cam.tripodAvailable} aria-label={cam.placed ? T.replace_tripod : undefined} title={cam.placed ? T.replace_tripod : cam.tripodAvailable ? undefined : T.tripod_unavailable} onClick={() => (cam.placed ? a.cameraReplace() : a.cameraMode('tripod'))}><i class="g-cam-seg-ico">{cam.placed ? '↺' : '📐'}</i> {cam.placed ? T.replace_short : T.mode_tripod}</button>
+              <button type="button" class={tripod ? '' : 'on'} disabled={cam.story} data-act="cam-mode-pov" aria-pressed={!tripod} aria-label={T.mode_pov} title={T.mode_pov} onClick={() => a.cameraMode('pov')}><i class="g-cam-seg-ico">✋</i> <span class="g-cam-lbl">{T.mode_pov}</span></button>
+              <button type="button" class={tripod ? 'on' : ''} data-act="cam-mode-tripod" data-state={cam.placed ? 'placed' : undefined} aria-pressed={tripod} disabled={!cam.tripodAvailable} aria-label={cam.placed ? T.replace_tripod : T.mode_tripod} title={cam.placed ? T.replace_tripod : cam.tripodAvailable ? T.mode_tripod : T.tripod_unavailable} onClick={() => (cam.placed ? a.cameraReplace() : a.cameraMode('tripod'))}><i class="g-cam-seg-ico">{cam.placed ? '↺' : '📐'}</i> <span class="g-cam-lbl">{cam.placed ? T.replace_short : T.mode_tripod}</span></button>
             </div>
             {cam.placed && (
               <div class="g-cam-rig">
@@ -252,6 +272,7 @@ export function ViewfinderHUD({ s, a }: { s: UiState; a: UiActions }) {
           {counting && <div class="g-cam-countdown" data-testid="cam-countdown" aria-live="assertive">{cam.countdown}</div>}
           {/* nhìn qua ống kính: cả màn là khung ảnh, nên nhãn Trong/Ngoài khung nằm ngay trên ảnh (lúc canh mình và lúc đang đếm) */}
           {cam.view === 'lens' && (counting || cam.step === 'stand') && <FrameBadge cam={cam} extra="" />}
+          {chosen && !cam.review && <div class="g-cam-who" data-testid="cam-who" role="status">{T.who_editing}: <b>{chosen.name}</b></div>}
           {cam.help && <CameraHelp mode={cam.mode} touch={touch} onClose={() => a.cameraHelp(false)} />}
         </>
       )}
