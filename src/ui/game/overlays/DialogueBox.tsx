@@ -3,7 +3,6 @@ import type { OutfitStyle } from '../../../config/cosmetics';
 import type { UiActions, UiState } from '../store';
 import { useAdvanceTap } from '../useAdvanceTap';
 import { useReadFrame } from '../useReadFrame';
-import { Pop } from './NoticeModal';
 import { DialogueCharacterStage } from './DialogueCharacterStage';
 
 type Side = 'left' | 'right';
@@ -89,16 +88,7 @@ export function DialogueBox({
   return (
     <div class={`g-dlg-stage${showCharacter ? ' has-character' : ''}`}>
       {/* Khung thoại luôn cố định ở chính giữa màn hình; câu cũ chỉ đẩy thẳng lên trên */}
-      {dialogue.thought ? (
-        // Suy nghĩ (tr.18): popup giữa màn như lúc mở Hộp Kỷ Vật, cùng luật đọc. Model chỉ ẩn, không gỡ.
-        <Pop class="g-card g-thought-pop g-click" testid="dialogue" act="next" tap={tapNext}>
-          {current.who && <div class="g-thought-who" style={{ color: dialogue.color }}>{current.who}</div>}
-          <p class="text" data-full-text={current.text}>
-            <span>{visible}</span>{rest && <span class="g-read-rest" aria-hidden="true">{rest}</span>}
-          </p>
-          <div class="next">{read.ready ? 'Tiếp ▸' : ' '}</div>
-        </Pop>
-      ) : (
+      {/* Một kiểu khung cho mọi câu thoại, kể cả suy nghĩ (chỉ khác chữ nghiêng và không có model). */}
       <div class="g-dlg-stack">
         {previous && (
           <div key={previous.id} class="g-dlg-row is-prev">
@@ -110,7 +100,7 @@ export function DialogueBox({
         )}
         <div
           key={current.id}
-          class="g-dlg-row is-current g-click"
+          class={`g-dlg-row is-current g-click${dialogue.thought ? ' is-thought' : ''}`}
           data-testid="dialogue"
           data-act="next"
           {...tapNext}
@@ -125,7 +115,6 @@ export function DialogueBox({
           </div>
         </div>
       </div>
-      )}
       {/* Model 3D thật đứng ở bên trái hoặc phải cạnh khung thoại trung tâm */}
       {showCharacter && (
         <DialogueCharacterStage
@@ -149,7 +138,7 @@ export function DialogueBox({
 export function ThoughtBox({ thought }: { thought: NonNullable<UiState['thought']> }) {
   return (
     <div class="hud-dialogue hud-thought" data-testid="thought">
-      {thought.who && <div class="who" style={{ color: thought.color }}>{thought.who}</div>}
+      {thought.who && <div class="g-dlg-name-oval g-frame-tag">{thought.who}</div>}
       <div class="text">{thought.text}</div>
     </div>
   );

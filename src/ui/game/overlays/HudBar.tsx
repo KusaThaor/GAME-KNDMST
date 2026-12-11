@@ -108,12 +108,18 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
                 👕 <span class="g-btn-label">Tủ đồ</span>
               </button>
             )}
+            <button data-act="motion-open" title="Setting camera di chuyển" {...named('Setting camera di chuyển')} onClick={() => a.openPanel('motion')}>
+              🎥 <span class="g-btn-label">Setting camera di chuyển</span>
+            </button>
             {s.mode === 'day' && <button data-act="journal" {...named('Sổ tay')} onClick={() => a.openPanel('journal')}><span class="g-btn-label">Sổ tay</span> <Kbd>J</Kbd></button>}
             {s.canEndDay && <button class="primary" data-act="end-day" {...named('Kết thúc Ngày')} onClick={a.endDayNow}><span class="g-btn-label">Kết thúc Ngày</span></button>}
             {touch && <FullscreenButton />}
             <button data-act="menu" {...named('Menu')} onClick={() => a.openPanel('menu')}><span class="g-btn-label">Menu</span> <Kbd>Esc</Kbd></button>
           </div>
         </div>
+      )}
+      {s.mode === 'day' && s.dayStay && !s.fade.on && !blocking && (
+        <button class="primary g-stay-home" data-act="stay-home" onClick={a.continueDayEnd}>Về phòng</button>
       )}
       {s.toast && <div class="hud-zone" data-testid="toast">{s.toast}</div>}
       {s.mode === 'day' && !s.fade.on && !blocking && (s.lateTimer || s.lateNotice) && (

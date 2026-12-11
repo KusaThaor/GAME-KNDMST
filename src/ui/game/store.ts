@@ -243,6 +243,12 @@ export interface UiState {
   profile: boolean;
   endPrompt: { open: number } | null;
   dayEnd: { title: string; replay: boolean } | null;
+  /** Người chơi chọn "Ở lại" ở bảng kết Trang: còn trong cảnh, có nút "Về phòng" góc phải dưới. */
+  dayStay: boolean;
+  /** Đang chờ xin làm khảo sát sau một Trang ('page' = Trang 1–3, 'end' = hết bản thử). Popup hiện khi màn yên. */
+  surveyAsk: false | 'page' | 'end';
+  /** Người chơi cũ vào lại: hỏi có chơi lại từ đầu không. */
+  replayAsk: false | 'account' | 'guest';
   photo: PhotoView | null;
   minigame: MinigameHost | null;
   notice: { title: string; text: string; effect: string } | null;
@@ -271,7 +277,7 @@ export interface UiState {
    * Form phản hồi đang mở: 'demo_end' = sau màn kết bản thử; 'exit' = người chơi bấm Thoát giữa chừng (xong form thì rời game);
    * 'exit_done' = bấm Thoát khi ĐÃ xong bản thử (cách hiện như 'exit', nhưng phiếu tính là demo_end).
    */
-  feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return';
+  feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page';
   /** Thư cảm ơn đang mở: tên người chơi để hiển thị ('' = dùng "bạn"); null = không mở. */
   thanksLetter: string | null;
   /** Dòng mở đầu phiếu hỏi lại khi quay lại (đã thay {page}); null = không có. */
@@ -327,7 +333,7 @@ export interface UiState {
 
 export const initialUi: UiState = {
   ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
-  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, notice: null,
+  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, dayStay: false, surveyAsk: false, replayAsk: false, photo: null, minigame: null, notice: null,
   panel: null, motionTrial: false, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, thanksLetter: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
   thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null, memoryBlur: null,
@@ -344,6 +350,10 @@ export interface UiActions {
   submitProfile(name: string, gender: Gender): void;
   endPrompt(answer: 'leave' | 'stay'): void;
   continueDayEnd(): void;
+  /** Bảng kết Trang: đóng bảng, ở lại cảnh. */
+  stayAfterDayEnd(): void;
+  surveyAskAnswer(now: boolean): void;
+  replayAnswer(restart: boolean): void;
   endDayNow(): void;
   photoStart(): void; photoPose(): void; photoKeep(): void; photoRetry(): void;
   /** Màn chọn 1 tấm: đánh dấu tấm thứ `index` (đếm từ 0); "Giữ ảnh này" mới lưu. */

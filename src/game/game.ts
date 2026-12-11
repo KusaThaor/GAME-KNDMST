@@ -42,7 +42,7 @@ import { ART_STYLES } from '../render/style';
 import { mountGameUi } from '../ui/game/GameUi';
 import { createUiStore, type DecoratedPhoto, type UiActions, type UiState, type UiStore } from '../ui/game/store';
 import { createInput, type GameInput } from './input';
-import { controlPermissions } from './runtime/controlGate';
+import { controlPermissions, surveyAskVisible } from './runtime/controlGate';
 import { createDayController } from './runtime/dayController';
 import { createAlbumTourRuntime } from './runtime/albumTourRuntime';
 import { choiceReadGate, readGate } from './readGate';
@@ -309,7 +309,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   async function goDay(dayId: string, replay: boolean, resume: boolean) {
     const day = idx.days.get(dayId);
     if (!day) return;
-    queue.cancelAll(); await fadeTo(fmt(day.title), 'to_day', day); teardown(); await dayCtrl.mount(day, replay, resume);
+    queue.cancelAll(); ui.set({ dayStay: false }); await fadeTo(fmt(day.title), 'to_day', day); teardown(); await dayCtrl.mount(day, replay, resume);
   }
   const interact = () => {
     if (photoMode.active() || (ui.get().panel === 'album' && ui.get().mode === 'day')) return;
@@ -350,6 +350,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   };
 
   const choiceGate = choiceReadGate;
+  /** Bảng Chuyển động & camera mở từ menu thì Lưu / Hủy quay về menu; mở từ HUD hoặc tự bật thì đóng. */
+  let motionReturn: 'menu' | null = null;
   const actions: GameHandle['actions'] = {
     a2hsClose: (stay) => { if (stay) a2hsRememberDismissed(); ui.set({ a2hsCard: false }); queue.signal('a2hs'); },
     accountGateSkip: () => {
@@ -387,7 +389,28 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ui.set({ profile: false }); queue.signal('profile');
     },
     endPrompt: (answer) => { ui.set({ endPrompt: null }); engine.answerEndPrompt(answer); dayCtrl.refreshHud(); },
-    continueDayEnd: () => { if (!ui.get().dayEnd) return; ui.set({ dayEnd: null }); flow.dispatch('continue'); void goHub(); },
+    continueDayEnd: () => { const s = ui.get(); if (!s.dayEnd && !s.dayStay) return; ui.set({ dayEnd: null, dayStay: false }); flow.dispatch('continue'); void goHub(); },
+    stayAfterDayEnd: () => { if (ui.get().dayEnd) { promptId = null; ui.set({ dayEnd: null, dayStay: true, inReplay: false, objective: null, prompt: null }); } },
+    surveyAskAnswer: (now) => {
+      const kind = ui.get().surveyAsk;
+      if (!kind) return;
+      ui.set({ surveyAsk: false });
+      if (!now) { bus.emit('feedback_skipped', { placement: kind === 'end' ? 'demo_end' : 'exit' }); return; }
+      if (kind === 'end') { hubCtrl.showEndFeedback(); return; }
+      // Giữa chừng (Trang 1–3) = bộ câu hỏi ngắn 'exit', số liệu không lẫn với người đã chơi hết.
+      ui.set({ feedback: 'page' });
+      bus.emit('feedback_shown', { placement: 'exit' });
+    },
+    replayAnswer: (restart) => {
+      if (!ui.get().replayAsk) return;
+      ui.set({ replayAsk: false });
+      if (!restart) { queue.signal('replay'); return; }
+      void (async () => {
+        wiping = true;
+        store.persist(await store.wipe(photos));
+        location.href = `${location.pathname}?play=1`;
+      })();
+    },
     endDayNow: () => engine.requestEndDay(),
     photoStart: () => {
       const s = ui.get();
@@ -406,14 +429,16 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'menu' ? (s.fade.on || s.profile || s.a2hsCard || s.feedback || s.thanksLetter != null || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.thanksLetter != null || s.photo)) return;
       // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
-      if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
+      if (s.replayAsk || surveyAskVisible(s)) return;
+      if (p !== 'shop' && p !== 'wardrobe' && p !== 'motion' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
+      if (p === 'motion') motionReturn = null;               // mở thẳng từ HUD: Lưu / Hủy là đóng hẳn
       if (p !== 'album') { gallery.close(); ui.set({ albumTab: 'story' }); }
       else albumTour.beforeOpen(s.mode);
       ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
       if (p === 'album' && ui.get().albumTab === 'free') void gallery.open();
     },
-    motionOpen: () => { if (ui.get().panel === 'menu') ui.set({ panel: 'motion' }); },
-    motionBack: () => { if (ui.get().panel === 'motion') ui.set({ panel: 'menu' }); },
+    motionOpen: () => { if (ui.get().panel === 'menu') { motionReturn = 'menu'; ui.set({ panel: 'motion' }); } },
+    motionBack: () => { if (ui.get().panel !== 'motion') return; if (motionReturn) ui.set({ panel: motionReturn }); else actions.closePanel(); },
     motionTrialStart: () => {
       const s = ui.get();
       if (s.panel !== 'motion' || s.motionTrial) return;
@@ -466,6 +491,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       // R-P1: bấm Thoát ở bất kỳ đâu → lưu, hiện Form phản hồi (một lần mỗi bản lưu), xong form thì rời game.
       const s = ui.get();
       if (s.feedback || s.thanksLetter != null || s.fade.on) return;
+      ui.set({ surveyAsk: false });
       if (s.panel) actions.closePanel();
       bus.emit('save_requested', { reason: 'exit' });
       // Đã xong bản thử → phiếu này là 'demo_end' về số liệu (và không hỏi lại nếu đã gửi); chưa xong → phiếu 'exit'.
@@ -480,7 +506,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (!placement) return;
       // Thư cảm ơn chỉ dành cho khảo sát cuối bản chơi gửi trọn; phiếu lúc thoát / hỏi lại thì không.
       ui.set({ feedback: false, feedbackIntro: null, thanksLetter: full && placement === 'demo_end' ? save.player_name : null });
-      save.flags[placement === 'exit' || placement === 'return' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
+      save.flags[placement === 'exit' || placement === 'return' || placement === 'page' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
       bus.emit('feedback_submitted', { feedback_id: crypto.randomUUID() });
       if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
@@ -488,7 +514,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       const placement = ui.get().feedback;
       if (!placement) return;
       ui.set({ feedback: false, feedbackIntro: null });
-      bus.emit('feedback_skipped', { placement: placement === 'exit' || placement === 'return' ? 'exit' : 'demo_end' });
+      bus.emit('feedback_skipped', { placement: placement === 'exit' || placement === 'return' || placement === 'page' ? 'exit' : 'demo_end' });
       if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
     feedbackCancel: () => { if (ui.get().feedback === 'exit' || ui.get().feedback === 'exit_done') ui.set({ feedback: false }); },
@@ -580,12 +606,18 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   };
 
   bus.on('day_end_prompt', (e) => ui.set({ endPrompt: { open: e.open_side_quests.length } }));
+  /** Xong một Trang (lần đầu) → xin khảo sát. Trang cuối do phòng 2026 hỏi sau lời kết (hubController). Đã gửi phiếu rồi thì thôi. */
+  const askPageSurvey = (dayId: string, replay: boolean) => {
+    if (replay || dayId === RELEASES[__APP_ENV__].end_day_id || endFeedbackSent(save) || exitFeedbackSent(save)) return;
+    ui.set({ surveyAsk: 'page' });
+  };
   bus.on('day_completed', (e) => {
     flow.dispatch('day_completed'); queue.clearTickers(); promptId = null;
     const dayEnd = { title: fmt(idx.days.get(e.day_id)?.title ?? e.day_id), replay: e.is_replay };
     const rec = MEMORY_RECALL_CONFIG.enabled && !e.is_replay ? MEMORY_RECALL_BY_DAY[e.day_id] : undefined;
     if (rec && !save.flags[rec.recallFlag] && dayCtrl.scene()) {
       pendingRecall = { def: rec, dayEnd };
+      askPageSurvey(e.day_id, e.is_replay);
       const ds = dayCtrl.scene()!;
       ds.setMemoryBlur(true, rec.targetId);
       dayCtrl.setRecallTarget({ id: rec.targetId, label: rec.promptLabel });
@@ -603,6 +635,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       return;
     }
     ui.set({ dayEnd, endPrompt: null, canEndDay: false, prompt: null, photo: null });
+    askPageSurvey(e.day_id, e.is_replay);
   });
 
   function continueKey(): boolean {
@@ -691,7 +724,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const tryAskReturn = () => {
     if (!returnPending) return;
     const s = ui.get();
-    if (!s.mode || s.feedback || s.narrator || s.titleCard || s.memoryBlur || s.mapOpen || queue.locked()) return;
+    if (!s.mode || s.surveyAsk || s.feedback || s.narrator || s.titleCard || s.memoryBlur || s.mapOpen || queue.locked()) return;
     returnPending = false;
     save.flags[RETURN_ASKED_FLAG] = true;
     const page = furthestPage(save, releasePages);
@@ -742,6 +775,15 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     // Người mới trên iPhone/iPad: giới thiệu web app TRƯỚC khi nhập tên (bản trên Màn hình chính có bộ nhớ riêng).
     if (!save.profile_done && a2hsApplicable() && !a2hsDismissed()) { ui.set({ a2hsCard: 'start' }); await queue.wait('a2hs'); }
     else if (!save.profile_done) await offerInAppCard();          // trình duyệt nhúng trong Messenger/Zalo…: cũng hỏi trước khi có tiến trình
+    // Vào lại bằng save đã có người chơi: hỏi một lần mỗi phiên tab có muốn chơi lại không. Khách mới không bị hỏi.
+    const askedKey = `vku.replay_asked${suffix}`;
+    let asked = false;
+    try { asked = sessionStorage.getItem(askedKey) === '1'; sessionStorage.setItem(askedKey, '1'); } catch { /* bị chặn: cứ hỏi */ }
+    if (!review && !asked && save.profile_done) {
+      ui.set({ replayAsk: readIdentity()?.mode === 'account' ? 'account' : 'guest', fade: { on: false, label: '' } });
+      await queue.wait('replay');
+      ui.set({ fade: { on: true, label: '' } });
+    }
     const where = engine.resume();
     tracker.track('game_ready', { load_ms: Math.round(performance.now() - t0) });
     measure.step('enter');

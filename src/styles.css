@@ -3280,3 +3280,11 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-letter-body p { font-size: 14.5px; line-height: 1.45; }
   .g-letter-sign { font-size: 23px; }
 }
+
+/* Khung chọn / suy nghĩ dùng chung kiểu với khung thoại: thẻ tên tối nằm đè mép trên bên trái. */
+.g-ui .hud-dialogue:has(.g-frame-tag) { overflow: visible; padding-top: 20px; }
+.g-ui .hud-dialogue .g-frame-tag { position: absolute; top: -14px; left: 20px; margin: 0; }
+.g-dlg-row.is-thought .text { font-style: italic; }
+/* "Ở lại" sau khi xong Trang: nút về phòng góc phải dưới (cảm ứng: nhích lên trên nút ✋ / máy ảnh). */
+.g-ui .g-stay-home { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 2; min-height: 44px; pointer-events: auto; }
+.g-ui[data-device="touch"] .g-stay-home { bottom: calc(170px + env(safe-area-inset-bottom)); }

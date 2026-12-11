@@ -249,7 +249,13 @@ export function createDayController(deps: DayControllerDeps) {
   }
 
   function proximity() {
-    if (!dayScene || engine.context?.kind !== 'day') return;
+    if (!dayScene) return;
+    if (engine.context?.kind !== 'day') {
+      if (!ui.get().dayStay) return;
+      const door = getQueue().locked() ? null : dayScene.portalPrompt();   // "Ở lại": chỉ còn cổng chuyển khu
+      setPrompt(door?.id ?? null, door ? { key: 'E', text: fmt(door.label) } : null);
+      return;
+    }
     const queue = getQueue();
     const p = dayScene.playerPosition;
     for (const t of dayScene.targets) {
@@ -266,8 +272,10 @@ export function createDayController(deps: DayControllerDeps) {
 
   function interact() {
     const queue = getQueue();
-    if (queue.locked() || opening.frozen() || engine.context?.kind !== 'day') return;
+    const stayed = ui.get().dayStay;
+    if (queue.locked() || opening.frozen() || (engine.context?.kind !== 'day' && !stayed)) return;
     if (!controlPermissions(ui.get(), { seated: dayScene?.playerSeated() }).interact) return;   // lời dẫn đang chờ: tương tác chờ câu cuối
+    if (stayed) { dayScene?.usePortal(); return; }
     const tgt = nearestUseful();
     if (!tgt) { if (!dayScene?.usePortal()) discovery.interact(); return; }
     const r = engine.trigger('interact', tgt.id);

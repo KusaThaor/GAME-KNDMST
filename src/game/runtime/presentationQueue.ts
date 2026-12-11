@@ -12,6 +12,7 @@ import type { QuestEngine } from '../../systems/questEngine';
 import type { UiStore } from '../../ui/game/store';
 import type { DayScene } from '../scenes/dayScene';
 import { createStepHooks, type StepHooks } from './stepHooks';
+import { surveyAskVisible } from './controlGate';
 
 const KNOWN_RIGS = new Set<CharacterId>(['duc', 'quan', 'chau', 'ha', 'player1', 'player2']);
 
@@ -86,7 +87,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
 
   const locked = () => {
     const s = ui.get();
-    return !!(stageHold !== null || s.fade.on || s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.panel || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate
+    return !!(stageHold !== null || s.fade.on || s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.panel || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate || s.replayAsk || surveyAskVisible(s)
       || (s.photo && (s.photo.phase !== 'countdown' || s.photo.posed)));
   };
 

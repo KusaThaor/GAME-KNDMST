@@ -18,6 +18,10 @@
  */
 import type { UiState } from '../../ui/game/store';
 
+/** Popup xin khảo sát chỉ hiện (và chỉ khóa điều khiển) khi màn đã yên: không đè bảng kết Trang, thoại, thông báo, bảng. */
+export const surveyAskVisible = (s: Pick<UiState, 'surveyAsk' | 'mode' | 'dayEnd' | 'fade' | 'dialogue' | 'narrator' | 'notice' | 'choice' | 'panel' | 'feedback' | 'thanksLetter' | 'minigame' | 'photo' | 'profile'>): boolean =>
+  !!s.surveyAsk && !!s.mode && !s.dayEnd && !s.fade.on && !s.dialogue && !s.narrator && !s.notice && !s.choice && !s.panel && !s.feedback && s.thanksLetter == null && !s.minigame && !s.photo && !s.profile;
+
 export interface ControlPermissions { move: boolean; look: boolean; interact: boolean; advance: boolean }
 
 /** Lớp đang giữ đầu vào. 'reading' = đọc sổ/hộp đang có thoại; 'ui' = form, menu, bảng, minigame, lựa chọn… */
@@ -26,7 +30,7 @@ export type ControlLayer = 'fade' | 'ui' | 'reading' | 'dialogue' | 'narrator' |
 /** Các trường UiState mà cổng cần đọc. */
 export type ControlGateUi = Pick<UiState,
   'fade' | 'dialogue' | 'narrator' | 'choice' | 'profile' | 'endPrompt' | 'dayEnd' | 'minigame' | 'notice' | 'panel'
-  | 'feedback' | 'thanksLetter' | 'a2hsCard' | 'accountGate' | 'photo' | 'stageControl'>;
+  | 'feedback' | 'thanksLetter' | 'a2hsCard' | 'accountGate' | 'photo' | 'stageControl' | 'surveyAsk' | 'replayAsk' | 'mode'>;
 
 export interface ControlGateOptions {
   /** Người chơi đang ngồi theo dàn cảnh (giữ tại ghế tới cue đứng dậy). */
@@ -40,6 +44,7 @@ export const NO_CONTROL: Readonly<ControlPermissions> = Object.freeze({ move: fa
 
 export function controlLayer(s: ControlGateUi): ControlLayer {
   if (s.fade.on) return 'fade';
+  if (s.replayAsk || surveyAskVisible(s)) return 'ui';
   const talking = !!(s.dialogue || s.narrator);
   if (s.panel) return talking && READING_PANELS.has(s.panel) ? 'reading' : 'ui';
   if (s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate) return 'ui';

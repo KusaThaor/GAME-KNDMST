@@ -80,11 +80,13 @@ describe('ReadGate', () => {
 });
 
 describe('dialogueFrames', () => {
-  it('mỗi câu là một khung, không gộp câu ngắn', () => {
-    expect(dialogueFrames('Ừ. Mình đi thôi! Cậu có đi không?')).toEqual(['Ừ.', 'Mình đi thôi!', 'Cậu có đi không?']);
+  it('câu ngắn liên tiếp trong một lượt nói gom chung một khung', () => {
+    expect(dialogueFrames('Ừ. Mình đi thôi! Cậu có đi không?')).toEqual(['Ừ. Mình đi thôi! Cậu có đi không?']);
+    expect(dialogueFrames('Tớ… không biết. "Thật mà!"')).toEqual(['Tớ… không biết. "Thật mà!"']);
   });
-  it('dấu chấm lửng/ngoặc kép đi cùng câu của nó', () => {
-    expect(dialogueFrames('Tớ… không biết. "Thật mà!"')).toEqual(['Tớ…', 'không biết.', '"Thật mà!"']);
+  it('quá giới hạn thì sang khung mới, không cắt giữa câu', () => {
+    const a = 'a'.repeat(80) + '.', b = 'b'.repeat(80) + '.';
+    expect(dialogueFrames(a + ' ' + b)).toEqual([a, b]);
   });
 });
 

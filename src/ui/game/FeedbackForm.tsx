@@ -46,8 +46,8 @@ function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers 
  * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); gửi Phần B dùng cùng attempt_id nên server cập nhật đúng phiếu đó.
  * Bước 2 = Phần B. `placement` là loại phiếu về số liệu, `trigger` là phiếu mở từ đâu.
  */
-export function FeedbackForm({ placement, trigger, intro, skip, submitted, cancel, partADone, paidPacks }: {
-  placement: 'demo_end' | 'exit'; trigger: Trigger; intro?: string;
+export function FeedbackForm({ placement, trigger, heading, intro, skip, submitted, cancel, partADone, paidPacks }: {
+  placement: 'demo_end' | 'exit'; trigger: Trigger; heading?: string; intro?: string;
   skip(): void; /** `full` = đã gửi trọn Phần A + B (không phải bỏ qua Phần B). */ submitted(full: boolean): void; cancel?: () => void; partADone?: () => void; paidPacks?: () => string[];
 }) {
   const set = setOfPlacement(placement);
@@ -312,7 +312,7 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
   </>;
 
   return <form class="g-survey" data-step={step} onSubmit={(e) => { e.preventDefault(); void (step === 1 ? next() : submitAll()); }}>
-    <h2>{step === 1 ? SURVEY.title[set] : SURVEY.part_title.b}</h2>
+    <h2>{step === 1 ? (heading ?? SURVEY.title[set]) : SURVEY.part_title.b}</h2>
     {step === 1 && intro && <p class="g-survey-intro" data-testid="feedback-intro">{intro}</p>}
     <p class="g-survey-part">{step === 1 ? `Bước 1/2 · ${SURVEY.part_title.a}` : `Bước 2/2 · ${SURVEY.part_title.b}`}</p>
     <fieldset disabled={busy} class="g-survey-fields">

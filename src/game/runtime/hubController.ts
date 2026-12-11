@@ -278,8 +278,8 @@ export function createHubController(deps: HubControllerDeps) {
     }
   }
 
-  /** Sau màn kết: thẳng tới khảo sát 2 bước (Phần A có ô Email/Zalo cho người có tài khoản), nếu chưa gửi phiếu demo_end. */
-  function showDemoEndForms() { showEndFeedback(); }
+  /** Sau màn kết: popup xin làm khảo sát trước ("Làm luôn" mới mở phiếu 2 bước), nếu chưa gửi phiếu demo_end. */
+  function showDemoEndForms() { if (!endFeedbackSent(save)) ui.set({ surveyAsk: 'end' }); }
   function showEndFeedback() {
     if (endFeedbackSent(save)) return;
     ui.set({ feedback: 'demo_end' });
@@ -309,7 +309,7 @@ export function createHubController(deps: HubControllerDeps) {
       save.flags['hub.demo_end_seen'] = true;
       bus.emit('save_requested', { reason: 'demo_end_seen' });
       showDemoEndForms();
-    } else if (save.public_demo_done && readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG] && !ui.get().feedback) {
+    } else if (save.public_demo_done && readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG] && !ui.get().feedback && !ui.get().surveyAsk) {
       // Tải lại trang lúc Phần A chưa xong (chưa gửi, chưa bỏ qua): lần vào phòng sau hiện lại.
       ui.set({ panel: null });
       showDemoEndForms();
@@ -327,7 +327,7 @@ export function createHubController(deps: HubControllerDeps) {
     hubScene = buildHubScene(idx.pack.hub, HUB_CONFIG, { start: enteredAnyMemory(save) ? 'room' : 'desk' });
     refreshHubScene();
     view.setScene(hubScene.scene, hubScene.camera);
-    ui.set({ mode: 'hub', inReplay: false, canEndDay: false, panel: null, dayEnd: null, fade: { on: false, label: '' }, cosmetics: currentCosmeticsView() });
+    ui.set({ mode: 'hub', inReplay: false, canEndDay: false, panel: null, dayEnd: null, dayStay: false, fade: { on: false, label: '' }, cosmetics: currentCosmeticsView() });
     bus.emit('hub_entered', { first });
     bus.emit('hub_opened', { page_id: null }); // một lần mỗi lần vào phòng 2026 (mount chỉ gọi từ goHub/khởi động)
     if (!save.profile_done && engine.activeSteps().some((r) => r.step.id === INTRO_CUTSCENE_STEP)) {
@@ -351,7 +351,8 @@ export function createHubController(deps: HubControllerDeps) {
   function endIntroDirection() {
     introDirecting = false;
     hubScene?.setShot(null);
-    ui.set({ stageControl: null });
+    // Hết phần mở đầu, người chơi bắt đầu được đi lại → mở luôn "Chuyển động & camera" cho chọn.
+    ui.set({ stageControl: null, panel: 'motion', prompt: null });
     syncMarkers();
   }
 

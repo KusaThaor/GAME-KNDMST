@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { fadeIn } from '../../motion';
 import { FeedbackForm } from '../FeedbackForm';
 import { useKeyboardAvoid } from '../keyboardAvoid';
@@ -41,17 +41,49 @@ export function DayEndModal({ dayEnd, a }: { dayEnd: NonNullable<UiState['dayEnd
     <Pop class="g-card" testid="day-end">
       <h2>{dayEnd.title}</h2>
       <p>{dayEnd.replay ? 'Bạn vừa ghé lại ký ức này.' : 'Một ngày đã khép lại.'}</p>
-      <button class="primary" data-act="day-end-continue" onClick={a.continueDayEnd}>Về phòng</button>
+      <div class="g-row">
+        <button data-act="day-end-stay" onClick={a.stayAfterDayEnd}>Ở lại</button>
+        <button class="primary" data-act="day-end-continue" onClick={a.continueDayEnd}>Về phòng</button>
+      </div>
     </Pop>
   );
 }
 
-export function FeedbackModal({ a, placement, intro }: { a: UiActions; placement: 'demo_end' | 'exit' | 'exit_done' | 'return'; intro?: string | null }) {
+export function SurveyAskModal({ a }: { a: UiActions }) {
+  return (
+    <Pop class="g-card" testid="survey-ask">
+      <h2>Cho tớ xin vài phút nhé?</h2>
+      <p>Cậu vừa xong một trang ký ức. Làm giúp nhóm một khảo sát ngắn nha.</p>
+      <div class="g-row">
+        <button data-act="survey-later" onClick={() => a.surveyAskAnswer(false)}>Đợi tớ chơi tiếp</button>
+        <button class="primary" data-act="survey-now" onClick={() => a.surveyAskAnswer(true)}>Làm luôn</button>
+      </div>
+    </Pop>
+  );
+}
+
+/** Vào lại game: chơi lại từ đầu xoá tiến trình và ảnh nên phải bấm xác nhận lần hai. */
+export function ReplayAskModal({ kind, a }: { kind: 'account' | 'guest'; a: UiActions }) {
+  const [armed, setArmed] = useState(false);
+  return (
+    <Pop class="g-card" testid="replay-ask">
+      <h2>{kind === 'account' ? 'Trò chơi có nội dung mới' : 'Mừng cậu quay lại'}</h2>
+      <p>{kind === 'account' ? 'Bản này vừa được thêm nội dung mới. ' : ''}Cậu có muốn chơi lại từ đầu không?</p>
+      <p>Chơi lại từ đầu sẽ xoá tiến trình và ảnh đã lưu.</p>
+      <div class="g-row">
+        <button class="danger" data-act="replay-restart" onClick={() => (armed ? a.replayAnswer(true) : setArmed(true))}>{armed ? 'Bấm lần nữa để xoá và chơi lại' : 'Chơi lại từ đầu'}</button>
+        <button class="primary" data-act="replay-continue" onClick={() => a.replayAnswer(false)}>Chơi tiếp</button>
+      </div>
+    </Pop>
+  );
+}
+
+export function FeedbackModal({ a, placement, intro }: { a: UiActions; placement: 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page'; intro?: string | null }) {
   const kind = placement === 'demo_end' ? 'demo_end' : placement === 'exit_done' ? 'demo_end' : 'exit';
-  const trigger = placement === 'demo_end' ? 'end' : placement === 'return' ? 'return' : 'menu';
+  const trigger = placement === 'demo_end' || placement === 'page' ? 'end' : placement === 'return' ? 'return' : 'menu';
   return (
     <Pop class="g-card" testid="feedback">
-      <FeedbackForm placement={kind} trigger={trigger} intro={intro ?? undefined} skip={a.feedbackSkip} submitted={a.feedbackSubmitted}
+      <FeedbackForm placement={kind} trigger={trigger} heading={placement === 'page' ? 'Phản hồi sau trang vừa chơi' : undefined} intro={intro ?? undefined} skip={a.feedbackSkip} submitted={a.feedbackSubmitted}
         partADone={a.feedbackPartADone} paidPacks={a.paidPacks}
         cancel={placement === 'exit' || placement === 'exit_done' ? a.feedbackCancel : undefined} />
     </Pop>
