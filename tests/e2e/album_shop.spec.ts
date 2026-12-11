@@ -3,7 +3,7 @@
  * Cảm ứng là MÔ PHỎNG của Chrome, không phải máy thật. Đặt SHOP_SHOTS=<thư mục> để lưu ảnh.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { applyTextZoom, BIG_TEXT, expectCleanLayout, LAPTOP_SIZES, openGame, PHONE_SIZES } from './helpers/mobile';
+import { applyTextZoom, BIG_TEXT, expectCleanLayout, openGame } from './helpers/mobile';
 import { CLEAR, exposeUi, setUi } from './helpers/uiState';
 
 const MODAL = '[data-testid="iap-shop-modal"]';
@@ -39,7 +39,7 @@ const doubleTap = async (page: Page, selector: string) => {
 };
 
 test('giá, món đang chọn, ví thật, thiếu tiền, chạm đôi và không tự cấp đồ', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await exposeUi(page);
   await openGame(page, '&hub=1', false);
@@ -124,34 +124,44 @@ test('giá, món đang chọn, ví thật, thiếu tiền, chạm đôi và khô
   await expect(pay.locator('.g-alb-topup-row')).toHaveCount(0);
 });
 
-for (const touch of [true, false]) {
-  test(`trang mẫu thấy trọn và bố cục không tràn (${touch ? 'điện thoại ngang' : 'laptop'})`, async ({ browser }) => {
-    test.setTimeout(1_500_000);
-    const ctx = await browser.newContext(touch ? { hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } } : { viewport: { width: 1366, height: 768 } });
-    const page = await ctx.newPage();
-    await exposeUi(page);
-    await openGame(page, '&hub=1', touch);
-    await openShop(page);
-    const problems: string[] = [];
-    for (const size of touch ? PHONE_SIZES : LAPTOP_SIZES) {
-      await page.setViewportSize({ ...size });
-      for (const zoom of touch ? [1, BIG_TEXT] : [1]) {
-        for (const [tab, name, item] of [[/Bộ Sưu Tập/, 'goi', 'article[data-pack="pack_vip"] .g-iap-try-btn'], [/Sticker Dán Thử/, 'sticker', '[data-sticker="crown"]'], [/Giấy, Bìa/, 'giay', '.g-studio-style-chips .g-style-chip.locked >> nth=0']] as const) {
-          await page.getByRole('button', { name: tab }).click();
-          await page.locator(item).click();
-          await applyTextZoom(page, zoom);
-          await page.waitForTimeout(150);
-          const tag = `${size.width}x${size.height} x${zoom} ${name}`;
-          if (zoom === 1) await shot(page, `${size.width}x${size.height}-${name}`);
-          problems.push(...(await sampleCut(page)).map((p) => `${tag}: ${p}`));
-          if (touch) await expectCleanLayout(page, `Cửa hàng sổ ${tag}`, MODAL).catch((e: Error) => problems.push(`${tag}: ${e.message.split('\n').slice(0, 6).join(' | ')}`));
-          const buy = await page.locator('[data-act="studio-unlock-current"]').boundingBox();
-          if (buy && (buy.y + buy.height > size.height + 1 || (touch && buy.height < 43.5))) problems.push(`${tag}: nút mở khóa ${JSON.stringify(buy)}`);
-        }
-        await applyTextZoom(page, 1);
-      }
-    }
-    expect(problems).toEqual([]);
-    await ctx.close();
-  });
+const TABS = [
+  { name: 'goi', tab: /Bộ Sưu Tập/, item: 'article[data-pack="pack_vip"] .g-iap-try-btn' },
+  { name: 'sticker', tab: /Sticker Dán Thử/, item: '[data-sticker="crown"]' },
+  { name: 'giay', tab: /Giấy, Bìa/, item: '.g-studio-style-chips .g-style-chip:has-text("Đêm sao trời")' },
+] as const;
+const CASES = [
+  { w: 640, h: 360, touch: true, zoom: 1 },
+  { w: 844, h: 390, touch: true, zoom: 1 },
+  { w: 844, h: 390, touch: true, zoom: BIG_TEXT },
+  { w: 1366, h: 768, touch: false, zoom: 1 },
+] as const;
+
+// Mỗi tổ hợp cỡ màn / cỡ chữ / tab là một test riêng
+for (const c of CASES) {
+  for (const t of TABS) {
+    test(`trang mẫu thấy trọn, nút mở khóa ở vùng món đang chọn: ${c.w}x${c.h}${c.touch ? ' cảm ứng' : ' laptop'} x${c.zoom} tab ${t.name}`, async ({ browser }) => {
+      test.setTimeout(150_000);
+      const ctx = await browser.newContext(c.touch ? { hasTouch: true, isMobile: true, viewport: { width: c.w, height: c.h } } : { viewport: { width: c.w, height: c.h } });
+      const page = await ctx.newPage();
+      try {
+        await exposeUi(page);
+        await openGame(page, '&hub=1', c.touch);
+        await openShop(page);
+        await page.getByRole('button', { name: t.tab }).click();
+        await page.locator(t.item).first().click();
+        await applyTextZoom(page, c.zoom);
+        const buy = page.locator('[data-act="studio-unlock-current"]');
+        await expect(buy).toHaveCount(1, { timeout: 5_000 });
+        await expect(page.locator('[data-testid="album-selection"]')).toContainText(/\d+ (Xu|Tem)/);
+        await page.waitForTimeout(150);
+        if (c.zoom === 1) await shot(page, `${c.w}x${c.h}-${t.name}`);
+        const problems = [...(await sampleCut(page))];
+        if (c.touch) await expectCleanLayout(page, `Cửa hàng sổ ${t.name}`, MODAL).catch((e: Error) => problems.push(e.message.split('\n').slice(0, 6).join(' | ')));
+        const b = (await buy.boundingBox())!;
+        if (b.y + b.height > c.h + 1) problems.push(`nút mở khóa tràn đáy ${JSON.stringify(b)}`);
+        if (c.touch && b.height < 43.5) problems.push(`nút mở khóa thấp ${b.height}px`);
+        expect(problems).toEqual([]);
+      } finally { await ctx.close(); }
+    });
+  }
 }
