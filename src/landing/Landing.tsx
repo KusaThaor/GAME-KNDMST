@@ -14,6 +14,8 @@ import { SiteFooter } from './SiteFooter';
 import heroImg from './assets/hero-5-nguoi.jpg';
 
 type Dialog = null | 'intro' | 'signup' | 'login' | 'inapp' | 'motion';
+/** Link "Chuyển động & camera" ở trang giới thiệu: chủ dự án ẩn 11/12 (trong game vẫn mở được từ HUD). */
+const SHOW_MOTION_LINK = false;
 
 function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, onMotion, busy }: {
   identity: Identity | null; onCta(): void; onMotion(): void; onSignup(): void; onLogin(): void; onResume(): void; onLogout(): void; busy: boolean;
@@ -41,7 +43,7 @@ function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, onMotion
                 {identity.mode === 'guest'
                   ? <><button type="button" class="lp-link" data-testid="signup-link" onClick={onSignup}>Tạo tài khoản</button><button type="button" class="lp-link" data-testid="login" onClick={onLogin}>{TEXT.login}</button></>
                   : <button type="button" class="lp-link" data-testid="logout" disabled={busy} onClick={onLogout}>{busy ? 'Đang đăng xuất…' : TEXT.logout}</button>}
-                <button type="button" class="lp-link" data-testid="motion-link" onClick={onMotion}>Chuyển động &amp; camera</button>
+                {SHOW_MOTION_LINK && <button type="button" class="lp-link" data-testid="motion-link" onClick={onMotion}>Chuyển động &amp; camera</button>}
               </div>
             </div>
           ) : (
@@ -49,7 +51,7 @@ function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, onMotion
               <button type="button" class="lp-btn lp-stamp" data-testid="cta" onClick={onCta}><Envelope />{TEXT.cta}</button>
               <div class="lp-small">
                 <button type="button" class="lp-link lp-note" data-testid="login" onClick={onLogin}>Đã có tài khoản? {TEXT.login}</button>
-                <button type="button" class="lp-link" data-testid="motion-link" onClick={onMotion}>Chuyển động &amp; camera</button>
+                {SHOW_MOTION_LINK && <button type="button" class="lp-link" data-testid="motion-link" onClick={onMotion}>Chuyển động &amp; camera</button>}
               </div>
             </div>
           )}
