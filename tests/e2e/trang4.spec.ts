@@ -15,9 +15,12 @@ test('Trang 4: nghe hết thoại dưới mái rồi chờ mười giây mới t
   await page.evaluate(() => window.__game!.teleportTo('NPC_A'));
   await page.keyboard.press('KeyE');
   const dialogue = page.getByTestId('dialogue');
+  // Luật đọc (500 ms): mỗi câu hiện dần, phải chờ nhãn "Tiếp ▸" rồi mới bấm sang câu kế tiếp.
   await expect(dialogue).toContainText('Máy khô re');
+  await expect(dialogue).toContainText('Tiếp ▸');
   await dialogue.click();
   await expect(dialogue).toContainText('Tấm hồi nãy đẹp');
+  await expect(dialogue).toContainText('Tiếp ▸');
   const closed = Date.now();
   await dialogue.click();
   await expect(dialogue).toHaveCount(0);

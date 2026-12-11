@@ -28,7 +28,11 @@ test.describe('bàn phím thật', () => {
     await expect(dlg).toBeVisible({ timeout: 30_000 });
     // Lời dẫn mở đầu có 2 dòng (N-08, B10: độc thoại dời ra sau khi mở thùng): Space qua dòng 1, Enter qua dòng 2.
     // Chữ đang gõ thì lần bấm đầu chỉ hiện đủ câu (polish 29/11) → chờ gõ xong rồi mới bấm "đi tiếp".
-    const typed = () => expect(page.locator('.g-narrator-cursor')).toHaveCount(0, { timeout: 15_000 });
+    // Luật 500 ms: sau khi gõ xong còn chờ rồi mới hiện "Tiếp ▸" (data-testid=read-next); bấm trước đó bị bỏ.
+    const typed = async () => {
+      await expect(page.locator('.g-narrator-cursor')).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.getByTestId('read-next')).toBeVisible({ timeout: 5_000 });
+    };
     await typed();
     const l1 = await dlg.textContent();
     await page.keyboard.press('Space');
@@ -43,8 +47,14 @@ test.describe('bàn phím thật', () => {
     await expect(dlg).toHaveText(l2!);                                       // menu đang mở: thoại bên dưới đứng yên
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-testid="panel-menu"]')).toHaveCount(0);
-    await page.keyboard.press('Enter');
-    await expect(dlg).toHaveCount(0);   // Enter = đi tiếp (sang form tên, hết lời dẫn)
+    await expect(page.getByTestId('read-next')).toBeVisible({ timeout: 5_000 });
+    // Còn dòng sau dòng 2 (lời dẫn hồi trước có thêm câu): Enter từng dòng sau khi "Tiếp ▸" hiện, đến khi hết lời dẫn.
+    for (let i = 0; i < 6 && (await dlg.count()) > 0; i++) {
+      await expect(page.getByTestId('read-next')).toBeVisible({ timeout: 8_000 });
+      await page.keyboard.press('Enter');                                      // Enter = đi tiếp (sang form tên, hết lời dẫn)
+      await expect(page.getByTestId('read-next')).toHaveCount(0, { timeout: 2_000 }).catch(() => {});   // qua dòng: nhãn "Tiếp" tắt
+    }
+    await expect(dlg).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

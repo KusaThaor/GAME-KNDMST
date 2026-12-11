@@ -30,6 +30,9 @@ test('Trang 3 từ sân trường đến ảnh biển và kết Trang', async ({
   await playUntil(page, 's09');
   await expect.poll(bubbleIds, { timeout: 25_000 }).toEqual(['NPC_A']);
   await playUntil(page, 's10');
+  // Luật chọn: nút chọn chỉ nhận sau 500 ms kể từ lúc hiện (readGate.ts), nên chờ trước khi bấm.
+  await expect(page.locator('[data-act="choice-ask_where"]')).toBeVisible();
+  await page.waitForTimeout(600);
   await page.locator('[data-act="choice-ask_where"]').click();
   await expect(dialogue).toContainText('tớ với Đức nghe đồn');
 
@@ -75,6 +78,7 @@ test('Trang 3 từ sân trường đến ảnh biển và kết Trang', async ({
   await expect(keep).toBeEnabled();
   await keep.click();
   await playUntil(page, 's14');
+  await page.waitForTimeout(600);   // luật chọn 500 ms (readGate.ts)
   await page.getByRole('button', { name: 'Đá cầu chung với Quân và Đức.' }).click();
   await expect(dialogue).toContainText('Vậy là hôm nay tụi mình có căn cứ bí mật rồi.');
   await page.waitForFunction(() => {
@@ -89,6 +93,9 @@ test('Trang 3 từ sân trường đến ảnh biển và kết Trang', async ({
 test('Trang 3 nhánh hỏi cách tìm căn cứ với Player nữ', async ({ page }) => {
   await page.goto('/?play=1&day=d.g07.02&step=q_m1_main_03.s09&gender=female');
   await playUntil(page, 's10');
+  // Luật chọn: nút chọn chỉ nhận sau 500 ms kể từ lúc hiện (readGate.ts), nên chờ trước khi bấm.
+  await expect(page.locator('[data-act="choice-ask_how"]')).toBeVisible();
+  await page.waitForTimeout(600);
   await page.locator('[data-act="choice-ask_how"]').click();
   await expect(page.getByTestId('dialogue')).toContainText('đây sẽ là căn cứ bí mật của tụi mình');
   await playUntil(page, 's02');

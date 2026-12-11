@@ -30,9 +30,10 @@ const recallGate = new ReadGate();
 /** Suy nghĩ hồi tưởng: popup giữa bảng như lúc mở Hộp Kỷ Vật; chữ hiện dần, 500 ms sau khi đủ chữ mới hiện "Tiếp", một lần bấm mới mới đóng. */
 function RecallPopup({ recall, onDone }: { recall: string; onDone: () => void }) {
   const frame = useRef({});                                   // một khung cho mỗi lần mở
+  // Phải mở khung TRƯỚC useReadFrame: effect chạy theo thứ tự khai báo, và khung chữ chụp mã khung lúc khởi chạy.
+  useEffect(() => { recallGate.begin(); return () => recallGate.end(); }, []);
   const read = useReadFrame(recall, frame.current, recallGate);
   const press = () => { if (recallGate.press() === 'advance') onDone(); };
-  useEffect(() => { recallGate.begin(); return () => recallGate.end(); }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || (e.code !== 'Space' && e.code !== 'Enter')) return;   // giữ phím không phải lần bấm mới
