@@ -2,7 +2,7 @@
  * Hợp đồng của /api/auth, /api/contact, /api/go, /api/feedback và bộ kiểm định dạng dùng ở cả hai phía.
  * Không import runtime gì ngoài file có đuôi `.js`.
  */
-import type { CounterId, LinkSource } from './metrics.js';
+import type { CounterId, LandingSrcId } from './metrics.js';
 
 // ---------- tài khoản ----------
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
@@ -58,7 +58,11 @@ export type ContactResponse = { ok: true; duplicate: boolean }
 
 // ---------- bộ đếm trước khi chọn cách chơi: POST /api/go ----------
 /** first = lần đầu trên trình duyệt này; day_first = lần đầu trong ngày VN (chỉ dùng cho 'landing' → landing_d). */
-export interface CounterRequest { c: CounterId; first: boolean; day_first?: boolean; src?: LinkSource | 'unknown'; nostore?: boolean }
+export interface CounterRequest {
+  c: CounterId; first: boolean; day_first?: boolean; src?: LandingSrcId; nostore?: boolean;
+  /** Reused only while retrying the pending landing request, deduped atomically by the server. */
+  request_id?: string;
+}
 
 // ---------- khảo sát: POST /api/feedback ----------
 /** placement quyết định bộ câu hỏi: demo_end → bộ 'end', exit → bộ 'exit', page1 → bộ 'page1' (src/config/survey.ts). */

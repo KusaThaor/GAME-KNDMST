@@ -327,7 +327,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   return <form class="g-survey" data-testid="feedback-fields" onSubmit={(event) => { event.preventDefault(); void submitAll(); }}>
     <div class="g-survey-heading">
       <h2>{heading ?? SURVEY.title[set]}</h2>
-      <button type="button" class="g-survey-dismiss" data-act="feedback-dismiss" aria-label="Để sau" title="Để sau" disabled={busy} onClick={() => { void dismiss(); }}>×</button>
+      <button type="button" class="g-survey-dismiss" data-act="feedback-dismiss" aria-label="Đóng biểu mẫu" disabled={busy} onClick={() => { void dismiss(); }}>×</button>
     </div>
     {intro && <p class="g-survey-intro" data-testid="feedback-intro">{intro}</p>}
     <p class="g-survey-intro">Chỉ mất khoảng 15 giây nếu cậu chỉ trả lời câu đầu tiên. Cảm ơn cậu đã giúp tụi mình hoàn thiện bản chính thức tốt hơn cho cậu.</p>

@@ -42,6 +42,7 @@ export interface GameEvents {
   pde_fired: { pde_id: string; type: string };
   public_demo_completed: Record<string, never>;
   feedback_shown: { placement: string };
+  thanks_letter_opened: { placement: 'page1' | 'demo_end' };
   feedback_submitted: { feedback_id: string };
   feedback_skipped: { placement: string };
   /** Người chơi chủ động xóa tiến trình để chơi lại từ đầu (Menu, hoặc câu hỏi khi vào lại). */

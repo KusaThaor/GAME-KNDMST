@@ -86,6 +86,8 @@ export interface Store {
   clearFails(name: string): Promise<void>;
   updatePerson(target: PersonTarget, apply: PersonApply, claim?: ClaimSpec): Promise<UpdateOutcome>;
   bumpDaily(day: string, inc: DailyDoc): Promise<void>;
+  /** Increments only once per day/request ID; retries return false without incrementing. */
+  bumpDailyOnce(day: string, requestId: string, inc: DailyDoc): Promise<boolean>;
   listPeople(): Promise<PersonDoc[]>;
   /** Cho danh sách người chơi (tab riêng của Sheet): tài khoản theo tên đăng nhập, và `people` theo id document. */
   listAccounts(): Promise<{ name: string; acc: Account }[]>;

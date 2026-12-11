@@ -24,8 +24,10 @@ export function writeConsent(research = false): void {
   try { localStorage.setItem(CONSENT_KEY, JSON.stringify({ v: CONSENT_VERSION, at: Date.now(), ...(research ? { r: true } : {}) })); } catch { /* bị chặn */ }
   try {
     if (sessionStorage.getItem(SRC_KEY) === null) {
-      const s = new URLSearchParams(location.search).get('src') ?? '';
-      sessionStorage.setItem(SRC_KEY, (LINK_SOURCES as readonly string[]).includes(s) ? s : 'direct');
+      const p = new URLSearchParams(location.search);
+      const s = (p.get('src')?.trim() || p.get('utm_source')?.trim() || p.get('source')?.trim() || '').toLowerCase();
+      const source = s === 'story' ? 'facebook' : s;
+      sessionStorage.setItem(SRC_KEY, (LINK_SOURCES as readonly string[]).includes(source) ? source : 'direct');
     }
   } catch { /* bị chặn */ }
 }

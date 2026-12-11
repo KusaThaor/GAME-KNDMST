@@ -5,6 +5,7 @@ export interface MemoryStore extends Store {
   accounts: Map<string, Account>;
   people: Map<string, PersonDoc>;
   daily: Map<string, DailyDoc>;
+  counterRequests: Set<string>;
   cols: Record<DocWrite['col'], Map<string, Record<string, unknown>>>;
   cache: CachedStats | null;
   progress: Map<string, ProgressDoc>;
@@ -12,7 +13,7 @@ export interface MemoryStore extends Store {
 
 export function memoryStore(): MemoryStore {
   const s: MemoryStore = {
-    accounts: new Map(), people: new Map(), daily: new Map(),
+    accounts: new Map(), people: new Map(), daily: new Map(), counterRequests: new Set(),
     cols: { event_batches: new Map(), feedback: new Map(), contacts: new Map() }, cache: null, progress: new Map(),
     async getAccount(name) { const a = s.accounts.get(name); return a ? structuredClone(a) : null; },
     async createAccount(name, acc, countSignupOn) {
@@ -56,6 +57,13 @@ export function memoryStore(): MemoryStore {
       const d = s.daily.get(day) ?? {};
       for (const [k, v] of Object.entries(inc) as [keyof DailyDoc, number][]) d[k] = (d[k] ?? 0) + v;
       s.daily.set(day, d);
+    },
+    async bumpDailyOnce(day, requestId, inc) {
+      const key = `${day}:${requestId}`;
+      if (s.counterRequests.has(key)) return false;
+      s.counterRequests.add(key);
+      await s.bumpDaily(day, inc);
+      return true;
     },
     async listPeople() { return [...s.people.values()].map((p) => structuredClone(p)); },
     async listAccounts() { return [...s.accounts].map(([name, acc]) => ({ name, acc: structuredClone(acc) })); },

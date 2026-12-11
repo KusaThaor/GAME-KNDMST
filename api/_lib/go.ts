@@ -78,6 +78,7 @@ export function makeGoHandler(deps: Deps) {
     if (!body.ok) return json(body.status, { ok: false, error: 'bad_request' });
     const b = body.value as Record<string, unknown> | null;
     if (!b || typeof b !== 'object' || typeof b.c !== 'string' || !(COUNTER_IDS as readonly string[]).includes(b.c)) return json(400, { ok: false, error: 'bad_request' });
+    if (b.request_id !== undefined && (typeof b.request_id !== 'string' || !/^[A-Za-z0-9_-]{16,80}$/.test(b.request_id))) return json(400, { ok: false, error: 'bad_request' });
     const [nField, uField] = COUNTER_FIELDS[b.c as CounterId];
     const t = now();
     const secret = secretOf();
@@ -87,7 +88,9 @@ export function makeGoHandler(deps: Deps) {
       ? { [`landing_u_${landingSrc(b.src)}`]: 1, ...(isRobot(req) ? { landing_u_robot: 1 } : {}), ...(b.nostore === true ? { landing_u_nostore: 1 } : {}) }
       : {};
     try {
-      await deps.store().bumpDaily(vnDay(t), { [nField]: 1, ...(b.first === true ? { [uField]: 1 } : {}), ...(b.c === 'landing' && b.day_first === true ? { landing_d: 1 } : {}), ...extra });
+      const inc = { [nField]: 1, ...(b.first === true ? { [uField]: 1 } : {}), ...(b.c === 'landing' && b.day_first === true ? { landing_d: 1 } : {}), ...extra };
+      if (typeof b.request_id === 'string') await deps.store().bumpDailyOnce(vnDay(t), b.request_id, inc);
+      else await deps.store().bumpDaily(vnDay(t), inc);
       return json(200, { ok: true });
     } catch (err) {
       console.error('[go] count failed', (err as Error).name);

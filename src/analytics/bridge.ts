@@ -80,6 +80,7 @@ export function attachAnalytics(deps: { bus: EventBus; idx: ContentIndex; save: 
     bus.on('photo_back_viewed', (e) => T('photo_back_viewed', { album_entry_id: e.album_entry_id })),
     bus.on('public_demo_completed', () => T('public_demo_completed')),
     bus.on('feedback_shown', (e) => T('feedback_shown', { placement: e.placement })),
+    bus.on('thanks_letter_opened', (e) => T('thanks_letter_opened', { placement: e.placement })),
     bus.on('feedback_submitted', (e) => T('feedback_submitted', { feedback_id: e.feedback_id })),
     bus.on('feedback_skipped', (e) => T('feedback_skipped', { placement: e.placement })),
     bus.on('progress_reset', (e) => T('progress_reset', { source: e.source })),

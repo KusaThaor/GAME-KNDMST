@@ -8,6 +8,7 @@ import { validateTally, type Tally } from './metrics.js';
 
 export const EVENT_NAMES = [
   'landing_view', 'cta_click',
+  'thanks_letter_opened',
   'game_load_started', 'game_ready', 'game_started', 'game_resumed',
   'appearance_selected',
   // GDD v1.0: Trang (page_id = d.gNN.KK) thay cho Ngày ký ức / chapter.

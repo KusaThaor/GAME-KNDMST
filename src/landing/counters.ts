@@ -5,20 +5,37 @@
  * để lần mở sau ở trình duyệt này không bị tính là người mới.
  */
 import { postCounter } from '../account/api';
-import { LINK_SOURCES, vnDay, type CounterId, type LinkSource } from '../../shared/metrics';
+import { LINK_SOURCES, vnDay, type CounterId, type LandingSrcId, type LinkSource } from '../../shared/metrics';
 
 const flagKey = (c: CounterId) => `vku.c.${c}`;
 
 export function linkSource(search = location.search): LinkSource | undefined {
-  const s = new URLSearchParams(search).get('src');
-  return (LINK_SOURCES as readonly string[]).includes(s ?? '') ? (s as LinkSource) : undefined;
+  const p = new URLSearchParams(search);
+  const s = p.get('src')?.trim() || p.get('utm_source')?.trim() || p.get('source')?.trim();
+  return (LINK_SOURCES as readonly string[]).includes(s?.toLowerCase() ?? '') ? (s?.toLowerCase() as LinkSource) : undefined;
 }
 
 /** Nguồn gửi kèm Landing_u: không có src = bỏ trống (server tính direct); 'story' = tên cũ của facebook; còn lại lạ = unknown. */
-function landingSrc(search = location.search): LinkSource | 'unknown' | undefined {
-  const s = new URLSearchParams(search).get('src');
-  if (s === null) return undefined;
+function landingSrc(search = location.search): LandingSrcId | undefined {
+  const p = new URLSearchParams(search);
+  const raw = p.get('src')?.trim() || p.get('utm_source')?.trim() || p.get('source')?.trim();
+  if (!raw) return undefined;
+  const s = raw.toLowerCase();
+  if (s === 'direct') return 'direct';
   return s === 'story' ? 'facebook' : linkSource(search) ?? 'unknown';
+}
+
+const LANDING_REQUEST_KEY = 'vku.landing.request_id';
+function landingRequestId(): string | undefined {
+  try {
+    const saved = sessionStorage.getItem(LANDING_REQUEST_KEY);
+    if (saved && /^[A-Za-z0-9_-]{16,80}$/.test(saved)) return saved;
+    const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    sessionStorage.setItem(LANDING_REQUEST_KEY, id);
+    return id;
+  } catch { return undefined; }
 }
 
 function standaloneMode(): boolean {
@@ -81,13 +98,17 @@ export async function countNow(c: CounterId): Promise<void> {
   const mine = [...(first ? [fk] : []), ...(dk !== null && dayFirst ? [dk] : [])];
   for (const k of mine) { inFlight.add(k); if (landing) setPending(k, true); }
   let ok = false;
-  try { ok = await postCounter(c, first, landing ? landingSrc() : undefined, undefined, dayFirst, landing && first && storageBlocked()); } finally {
+  const requestId = landing ? landingRequestId() : undefined;
+  try { ok = await postCounter(c, first, landing ? landingSrc() : undefined, undefined, dayFirst, landing && first && storageBlocked(), requestId); } finally {
     // Chỉ gỡ khóa do CHÍNH lượt này đặt (lượt đồng thời không-đầu-tiên không được gỡ khóa của lượt kia).
     for (const k of mine) { inFlight.delete(k); if (landing) setPending(k, false); }
   }
-  if (!ok) return;
+  if (!ok) { console.warn('[counter] delivery failed', { counter: c }); return; }
   if (first) setFlag(fk);
   if (dk !== null && dayFirst) setFlag(dk);
+  if (requestId) {
+    try { if (sessionStorage.getItem(LANDING_REQUEST_KEY) === requestId) sessionStorage.removeItem(LANDING_REQUEST_KEY); } catch { /* storage may be blocked */ }
+  }
 }
 
 export function count(c: CounterId): void { void countNow(c); }

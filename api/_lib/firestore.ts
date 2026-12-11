@@ -110,6 +110,17 @@ export function firestoreStore(env: AppEnvironment): Store {
       const data = Object.fromEntries(Object.entries(inc).map(([k, v]) => [k, FieldValue.increment(v as number)]));
       await col(COLLECTIONS.daily).doc(day).set(data, { merge: true });
     },
+    async bumpDailyOnce(day, requestId, inc) {
+      const data = Object.fromEntries(Object.entries(inc).map(([k, v]) => [k, FieldValue.increment(v as number)]));
+      return db.runTransaction(async (tx) => {
+        const dayRef = col(COLLECTIONS.daily).doc(day);
+        const requestRef = dayRef.collection('counter_requests').doc(requestId);
+        if ((await tx.get(requestRef)).exists) return false;
+        tx.create(requestRef, {});
+        tx.set(dayRef, data, { merge: true });
+        return true;
+      });
+    },
     async listPeople() { return (await col(COLLECTIONS.people).get()).docs.map((d) => d.data() as PersonDoc); },
     async listAccounts() { return (await col(COLLECTIONS.accounts).get()).docs.map((d) => ({ name: d.id, acc: d.data() as Account })); },
     async listPeopleById() { return new Map((await col(COLLECTIONS.people).get()).docs.map((d) => [d.id, d.data() as PersonDoc] as const)); },

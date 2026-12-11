@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isRobot, makeGoHandler } from '../../api/_lib/go';
 import { memoryStore } from '../../api/_lib/memory';
 import { externalUrl } from '../../src/game/inApp';
-import { countNow, markHandoff, resetCounterState } from '../../src/landing/counters';
+import { writeConsent } from '../../src/landing/consentState';
+import { countNow, linkSource, markHandoff, resetCounterState } from '../../src/landing/counters';
 
 const SECRET = 'test-secret-'.padEnd(40, 'x');
 const NOW = Date.parse('2026-12-09T05:00:00Z'), DAY = '2026-12-09';
@@ -54,10 +55,11 @@ describe('server: Landing_u theo nguồn, robot và lỗi ghi click', () => {
 
 describe('client: đếm trùng', () => {
   let store: Map<string, string>;
+  let sessionStore: Map<string, string>;
   let calls: Record<string, unknown>[];
-  const memStorage = () => ({ getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } });
+  const memStorage = (target: Map<string, string>) => ({ getItem: (k: string) => target.get(k) ?? null, setItem: (k: string, v: string) => { target.set(k, v); }, removeItem: (k: string) => { target.delete(k); } });
   const setFetch = (impl: () => Promise<{ ok: boolean }>) => vi.stubGlobal('fetch', vi.fn(async (_u: string, init: { body: string }) => { calls.push(JSON.parse(init.body)); return impl(); }));
-  beforeEach(() => { store = new Map(); calls = []; resetCounterState(); vi.stubGlobal('localStorage', memStorage()); vi.stubGlobal('location', { search: '' }); setFetch(async () => ({ ok: true })); });
+  beforeEach(() => { store = new Map(); sessionStore = new Map(); calls = []; resetCounterState(); vi.stubGlobal('localStorage', memStorage(store)); vi.stubGlobal('sessionStorage', memStorage(sessionStore)); vi.stubGlobal('location', { search: '' }); setFetch(async () => ({ ok: true })); });
   afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   it('hai tab: tab sau thấy tab trước đang gửi → first=false', async () => {
@@ -66,6 +68,7 @@ describe('client: đếm trùng', () => {
     setFetch(async () => { await gate; return { ok: true }; });
     const a = countNow('landing');
     resetCounterState();                     // "tab khác": bộ nhớ trong tab trống, localStorage chung
+    vi.stubGlobal('sessionStorage', memStorage(new Map())); // sessionStorage riêng theo tab
     const b = countNow('landing');
     release(); await Promise.all([a, b]);
     expect(calls.map((c) => c.first)).toEqual([true, false]);
@@ -83,7 +86,9 @@ describe('client: đếm trùng', () => {
     markHandoff();
     vi.stubGlobal('location', { search: '' });
     await countNow('landing');
-    expect(calls).toEqual([{ c: 'landing', first: false, day_first: false }]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ c: 'landing', first: false, day_first: false });
+    expect(calls[0].request_id).toMatch(/^[A-Za-z0-9_-]{16,80}$/);
   });
   it('gửi nguồn: story = facebook, src lạ = unknown', async () => {
     vi.stubGlobal('location', { search: '?src=story' });
@@ -93,6 +98,29 @@ describe('client: đếm trùng', () => {
     vi.stubGlobal('location', { search: '?src=zzz' });
     await countNow('landing');
     expect(calls[1].src).toBe('unknown');
+  });
+  it('đọc UTM/source, gửi request_id bền qua lần retry sau lỗi mạng', async () => {
+    vi.stubGlobal('location', { search: '?utm_source=Threads' });
+    expect(linkSource()).toBe('threads');
+    setFetch(async () => ({ ok: false }));
+    await countNow('landing');
+    const firstRequestId = calls[0].request_id;
+    resetCounterState();
+    setFetch(async () => ({ ok: true }));
+    vi.stubGlobal('location', { search: '?source=facebook' });
+    await countNow('landing');
+    expect(calls[1].request_id).toBe(firstRequestId);
+    expect(calls[1].src).toBe('facebook');
+    expect(linkSource('?source=FACEBOOK')).toBe('facebook');
+  });
+  it('chuẩn hóa source cho tracking phiên, bao gồm direct', () => {
+    vi.stubGlobal('location', { search: '?utm_source=Threads' });
+    writeConsent();
+    expect(sessionStore.get('vku.src')).toBe('threads');
+    sessionStore.delete('vku.src');
+    vi.stubGlobal('location', { search: '?source=direct' });
+    writeConsent();
+    expect(sessionStore.get('vku.src')).toBe('direct');
   });
   it('localStorage bị chặn: báo nostore', async () => {
     vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => {} });

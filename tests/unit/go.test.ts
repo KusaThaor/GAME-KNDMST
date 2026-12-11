@@ -77,4 +77,12 @@ describe('POST /api/go', () => {
     await h.POST(post({ c: 'cta', first: true }, { cookie: `vku_t=${signToken(SECRET, { team: 1, exp: NOW + 1e9 })}` }));
     expect(store.daily.size).toBe(0);
   });
+  it('request_id lặp lại chỉ tăng bộ đếm một lần; request_id sai định dạng bị từ chối', async () => {
+    const { store, h } = make();
+    const body = { c: 'landing', first: true, day_first: true, request_id: '12345678-1234-4234-8234-123456789abc' };
+    const retries = await Promise.all([h.POST(post(body)), h.POST(post(body))]);
+    expect(retries.map((r) => r.status)).toEqual([200, 200]);
+    expect((await h.POST(post({ ...body, request_id: 'bad' }))).status).toBe(400);
+    expect(store.daily.get('2026-12-07')).toEqual({ landing_n: 1, landing_u: 1, landing_d: 1, landing_u_direct: 1, landing_u_robot: 1 });
+  });
 });

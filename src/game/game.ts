@@ -502,7 +502,9 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (!placement) return;
       // Thư cảm ơn chỉ dành cho khảo sát cuối bản chơi gửi trọn; phiếu lúc thoát / hỏi lại thì không.
       if (full && (placement === 'demo_end' || placement === 'page1')) hubCtrl.grantSurveyRoomTheme();
-      ui.set({ feedback: false, surveyPending: false, feedbackIntro: null, thanksLetter: full && (placement === 'demo_end' || placement === 'page1') ? placement : null });
+      const letterPlacement = full && (placement === 'demo_end' || placement === 'page1') ? placement : null;
+      if (letterPlacement) bus.emit('thanks_letter_opened', { placement: letterPlacement });
+      ui.set({ feedback: false, surveyPending: false, feedbackIntro: null, thanksLetter: letterPlacement });
       // Phiếu sau Trang 1 cũng đặt cờ "thoát": đã hỏi rồi thì không hỏi thêm lúc thoát / quay lại.
       if (placement === 'page1') {
         save.flags[FEEDBACK_PAGE1_FLAG] = true;
