@@ -6,6 +6,7 @@
 import type * as THREE from 'three';
 import type { Motion } from '../../actors/character/animate';
 import { LOOK_SENSITIVITY } from '../../config/camera';
+import { lookScale } from '../../core/motionSettings';
 import { SELFIE_FRAME } from '../../config/photo';
 import {
   PHONE_FRAME, PHOTO_FILTERS, PHOTO_MODE_CONFIG as CFG, PHOTO_POSES, PHOTO_RATIOS, PHOTO_TEXT,
@@ -420,8 +421,8 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       if ((!s.story && (deps.queueLocked() || photoBlocked(ui.get()))) || !stage || stage.scene !== s.stage.scene) { close(true); return; }
       s.frame = frameSize();
       if (!s.review && !s.help && look && s.view === 'lens') {
-        s.yaw -= look.dx * LOOK_SENSITIVITY.yaw;
-        s.pitch = clamp(s.pitch + look.dy * LOOK_SENSITIVITY.pitch, rad(CFG.pitch_min_deg), rad(CFG.pitch_max_deg));
+        s.yaw -= look.dx * LOOK_SENSITIVITY.yaw * lookScale();
+        s.pitch = clamp(s.pitch + look.dy * LOOK_SENSITIVITY.pitch * lookScale(), rad(CFG.pitch_min_deg), rad(CFG.pitch_max_deg));
         if (look.zoom) s.fov = clamp(s.fov + look.zoom * CFG.wheel_step_deg, CFG.min_fov, CFG.max_fov);
       }
       if (s.review?.full && !storage.isFull()) { s.review.full = false; s.review.message = null; }

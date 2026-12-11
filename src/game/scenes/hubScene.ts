@@ -17,6 +17,7 @@ import { flat, toon } from '../../render/materials';
 import { mergeStatic } from '../../render/merge';
 import { PAL, box } from '../../world/school/props';
 import { enableShadows } from '../../world/props/common/helpers';
+import { lookScale, speedScale } from '../../core/motionSettings';
 import { buildHubDecor } from '../../world/props/hub';
 import { lift, makeCurtain, makeDeskLamp, makeGlassFrame, makeLaptop, makeNightWindow, makePaperStack, makeRedNotebook, makeRug, makeRulebook, makeWallFrame } from '../../world/props/hub/room';
 import { makeCompactCamera } from '../../world/props/m1/handProps';
@@ -580,12 +581,13 @@ export function buildHubScene(hub: HubContent, config: HubConfig, opts: { start?
     update(dt, t, ctl) {
       // 1. Kéo chuột hoặc chạm cảm ứng (drag): xoay góc nhìn 360 độ tự do
       if (ctl?.drag && (ctl.drag.dx || ctl.drag.dy)) {
-        bodyYaw -= ctl.drag.dx * lookCfg.touch_deg_per_px * D2R;
-        pitchBase = clamp(pitchBase - ctl.drag.dy * lookCfg.touch_deg_per_px * D2R, pDown, pUp);
+        const ls = lookScale();
+        bodyYaw -= ctl.drag.dx * lookCfg.touch_deg_per_px * ls * D2R;
+        pitchBase = clamp(pitchBase - ctl.drag.dy * lookCfg.touch_deg_per_px * ls * D2R, pDown, pUp);
       }
       // 2. Phím mũi tên (ArrowLeft / ArrowRight): xoay người 360 độ mượt mà
       if (ctl?.turn) {
-        bodyYaw += ctl.turn * 2.5 * dt;
+        bodyYaw += ctl.turn * 2.5 * lookScale() * dt;
       }
       // 3. Rê chuột (cursor): liếc nhìn tự nhiên theo vị trí con trỏ chuột trong góc cố định (±35°),
       // TUYỆT ĐỐI KHÔNG quay vòng vòng liên tục khi chuột ở mép màn hình.
@@ -607,7 +609,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig, opts: { start?
       if (mv && !boxOpen && (mv.forward || mv.strafe)) {
         const f = forwardOf(p.yaw), r = { x: -f.z, z: f.x };
         const len = Math.hypot(mv.forward, mv.strafe) || 1;
-        const sp = (mv.run ? R.move.run : R.move.walk) * dt / Math.max(1, len);
+        const sp = (mv.run ? R.move.run : R.move.walk) * speedScale() * dt / Math.max(1, len);
         settle(p.x + (f.x * mv.forward + r.x * mv.strafe) * sp, p.z + (f.z * mv.forward + r.z * mv.strafe) * sp);
       }
       blend = clamp(blend + (boxOpen ? 1 : -1) * dt * 1.8, 0, 1);

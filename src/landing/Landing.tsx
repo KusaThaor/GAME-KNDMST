@@ -4,6 +4,7 @@ import { readIdentity, type Identity } from '../account/identity';
 import { currentInApp, inAppDismissed, type InApp } from '../game/inApp';
 import { FRIENDS, MEMORIES, MEMORY_BUTTONS, TEXT } from './content';
 import { count, countLanding } from './counters';
+import { MotionDialog } from './MotionDialog';
 import { InAppDialog, LoginDialog, SignupDialog } from './AccountDialog';
 import { IntroConsentDialog } from './IntroConsentDialog';
 import { PLAY_URL, signOut } from './session';
@@ -12,10 +13,10 @@ import { AirMail, Envelope, Postmark } from './Deco';
 import { SiteFooter } from './SiteFooter';
 import heroImg from './assets/hero-5-nguoi.jpg';
 
-type Dialog = null | 'intro' | 'signup' | 'login' | 'inapp';
+type Dialog = null | 'intro' | 'signup' | 'login' | 'inapp' | 'motion';
 
-function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, busy }: {
-  identity: Identity | null; onCta(): void; onSignup(): void; onLogin(): void; onResume(): void; onLogout(): void; busy: boolean;
+function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, onMotion, busy }: {
+  identity: Identity | null; onCta(): void; onMotion(): void; onSignup(): void; onLogin(): void; onResume(): void; onLogout(): void; busy: boolean;
 }) {
   return (
     <section class="lp-hero" aria-labelledby="lp-game">
@@ -40,6 +41,7 @@ function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, busy }: 
                 {identity.mode === 'guest'
                   ? <><button type="button" class="lp-link" data-testid="signup-link" onClick={onSignup}>Tạo tài khoản</button><button type="button" class="lp-link" data-testid="login" onClick={onLogin}>{TEXT.login}</button></>
                   : <button type="button" class="lp-link" data-testid="logout" disabled={busy} onClick={onLogout}>{busy ? 'Đang đăng xuất…' : TEXT.logout}</button>}
+                <button type="button" class="lp-link" data-testid="motion-link" onClick={onMotion}>Chuyển động &amp; camera</button>
               </div>
             </div>
           ) : (
@@ -47,6 +49,7 @@ function Hero({ identity, onCta, onSignup, onLogin, onResume, onLogout, busy }: 
               <button type="button" class="lp-btn lp-stamp" data-testid="cta" onClick={onCta}><Envelope />{TEXT.cta}</button>
               <div class="lp-small">
                 <button type="button" class="lp-link lp-note" data-testid="login" onClick={onLogin}>Đã có tài khoản? {TEXT.login}</button>
+                <button type="button" class="lp-link" data-testid="motion-link" onClick={onMotion}>Chuyển động &amp; camera</button>
               </div>
             </div>
           )}
@@ -78,7 +81,7 @@ export function Landing() {
       <a class="lp-skip" href="#ky-vat">Đến phần kỷ vật</a>
       <AirMail />
       <main>
-        <Hero identity={identity} busy={busy} onCta={cta} onSignup={() => setDialog('signup')} onLogin={() => setDialog('login')} onResume={() => location.assign(PLAY_URL)} onLogout={() => void logout()} />
+        <Hero identity={identity} busy={busy} onCta={cta} onSignup={() => setDialog('signup')} onLogin={() => setDialog('login')} onResume={() => location.assign(PLAY_URL)} onMotion={() => setDialog('motion')} onLogout={() => void logout()} />
         <section id="ky-vat" class="lp-sec">
           <div class="lp-wrap lp-spread">
             <div class="lp-head"><h2>{TEXT.memoryTitle}</h2><p>{TEXT.memoryLine}</p></div>
@@ -123,6 +126,7 @@ export function Landing() {
       <SiteFooter />
       {dialog === 'inapp' && inApp && <InAppDialog inApp={inApp} onClose={() => setDialog(null)} onContinue={() => setDialog('intro')} />}
       {dialog === 'intro' && <IntroConsentDialog onClose={() => setDialog(null)} />}
+      {dialog === 'motion' && <MotionDialog onClose={() => setDialog(null)} />}
       {dialog === 'signup' && <SignupDialog onClose={() => setDialog(null)} onLogin={() => setDialog('login')} />}
       {dialog === 'login' && <LoginDialog onClose={() => setDialog(null)} onSignup={() => setDialog('signup')} />}
     </div>

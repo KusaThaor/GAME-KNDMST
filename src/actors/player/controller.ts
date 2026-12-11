@@ -26,6 +26,8 @@ export class PlayerController {
   state: MoveState = 'idle';
   /** Tốc độ thật vừa đi được (m/s) — để bước chân khớp quãng đường. */
   speed = 0;
+  /** Hệ số tốc độ do người chơi chọn (Cài đặt chuyển động); đi và chạy nhân cùng hệ số. Dàn cảnh không dùng. */
+  speedScale = 1;
 
   constructor(private nav: Navigation, private cfg: MoveConfig = DEFAULT_MOVE) {}
 
@@ -48,7 +50,7 @@ export class PlayerController {
     const f = intent?.forward ?? 0, s = intent?.strafe ?? 0;
     if (!f && !s) { this.state = 'idle'; this.speed = 0; this.settle(dt); return; }
     const run = !!intent?.run;
-    const speed = run ? this.cfg.run : this.cfg.walk;
+    const speed = (run ? this.cfg.run : this.cfg.walk) * this.speedScale;
     // "tới" = hướng từ camera nhìn về nhân vật
     const fx = -Math.sin(cameraYaw), fz = -Math.cos(cameraYaw);
     let dx = fx * f - fz * s, dz = fz * f + fx * s;

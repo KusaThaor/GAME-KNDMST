@@ -12,6 +12,7 @@ import type { Expression } from '../../actors/character/build';
 import type { CharacterId } from '../../actors/character/presets';
 import type { Avatar } from '../../actors/player/avatar';
 import { DEFAULT_RIG_ADAPTER, type CharacterRigAdapter } from '../../actors/player/rigAdapter';
+import { speedScale } from '../../core/motionSettings';
 import { DEFAULT_MOVE, PlayerController, type MoveConfig, type MoveIntent } from '../../actors/player/controller';
 import { CAMERA_PRESETS, DEFAULT_CAMERA_PRESET, type CameraPreset } from '../../config/camera';
 import type { OutfitStyle } from '../../config/cosmetics';
@@ -44,6 +45,7 @@ import { faceVisibility, type FaceInfo, type FaceResult } from '../../systems/ph
 
 export interface DayTarget { id: string; label: string; position: THREE.Vector3; kind: 'npc' | 'object' | 'marker'; radius: number; zone: string | null }
 /** Ý định của người chơi trong một khung hình. `null` = đang khóa (thoại, bảng, ảnh xem trước…). */
+export interface DayPose { x: number; y: number; z: number; facing: number; yaw: number; pitch: number; distance: number }
 export interface DayControl { move: MoveIntent | null; look: LookInput | null }
 export interface StandSpot { center: [number, number]; y: number; radius: number; facing?: number }
 export interface MarkerSpot { x: number; y: number; z: number; facing: number }
@@ -114,6 +116,9 @@ export interface DayScene {
   setHighlights(ids: string[]): void;
   setPrimaryTarget(id: string | null): void;
   mapRegions(): { zone: string; open: boolean; cx: number; cz: number; hx: number; hz: number; rot: number }[];
+  /** Chụp / khôi phục tư thế người chơi + camera (Thử điều khiển trong Cài đặt: kết thúc thử về đúng chỗ cũ). */
+  poseSnapshot(): DayPose;
+  restorePose(p: DayPose): void;
   navState(): { x: number; z: number; facing: number; cameraYaw: number; locked: boolean };
   /** Vào máy ảnh tự do: chỗ đặt mắt ngắm và hướng đang nhìn (quy ước yaw của CameraManager). */
   photoStart(): { yaw: number; eyeHeight: number };
@@ -708,7 +713,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const target = storyTravel ? routeAroundObstacle(m, { x: cx, z: cz }, cy, goalDistance, dt) : m.to;
       const dist = Math.hypot(target.x - cx, target.z - cz);
       if (m.companion) m.pace = ctl.state === 'run' || goalDistance > 3 ? 'run' : 'walk';
-      const speed = m.pace === 'run' ? move.run : move.walk;
+      const speed = (m.pace === 'run' ? move.run : move.walk) * (m.companion ? speedScale() : 1);
       m.elapsed += dt;
       if (m.elapsed >= (m.opts.maxDuration ?? 20)) { finishMove(m); continue; }
 
@@ -957,6 +962,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         const moveYaw = photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw;
         const homeYaw = photoRig && photoGuide && photoSpot && c.move
           ? guideHome(c.move, moveYaw, ctl, photoSpot, photoGuide.field, photoGuide.isFree, PHOTO_MODE_CONFIG.tripod.run.guide_cone_deg) : null;
+        ctl.speedScale = speedScale();
         ctl.update(dt, photoRig?.hold ? null : homeYaw !== null ? { forward: 1, strafe: 0, run: c.move!.run } : c.move, homeYaw ?? moveYaw);
         if (photoRig?.anchor) {
           const kept = keepWithin(from, { x: ctl.x, z: ctl.z }, photoRig.anchor);
@@ -1051,6 +1057,11 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     setPrimaryTarget(id) { primaryTargetId = id; },
     mapRegions() {
       return world.regions().map((r) => ({ zone: r.zone, open: world.isOpen(r.zone), cx: r.cx, cz: r.cz, hx: r.hx, hz: r.hz, rot: r.rot }));
+    },
+    poseSnapshot() { return { x: ctl.x, y: ctl.y, z: ctl.z, facing: ctl.facing, yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance }; },
+    restorePose(p) {
+      place({ x: p.x, y: p.y, z: p.z, facing: p.facing }, true);
+      cam.yaw = p.yaw; cam.pitch = p.pitch; cam.distance = p.distance;
     },
     navState() {
       return { x: ctl.x, z: ctl.z, facing: ctl.facing, cameraYaw: cam.yaw, locked: cam.isLocked };

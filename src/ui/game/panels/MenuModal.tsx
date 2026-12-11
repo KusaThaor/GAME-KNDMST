@@ -38,6 +38,7 @@ export function MenuModal({ s, a }: { s: UiState; a: UiActions }) {
           Kiểu camera: {CAMERA_MODES[s.cameraMode].label}{s.device === 'touch' ? '' : ` — ${CAMERA_MODES[s.cameraMode].hint}`}
         </button>
       )}
+      <button data-act="menu-motion" onClick={a.motionOpen}>Chuyển động &amp; camera</button>
       {s.mode === 'day' && s.inReplay && <button data-act="leave-day" onClick={a.menuLeaveDay}>Về phòng (thôi xem lại)</button>}
       {s.shopDemo && <button data-act="menu-shop-demo" onClick={() => a.openPanel('shop')}>{SHOP_DEMO_CONFIG.ui.menu_button_label}</button>}
       {s.a2hsAvailable && <button data-act="menu-a2hs" onClick={a.a2hsOpen}>{A2HS.menuButton}</button>}
