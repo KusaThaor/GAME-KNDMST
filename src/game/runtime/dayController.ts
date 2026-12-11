@@ -12,7 +12,6 @@ import type { ArtStyle } from '../../render/style';
 import type { GameFlow } from '../../systems/gameFlow';
 import type { QuestEngine, TriggerResult } from '../../systems/questEngine';
 import type { UiState, UiStore } from '../../ui/game/store';
-import { speakerName } from '../../systems/dialogue';
 import { formatProblems } from '../../world/validate';
 import type { GameInput } from '../input';
 import { buildDayScene, type DayControl, type DayScene } from '../scenes/dayScene';
@@ -86,7 +85,7 @@ export function createDayController(deps: DayControllerDeps) {
   let openingStepId: string | null = null;
   const opening = createOpeningRunner({
     ui,
-    approach: (actor) => dayScene?.approachPlayer(actor) ?? Promise.resolve(false),
+    approach: (actor) => dayScene?.approachPlayer(actor, currentDay?.id === 'd.g06.01') ?? Promise.resolve(false),
     meet: (actor) => {
       const r = engine.trigger('interact', actor);
       if (r) present(r);
@@ -94,8 +93,7 @@ export function createDayController(deps: DayControllerDeps) {
   });
 
   /** GDD §6: bước `follow` (Đức dẫn tới cửa 6A1) và §8: bước `late_return` (phạt về lớp trễ). */
-  const nameOf = (speaker: string) => speakerName(speaker, idx, { player_name: save.player_name, gender: save.appearance.gender });
-  const follow = createFollowController({ engine, ui, scene: () => dayScene, day: () => currentDay, nameOf, fmt });
+  const follow = createFollowController({ engine, scene: () => dayScene, day: () => currentDay, playLines: lines => getQueue().playLines(lines) });
   const late = createLateRunner({ save, bus, engine, ui, onCharged: (coins) => toast(`Về lớp trễ: −${coins} Xu Kỷ Niệm`, 3200) });
   /** Hướng dẫn di chuyển đang chạy ở lượt này (đã bắt đầu, chưa xong) → xong thì ghi cờ hồ sơ. */
   let tutorialPending = false;

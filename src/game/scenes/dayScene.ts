@@ -210,7 +210,7 @@ export interface DayScene {
    * thì xuất hiện lại gần đó rồi chạy nốt; kẹt dọc đường thì được đặt cạnh người chơi — cốt truyện không kẹt.
    * Trả false khi cảnh bị hủy giữa chừng.
    */
-  approachPlayer(actor: string): Promise<boolean>;
+  approachPlayer(actor: string, continuous?: boolean): Promise<boolean>;
   setPlayerFollowers(actors: readonly string[]): void;
   setPlayerGuide(guide: PlayerGuide | undefined, paused?: boolean): void;
   /** Vị trí + hướng mặt hiện tại của một nhân vật; null = không có nhân vật đó. */
@@ -684,7 +684,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       }
 
       const isGuide = !!guide;
-      const storyTravel = !!m.companion || isGuide;
+      const storyTravel = !!m.companion || isGuide || (day.id === 'd.g06.01' && m.follow !== undefined);
       if (storyTravel) {
         const watch = m.lowProgress;
         if (!watch || Math.hypot(cx - watch.from.x, cz - watch.from.z) >= 0.85) {
@@ -713,6 +713,9 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (m.elapsed >= (m.opts.maxDuration ?? 20)) { finishMove(m); continue; }
 
       const tryStep = (nx: number, ny: number, nz: number, tx: number, tz: number) => {
+        if (day.id === 'd.g06.01' && !isPlayer && Math.abs(ny - ctl.y) < 0.6 &&
+            Math.hypot(tx - ctl.x, tz - ctl.z) < 2 * move.body.radius &&
+            Math.hypot(tx - ctl.x, tz - ctl.z) < Math.hypot(nx - ctl.x, nz - ctl.z)) return null;
         const r = resolveForActor(m.actor, tx, tz, ny);
         const g = world.ground(r.x, r.z, ny);
         if (g === null || g - ny > move.max_step_up) return null;
@@ -1265,23 +1268,24 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     },
     doorOpen: (id) => doorShapes.get(id)?.open ?? null,
     zoneAt: (x, z) => world.zoneAt(x, z),
-    async approachPlayer(actor) {
+    async approachPlayer(actor, continuous = false) {
       const av = actors.get(actor);
       if (disposed || !av || actor === 'player') return false;
       cancelMove(actor);
       const at = av.root.position;
-      if (Math.hypot(at.x - ctl.x, at.z - ctl.z) > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.5 || !clearFromPlayer(at.x, at.y, at.z)) {
+      if (!continuous && (Math.hypot(at.x - ctl.x, at.z - ctl.z) > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.5 || !clearFromPlayer(at.x, at.y, at.z))) {
         const start = spotNearPlayer(actor, APPROACH.from) ?? spotNearPlayer(actor, APPROACH.stop);
         if (start) putActor(actor, start);
       }
       await new Promise<void>((resolve) => {
         activeMoves.set(actor, {
-          actor, to: { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 }, pace: 'run', follow: APPROACH.stop, opts: { maxDuration: APPROACH.max_seconds },
+          actor, to: { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 }, pace: 'run', follow: APPROACH.stop, opts: { maxDuration: continuous ? 30 : APPROACH.max_seconds },
           steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false, lastSyncX: av.root.position.x, lastSyncZ: av.root.position.z, resolve,
         });
       });
       if (disposed) return false;
       if (Math.hypot(av.root.position.x - ctl.x, av.root.position.z - ctl.z) > APPROACH.near) {
+        if (continuous) return false;
         putActor(actor, spotNearPlayer(actor, APPROACH.stop) ?? { x: ctl.x + Math.sin(ctl.facing) * 0.9, y: ctl.y, z: ctl.z + Math.cos(ctl.facing) * 0.9 });
       }
       av.setMotion('idle', 0);

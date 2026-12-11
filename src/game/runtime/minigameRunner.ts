@@ -13,7 +13,7 @@ import { DEFAULT_WISH_OPTIONS } from '../minigames/games/mg_fold_boat';
 import { MinigameHost } from '../minigames/host';
 import { getMinigame } from '../minigames/registry';
 import { CANCEL, type PresentationQueue } from './presentationQueue';
-import { beginDayPlay, settleStoryRound, skipStoryRound, type RoundOutcome } from '../../systems/rewards';
+import { wallet, beginDayPlay, settleStoryRound, skipStoryRound, type RoundOutcome } from '../../systems/rewards';
 import { syncWalletView } from './walletSync';
 
 export interface MinigameRunnerDeps {
@@ -83,6 +83,15 @@ export function createMinigameRunner(deps: MinigameRunnerDeps) {
       opponentId: mg.opponent_id,
       difficulty: mg.difficulty,
       params: s.params,
+      buyCipherHint(cells) {
+        const purse = wallet(save);
+        if (purse.coin < 25) return false;
+        purse.coin -= 25;
+        writeMgData(save, s.game, 'chauHints', cells);
+        syncWalletView(ui, save);
+        bus.emit('save_requested', { reason: 'cipher_hint' });
+        return true;
+      },
       save: {
         get(key) {
           return readMgData(save, s.game, key);

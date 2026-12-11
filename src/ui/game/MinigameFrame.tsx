@@ -64,7 +64,7 @@ export function MinigameFrame({ host, onExit }: { host: MinigameHost; onExit?: (
             <h3 class={`g-mg-stamp st-${res.result}`}>{labels[res.result]}</h3>
           </div>
           <p class="g-mg-sub">{subLabels[res.result]}</p>
-          {coin > 0 && <p class="g-mg-coin" data-testid="minigame-coin">+{coin} {SHOP_DEMO_CONFIG.demo_wallet.coin_label}</p>}
+          {coin > 0 && <p class="g-mg-coin" data-testid="minigame-coin">+{coin} <span role="img" aria-label={SHOP_DEMO_CONFIG.demo_wallet.coin_label}>🪙</span></p>}
           {fails > 0 && <p class="g-mg-fails" data-testid="minigame-fails">
             {host.canSkip ? `Đã thua ${fails} lần — có thể bỏ qua.` : `Thua ${fails}/${FAILS_TO_SKIP} lần — thua ${FAILS_TO_SKIP} lần sẽ mở Bỏ qua.`}
           </p>}

@@ -7,7 +7,7 @@
 import type { CharacterId, HairStyle } from '../actors/character/presets';
 
 /** recess = giờ ra chơi (lớp trống) · after_school = tan trường · rain_recess = mưa, ai cũng ở dưới mái. */
-export type BgScene = 'recess' | 'after_school' | 'rain_recess';
+export type BgScene = 'lesson' | 'recess' | 'after_school' | 'rain_recess';
 
 export interface BgLook {
   /** Khung dáng lấy từ bộ nhân vật chính (bề ngang, màu cặp). */
@@ -56,7 +56,7 @@ export const BG_NPC_ROSTER: readonly BgNpcSpec[] = [
   { id: 'bg_student_board_1', role: 'student', pose: 'stand', x: 6.65, z: -21.4, facing: 2.55, look: student('player2', 'ponytail_low'), carry: 'bag', chat: 'board', when: ['recess', 'rain_recess'] },
   { id: 'bg_student_board_2', role: 'student', pose: 'stand', x: 9.25, z: -21.4, facing: -2.55, look: student('duc', 'side_part'), carry: 'book', chat: 'board', when: ['recess', 'rain_recess'] },
   // thầy cô nói chuyện với học sinh ở mép sân
-  { id: 'bg_teacher_yard', role: 'teacher', pose: 'stand', x: 4.6, z: -16.4, facing: PI / 2, look: femaleTeacher('#c9ddef'), chat: 'yard', when: ['recess'] },
+  { id: 'bg_teacher_yard', role: 'teacher', pose: 'stand', x: 4.6, z: -16.4, facing: PI / 2, look: femaleTeacher('#c9ddef'), chat: 'yard', when: ['recess', 'lesson'] },
   { id: 'bg_student_yard_1', role: 'student', pose: 'stand', x: 5.65, z: -16.15, facing: -1.8, look: student('duc', 'short_fringe', '#2c2420'), carry: 'book', chat: 'yard', when: ['recess'] },
   // trước cổng
   { id: 'bg_teacher_gate', role: 'teacher', pose: 'stand', x: 3.7, z: 20.5, facing: 1.15, look: maleTeacher('#b9cfe6', '#3b4252'), chat: 'gate', when: ['recess', 'after_school'] },
@@ -110,7 +110,7 @@ const SCHEDULE: Record<string, { base: BgScene; steps?: Record<string, BgScene> 
   'd.g06.01': {
     base: 'recess',
     // "Mấy tháng sau…" trở đi là hoàng hôn tan học
-    steps: { 'q_m1_main_01.s05': 'after_school', 'q_m1_main_01.s06': 'after_school', 'q_m1_main_01.s07': 'after_school', 'q_m1_main_01.s08': 'after_school' },
+    steps: { 'q_m1_main_01.s02': 'lesson', 'q_m1_main_01.s02b': 'lesson', 'q_m1_main_01.s03b': 'lesson', 'q_m1_main_01.s07a': 'after_school', 'q_m1_main_01.s07b': 'after_school', 'q_m1_main_01.s05': 'after_school', 'q_m1_main_01.s06': 'after_school', 'q_m1_main_01.s07': 'after_school', 'q_m1_main_01.s08': 'after_school' },
   },
   'd.g07.01': { base: 'rain_recess' },
   'd.g07.02': { base: 'after_school' },

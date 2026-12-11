@@ -29,7 +29,7 @@ export const CIPHERS: Record<CipherPhrase['id'], CipherPhrase> = {
   chau: {
     id: 'chau',
     author: 'NPC_B',
-    code: '(h0 t0\' (h0j (hun9 v0\'j +)u0c kh0n9?',
+    code: "(|-|0 +0' (|-|0j (|-|un9 v0'j +)u'0'.( |<|-|0n9?",
     answer: 'CHO TỚ CHƠI CHUNG VỚI ĐƯỢC KHÔNG',
     time_s: 60,
     ink: 'red',

@@ -150,6 +150,7 @@ export function createGuideRunner(opts: GuideOptions) {
   let remindDone = !opts.hasRemind;
   let lastLost: number | null = null;
   let opened = false;
+  let playerFirst = false;
   let waving = false;
 
   const guideAtDoor = (g: Pt) => leg > last || dist(g, route[last]) <= cfg.guide_door_radius;
@@ -164,20 +165,32 @@ export function createGuideRunner(opts: GuideOptions) {
 
     // ---- cửa: cả hai có mặt → mở (một lần); người chơi tới trước thử vào → suy nghĩ ----
     const playerAtDoor = dist(p, opts.door) <= cfg.door_radius;
+    if (playerAtDoor && !guideAtDoor(g)) playerFirst = true;
     if (playerAtDoor && guideAtDoor(g)) { opened = true; mode = 'opened'; out.push({ type: 'open' }); return out; }
     if (dist(p, opts.door) <= cfg.door_try_dist && sinceLocked >= cfg.locked_gap_s) { sinceLocked = 0; out.push({ type: 'locked' }); }
 
+    if (playerAtDoor && playerFirst) {
+      if (refresh >= cfg.refresh_s) { refresh = 0; out.push({ type: 'move', to: route[last], pace: 'run' }); }
+      return out;
+    }
+
     // ---- nhắc 2 phút: đúng một lần, khi người chơi nghe được ----
     let remindNow = false;
-    if (!remindDone && activeS >= remindAfter && d <= cfg.hear_dist) { remindDone = true; remindNow = true; sinceLost = 0; out.push({ type: 'say', kind: 'remind', index: 0 }); }
+    if (!remindDone && activeS >= remindAfter && d <= cfg.fetch_stop) { remindDone = true; remindNow = true; sinceLost = 0; out.push({ type: 'say', kind: 'remind', index: 0 }); }
 
     // ---- đếm thời gian rẽ lạc ----
-    const off = nearestOnPolyline(p, route).dist > cfg.off_route_dist;
+    const projected = nearestOnPolyline(p, route);
+    const guideProjection = nearestOnPolyline(g, route);
+    const ahead = projected.dist <= cfg.off_route_dist && (projected.segment > guideProjection.segment ||
+      (projected.segment === guideProjection.segment &&
+       dist(projected.point, route[projected.segment]) > dist(guideProjection.point, route[projected.segment]) + 0.5));
+    const off = projected.dist > cfg.off_route_dist;
     offS = off ? offS + dt : 0;
 
     if (mode === 'fetch') {
       fetchS += dt;
-      if (d <= cfg.fetch_stop || fetchS >= cfg.fetch_timeout_s) {
+      if (fetchS >= cfg.fetch_timeout_s && d > cfg.fetch_stop) { fetchS = 0; out.push({ type: 'fetch' }); }
+      if (d <= cfg.fetch_stop) {
         if (!remindNow && opts.lostCount > 0) {
           lastLost = pickLine(opts.lostCount, lastLost, rng);
           out.push({ type: 'say', kind: 'lost', index: lastLost });
@@ -193,10 +206,10 @@ export function createGuideRunner(opts: GuideOptions) {
     }
 
     if (mode === 'wait') {
-      if (d < cfg.resume_dist) { mode = 'lead'; waving = false; refresh = cfg.refresh_s; }
+      if (d < cfg.resume_dist || ahead) { mode = 'lead'; waving = false; refresh = cfg.refresh_s; }
       else if (offS >= cfg.off_route_s && sinceLost >= cfg.remind_gap_s) { mode = 'fetch'; fetchS = 0; waving = false; out.push({ type: 'fetch' }); return out; }
       else { if (!waving) { waving = true; out.push({ type: 'hold', wave: true }); } return out; }
-    } else if (d > cfg.wait_dist) {
+    } else if (d > cfg.wait_dist && !ahead) {
       mode = 'wait'; waving = true; out.push({ type: 'hold', wave: true }); return out;
     }
 
@@ -220,6 +233,7 @@ export function createGuideRunner(opts: GuideOptions) {
     tick,
     mode: () => mode,
     opened: () => opened,
+    playerFirst: () => playerFirst,
     snapshot: (): GuideSnapshot => ({ mode, leg, activeS, remindDone, lastLost, opened }),
     /** Dùng khi tải lại: khôi phục điểm tuyến (không khôi phục đồng hồ — chơi lại đoạn dẫn từ đầu). */
     setLeg: (i: number) => { leg = Math.max(0, Math.min(last + 1, i)); entry = null; },

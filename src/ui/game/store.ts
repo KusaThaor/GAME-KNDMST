@@ -118,6 +118,7 @@ export interface PhotoView {
 
 /** Trạng thái thử thách ảnh hẹn giờ cho PhotoOverlay (photoRunner đặt). */
 export interface PhotoChallengeView {
+  scripted?: boolean;
   /** Tấm đang chụp (phase ready/countdown) hoặc số tấm đã chụp (phase pick) trong lượt; tối đa `max`. */
   shot: number; max: number;
   /** Lượt thử thứ mấy (đếm từ 1). */

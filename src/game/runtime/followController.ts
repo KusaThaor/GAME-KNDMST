@@ -5,7 +5,6 @@
  */
 import type { DialogueLine, MemoryDay, Step } from '../../content/types';
 import type { QuestEngine } from '../../systems/questEngine';
-import type { UiStore } from '../../ui/game/store';
 import type { DayScene } from '../scenes/dayScene';
 import { createGuideRunner, nearestOnPolyline, type GuideAction, type GuideRunner, type Pt } from './guideRunner';
 
@@ -13,17 +12,11 @@ type FollowStep = Extract<Step, { kind: 'follow' }>;
 
 export interface FollowControllerDeps {
   engine: QuestEngine;
-  ui: UiStore;
   scene: () => DayScene | null;
   day: () => MemoryDay | null;
-  /** Tên hiện trên bong bóng cho một vai (NPC_A → Đức, player → tên người chơi). */
-  nameOf: (speaker: string) => string;
-  fmt: (text: string) => string;
+  playLines: (lines: DialogueLine[]) => Promise<boolean>;
   rng?: () => number;
 }
-
-/** Bong bóng tự biến mất sau chừng này giây (chơi chủ động hoặc không — chỉ để chữ không đọng lại). */
-const BUBBLE_S = 6;
 
 /** Đã đi qua bước `follow` của quest chưa (cửa lớp phải mở) — dùng cả khi tải lại giữa chừng. */
 export function doorsShouldBeOpen(engine: QuestEngine, day: MemoryDay): boolean {
@@ -35,22 +28,13 @@ export function doorsShouldBeOpen(engine: QuestEngine, day: MemoryDay): boolean 
 }
 
 export function createFollowController(deps: FollowControllerDeps) {
-  const { engine, ui } = deps;
+  const { engine } = deps;
   let runner: GuideRunner | null = null;
   let stepId: string | null = null;
   let resumedMount = false;
-  let bubbleLeft = 0;
-
-  function bubble(line: DialogueLine | undefined) {
-    if (!line) return;
-    ui.set({ guideBubble: { who: line.label ?? deps.nameOf(line.speaker), text: deps.fmt(line.text), thought: line.thought === true } });
-    bubbleLeft = BUBBLE_S;
-  }
-  const clearBubble = () => { bubbleLeft = 0; if (ui.get().guideBubble) ui.set({ guideBubble: null }); };
-
+  let speaking = false;
   function reset() {
-    runner = null; stepId = null;
-    clearBubble();
+    runner = null; stepId = null; speaking = false;
   }
 
   /** Mỗi lần dựng lại cảnh Ngày: `resumed` = tải lại giữa chừng (đặt lại Đức/người chơi vào tuyến). */
@@ -76,28 +60,36 @@ export function createFollowController(deps: FollowControllerDeps) {
       const near = nearestOnPolyline({ x: p.x, z: p.z }, route);
       runner.setLeg(near.segment + 1);
       const g = scene.actorPose(step.guide);
-      if (g && Math.hypot(g.x - p.x, g.z - p.z) > 8) void scene.approachPlayer(step.guide);
+      if (g && Math.hypot(g.x - p.x, g.z - p.z) > 8) void scene.approachPlayer(step.guide, true);
     } else resumedMount = false;
   }
 
-  function act(a: GuideAction, step: FollowStep, scene: DayScene) {
+  async function act(a: GuideAction, step: FollowStep, scene: DayScene) {
     switch (a.type) {
       case 'move': void scene.moveActorToPoint(step.guide, a.to.x, a.to.z, a.pace); break;
       case 'hold':
         scene.stopActor(step.guide);
         if (a.wave) { scene.faceActor(step.guide, 'player'); scene.setActorMotion(step.guide, 'pose_wave'); }
         break;
-      case 'fetch': scene.stopActor(step.guide); void scene.approachPlayer(step.guide); break;
+      case 'fetch': scene.stopActor(step.guide); void scene.approachPlayer(step.guide, true); break;
       case 'say':
-        if (a.kind === 'remind') bubble(step.remind_line);
-        else bubble(step.lost_lines?.[a.index]);
-        break;
-      case 'locked': bubble(step.door_locked_line); break;
+      case 'locked':
       case 'open': {
-        const day = deps.day();
-        for (const id of day?.closed_doors ?? []) scene.setDoorOpen(id, true);
+        const line = a.type === 'locked' ? step.door_locked_line : a.type === 'say'
+          ? (a.kind === 'remind' ? step.remind_line : step.lost_lines?.[a.index]) : undefined;
+        const lines = line ? [line] : a.type === 'open' && runner?.playerFirst() ? step.arrival_lines ?? [] : [];
         scene.stopActor(step.guide);
-        clearBubble();
+        scene.faceActor(step.guide, 'player');
+        if (lines.length) {
+          const current = runner;
+          speaking = true;
+          const done = await deps.playLines(lines);
+          if (runner !== current) return;
+          speaking = false;
+          if (!done) return;
+        }
+        if (a.type !== 'open') break;
+        for (const id of deps.day()?.closed_doors ?? []) scene.setDoorOpen(id, true);
         engine.complete(step.id);
         break;
       }
@@ -106,7 +98,7 @@ export function createFollowController(deps: FollowControllerDeps) {
 
   /** `active`: đang chơi chủ động (không menu/thoại/fade/tab ẩn). */
   function tick(dt: number, active: boolean) {
-    if (bubbleLeft > 0) { bubbleLeft -= dt; if (bubbleLeft <= 0) clearBubble(); }
+    if (speaking) return;
     const scene = deps.scene();
     const step = engine.mainStep()?.step;
     if (!scene || !step || step.kind !== 'follow') { if (runner) reset(); return; }
@@ -115,7 +107,7 @@ export function createFollowController(deps: FollowControllerDeps) {
     const guide = scene.actorPose(step.guide);
     if (!guide) return;
     const p = scene.playerPosition;
-    for (const a of runner.tick({ dt, active, player: { x: p.x, z: p.z }, guide: { x: guide.x, z: guide.z } })) act(a, step, scene);
+    for (const a of runner.tick({ dt, active, player: { x: p.x, z: p.z }, guide: { x: guide.x, z: guide.z } })) { void act(a, step, scene); if (speaking) break; }
   }
 
   return { tick, mount, reset, runner: () => runner };

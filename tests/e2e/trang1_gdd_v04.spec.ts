@@ -78,9 +78,15 @@ test.describe('Trang 1 GDD v0.4 — máy tính', () => {
     // Tới cửa trước Đức, thử vào: suy nghĩ "cửa khóa" (bong bóng tự biến mất), cửa vẫn chưa mở
     const door = (await marker(page, 'spot.thcs.class_door'))!;
     await teleport(page, door.x, door.z + 1.2);
-    await expect.poll(async () => (await state(page)).guide_bubble?.text ?? '', { timeout: 10_000 }).toContain('đợi Đức tới hỏi thử xem sao');
+    await expect.poll(async () => (await state(page)).ui.dialogue ?? '', { timeout: 10_000 }).toContain('đợi Đức tới hỏi thử xem sao');
     expect(await step(page)).toBe(`${Q}.s01b`);
-    await expect.poll(async () => (await state(page)).guide_bubble, { timeout: 12_000 }).toBeNull();   // tự biến mất
+    const heard = new Set<string>();
+    await expect.poll(async () => {
+      const s = await state(page);
+      if (s.ui.dialogue) { heard.add(s.ui.dialogue); await page.keyboard.press('Space'); }
+      return s.step;
+    }, { timeout: 45000, intervals: [150] }).toBe(`${Q}.s01c`);
+    expect([...heard].join(' ')).toContain('Cậu không có đợi tớ. Mà thôi vào lớp nào Nhớ ngồi cạnh tớ nha');
 
     // Đức đã dẫn tới (công cụ test dời Đức tới ngưỡng cửa) → cả hai có mặt → mở cửa, sang bước bàn phát sáng
     await page.evaluate(() => { void window.__game!.bot; });

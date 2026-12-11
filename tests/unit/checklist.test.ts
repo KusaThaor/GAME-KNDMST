@@ -73,10 +73,12 @@ describe('Bảng việc nhỏ — chạy trong Trang', () => {
 
   it('đủ 4 việc: bảng cập nhật, báo từng việc, báo "xong hết" một lần, ghi bản lưu', () => {
     const { save, bus, ui, fired, saves, runner } = setup();
+    save.wallet = { coin: 20, stamp: 0 };
     runner.mount(day, { zonesAvailable: 4, discoveryAvailable: 4, mainDone: false });
     expect(ui.get().checklist).toMatchObject({ title: CHECKLIST_CONFIG.title, done: 0, total: 4 });
     for (const z of ['zone.thcs.yard', 'zone.thcs.corridor', 'zone.thcs.yard', 'zone.thcs.gate']) bus.emit('zone_entered', { memory_day_id: day.id, zone_id: z });
     expect(ui.get().checklist!.done).toBe(1);
+    expect(save.wallet.coin).toBe(25);
     expect(ui.get().checklistToast).toBe('Xong: Ghé 3 khu khác nhau trong trường');
     bus.emit('free_photo_taken', { memory_day_id: 'd.g07.01', zone_id: null });       // Trang khác: bỏ qua
     expect(ui.get().checklist!.done).toBe(1);
@@ -89,9 +91,12 @@ describe('Bảng việc nhỏ — chạy trong Trang', () => {
     expect(fired).toHaveLength(4);
     expect(fired[3]).toEqual({ item_id: 'ck_main', page_id: day.id, done: 4, total: 4 });
     expect(save.checklist![day.id]).toMatchObject({ photos: 1, found: 2, main: true, all_done: true });
+    expect(save.wallet.coin).toBe(50);
     expect(saves.length).toBeGreaterThan(0);
     // vào lại Trang (F5): bảng giữ nguyên, không báo lại
     runner.mount(day, { zonesAvailable: 4, discoveryAvailable: 2, mainDone: true });
+    bus.emit('free_photo_taken', { memory_day_id: day.id, zone_id: null });
+    expect(save.wallet.coin).toBe(50);
     expect(ui.get().checklist).toMatchObject({ done: 4, total: 4 });
     runner.dispose();
     expect(ui.get().checklist).toBeNull();

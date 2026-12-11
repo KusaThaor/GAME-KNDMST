@@ -312,6 +312,10 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
         return 'photo-wait';
       }
       const picks = s.photo.picks ?? [];
+      if (c.scripted) {
+        if (c.more || (!c.anyPassed && !c.skip)) return click('photo-retry') ? 'photo-retry' : 'wait';
+        return click('photo-keep') ? 'photo-keep' : 'wait';
+      }
       const good = picks.findIndex((p) => p.ok);
       if (good >= 0 && !picks[s.photo.picked ?? 0]?.ok) { h.actions.photoPick(good); return 'photo-pick'; }
       if (good >= 0 || c.skip) return click('photo-keep') ? (good >= 0 ? 'photo-keep' : 'photo-skip') : 'wait';

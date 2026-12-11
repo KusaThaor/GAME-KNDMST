@@ -113,13 +113,13 @@ function ChallengeOverlay({ photo, c, touch, a }: { photo: Photo; c: PhotoChalle
         <h2>Ảnh bộ ba — tấm {c.shot}/{c.max}</h2>
         {photo.prompt && <p>{photo.prompt}</p>}
         {c.ask && <p data-testid="photo-ask"><b>Tấm này cần:</b> {c.ask}</p>}
-        <p>Bấm <b>Chụp</b>, máy đếm {photo.seconds} giây rồi tự chụp. Trong lúc đếm, làm đủ 3 việc:</p>
+        {c.shot === 1 && c.attempt === 1 && <><p>Bấm <b>Chụp</b>, máy đếm {photo.seconds} giây rồi tự chụp. Trong lúc đếm, làm đủ 3 việc:</p>
         <ol class="g-photo-howto" data-testid="photo-howto" style={{ margin: '0 0 4px', paddingLeft: '1.3em', textAlign: 'left' }}>
           <li>{touch ? 'Kéo ngón trên màn' : 'Kéo chuột (hoặc phím đi)'} để đưa dấu <b>+</b> giữa màn vào <b>vòng nét đứt</b> — vòng chuyển <b>xanh</b> là đúng chỗ.</li>
           <li>Giữ <b>cả ba bạn</b> trong khung, không ai bị che mặt.</li>
           <li>Chạm nút dáng/biểu cảm có dấu <b>★</b> ở cuối màn.</li>
         </ol>
-        <p class="g-photo-tries">Mỗi lượt được chụp {c.max} tấm; chỉ cần một tấm đạt là chọn giữ được.</p>
+        <p class="g-photo-tries">Chụp đủ {c.max} tấm để lưu tấm cuối vào Album.</p></>}
         {c.fails > 0 && <p class="g-photo-fails" data-testid="photo-fails">Đã thua {c.fails} lượt{c.skip ? ' · đã mở Bỏ qua' : ''}</p>}
         <button class="primary" data-act="photo-start" data-shot={c.shot} onClick={a.photoStart}>Chụp</button>
       </Pop>
@@ -177,12 +177,12 @@ function ChallengeOverlay({ photo, c, touch, a }: { photo: Photo; c: PhotoChalle
   if (photo.phase === 'pick' && photo.picks) {
     const i0 = photo.picked ?? 0;
     const chosen = photo.picks[i0];
-    const status = c.anyPassed
+    const status = c.scripted && c.more ? 'Chụp tiếp để hoàn thành bộ ba.' : c.anyPassed
       ? `Chọn một tấm đạt để giữ (+${c.reward} Xu Kỷ Niệm).`
       : c.exhausted
         ? `Hết ${c.max} tấm mà chưa có tấm đạt — thua ${c.fails} lượt.${c.skip ? ' Đã mở Bỏ qua: vẫn chọn được một tấm để giữ (0 Xu).' : ''}`
         : `Chưa có tấm đạt — còn ${c.max - c.shot} lần bấm.${c.skip ? ' Hoặc Bỏ qua và giữ một tấm (0 Xu).' : ''}`;
-    const keepable = !!chosen?.ok || c.skip;
+    const keepable = (!c.scripted || (c.shot === c.max && i0 === photo.picks.length - 1)) && (!!chosen?.ok || c.skip);
     return (
       <Pop class="g-card g-photo g-photo-pick g-photo-challenge" testid="photo-pick">
         <h2>Xem lại — {c.shot}/{c.max} tấm<br /><small data-testid="photo-review-status" style={{ fontSize: '14px', fontWeight: 600 }}>{status}</small></h2>

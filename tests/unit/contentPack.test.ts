@@ -37,7 +37,7 @@ describe('gói nội dung trong repo', () => {
     expect(idx.artifactOfDay('d.g07.02')?.id).toBe('art_m1_03');
     expect(idx.artifactOfDay('d.g07.03')?.id).toBe('art_m1_05');
     const d1 = idx.days.get('d.g06.01')!;
-    expect(idx.quests.get(d1.main_chain[0])!.steps).toHaveLength(15);   // GDD v0.4: 15 bước (s01, s01a–c, s02, s02b, s03a, s03, s03b, s03c, s04–s08)
+    expect(idx.quests.get(d1.main_chain[0])!.steps).toHaveLength(17);   // GDD v0.4: 15 bước (s01, s01a–c, s02, s02b, s03a, s03, s03b, s03c, s04–s08)
     expect(d1.side_quests).toEqual(['q_m1_ai_side_01']);
     expect(d1.daily_pool).toEqual(['q_m1_ai_daily_01']);
 
@@ -117,16 +117,15 @@ describe('gói nội dung trong repo', () => {
     expect(wipe.intro_lines).toBeUndefined();
     expect(text(wipe.lines)).toHaveLength(10);
     const noodle = mg('q_m1_main_01', 'q_m1_main_01.s06');
-    expect(text(noodle.intro_lines)).toEqual(['Từ từ, đợi mình với.', 'Đưa mì đây, mình bóp cho.']);
+    expect(text(noodle.intro_lines)).toEqual(['Từ từ đợi mình với', '{player_name}, ông lẹ lên. Tí nổ tính ăn một mình nè', 'Đợi xíu, để tạ lỗi thì đưa mì đây tui bóp cho!']);
     expect(text(noodle.lines)).toHaveLength(7);
     const steps = idx.quests.get('q_m1_main_01')!.steps;
-    expect(steps.map((s) => s.id)).toEqual(['s01', 's01a', 's01b', 's01c', 's02', 's02b', 's03a', 's03', 's03b', 's03c', 's04', 's05', 's06', 's07', 's08'].map((n) => `q_m1_main_01.${n}`));
-    expect(steps.map((s) => s.kind)).toEqual(['talk', 'setFlag', 'follow', 'goto', 'minigame', 'minigame', 'goto', 'minigame', 'late_return', 'talk', 'minigame', 'goto', 'minigame', 'photo', 'cutscene']);
-    const after = steps[14];
+    expect(steps.map((s) => s.id)).toEqual(['s01', 's01a', 's01b', 's01c', 's02', 's02b', 's03a', 's03', 's03b', 's03c', 's04', 's05', 's06', 's07', 's07a', 's07b', 's08'].map((n) => `q_m1_main_01.${n}`));
+    expect(steps.map((s) => s.kind)).toEqual(['talk', 'setFlag', 'follow', 'goto', 'minigame', 'minigame', 'goto', 'minigame', 'late_return', 'talk', 'minigame', 'goto', 'minigame', 'photo', 'cutscene', 'choice', 'cutscene']);
+    const after = steps[16];
     expect(after.kind).toBe('cutscene');
     expect(after.kind === 'cutscene' && text(after.lines)).toEqual([
-      'Tấm này hư cấu quá! Chụp lại đi!',
-      'Tui thấy giữ tấm này được nè. Nhìn ngố y chang ông đó Đức.',
+      'Được rồi về nhà thôi, trễ giờ rồi!',
       'Mai mốt nhất định tụi mình phải chụp thêm nhiều tấm nữa nha.',
       'Chốt! Sau này chụp đủ một bộ sưu tập luôn!',
     ]);

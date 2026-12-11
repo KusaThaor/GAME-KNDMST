@@ -155,6 +155,9 @@ const challengeCriteria = (c: ShotChecks): PhotoCriteria => ({ all_in_frame: c.f
 export function createPhotoRunner(deps: PhotoRunnerDeps) {
   const { idx, save, bus, engine, album, photos, view, input, ui, queue, style, getDayScene, getCurrentDay } = deps;
   const photoUrls = new Map<string, string>();
+  bus.on('day_started', e => {
+    if (e.day_id === 'd.g06.01' && !e.resumed) delete save.flags['m1.selfie.next'];
+  });
   let photoPosed = false;
   let photoPicked = 0;
   let activePhotoFacing: number | null = null;
@@ -473,6 +476,9 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     const base = { mode: s.mode, url: null, marks: [], score: 0, display: PHOTO_CONFIG.quality_display, posed: false } as const;
     scene.setStandZone(null);
 
+    const selfie = s.id === 'q_m1_main_01.s07';
+    const checkpoint = 'm1.selfie.next';
+    let firstShot = selfie ? Math.min(2, Math.max(0, Number(save.flags[checkpoint]) || 0)) : 0;
     for (let attempt = 0; ; attempt++) {
       const shots: { blob: Blob; url: string; checks: ShotChecks; ok: boolean }[] = [];
       const revokeAll = () => shots.forEach((t) => URL.revokeObjectURL(t.url));
@@ -486,7 +492,12 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       let needShot = true;
       for (;;) {
         if (needShot && shots.length < max) {
-          const n = shots.length;
+          const n = firstShot + shots.length;
+          if (selfie) {
+            scene.teleportActor('NPC_A', 'spot.thcs.grocery_1');
+            scene.setActorMotion('NPC_A', 'pose_peace');
+            scene.setActorMotion('NPC_B', n ? 'pose_wave' : 'idle');
+          }
           // ---- khung ngắm: máy lệch sẵn, chọn lại dáng/biểu cảm từ đầu
           choice = { ...DEFAULT_CHOICE };
           applyChoice(scene);
@@ -500,8 +511,19 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
           let left = timer;
           ui.set({ photo: { ...(ui.get().photo as PhotoView), phase: 'countdown', seconds: left, posed: true } });
           const done = queue.wait('photo_shutter');
+          let crossing = false;
           const tick = (dt: number) => {
             const before = Math.ceil(left); left -= dt;
+            if (selfie && n === 1 && !crossing && left <= 1.65) {
+              crossing = true;
+              const player = scene.playerPosition;
+              void scene.moveActorToPoint('NPC_A', player.x, player.z - 0.8, 'run').then(() => {
+                if (alive() && aiming) {
+                  if (point.marker) scene.faceActor('NPC_A', point.marker);
+                  scene.setActorMotion('NPC_A', 'pose_tada');
+                }
+              });
+            }
             const cur = ui.get().photo;
             if (cur && Math.ceil(left) !== before) ui.set({ photo: { ...cur, seconds: Math.max(0, left) } });
             if (left <= 0) { queue.deleteTicker(tick); queue.signal('photo_shutter'); }
@@ -523,12 +545,19 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
           scene.setGizmosVisible(true);
           const blob = await shot;
           if (!alive()) { revokeAll(); return false; }
-          shots.push({ blob, url: URL.createObjectURL(blob), checks, ok: shotPassed(checks) });
+          shots.push({ blob, url: URL.createObjectURL(blob), checks, ok: selfie && n === 1 ? checks.aim && checks.pose : shotPassed(checks) });
           bus.emit('photo_attempt', { step_id: s.id, mode: s.mode, retry_index: attempt, ...challengeCriteria(checks) });
           // hết lượt mà chưa tấm nào đạt = một lần thua (ghi ngay để tải lại vẫn giữ)
-          if (shots.length >= max && !shots.some((t) => t.ok)) {
+          if (n + 1 >= max && !(selfie ? shots[shots.length - 1].ok : shots.some((t) => t.ok))) {
             recordChallengeFail(save, dayId, s.id);
             bus.emit('save_requested', { reason: 'photo_challenge_fail' });
+          }
+          if (selfie && n === 1) {
+            ui.set({ photo: null });
+            if (!await queue.playLines([
+              { speaker: 'player', text: 'Đức. Cậu che tớ rồi' },
+              { speaker: 'player', text: 'Chụp lại nè, lần cuối nha' },
+            ]) || !alive()) { revokeAll(); return false; }
           }
           if (n === 0 && attempt === 0 && s.first_line) {   // câu ngay sau lần chụp đầu (chỉ ở lượt đầu)
             ui.set({ photo: null });
@@ -539,29 +568,41 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         // ---- màn xem lại: đạt/chưa từng điều kiện trên từng tấm
         const passed = shots.map((t) => t.ok);
         const fails = challengeFails(save, dayId, s.id);
-        const rules = reviewRules(passed, max, fails.skip);
-        photoPicked = Math.min(Math.max(0, ui.get().photo?.phase === 'pick' ? photoPicked : defaultPick(passed)), shots.length - 1);
+        const index = shots.length - 1;
+        const shotNumber = firstShot + shots.length;
+        const finalShot = shotNumber === max;
+        const rules = selfie
+          ? { more: !finalShot, exhausted: finalShot && !passed[index], anyPassed: finalShot && passed[index], skip: finalShot && fails.skip }
+          : reviewRules(passed, max, fails.skip);
+        photoPicked = selfie ? index : Math.min(Math.max(0, ui.get().photo?.phase === 'pick' ? photoPicked : defaultPick(passed)), shots.length - 1);
         ui.set({
           photo: {
             ...base, marks: [], phase: 'pick', seconds: 0, picked: photoPicked, hidePose: true,
             picks: shots.map((t) => ({ url: t.url, marks: CHALLENGE_MARKS(t.checks), score: Number(t.checks.aim) + Number(t.checks.faces) + Number(t.checks.pose), ok: t.ok })),
-            challenge: cview(shots.length - 1, { shot: shots.length, ...fails, more: rules.more, exhausted: rules.exhausted, anyPassed: rules.anyPassed, skip: rules.skip }),
+            challenge: cview(shotNumber - 1, { shot: shotNumber, scripted: selfie, ...fails, more: rules.more, exhausted: rules.exhausted, anyPassed: rules.anyPassed, skip: rules.skip }),
           },
         });
         const decide = await queue.wait<'keep' | 'retry'>('photo_decide');
         if (decide === CANCEL || !alive()) { revokeAll(); return false; }
         if (decide === 'retry') {
-          if (rules.more) { needShot = true; continue; }
+          if (rules.more) {
+            if (selfie) { save.flags[checkpoint] = shotNumber; bus.emit('save_requested', { reason: 'selfie_next' }); }
+            needShot = true; continue;
+          }
+          if (selfie && !rules.anyPassed) { firstShot = 2; break; }
           if (!rules.anyPassed) break;                         // lượt mới 3 tấm
           continue;                                            // đã có tấm đạt, hết lượt bấm: chỉ còn chọn
         }
         const picked = Math.min(Math.max(0, photoPicked), shots.length - 1);
+        if (selfie && (!finalShot || picked !== index)) continue;
         const verdict = keepVerdict(passed, picked, rules.skip);
         if (!verdict) continue;                                // tấm chưa đạt, chưa mở Bỏ qua: không giữ được
         await keepChallengePhoto(s, shots.map((t) => t.blob), picked);
         revokeAll();
+        if (selfie) delete save.flags[checkpoint];
         const coins = settleChallenge(save, dayId, s.id, verdict);
         bus.emit('save_requested', { reason: 'photo_challenge' });
+        if (coins > 0) syncWalletView(ui, save);
         if (coins > 0) toast(CH.reward_text.replace('{n}', String(coins)));
         bus.emit('photo_kept', { step_id: s.id, mode: s.mode, retry_index: attempt, ...challengeCriteria(shots[picked].checks) });
         return true;

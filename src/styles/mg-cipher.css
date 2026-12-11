@@ -33,3 +33,13 @@
   .mg-cipher-timer.is-low { animation: mg-cipher-pulse 1s ease-in-out infinite; }
 }
 @keyframes mg-cipher-pulse { 50% { transform: scale(1.06); } }
+
+.mg-cipher-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mg-cipher-hints button { min-width: 44px; min-height: 44px; }
+.mg-cipher-hints [hidden] { display: none; }

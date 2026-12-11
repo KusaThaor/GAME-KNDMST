@@ -12,6 +12,8 @@ import {
   type ChecklistContext, type ChecklistSignal, type ChecklistView,
 } from '../../systems/checklist';
 import type { UiStore } from '../../ui/game/store';
+import { wallet } from '../../systems/rewards';
+import { syncWalletView } from './walletSync';
 import { playSfx } from '../sfx';
 
 export interface ChecklistRunnerDeps {
@@ -57,6 +59,19 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
     const after = view()!;
     publish(after);
     const fresh = newlyDone(before, after);
+    if (day.id === 'd.g06.01') {
+      let coins = 0;
+      for (const item of fresh) {
+        const key = 'checklist.t1.' + item.id;
+        if (!save.flags[key]) { save.flags[key] = true; coins += 5; }
+      }
+      if (after.done === 4 && !rec.all_done && !save.flags['checklist.t1.bonus']) {
+        save.flags['checklist.t1.bonus'] = true;
+        coins += 10;
+      }
+      wallet(save).coin += coins;
+      syncWalletView(ui, save);
+    }
     for (const it of fresh) {
       bus.emit('checklist_item_done', { item_id: it.id, page_id: day.id, done: after.done, total: after.total });
     }
@@ -81,9 +96,9 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
     day = d;
     const rec = checklistRecord(save, d.id);
     ctx = { zonesAvailable: c.zonesAvailable, discoveryAvailable: c.discoveryAvailable + rec.found };
-    if (c.mainDone) applySignal(rec, { type: 'main' });
+    if (c.mainDone) signal({ type: 'main' });
     // Khu đang đứng lúc vào Trang cũng tính (vào lại sau F5 thì `zone_entered` không phát lại).
-    if (c.currentZone) applySignal(rec, { type: 'zone', zone_id: c.currentZone });
+    if (c.currentZone) signal({ type: 'zone', zone_id: c.currentZone });
     offs = [
       bus.on('zone_entered', (e) => { if (e.memory_day_id === d.id) signal({ type: 'zone', zone_id: e.zone_id }); }),
       bus.on('free_photo_taken', (e) => { if (e.memory_day_id === d.id) signal({ type: 'photo' }); }),

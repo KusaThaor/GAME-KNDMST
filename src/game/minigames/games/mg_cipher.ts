@@ -78,6 +78,7 @@ export class CipherVnLogic {
   /** Phím game: mỗi chữ khác nhau một phím, đã xáo theo `seed`. */
   readonly keys: string[];
   readonly filled: (string | null)[];
+  readonly revealed = new Set<number>();
   cursor = 0;
 
   constructor(readonly phrase: CipherPhrase, seed: number) {
@@ -105,9 +106,9 @@ export class CipherVnLogic {
   }
 
   private put(ch: string): CipherInput {
-    if (this.solved) return 'ignored';
+    if (this.solved || this.revealed.has(this.cursor)) return 'ignored';
     this.filled[this.cursor] = ch;
-    if (this.cursor < this.cells.length - 1) this.cursor++;
+    this.move(1);
     return 'filled';
   }
 
@@ -133,15 +134,30 @@ export class CipherVnLogic {
   /** Xóa lùi: ô đang chọn có chữ thì xóa, trống thì lùi một ô rồi xóa. */
   back() {
     if (this.solved) return;
-    if (this.filled[this.cursor] === null && this.cursor > 0) this.cursor--;
+    if (this.filled[this.cursor] === null) this.move(-1);
+    if (this.revealed.has(this.cursor)) return;
     this.filled[this.cursor] = null;
   }
 
   select(i: number) {
-    if (!this.solved && i >= 0 && i < this.cells.length) this.cursor = i;
+    if (!this.solved && i >= 0 && i < this.cells.length && !this.revealed.has(i)) this.cursor = i;
   }
 
-  move(d: number) { this.select(Math.max(0, Math.min(this.cells.length - 1, this.cursor + d))); }
+  move(d: number) {
+    let i = this.cursor + d;
+    while (this.revealed.has(i)) i += d;
+    this.select(i);
+  }
+
+  reveal(i: number) {
+    if (!Number.isInteger(i) || !this.cells[i]) return;
+    this.filled[i] = this.cells[i];
+    this.revealed.add(i);
+    if (this.cursor === i) {
+      this.move(1);
+      if (this.cursor === i) this.move(-1);
+    }
+  }
 
   result(): MinigameResult { return { result: this.solved ? 'win' : 'lose' }; }
 }
@@ -166,6 +182,11 @@ export default {
   mount(el, ctx) {
     const phrase = phraseFor(ctx.params);
     const logic = new CipherVnLogic(phrase, ctx.seed);
+    const savedHints = phrase.id === 'chau' && ctx.save.get('chauHints');
+    if (Array.isArray(savedHints)) savedHints.forEach(i => logic.reveal(i));
+    const freeCells = [[0, 0], [2, 1], [6, 0]].map(([word, letter]) => logic.wordOf.indexOf(word) + letter);
+    let buying = false;
+    let selected: number | null = null;
     let hostPaused = false;
 
     const root = document.createElement('div');
@@ -179,7 +200,22 @@ export default {
       </div>
       <div class="mg-cipher-cells" data-testid="mg-cipher-cells"></div>
       <div class="mg-cipher-keys" data-testid="mg-cipher-keys"></div>`;
+    if (phrase.id === 'chau') {
+      root.insertAdjacentHTML('beforeend', `<div class="mg-cipher-hints">
+        <button type="button" data-hint="start" aria-label="Gợi ý">💡 Gợi ý</button>
+        <span role="status"></span>
+        <button type="button" data-hint="confirm" hidden>Mở chữ · 25 🪙</button>
+        <button type="button" data-hint="cancel" hidden>Hủy</button></div>`);
+    }
     el.append(root);
+    const hints = root.querySelector<HTMLElement>('.mg-cipher-hints');
+    function hintStatus(message: string) {
+      if (!hints) return;
+      hints.querySelector('span')!.textContent = message;
+      hints.querySelector<HTMLButtonElement>('[data-hint="confirm"]')!.hidden = selected === null;
+      hints.querySelector<HTMLButtonElement>('[data-hint="cancel"]')!.hidden = !buying;
+      hints.querySelector<HTMLButtonElement>('[data-hint="start"]')!.hidden = buying;
+    }
     const timerEl = root.querySelector<HTMLElement>('.mg-cipher-timer')!;
     const cellsEl = root.querySelector<HTMLElement>('.mg-cipher-cells')!;
     const keysEl = root.querySelector<HTMLElement>('.mg-cipher-keys')!;
@@ -232,6 +268,31 @@ export default {
     loop.on(root, 'click', e => {
       if (loop.paused || logic.solved) return;
       const t = e.target as HTMLElement;
+      const hint = t.closest<HTMLElement>('[data-hint]')?.dataset.hint;
+      if (hint === 'start') {
+        const i = freeCells.find(k => !logic.revealed.has(k));
+        if (i !== undefined) {
+          logic.reveal(i);
+          ctx.save.set('chauHints', [...logic.revealed]);
+          return changed();
+        }
+        buying = true;
+        return hintStatus('Chọn ô chưa mở để mua một chữ.');
+      }
+      if (hint === 'cancel') { buying = false; selected = null; return hintStatus(''); }
+      if (buying) {
+        if (hint === 'confirm' && selected !== null) {
+          if (!ctx.buyCipherHint?.([...logic.revealed, selected])) return hintStatus('Chưa đủ 25 xu.');
+          logic.reveal(selected);
+          buying = false; selected = null; hintStatus(''); changed();
+        } else if (t.closest('[data-cell]')) {
+          const i = Number(t.closest<HTMLElement>('[data-cell]')!.dataset.cell);
+          if (!logic.revealed.has(i) && !logic.filled[i]) {
+            selected = i; logic.select(i); render(); hintStatus(`Mở ô ${i + 1} với 25 xu?`);
+          }
+        }
+        return;
+      }
       const key = t.closest<HTMLElement>('[data-key]')?.dataset.key;
       if (key) return changed(logic.press(key));
       if (t.closest('[data-act="cipher-back"]')) { logic.back(); return changed(); }
@@ -240,10 +301,10 @@ export default {
     });
 
     loop.on(window, 'keydown', (e: KeyboardEvent) => {
-      if (loop.paused || logic.solved || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (buying || loop.paused || logic.solved || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault();
-        if (e.key === 'Delete') logic.filled[logic.cursor] = null; else logic.back();
+        if (e.key === 'Delete') { if (!logic.revealed.has(logic.cursor)) logic.filled[logic.cursor] = null; } else logic.back();
         return changed();
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); logic.move(e.key === 'ArrowLeft' ? -1 : 1); return render(); }
@@ -255,7 +316,7 @@ export default {
       changed(r);
     });
 
-    render();
+    changed();
     drawTimer(0);
 
     return {

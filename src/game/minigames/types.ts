@@ -10,6 +10,7 @@ export interface MinigameResult {
 export interface MinigameCtx {
   onFinish(result: MinigameResult): void;
   seed: number;
+  buyCipherHint?(cells: number[]): boolean;
   opponentId: string | null;
   difficulty: string | null;
   /** Tham số riêng của bước (`Step.minigame.params`, vd. mg_cipher `{ phrase: 'duc' }`); Kho không truyền. */

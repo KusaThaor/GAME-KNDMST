@@ -210,7 +210,7 @@ export type Step =
       /** Câu nhắc đúng một lần sau `remind_after_s` giây chơi chủ động. */
       remind_line?: DialogueLine; remind_after_s?: number;
       /** Suy nghĩ khi người chơi tới cửa trước NPC. */
-      door_locked_line?: DialogueLine })
+      arrival_lines?: DialogueLine[]; door_locked_line?: DialogueLine })
   /** GDD Trang 1 v0.4 §8: đi tới `target`; tính phạt trễ (Xu) theo thời gian chơi chủ động cho tới khi tới nơi. */
   | (StepBase & { kind: 'late_return'; target: string; penalty_per_min: number; grace_s: number })
   | (StepBase & { kind: 'setFlag'; flag: string; value: FlagValue })
