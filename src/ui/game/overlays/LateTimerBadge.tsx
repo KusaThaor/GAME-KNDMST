@@ -12,8 +12,8 @@ export function LateTimerBadge({ t }: { t: { next_s: number; lost: number } }) {
     + (t.lost > 0 ? `, đã trừ ${t.lost}` : '');
   return (
     <span class={`hud-late${t.next_s <= 10 ? ' is-soon' : ''}`} data-testid="late-timer" role="timer" aria-label={label} title={label}>
-      ⏱ −{LATE_RETURN.penalty_per_min} sau <b>{mmss(t.next_s)}</b>
-      {t.lost > 0 && <span class="hud-late-lost">(−{t.lost})</span>}
+      ⏱ −{LATE_RETURN.penalty_per_min} xu sau <b>{mmss(t.next_s)}</b>
+      {t.lost > 0 && <span class="hud-late-lost">(−{t.lost} xu)</span>}
     </span>
   );
 }

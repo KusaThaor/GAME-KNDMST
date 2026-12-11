@@ -177,9 +177,9 @@ export class AlbumModel {
     const r = this.save.album[entryId];
     if (this.keepsSelected(entryId)) {
       const sel = selectedPhoto(this.save, entryId);
-      return [...(sel ? [sel] : []), autoPhotoKey(entryId)];
+      return [...(sel && !sel.startsWith('review:') ? [sel] : []), autoPhotoKey(entryId)];
     }
-    const variants = r ? [r.variants[r.selected], ...r.variants.filter((_, i) => i !== r.selected)].filter(Boolean) : [];
+    const variants = r ? [r.variants[r.selected], ...r.variants.filter((_, i) => i !== r.selected)].filter((k) => k && !k.startsWith('review:')) : [];
     return [...variants, autoPhotoKey(entryId)];
   }
 

@@ -819,16 +819,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       } else if (step.kind === 'photo' && (state.photo || state.camera?.story)) {
         photoMode.close(true);
         queue.cancelAll(id);
-        const canvas = document.createElement('canvas');
-        canvas.width = 480; canvas.height = 320;
-        const ctx = canvas.getContext('2d')!;
-        ctx.fillStyle = '#efe1bd'; ctx.fillRect(0,0,480,320);
-        ctx.fillStyle = '#483729'; ctx.font = '32px sans-serif'; ctx.fillText('Ảnh duyệt', 165, 170);
-        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve));
-        if (!blob || engine.mainStep()?.step.id !== id) return;
-        const key = 'review:' + step.album_entry_id;
-        await photos.put(key, blob);
-        album.addVariant(step.album_entry_id, key);
+        album.grant(step.album_entry_id);   // không vẽ ảnh giả: Album lấy ảnh cảnh thật máy tự chụp lúc xong bước (`auto:`)
         void queue.enqueue(async () => {
           if (step.after_lines && !(await queue.playLines(step.after_lines))) return;
           if (step.stage?.length) await queue.hooks.stage(step, 'end');

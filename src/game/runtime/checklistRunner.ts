@@ -42,7 +42,8 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
   }
 
   function publish(v = view()) {
-    ui.set({ checklist: v && v.total ? { title: cfg.title, ...v } : null });
+    const paid = !!day && cfg.reward.day_ids.includes(day.id);   // chỉ ghi thưởng ở Trang thật sự trả xu
+    ui.set({ checklist: v && v.total ? { title: cfg.title, ...v, reward: paid ? { item: cfg.reward.item, all: cfg.reward.all } : null } : null });
   }
 
   function toast(text: string) {

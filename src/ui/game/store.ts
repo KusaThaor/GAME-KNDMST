@@ -321,7 +321,7 @@ export interface UiState {
   /** Góc khám phá: gợi ý trong Sổ tay, mỗi dòng một khu ("còn 2 món ở hành lang"). null/rỗng = không gợi ý. */
   discoveryLeft?: string[] | null;
   /** Bảng "Việc nhỏ trước giờ tan trường" của Trang đang chơi. null = Trang này không có bảng. */
-  checklist?: { title: string; items: { id: string; label: string; have: number; need: number; done: boolean }[]; done: number; total: number } | null;
+  checklist?: { title: string; items: { id: string; label: string; have: number; need: number; done: boolean }[]; done: number; total: number; reward?: { item: number; all: number } | null } | null;
   /** Bảng việc nhỏ đang thu gọn (người chơi bấm tiêu đề). Chỉ trong phiên, không lưu. */
   checklistCollapsed?: boolean;
   /** Thông báo của bảng việc nhỏ ("Xong: …"). */

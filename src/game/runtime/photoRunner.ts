@@ -319,6 +319,8 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       endAiming(scene);
       if (!ok || !alive()) return;
       await finishStep(s, scene, alive);
+      const cheer = s.challenge.script?.block?.cheer;
+      if (cheer && alive()) scene.setActorMotion(cheer, 'idle');
       return;
     }
     for (let retry = 0; ; retry++) {
@@ -457,14 +459,14 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     });
   }
 
-  /** Trả hai bạn về chỗ đứng của bước (cue `teleport` trong `stage`). */
+  /** Trả hai bạn về chỗ đứng của bước (cue `teleport` trong `stage`). Bạn hưởng ứng (`cheer`) giữ dáng tới hết lượt chụp. */
   function endBlock(scene: DayScene, block: Block, s: PhotoStep) {
     scene.stopActor(block.actor);
     for (const actor of [block.actor, block.cheer]) {
       const home = s.stage?.find((c) => c.cue === 'teleport' && c.actor === actor);
       if (home?.cue === 'teleport') scene.teleportActor(actor, home.to);
       const motion = s.stage?.find((c) => c.cue === 'motion' && c.actor === actor);
-      scene.setActorMotion(actor, motion?.cue === 'motion' ? motion.motion : 'idle');
+      scene.setActorMotion(actor, actor === block.cheer ? block.cheer_motion : motion?.cue === 'motion' ? motion.motion : 'idle');
     }
   }
 

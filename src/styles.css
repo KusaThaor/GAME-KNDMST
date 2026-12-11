@@ -2174,6 +2174,9 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .hud-checklist li .n { font-size: 12px; font-weight: 800; opacity: .7; }
 .hud-checklist li.done .label { text-decoration: line-through; opacity: .6; }
 .hud-checklist li.done .box { background: #e6f4dc; }
+.hud-checklist li .coin { flex: none; font-size: 11.5px; font-weight: 800; color: #7a3d00; background: #fff0d6; border: 1.5px solid #d98a14; border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+.hud-checklist li.done .coin { opacity: .55; }
+.hud-checklist-bonus { padding: 0 12px 8px; font-size: 12px; font-weight: 800; color: #7a3d00; }
 .hud-checklist-toast { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: calc(74px + env(safe-area-inset-top)); transform: translateX(284px); z-index: 3; background: #e6f4dc; border: 2px solid var(--ink); border-radius: 12px; padding: 5px 12px; font-weight: 800; font-size: 14px; box-shadow: 0 2px 0 rgba(58,44,38,.25); pointer-events: none; animation: g-discovery-in .25s ease-out; }
 @media (max-width: 720px) {
   .hud-checklist { top: calc(58px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); width: 210px; font-size: 12.5px; }
@@ -3269,16 +3272,28 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 }
 
 /* Thư cảm ơn sau khảo sát: giấy ngà, mực sẫm; thân thư cuộn riêng, nút "Gấp thư" luôn thấy. */
-.g-card.g-letter { width: min(600px, calc(100% - 24px)); max-width: none; max-height: calc(100% - 24px); overflow: hidden; background: #f7efd9; color: #2c2018; border: 2px solid #8a6f4d; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 40px rgba(138,111,77,.22); padding: 22px 26px 16px; z-index: 13; }
-.g-letter-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left; }
-.g-letter-body p { line-height: 1.55; }
-.g-letter-end { align-self: flex-end; text-align: right; }
-.g-letter-sign { font-family: var(--font-handwriting); font-size: 28px; line-height: 1.5; }
+.g-card.g-letter { width: min(600px, calc(100% - 24px)); max-width: none; max-height: calc(100% - 24px); overflow: hidden; background: #f7efd9 radial-gradient(ellipse at 20% 10%, #fffaea 0%, transparent 60%); color: #3a2a1c; border: 2px solid #8a6f4d; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 48px rgba(138,111,77,.28); padding: 22px 26px 16px; z-index: 13; }
+.g-letter-body { --line: 30px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0; text-align: left; font-family: 'Dancing Script', var(--font-handwriting); font-weight: 500; font-size: 20px; animation: g-letter-rise .6s ease-out 1.1s backwards;
+  /* giấy viết thư: dòng kẻ trôi theo chữ */
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--line) - 1px), rgba(138,111,77,.28) calc(var(--line) - 1px), rgba(138,111,77,.28) var(--line)) local; }
+.g-letter-body p { line-height: var(--line); margin: 0 0 var(--line); }
+.g-letter-body .g-letter-greeting, .g-letter-sign { font-weight: 700; font-size: 36px; }
+.g-letter-body .g-letter-greeting { line-height: calc(var(--line) * 2); margin: 0; }
+.g-letter-body .g-letter-end { align-self: flex-end; text-align: right; margin: 0; padding-bottom: 6px; }
+.g-letter-sign { display: inline-block; line-height: calc(var(--line) * 2); }
+.g-envelope { position: absolute; inset: 0; z-index: 2; pointer-events: none; perspective: 900px; background: linear-gradient(to top right, #d9bd8b 49.6%, transparent 50%) left bottom / 50% 62% no-repeat, linear-gradient(to top left, #d3b580 49.6%, transparent 50%) right bottom / 50% 62% no-repeat, #e6ce9f; animation: g-envelope-away .45s ease-in .95s forwards; }
+.g-envelope-flap { position: absolute; left: 0; right: 0; top: 0; height: 58%; background: #caa971; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; animation: g-envelope-open .7s ease-in-out .3s forwards; }
+.g-envelope-seal { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #a33b2e; color: #f7efd9; font-size: 24px; box-shadow: 0 2px 6px rgba(0,0,0,.3); animation: g-envelope-seal .3s ease-in .1s forwards; }
+@keyframes g-envelope-open { to { transform: rotateX(180deg); } }
+@keyframes g-envelope-seal { to { opacity: 0; } }
+@keyframes g-envelope-away { to { opacity: 0; transform: translateY(40%); visibility: hidden; } }
+@keyframes g-letter-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .g-envelope { display: none; } .g-letter-body { animation: none; } }
 .g-ui .g-card.g-letter > button { flex: none; align-self: center; min-width: 140px; min-height: 44px; }
 @media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
   .g-card.g-letter { width: min(680px, calc(100% - 16px - var(--sal) - var(--sar))); max-height: calc(100% - 12px - var(--sat) - var(--sab)); padding: 10px 16px 8px; gap: 6px; }
-  .g-letter-body p { font-size: 14.5px; line-height: 1.45; }
-  .g-letter-sign { font-size: 23px; }
+  .g-letter-body { --line: 24px; font-size: 17px; }
+  .g-letter-body .g-letter-greeting, .g-letter-sign { font-size: 28px; }
 }
 
 /* Khung chọn / suy nghĩ dùng chung kiểu với khung thoại: thẻ tên tối nằm đè mép trên bên trái. */
