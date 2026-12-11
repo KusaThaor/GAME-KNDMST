@@ -2,6 +2,7 @@
  * Điều phối chụp ảnh trong Ngày ký ức: đếm ngược, tự sướng nhiều tấm, chọn/chụp lại,
  * cache URL ảnh từ IndexedDB và máy ảnh ảo tự chụp dự phòng khi bước hoàn thành.
  */
+import type { FriendBy } from '../../systems/photoFriends';
 import type * as THREE from 'three';
 import { CRITERIA_LABELS, PHOTO_CHALLENGE_CONFIG as CH, PHOTO_CONFIG, photoQuality } from '../../config/photo';
 import { PHOTO_FACES, PHOTO_POSES, type PhotoFaceId, type PhotoPoseId } from '../../config/photoMode';
@@ -39,6 +40,9 @@ import { formatGameText } from './uiAdapters';
 
 /** Máy quay ngược nên khung lệch: [ngửa lên, xoay ngang] (độ) cho các lần trước tấm cuối. */
 const SELFIE_OFFSETS: [number, number][] = [[14, 9], [5, -4], [-4, 6], [8, -7]];
+
+/** Ảnh nhóm Trang 4: dáng riêng từng bạn, chọn dáng gọn vì các chỗ đứng cách nhau ~0,8 m. */
+const STORY_POSES: FriendBy = { NPC_A: { pose: 'peace' }, NPC_B: { pose: 'think' }, NPC_C: { pose: 'sit' }, NPC_D: { pose: 'stand' } };
 
 export function selfieAimOffset(n: number, total: number): [number, number] {
   if (total <= 1 || n >= total - 1) return [0, 0];
@@ -246,8 +250,9 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       let keptAttempt = 0;
       deps.openTripod({
         yaw: aim.y, pitch: -aim.x,
-        friends: !rainbow && style === 'playful' ? { group: true, pose: 'peace', face: 'laugh' }
-          : { group: true, pose: 'stand', face: !rainbow && style === 'deep' ? 'auto' : 'happy' },
+        // Ảnh thẻ thì cả nhóm đứng nghiêm; còn lại mỗi đứa một dáng (chủ dự án 11/12)
+        friends: !rainbow && style === 'deep' ? { group: true, pose: 'stand', face: 'auto' }
+          : { group: true, pose: 'stand', face: !rainbow && style === 'playful' ? 'laugh' : 'happy', by: STORY_POSES },
         inFrame(lens) {
           if (!scene.allInFrame(lens, s.subjects) || !backdrop?.visible) return false;
           const points = rainbow ? Array.from({ length: 17 }, (_, i) => {

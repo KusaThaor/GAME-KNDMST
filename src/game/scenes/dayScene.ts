@@ -63,6 +63,8 @@ export interface MoveActorOptions {
   speed?: number;
   /** Đường bị chắn thì tìm lối vòng (dẫn đường, chạy tới người chơi). */
   aroundPlayer?: boolean;
+  /** Tới đích thì quay theo hướng của marker và giữ dáng này (thay vì đứng quay theo hướng chạy tới). */
+  settle?: string;
 }
 
 export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId' | 'rainAudio'> {
@@ -616,8 +618,9 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     const av = actors.get(m.actor);
     if (m.actor === 'player') { ctl.state = 'idle'; ctl.speed = 0; sync(); }
     else if (av) {
-      av.setMotion('idle', 0);
-      updateNpcState(m.actor, av.root.position.x, av.root.position.y, av.root.position.z, av.root.rotation.y, true);
+      const settle = m.opts.settle as Motion | undefined;
+      av.setMotion(settle && VALID_MOTIONS.has(settle) ? settle : 'idle', 0);
+      updateNpcState(m.actor, av.root.position.x, av.root.position.y, av.root.position.z, settle ? m.to.facing : av.root.rotation.y, true);
     }
     m.resolve();
   };

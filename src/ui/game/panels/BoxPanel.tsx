@@ -15,13 +15,7 @@ const ART_LABEL: Record<string, string> = { hidden: '', dim: 'Chưa nhớ ra', g
 export function Box3dBar({ boxView, touch, a }: { boxView: NonNullable<UiState['boxView']>; touch: boolean; a: UiActions }) {
   return (
     <div class="g-box3d" data-testid="panel-box3d" data-first={String(boxView.first)}>
-      <div class="g-box3d-head">
-        <span class="g-box3d-title">📦 Hộp Kỷ Vật</span>
-        {boxView.hasRulebook && (
-          <button data-act="open-rulebook" onClick={a.openRulebook}>Sổ Căn cứ</button>
-        )}
-        <button data-act="close" onClick={a.closePanel}>Đóng hộp{!touch && <> <Kbd>Esc</Kbd></>}</button>
-      </div>
+      <span class="g-box3d-title" role="img" aria-label="Hộp Kỷ Vật" title="Hộp Kỷ Vật">📦</span>
       <div class="g-box3d-note">
         {boxView.reading ? (
           <span class="g-box3d-reading" data-testid="box-reading"><strong>{boxView.reading}</strong></span>
@@ -34,6 +28,10 @@ export function Box3dBar({ boxView, touch, a }: { boxView: NonNullable<UiState['
           <span class="g-box3d-hint" data-testid="box-hint">{boxView.hint}</span>
         )}
       </div>
+      {boxView.hasRulebook && (
+        <button class="g-box3d-icon" data-act="open-rulebook" aria-label="Sổ Căn cứ" title="Sổ Căn cứ" onClick={a.openRulebook}>📖</button>
+      )}
+      <button class="g-box3d-icon" data-act="close" aria-label="Đóng hộp" title="Đóng hộp" onClick={a.closePanel}>✕{!touch && <> <Kbd>Esc</Kbd></>}</button>
     </div>
   );
 }

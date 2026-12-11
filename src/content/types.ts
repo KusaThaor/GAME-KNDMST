@@ -114,7 +114,7 @@ interface StageCueBase {
  * `actor` là vai (NPC_A…) hoặc 'player'.
  */
 export type StageCue = StageCueBase & (
-  | { cue: 'move'; actor: ActorRef; to: string; pace?: 'walk' | 'run' }
+  | { cue: 'move'; actor: ActorRef; to: string; pace?: 'walk' | 'run'; /** tới nơi thì quay theo hướng của marker và giữ dáng này */ settle?: string }
   | { cue: 'pause'; duration_ms: number }
   | { cue: 'teleport'; actor: ActorRef; to: string }
   | { cue: 'face'; actor: ActorRef; /** vai khác hoặc ID marker */ toward: string }

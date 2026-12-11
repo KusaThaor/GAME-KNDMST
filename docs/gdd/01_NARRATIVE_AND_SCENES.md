@@ -152,7 +152,7 @@ Theo [GDD Trang 3 đã duyệt ngày 10/12/2026](TRANG_3_CAN_CU_BI_MAT.md), Play
 | 2 · Hẹn giờ | Hẹn giờ, chạy vào khung (K2) | — |
 | 3 · Mưa | Trời đổ mưa, cả nhóm chạy về Căn cứ vừa dựng để trú | Căn cứ thành chỗ trú |
 | 4 · Cầu vồng | Tạnh mưa, ra lại gốc phượng, hẹn giờ lần hai | **Đức:** "Ông trời thưởng vì tụi mình chụp đủ năm đứa đó!" |
-| 5 · "Mấy hôm sau" | Thẻ chữ để kịp in ảnh | Bản v1.4 ghi rõ ảnh nào lên bìa Album, ảnh nào vào trang |
+| 5 · "Mấy hôm sau" | ~~Thẻ chữ để kịp in ảnh~~ — **bỏ thẻ (chủ dự án 11/12)**: vào thẳng bước dán ảnh | Bản v1.4 ghi rõ ảnh nào lên bìa Album, ảnh nào vào trang |
 
 - **Hết Trang khi:** giữ ảnh cầu vồng. **Nhận được:** ảnh bìa Album + trang "Đủ năm đứa".
 - **Lưu:** kiểu ảnh đủ năm đứa.

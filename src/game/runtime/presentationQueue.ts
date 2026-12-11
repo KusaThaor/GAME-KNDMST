@@ -86,7 +86,7 @@ export function createPresentationQueue(deps: PresentationQueueDeps) {
 
   const locked = () => {
     const s = ui.get();
-    return !!(stageHold !== null || s.fade.on || s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.panel || s.feedback || s.a2hsCard || s.accountGate
+    return !!(stageHold !== null || s.fade.on || s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.panel || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate
       || (s.photo && (s.photo.phase !== 'countdown' || s.photo.posed)));
   };
 

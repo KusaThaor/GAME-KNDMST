@@ -331,6 +331,12 @@ export function createDayController(deps: DayControllerDeps) {
         scene.setActorProp(npc.actor, null);
         scene.setActorMotion(npc.actor, 'idle');
       }
+      // Tải lại giữa cảnh trú mưa: trả đúng dáng đã khai ở cảnh chạy vào hiên.
+      if (['s09', 's10', 's11'].includes(id!)) {
+        for (const cue of engine.mainStep()?.quest.steps.find((x) => x.id.endsWith('.s06'))?.stage ?? []) {
+          if (cue.cue === 'move' && cue.settle) scene.setActorMotion(cue.actor, cue.settle);
+        }
+      }
       scene.setStandZone(null);
       scene.setWeather(day.weather_by_step?.[step.id] ?? 'late_afternoon');
       return;

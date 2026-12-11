@@ -53,7 +53,7 @@ describe('Ảnh nền tĩnh cho TitleCard & NarratorBanner', () => {
         }
       }
     }
-    expect(paths.size).toBeGreaterThanOrEqual(6);
+    expect(paths.size).toBeGreaterThanOrEqual(5);   // 11/12: bỏ thẻ "Mấy hôm sau." (tc_p4_c8)
     for (const rel of paths) {
       const full = resolve(process.cwd(), 'public', rel);
       expect(existsSync(full), `Thiếu file backdrop: public/${rel}`).toBe(true);

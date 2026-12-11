@@ -26,7 +26,7 @@ export type ControlLayer = 'fade' | 'ui' | 'reading' | 'dialogue' | 'narrator' |
 /** Các trường UiState mà cổng cần đọc. */
 export type ControlGateUi = Pick<UiState,
   'fade' | 'dialogue' | 'narrator' | 'choice' | 'profile' | 'endPrompt' | 'dayEnd' | 'minigame' | 'notice' | 'panel'
-  | 'feedback' | 'a2hsCard' | 'accountGate' | 'photo' | 'stageControl'>;
+  | 'feedback' | 'thanksLetter' | 'a2hsCard' | 'accountGate' | 'photo' | 'stageControl'>;
 
 export interface ControlGateOptions {
   /** Người chơi đang ngồi theo dàn cảnh (giữ tại ghế tới cue đứng dậy). */
@@ -42,7 +42,7 @@ export function controlLayer(s: ControlGateUi): ControlLayer {
   if (s.fade.on) return 'fade';
   const talking = !!(s.dialogue || s.narrator);
   if (s.panel) return talking && READING_PANELS.has(s.panel) ? 'reading' : 'ui';
-  if (s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.feedback || s.a2hsCard || s.accountGate) return 'ui';
+  if (s.choice || s.profile || s.endPrompt || s.dayEnd || s.minigame || s.notice || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate) return 'ui';
   // Ảnh hẹn giờ: lúc đếm ngược (chưa tạo dáng) người chơi tự chạy vào chỗ → coi như đang chơi; các pha khác là màn ảnh.
   if (s.photo && (s.photo.phase !== 'countdown' || s.photo.posed)) return 'ui';
   if (s.dialogue) return 'dialogue';

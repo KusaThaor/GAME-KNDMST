@@ -44,7 +44,7 @@ for (const id of ['s05','s07']) {
     // Chỉ thay quãng chạy bằng dịch chuyển để tránh phụ thuộc FPS của GPU kiểm thử.
     await page.evaluate((first) => {
       if (first) window.__game!.teleport(-9.5, -5);
-      else window.__game!.teleport(46.48, -27.32);
+      else window.__game!.teleport(49.08, -28.1);
     }, id === 's05');
     const keep = page.locator('[data-act="cam-save"]');
     await expect(keep).toBeEnabled({ timeout: 125_000 });

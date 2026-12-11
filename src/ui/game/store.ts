@@ -272,6 +272,8 @@ export interface UiState {
    * 'exit_done' = bấm Thoát khi ĐÃ xong bản thử (cách hiện như 'exit', nhưng phiếu tính là demo_end).
    */
   feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return';
+  /** Thư cảm ơn đang mở: tên người chơi để hiển thị ('' = dùng "bạn"); null = không mở. */
+  thanksLetter: string | null;
   /** Dòng mở đầu phiếu hỏi lại khi quay lại (đã thay {page}); null = không có. */
   feedbackIntro: string | null;
   /** Bảng nhận tin (Email/Zalo) sau màn kết bản thử; chỉ hiện với người có tài khoản. Đóng xong mới tới khảo sát. */
@@ -326,7 +328,7 @@ export interface UiState {
 export const initialUi: UiState = {
   ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, notice: null,
-  panel: null, motionTrial: false, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
+  panel: null, motionTrial: false, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, thanksLetter: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
   thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null, memoryBlur: null,
 };
@@ -400,7 +402,8 @@ export interface UiActions {
   /** Đóng Form phản hồi mở từ nút Thoát, quay lại chơi tiếp (không gửi, không rời game). */
   feedbackCancel(): void;
   feedbackSkip(): void;
-  feedbackSubmitted(): void;
+  feedbackSubmitted(full?: boolean): void;
+  closeThanksLetter(): void;
   /** Đã gửi / bỏ qua bảng nhận tin → tới khảo sát cuối game. */
   feedbackPartADone(): void;
   /** Nhớ gói giá người chơi bấm ô thanh toán (flag `measure.pay.Px`, gửi kèm liên hệ). */

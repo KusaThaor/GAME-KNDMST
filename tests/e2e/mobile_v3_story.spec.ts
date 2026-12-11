@@ -157,7 +157,7 @@ test.describe('laptop 1366×768', () => {
     await page.evaluate(() => window.__game!.hubClick('itr.hub.memory_box'));
     await expect(page.getByTestId('dialogue')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('panel-box3d')).toBeVisible();
-    expect((await box(page, '[data-testid="panel-box3d"]')).width).toBe(720);
+    expect((await box(page, '[data-testid="panel-box3d"]')).width).toBe(580);
     expect(await page.locator('.g-box3d-note').evaluate((e) => getComputedStyle(e).display)).toBe('flex');
   });
 });

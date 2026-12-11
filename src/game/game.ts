@@ -403,7 +403,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'vault' && !isVaultEnabled(__APP_ENV__)) return;
       if (s.minigame) { if (p === 'menu') s.minigame.toggleOverlay('menu'); return; }
       if (s.camera) return;                                   // đang cầm máy ảnh: đóng máy trước
-      if (p === 'menu' ? (s.fade.on || s.profile || s.a2hsCard || s.feedback || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.photo)) return;
+      if (p === 'menu' ? (s.fade.on || s.profile || s.a2hsCard || s.feedback || s.thanksLetter != null || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.thanksLetter != null || s.photo)) return;
       // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
       if (p !== 'shop' && p !== 'wardrobe' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
@@ -465,7 +465,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     menuExit: () => {
       // R-P1: bấm Thoát ở bất kỳ đâu → lưu, hiện Form phản hồi (một lần mỗi bản lưu), xong form thì rời game.
       const s = ui.get();
-      if (s.feedback || s.fade.on) return;
+      if (s.feedback || s.thanksLetter != null || s.fade.on) return;
       if (s.panel) actions.closePanel();
       bus.emit('save_requested', { reason: 'exit' });
       // Đã xong bản thử → phiếu này là 'demo_end' về số liệu (và không hỏi lại nếu đã gửi); chưa xong → phiếu 'exit'.
@@ -474,10 +474,12 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ui.set({ feedback: done ? 'exit_done' : 'exit' });
       bus.emit('feedback_shown', { placement: done ? 'demo_end' : 'exit' });
     },
-    feedbackSubmitted: () => {
+    closeThanksLetter: () => ui.set({ thanksLetter: null }),
+    feedbackSubmitted: (full) => {
       const placement = ui.get().feedback;
       if (!placement) return;
-      ui.set({ feedback: false, feedbackIntro: null });
+      // Thư cảm ơn chỉ dành cho khảo sát cuối bản chơi gửi trọn; phiếu lúc thoát / hỏi lại thì không.
+      ui.set({ feedback: false, feedbackIntro: null, thanksLetter: full && placement === 'demo_end' ? save.player_name : null });
       save.flags[placement === 'exit' || placement === 'return' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
       bus.emit('feedback_submitted', { feedback_id: crypto.randomUUID() });
       if (placement === 'exit' || placement === 'exit_done') leaveGame();

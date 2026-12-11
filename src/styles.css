@@ -333,25 +333,24 @@ body.game canvas { display: block; }
   top: calc(16px + env(safe-area-inset-top));
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  width: min(720px, calc(100% - 32px));
+  gap: 10px;
+  width: min(580px, calc(100% - 32px));
   background: rgba(255, 250, 238, .96);
   border: 2px solid var(--ink);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   border-radius: 14px;
-  padding: 8px 16px 10px;
+  padding: 5px 8px 5px 14px;
   font-size: 15px;
   text-align: center;
   pointer-events: none;
   z-index: 12;
 }
 .g-box3d button { pointer-events: auto; }
-.g-box3d-head { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.g-box3d-title { font-weight: 800; color: #2c2018; }
+.g-ui .g-box3d button.g-box3d-icon { flex: none; min-width: 40px; min-height: 40px; padding: 4px 8px; white-space: nowrap; }
+.g-box3d-title { flex: none; font-size: 22px; line-height: 1; }
 /* giữ chỗ hai dòng để thanh không nhảy cao thấp khi rê chuột qua từng món */
-.g-box3d-note { min-height: 2.9em; display: flex; align-items: center; justify-content: center; line-height: 1.45; }
+.g-box3d-note { flex: 1; min-width: 0; min-height: 2.9em; display: flex; align-items: center; justify-content: center; line-height: 1.45; }
 .g-box3d-hint { opacity: .85; color: #4a382c; }
 .g-box3d-hover { display: flex; flex-direction: column; gap: 1px; }
 .g-box3d-hover-name { font-weight: 800; color: #8e4b10; }
@@ -3267,4 +3266,17 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-review:not(.is-full) .g-review-secondary, .g-review:not(.is-full) .g-review-secondary.is-five { display: flex; flex: 0 1 auto; gap: 6px; }
   .g-review:not(.is-full) .g-review-secondary > * { grid-column: auto; }
   .g-ui .g-review:not(.is-full) .g-review-secondary button, .g-ui .g-review:not(.is-full) .g-review-secondary.is-five button { flex: 0 1 auto; flex-direction: row; gap: 5px; min-width: 62px; min-height: 46px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+}
+
+/* Thư cảm ơn sau khảo sát: giấy ngà, mực sẫm; thân thư cuộn riêng, nút "Gấp thư" luôn thấy. */
+.g-card.g-letter { width: min(600px, calc(100% - 24px)); max-width: none; max-height: calc(100% - 24px); overflow: hidden; background: #f7efd9; color: #2c2018; border: 2px solid #8a6f4d; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 0 40px rgba(138,111,77,.22); padding: 22px 26px 16px; z-index: 13; }
+.g-letter-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.g-letter-body p { line-height: 1.55; }
+.g-letter-end { align-self: flex-end; text-align: right; }
+.g-letter-sign { font-family: var(--font-handwriting); font-size: 28px; line-height: 1.5; }
+.g-ui .g-card.g-letter > button { flex: none; align-self: center; min-width: 140px; min-height: 44px; }
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-card.g-letter { width: min(680px, calc(100% - 16px - var(--sal) - var(--sar))); max-height: calc(100% - 12px - var(--sat) - var(--sab)); padding: 10px 16px 8px; gap: 6px; }
+  .g-letter-body p { font-size: 14.5px; line-height: 1.45; }
+  .g-letter-sign { font-size: 23px; }
 }

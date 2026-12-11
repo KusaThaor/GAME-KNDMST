@@ -17,6 +17,7 @@ import { MinimapOverlay } from './overlays/MinimapOverlay';
 import { NarratorBanner } from './overlays/NarratorBanner';
 import { AddToHomeCard } from './overlays/AddToHomeCard';
 import { DayEndModal, EndPromptModal, FeedbackModal, NoticeModal } from './overlays/NoticeModal';
+import { ThanksLetter } from './overlays/ThanksLetter';
 import { PhotoOverlay } from './overlays/PhotoOverlay';
 import { PhotoReviewModal } from './overlays/PhotoReviewModal';
 import { RotateGate } from './overlays/RotateGate';
@@ -47,7 +48,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   useEffect(() => { const off = store.subscribe(setS); setS(store.get()); return off; }, []);
   const touch = s.device === 'touch';
   const aimingAtBoats = s.photo?.phase === 'ready' && !!s.photo.aimFrame;
-  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.a2hsCard || s.accountGate || s.panel || s.mapOpen);
+  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate || s.panel || s.mapOpen);
   const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && !s.camera ? s.keyHint : null;
   return (
     // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
@@ -102,6 +103,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.motionTrial && <MotionTrialBar a={a} />}
       {s.noteViewer && (s.panel === 'box' || s.panel === 'album') && <NoteViewer id={s.noteViewer} a={a} />}
       {s.feedback && <FeedbackModal a={a} placement={s.feedback} intro={s.feedbackIntro} />}
+      {s.thanksLetter != null && <ThanksLetter name={s.thanksLetter} a={a} />}
       {s.a2hsCard && <AddToHomeCard from={s.a2hsCard} a={a} />}
       {s.accountGate && <AccountGate a={a} />}
       {s.gfxLost && (

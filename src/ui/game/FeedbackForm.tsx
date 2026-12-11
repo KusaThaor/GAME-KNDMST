@@ -48,7 +48,7 @@ function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers 
  */
 export function FeedbackForm({ placement, trigger, intro, skip, submitted, cancel, partADone, paidPacks }: {
   placement: 'demo_end' | 'exit'; trigger: Trigger; intro?: string;
-  skip(): void; submitted(): void; cancel?: () => void; partADone?: () => void; paidPacks?: () => string[];
+  skip(): void; /** `full` = đã gửi trọn Phần A + B (không phải bỏ qua Phần B). */ submitted(full: boolean): void; cancel?: () => void; partADone?: () => void; paidPacks?: () => string[];
 }) {
   const set = setOfPlacement(placement);
   const qa = surveyQuestions(set, 'a');
@@ -196,14 +196,14 @@ export function FeedbackForm({ placement, trigger, intro, skip, submitted, cance
     setError('');
     for (const q of qb) if (q.required && surveyVisible(q, answers) && answers[q.id] === undefined) { setError(`Bạn chưa trả lời: ${q.label}`); return; }
     posting.current = true; setBusy(true);
-    try { if (await postFeedback('ab', partABAnswers())) submitted(); } finally { posting.current = false; setBusy(false); }
+    try { if (await postFeedback('ab', partABAnswers())) submitted(true); } finally { posting.current = false; setBusy(false); }
   }
 
   async function skipPartB() {
     if (posting.current) return;
     posting.current = true; setBusy(true); setError('');
     const a = partAAnswers();
-    try { if (savedA.current === JSON.stringify(a) || await postFeedback('a', a)) submitted(); else skip(); } finally { posting.current = false; setBusy(false); }
+    try { if (savedA.current === JSON.stringify(a) || await postFeedback('a', a)) submitted(false); else skip(); } finally { posting.current = false; setBusy(false); }
   }
 
   // ---------- trình bày từng loại câu ----------

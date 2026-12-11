@@ -159,10 +159,10 @@ export const quests: Quest[] = [
         objective: 'Trú mưa ở hành lang',
         narrative: { before: [{ text: 'Một cơn mưa rào mùa hạ bất chợt ào ào trút xuống. Lá phượng rơi lả tả trên nền đất đỏ.' }] },
         stage: [
-          { cue: 'move', actor: 'NPC_A', to: 'spot.thcs.shelter_1', pace: 'run', at: { line: 1 } },
-          { cue: 'move', actor: 'NPC_B', to: 'spot.thcs.shelter_2', pace: 'run', at: 'end' },
-          { cue: 'move', actor: 'NPC_C', to: 'spot.thcs.shelter_3', pace: 'run', at: 'end' },
-          { cue: 'move', actor: 'NPC_D', to: 'spot.thcs.shelter_4', pace: 'run', at: 'end' },
+          { cue: 'move', actor: 'NPC_A', to: 'spot.thcs.shelter_1', pace: 'run', settle: 'pose_peace', at: { line: 1 } },
+          { cue: 'move', actor: 'NPC_B', to: 'spot.thcs.shelter_2', pace: 'run', settle: 'think', at: 'end' },
+          { cue: 'move', actor: 'NPC_C', to: 'spot.thcs.shelter_3', pace: 'run', settle: 'pose_wave', at: 'end' },
+          { cue: 'move', actor: 'NPC_D', to: 'spot.thcs.shelter_4', pace: 'run', settle: 'cool', at: 'end' },
         ],
         lines: [
           { speaker: 'NPC_A', text: 'Mưa rồi tụi mày ơi, tao cầm máy đây, chạy!' },
@@ -199,6 +199,8 @@ export const quests: Quest[] = [
       {
         id: 'q_m1_main_05.s12', kind: 'interact', target: 'itr.thcs.rainbow_photo',
         followers: ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'], objective: 'Dẫn cả nhóm tới vùng vàng ở căn cứ',
+        // rời mái hiên: bỏ dáng trú mưa (bạn đứng sẵn sát người chơi thì không phải đi nên dáng còn nguyên)
+        stage: (['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'] as const).map((actor) => ({ cue: 'motion' as const, actor, motion: 'idle', at: 'start' as const })),
         lines: [
           { speaker: 'player', text: 'Vậy chụp ở đây nha?' },
           { speaker: 'NPC_C', text: 'Ừ, đứng đây thấy cả cầu vồng luôn!' },
@@ -223,7 +225,6 @@ export const quests: Quest[] = [
         id: 'q_m1_main_05.s08',
         kind: 'cutscene',
         objective: 'Tiến lại bức tường gỗ Căn cứ dán bức ảnh cầu vồng năm đứa',
-        title_card: { id: 'tc_p4_c8', title: 'Mấy hôm sau.', subtitle: 'Ảnh vừa in xong.', duration_ms: 3000, backdrop: 'assets/backdrops/base_secret.jpg' },
         stage: [
           { cue: 'prop', actor: 'player', prop: 'photo_print', at: 'start' },
           { cue: 'prop', actor: 'player', prop: null, at: 'end' },
