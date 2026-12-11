@@ -77,6 +77,19 @@ export interface FeedbackDoc {
   page1_attempt_id?: string;
 }
 
+/** A contact document; the export view projects this down to lead fields only. */
+export interface ContactDoc {
+  kind: 'email' | 'zalo';
+  value: string;
+  lead: string;
+  consent_version: string;
+  agreed_ms: number;
+  internal: boolean;
+  aid?: string;
+  owner?: string;
+  gday?: string;
+}
+
 export interface Store {
   getAccount(name: string): Promise<Account | null>;
   /** Tạo tài khoản (không ghi đè); cộng daily.signup_n khi `countSignupOn` có ngày. */
@@ -95,6 +108,8 @@ export interface Store {
   listDaily(): Promise<Record<string, DailyDoc>>;
   /** Cho tab "Khảo sát" của Sheet: mọi phiếu trong collection feedback (không có Email/Zalo). */
   listFeedback(): Promise<FeedbackDoc[]>;
+  /** Cho view contacts đã xác thực; caller chỉ được trả các trường lead đã cho phép. */
+  listContacts(): Promise<ContactDoc[]>;
   getStatsCache(): Promise<CachedStats | null>;
   setStatsCache(c: CachedStats): Promise<void>;
   getProgress(aid: string): Promise<ProgressDoc | null>;

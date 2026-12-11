@@ -10,8 +10,10 @@
  *   "Số liệu bổ sung" : TÙY CHỌN (caiDat tự tạo). A1:W12: theo ngày + cả kỳ: Có/Có thể/Không, Email/Zalo, NPS, Landing_u theo nguồn.
  *   "Giữ chân" : TÙY CHỌN (không có tab thì bỏ qua). A1:H21: giữ chân D1/D7 của người có mã, chỉ số gộp theo ngày vào đầu.
  *   "Danh sách người chơi" : TÙY CHỌN (không có tab thì bỏ qua). A1:AD1001: dòng 1 là tiêu đề, mỗi tài khoản một dòng. Có tên đăng nhập → chỉ chia sẻ Sheet cho người được phân công.
+ *   "Tracking", "Survey_PartA", "Survey_PartB", "Contacts" : caiDat tự tạo; được đồng bộ snapshot từ các view đã xác thực của /api/stats. Contacts chứa thông tin liên hệ nhạy cảm.
  *
- * Cài đặt (Project Settings → Script Properties): STATS_URL, STATS_KEY. Chỉ trên bản sao để thử: ALLOW_TEST = 1.
+ * Cài đặt (Project Settings → Script Properties): API_BASE_URL, STATS_SECRET. Tên cũ STATS_URL, STATS_KEY vẫn được hỗ trợ.
+ * Chỉ trên bản sao để thử: ALLOW_TEST = 1.
  */
 
 var TAB_AUTO = 'Dữ liệu tự động';
@@ -21,12 +23,20 @@ var TAB_PLAYERS = 'Danh sách người chơi';   // TÙY CHỌN: không có tab 
 var TAB_SURVEY = 'Khảo sát';              // TÙY CHỌN: không có tab này thì bỏ qua
 var TAB_RETENTION = 'Giữ chân';          // TÙY CHỌN: không có tab này thì bỏ qua
 var TAB_EXTRA = 'Số liệu bổ sung';       // TÙY CHỌN: lấy từ data.extra của phản hồi chính (không gọi thêm máy chủ)
+var TAB_TRACKING = 'Tracking';
+var TAB_SURVEY_A = 'Survey_PartA';
+var TAB_SURVEY_B = 'Survey_PartB';
+var TAB_CONTACTS = 'Contacts';
 var EXTRA_MAX = 20;                   // số dòng tối đa (10 ngày + dòng Cả kỳ)
 var RETENTION_MAX = 20;               // số dòng tối đa (10 ngày + dòng Cả kỳ)
 var SURVEY_MAX = 2000;                // số phiếu tối đa ghi được (dòng 2..2001)
 var SURVEY_COLS_MAX = 40;             // dành riêng cho tab Khảo sát (các cột nối thêm sau AC)
 var PLAYERS_MAX = 1000;               // số tài khoản tối đa ghi được (dòng 2..1001)
 var PLAYERS_COLS_MAX = 30;
+var TRACKING_MAX = 100;
+var SURVEY_PART_MAX = 2000;
+var CONTACTS_MAX = 10000;
+var EXPORT_COLS_MAX = 40;
 var TZ_DEFAULT = 'Asia/Ho_Chi_Minh';
 var MEASURE_YEAR = 2026;
 var DAY_COUNT = 10;                   // 06/12 → 15/12
@@ -222,6 +232,63 @@ function kiemTraGiuChan_(data, choPhepTest) {
   return data;
 }
 
+/** Kiểm tra một bảng snapshot export; chỉ chấp nhận primitive cells, không ghi object vào Sheet. */
+function kiemTraBangExport_(data, tenBang, choPhepTest, maxRows) {
+  if (!data || typeof data !== 'object' || data.ok !== true) throw loi_('Máy chủ không trả bảng "' + tenBang + '" hợp lệ.');
+  if (data.environment !== 'production' && data.environment !== 'test') throw loi_('Bảng "' + tenBang + '" không ghi rõ môi trường.');
+  if (data.environment !== 'production' && !choPhepTest) throw loi_('Bảng "' + tenBang + '" là dữ liệu test; chưa ghi gì.');
+  if (!Array.isArray(data.columns) || data.columns.length < 1 || data.columns.length > EXPORT_COLS_MAX) throw loi_('Bảng "' + tenBang + '" có số cột không hợp lệ.');
+  if (!Array.isArray(data.rows) || data.rows.length > maxRows) throw loi_('Bảng "' + tenBang + '" có số dòng không hợp lệ hoặc vượt giới hạn ' + maxRows + '.');
+  for (var c = 0; c < data.columns.length; c++) if (typeof data.columns[c] !== 'string' || !data.columns[c]) throw loi_('Bảng "' + tenBang + '" có tên cột không hợp lệ.');
+  for (var i = 0; i < data.rows.length; i++) {
+    var row = data.rows[i];
+    if (!Array.isArray(row) || row.length !== data.columns.length) throw loi_('Bảng "' + tenBang + '": dòng ' + (i + 1) + ' sai số cột.');
+    for (var j = 0; j < row.length; j++) {
+      var v = row[j];
+      if (v !== null && typeof v !== 'string' && !laSo_(v) && typeof v !== 'boolean') throw loi_('Bảng "' + tenBang + '": dòng ' + (i + 1) + ' có ô sai dạng.');
+    }
+  }
+  if (tenBang === TAB_CONTACTS) {
+    var required = ['lead_id', 'email', 'zalo_phone', 'consent', 'consent_version', 'consent_until', 'timestamp'];
+    if (JSON.stringify(data.columns) !== JSON.stringify(required)) throw loi_('Bảng Contacts không khớp schema cho phép.');
+    for (var k = 0; k < data.rows.length; k++) {
+      var contact = data.rows[k];
+      if (typeof contact[0] !== 'string' || typeof contact[1] !== 'string' || typeof contact[2] !== 'string'
+        || contact[2] && !/^0\d+$/.test(contact[2]) || contact[3] !== true || typeof contact[4] !== 'string'
+        || contact[5] !== '2027-03-31' || typeof contact[6] !== 'string'
+        || !/^\d{4}-\d{2}-\d{2}T/.test(contact[6]) || isNaN(Date.parse(contact[6]))) {
+        throw loi_('Bảng Contacts có lead, Email, Zalo, đồng ý hoặc timestamp sai dạng ở dòng ' + (k + 1) + '.');
+      }
+    }
+  } else {
+    var forbidden = /email|zalo|phone|aid|tmp|owner|username/i;
+    var loginLabel = '\u0074\u00ean \u0111\u0103ng nh\u1eadp';
+    for (var h = 0; h < data.columns.length; h++) {
+      if (forbidden.test(data.columns[h]) || data.columns[h].toLowerCase().indexOf(loginLabel) >= 0) throw loi_('Bảng "' + tenBang + '" chứa tên cột dữ liệu liên hệ hoặc định danh không được phép.');
+    }
+  }
+  return data;
+}
+
+/** Tạo snapshot thay vì append: mỗi lần đồng bộ xóa nội dung cũ rồi ghi đúng một bản hiện tại. */
+function ghiBangSnapshot_(ss, tenTab, data, cotSoDienThoai) {
+  var sh = ss.getSheetByName(tenTab) || ss.insertSheet(tenTab);
+  var phoneCol = cotSoDienThoai ? data.columns.indexOf(cotSoDienThoai) : -1;
+  if (cotSoDienThoai && phoneCol < 0) throw loi_('Bảng "' + tenTab + '" thiếu cột ' + cotSoDienThoai + '.');
+  var values = [data.columns.map(vanBan_)].concat(data.rows.map(function (row) {
+    return row.map(function (v, i) {
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'string') return vanBan_(i === phoneCol && /^0\d+$/.test(v) ? "'" + v : v);
+      if (typeof v === 'boolean') return v ? 'Có' : 'Không';
+      if (laSo_(v)) return v;
+      throw loi_('Bảng "' + tenTab + '" có ô không thể ghi vào Sheet.');
+    });
+  }));
+  sh.clearContents();
+  if (phoneCol >= 0) sh.getRange(2, phoneCol + 1, Math.max(data.rows.length, 1), 1).setNumberFormat('@');
+  sh.getRange(1, 1, values.length, data.columns.length).setValues(values);
+}
+
 /** data.extra = {columns, rows:[{cells}]} → kế hoạch ghi tab bổ sung. */
 function lapKeHoachBoSung_(extra) {
   if (!extra || !Array.isArray(extra.columns) || extra.columns.length < 1 || extra.columns.length > PLAYERS_COLS_MAX
@@ -273,12 +340,17 @@ function lapKeHoachNguoiChoi_(data) {
 
 function thongSo_() {
   var p = PropertiesService.getScriptProperties();
+  var base = (p.getProperty('API_BASE_URL') || '').trim();
   var url = (p.getProperty('STATS_URL') || '').trim();
-  var key = (p.getProperty('STATS_KEY') || '').trim();
-  if (!url) throw loi_('Chưa có STATS_URL. Vào Project Settings → Script Properties, thêm STATS_URL (địa chỉ …/api/stats).');
-  if (!key) throw loi_('Chưa có STATS_KEY. Vào Project Settings → Script Properties, thêm STATS_KEY.');
-  if (!/^https:\/\//i.test(url)) throw loi_('STATS_URL phải bắt đầu bằng https://');
-  if (url.indexOf(key) >= 0) throw loi_('STATS_URL đang chứa khóa. Chỉ để địa chỉ, khóa để ở STATS_KEY.');
+  var key = (p.getProperty('STATS_SECRET') || p.getProperty('STATS_KEY') || '').trim();
+  if (base) {
+    if (!/^https:\/\/[^/?#]+\/?$/i.test(base)) throw loi_('API_BASE_URL phải là origin HTTPS, ví dụ https://game.example.com (không thêm đường dẫn).');
+    url = base.replace(/\/+$/, '') + '/api/stats';
+  }
+  if (!url) throw loi_('Chưa có API_BASE_URL. Thêm origin HTTPS của game vào Script Properties.');
+  if (!key) throw loi_('Chưa có STATS_SECRET. Thêm đúng giá trị STATS_KEY của Vercel vào Script Properties.');
+  if (!/^https:\/\//i.test(url)) throw loi_('API_BASE_URL phải bắt đầu bằng https://');
+  if (url.indexOf(key) >= 0) throw loi_('Địa chỉ API đang chứa khóa. Chỉ để domain trong API_BASE_URL, khóa để ở STATS_SECRET.');
   return { url: url, key: key, choPhepTest: p.getProperty('ALLOW_TEST') === '1' };
 }
 
@@ -295,12 +367,22 @@ function layDuLieu_(url, key) {
   }
   if (!res) throw loi_('Không kết nối được tới máy chủ số liệu. Thử lại sau ít phút.');
   var code = res.getResponseCode();
-  if (code === 404) throw loi_('Máy chủ trả 404: khóa STATS_KEY sai, hoặc địa chỉ STATS_URL sai.');
+  if (code === 401 || code === 403 || code === 404) throw loi_('Máy chủ từ chối yêu cầu (mã ' + code + '): kiểm tra API_BASE_URL và STATS_SECRET có khớp môi trường Production/Preview không.');
   if (code >= 300 && code < 400) throw loi_('Máy chủ chuyển hướng (mã ' + code + '). Kiểm tra lại STATS_URL (đúng tên miền, có https).');
   if (code >= 500) throw loi_('Máy chủ đang lỗi (mã ' + code + '). Thử lại sau ít phút.');
   if (code !== 200) throw loi_('Máy chủ trả mã ' + code + ', không phải 200.');
   try { return JSON.parse(res.getContentText()); }
   catch (e2) { throw loi_('Máy chủ trả về dữ liệu không phải JSON. Kiểm tra STATS_URL.'); }
+}
+
+function statsViewUrl_(url, view) {
+  return url + (url.indexOf('?') < 0 ? '?' : '&') + 'view=' + encodeURIComponent(view);
+}
+
+function layBangExport_(ts, view, tenBang, maxRows) {
+  var data = kiemTraBangExport_(layDuLieu_(statsViewUrl_(ts.url, view), ts.key), tenBang, ts.choPhepTest, maxRows);
+  if (data.environment !== ts.environment) throw loi_('Bảng "' + tenBang + '" trả về khác môi trường so với thống kê chính. Chưa ghi gì.');
+  return data;
 }
 
 function layTab_(ss, name) {
@@ -323,6 +405,12 @@ function thucHien_(boQuaNeuBan) {
   }
   try {
     var data = kiemTraPhanHoi_(layDuLieu_(ts.url, ts.key), ts.choPhepTest);
+    ts.environment = data.environment;
+    var tracking = layBangExport_(ts, 'tracking', TAB_TRACKING, TRACKING_MAX);
+    var surveyA = layBangExport_(ts, 'survey_a', TAB_SURVEY_A, SURVEY_PART_MAX);
+    var surveyB = layBangExport_(ts, 'survey_b', TAB_SURVEY_B, SURVEY_PART_MAX);
+    var contacts = kiemTraBangExport_(layDuLieu_(statsViewUrl_(ts.url, 'contacts'), ts.key), TAB_CONTACTS, ts.choPhepTest, CONTACTS_MAX);
+    if (contacts.environment !== ts.environment) throw loi_('Bảng "' + TAB_CONTACTS + '" trả về khác môi trường so với thống kê chính. Chưa ghi gì.');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var tz = ss.getSpreadsheetTimeZone() || TZ_DEFAULT;
     var shAuto = layTab_(ss, TAB_AUTO), shPack = layTab_(ss, TAB_PACK), shArea = layTab_(ss, TAB_AREA);
@@ -330,53 +418,39 @@ function thucHien_(boQuaNeuBan) {
     var dongGoi = mapGoi_(shPack.getRange(PACK_FIRST_ROW, 1, PACK_CODES.length, 3).getValues());
     var plan = lapKeHoach_(data, dongNgay, dongGoi);      // tới đây mà chưa lỗi thì mới được ghi
     var tabs = {}; tabs[TAB_AUTO] = shAuto; tabs[TAB_PACK] = shPack; tabs[TAB_AREA] = shArea;
+    var shEx = ss.getSheetByName(TAB_EXTRA);
+    var extraPlan = shEx && data.extra ? lapKeHoachBoSung_(data.extra) : [];
+    var shPl = ss.getSheetByName(TAB_PLAYERS), dataPl = null;
+    if (shPl) dataPl = kiemTraNguoiChoi_(layDuLieu_(statsViewUrl_(ts.url, 'players'), ts.key), ts.choPhepTest);
+    var shSv = ss.getSheetByName(TAB_SURVEY), dataSv = null;
+    if (shSv) dataSv = kiemTraKhaoSat_(layDuLieu_(statsViewUrl_(ts.url, 'survey'), ts.key), ts.choPhepTest);
+    var shRt = ss.getSheetByName(TAB_RETENTION), dataRt = null;
+    if (shRt) dataRt = kiemTraGiuChan_(layDuLieu_(statsViewUrl_(ts.url, 'retention'), ts.key), ts.choPhepTest);
+
     plan.forEach(function (w) {
       var range = tabs[w.tab].getRange(w.row, w.col, w.rows, w.cols);
       if (w.clear) range.clearContent(); else range.setValues(w.values);
     });
-    var shEx = ss.getSheetByName(TAB_EXTRA), loiEx = null;
-    if (shEx && data.extra) {
-      try {
-        lapKeHoachBoSung_(data.extra).forEach(function (w) { shEx.getRange(w.row, w.col, w.rows, w.cols).setValues(w.values); });
-      } catch (eEx) { loiEx = eEx; }
-    }
-    var shPl = ss.getSheetByName(TAB_PLAYERS), loiPl = null;      // tab tùy chọn; lỗi ở đây KHÔNG làm mất phần số liệu chính ở trên
-    if (shPl) {
-      try {
-        var dataPl = kiemTraNguoiChoi_(layDuLieu_(ts.url + (ts.url.indexOf('?') < 0 ? '?' : '&') + 'view=players', ts.key), ts.choPhepTest);
-        lapKeHoachNguoiChoi_(dataPl).forEach(function (w) {
-          var rg = shPl.getRange(w.row, w.col, w.rows, w.cols);
-          if (w.clear) rg.clearContent(); else rg.setValues(w.values);
-        });
-      } catch (ePl) { loiPl = ePl; }
-    }
-    var shSv = ss.getSheetByName(TAB_SURVEY), loiSv = null;      // tab tùy chọn, như tab người chơi
-    if (shSv) {
-      try {
-        var dataSv = kiemTraKhaoSat_(layDuLieu_(ts.url + (ts.url.indexOf('?') < 0 ? '?' : '&') + 'view=survey', ts.key), ts.choPhepTest);
-        lapKeHoachKhaoSat_(dataSv).forEach(function (w) {
-          var rg = shSv.getRange(w.row, w.col, w.rows, w.cols);
-          if (w.clear) rg.clearContent(); else rg.setValues(w.values);
-        });
-      } catch (eSv) { loiSv = eSv; }
-    }
-    var shRt = ss.getSheetByName(TAB_RETENTION), loiRt = null;      // tab tùy chọn, như tab khảo sát
-    if (shRt) {
-      try {
-        var dataRt = kiemTraGiuChan_(layDuLieu_(ts.url + (ts.url.indexOf('?') < 0 ? '?' : '&') + 'view=retention', ts.key), ts.choPhepTest);
-        lapKeHoachGiuChan_(dataRt).forEach(function (w) {
-          var rg = shRt.getRange(w.row, w.col, w.rows, w.cols);
-          if (w.clear) rg.clearContent(); else rg.setValues(w.values);
-        });
-      } catch (eRt) { loiRt = eRt; }
-    }
+    extraPlan.forEach(function (w) { shEx.getRange(w.row, w.col, w.rows, w.cols).setValues(w.values); });
+    if (dataPl) lapKeHoachNguoiChoi_(dataPl).forEach(function (w) {
+      var rg = shPl.getRange(w.row, w.col, w.rows, w.cols);
+      if (w.clear) rg.clearContent(); else rg.setValues(w.values);
+    });
+    if (dataSv) lapKeHoachKhaoSat_(dataSv).forEach(function (w) {
+      var rg = shSv.getRange(w.row, w.col, w.rows, w.cols);
+      if (w.clear) rg.clearContent(); else rg.setValues(w.values);
+    });
+    if (dataRt) lapKeHoachGiuChan_(dataRt).forEach(function (w) {
+      var rg = shRt.getRange(w.row, w.col, w.rows, w.cols);
+      if (w.clear) rg.clearContent(); else rg.setValues(w.values);
+    });
+    ghiBangSnapshot_(ss, TAB_TRACKING, tracking);
+    ghiBangSnapshot_(ss, TAB_SURVEY_A, surveyA);
+    ghiBangSnapshot_(ss, TAB_SURVEY_B, surveyB);
+    ghiBangSnapshot_(ss, TAB_CONTACTS, contacts, 'zalo_phone');
     SpreadsheetApp.flush();
     var t = gio_();
     PropertiesService.getScriptProperties().setProperty('LAST_OK', t);
-    if (loiEx) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_EXTRA + '" chưa cập nhật được: ' + loiEx.message);
-    if (loiPl) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_PLAYERS + '" chưa cập nhật được: ' + loiPl.message);
-    if (loiSv) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_SURVEY + '" chưa cập nhật được: ' + loiSv.message);
-    if (loiRt) throw loi_('Số liệu chính đã cập nhật lúc ' + t + ', nhưng tab "' + TAB_RETENTION + '" chưa cập nhật được: ' + loiRt.message);
     return t;
   } finally {
     lock.releaseLock();
@@ -412,7 +486,9 @@ function caiDat() {
   var ts = thongSo_();                                  // kiểm STATS_URL / STATS_KEY
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   layTab_(ss, TAB_AUTO); layTab_(ss, TAB_PACK); layTab_(ss, TAB_AREA);
-  [TAB_EXTRA, TAB_SURVEY].forEach(function (n) { if (!ss.getSheetByName(n)) ss.insertSheet(n); });   // chỉ tạo tab còn thiếu, không đụng tab đã có
+  [TAB_EXTRA, TAB_SURVEY, TAB_TRACKING, TAB_SURVEY_A, TAB_SURVEY_B, TAB_CONTACTS].forEach(function (n) {
+    if (!ss.getSheetByName(n)) ss.insertSheet(n);
+  });
   var t = thucHien_(false);                             // lần cập nhật đầu tiên làm Google hỏi quyền
   ScriptApp.getProjectTriggers().forEach(function (tr) {
     if (tr.getHandlerFunction() === HANDLER_AUTO) ScriptApp.deleteTrigger(tr);   // chỉ xóa lịch của chính script này

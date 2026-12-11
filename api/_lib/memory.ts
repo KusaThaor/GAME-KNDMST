@@ -1,5 +1,5 @@
 /** Bản lưu trong bộ nhớ của `Store`: dùng cho unit test (không cần Firestore). Mỗi phương thức chạy không `await` giữa đọc và ghi → nguyên tử như transaction. */
-import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type DailyDoc, type DocWrite, type FeedbackDoc, type PersonDoc, type ProgressDoc, type Store } from './store.js';
+import { LOCK_AFTER, LOCK_MS, type Account, type CachedStats, type ContactDoc, type DailyDoc, type DocWrite, type FeedbackDoc, type PersonDoc, type ProgressDoc, type Store } from './store.js';
 
 export interface MemoryStore extends Store {
   accounts: Map<string, Account>;
@@ -69,6 +69,7 @@ export function memoryStore(): MemoryStore {
     async listAccounts() { return [...s.accounts].map(([name, acc]) => ({ name, acc: structuredClone(acc) })); },
     async listPeopleById() { return new Map([...s.people].map(([k, v]) => [k, structuredClone(v)])); },
     async listFeedback() { return [...s.cols.feedback].map(([id, d]) => ({ ...structuredClone(d), attempt_id: id }) as unknown as FeedbackDoc); },
+    async listContacts() { return [...s.cols.contacts.values()].map((d) => structuredClone(d) as unknown as ContactDoc); },
     async listDaily() { return Object.fromEntries([...s.daily].map(([k, v]) => [k, { ...v }])); },
     async getStatsCache() { return s.cache; },
     async setStatsCache(c) { s.cache = c; },

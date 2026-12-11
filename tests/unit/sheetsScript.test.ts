@@ -30,10 +30,15 @@ const makePlayers = (over: Record<string, unknown> = {}) => ({
   ok: true, environment: 'production', generated_at: '2026-12-07T00:00:00Z', columns: ['Tên đăng nhập', 'Ngày tạo', 'Phút chơi'],
   rows: [['an_nhien', '06/12/2026', 12], ['=HYPERLINK("x")', '07/12/2026', '']], ...over,
 });
+const makeExport = (columns = ['date', 'metric', 'source', 'value'], rows: unknown[][] = [['2026-12-07', 'landing_d', '', 3]], over: Record<string, unknown> = {}) => ({
+  ok: true, environment: 'production', generated_at: '2026-12-07T00:00:00Z', columns, rows, ...over, ...over,
+});
 
 interface Opts {
   props?: Record<string, string>; status?: number; body?: unknown; rawBody?: string; fetchThrows?: number; statuses?: number[];
-  withPlayers?: boolean; withSurvey?: boolean; withRetention?: boolean; retentionBody?: unknown; playersBody?: unknown; surveyBody?: unknown; autoA?: Cell[]; packA?: string[][]; missingTab?: string; lockBusy?: boolean; triggers?: { fn: string }[]; ss_tz?: string;
+  withPlayers?: boolean; withSurvey?: boolean; withRetention?: boolean; retentionBody?: unknown; playersBody?: unknown; surveyBody?: unknown;
+  trackingBody?: unknown; surveyABody?: unknown; surveyBBody?: unknown; contactsBody?: unknown;
+  autoA?: Cell[]; packA?: string[][]; missingTab?: string; lockBusy?: boolean; triggers?: { fn: string }[]; ss_tz?: string;
 }
 function harness(o: Opts = {}) {
   const props: Record<string, string> = { STATS_URL: 'https://example.test/api/stats', STATS_KEY: KEY, ...(o.props ?? {}) };
@@ -55,9 +60,11 @@ function harness(o: Opts = {}) {
           throw new Error(`đọc ngoài dự kiến ${tab} ${row},${col}`);
         },
         setValues(values: Cell[][]) { writes.push({ tab, op: 'set', row, col, rows, cols, values }); },
+        setNumberFormat() {},
         clearContent() { writes.push({ tab, op: 'clear', row, col, rows, cols }); },
       };
     },
+    clearContents() { writes.push({ tab, op: 'clear', row: 1, col: 1, rows: 10000, cols: 40 }); },
   });
   const tabs = ['Dữ liệu tự động', 'Dữ liệu gói giá', 'Dữ liệu khu vực', ...(o.withPlayers ? ['Danh sách người chơi'] : []), ...(o.withSurvey ? ['Khảo sát'] : []), ...(o.withRetention ? ['Giữ chân'] : [])].filter((t) => t !== o.missingTab);
   const ss = {
@@ -81,7 +88,20 @@ function harness(o: Opts = {}) {
         const i = calls++;
         if (i < (o.fetchThrows ?? 0)) throw new Error('network');
         const status = o.statuses ? o.statuses[Math.min(i, o.statuses.length - 1)] : (o.status ?? 200);
-        return { getResponseCode: () => status, getContentText: () => o.rawBody ?? JSON.stringify(url.includes('view=players') ? (o.playersBody ?? makePlayers()) : url.includes('view=survey') ? (o.surveyBody ?? makeSurvey()) : url.includes('view=retention') ? (o.retentionBody ?? makeRetention()) : (o.body ?? makeData())) };
+        const view = /[?&]view=([^&]+)/.exec(url)?.[1];
+        const payload = view === 'tracking' ? (o.trackingBody ?? makeExport())
+          : view === 'survey_a' ? (o.surveyABody ?? makeExport(['date', 'stage', 'feedback_text'], [['2026-12-07', 'A', 'Góp ý A']]))
+            : view === 'survey_b' ? (o.surveyBBody ?? makeExport(['date', 'stage', 'feedback_text'], [['2026-12-07', 'AB', 'Góp ý B']]))
+              : view === 'contacts' ? (o.contactsBody ?? makeExport(['lead_id', 'email', 'zalo_phone', 'consent', 'consent_version', 'consent_until', 'timestamp'], [['lead-1', 'a@example.test', '0912345678', true, '2026-12-01', '2027-03-31', '2026-12-07T00:00:00Z']]))
+                : view === 'players' ? (o.playersBody ?? makePlayers())
+                  : view === 'survey' ? (o.surveyBody ?? makeSurvey())
+                    : view === 'retention' ? (o.retentionBody ?? makeRetention())
+                      : (o.body ?? makeData());
+        const rootEnvironment = (o.body as { environment?: string } | undefined)?.environment ?? 'production';
+        const response = view && !(o as any)[({ tracking: 'trackingBody', survey_a: 'surveyABody', survey_b: 'surveyBBody', contacts: 'contactsBody', players: 'playersBody', survey: 'surveyBody', retention: 'retentionBody' } as Record<string, string>)[view]]
+          ? { ...(payload as Record<string, unknown>), environment: rootEnvironment }
+          : payload;
+        return { getResponseCode: () => status, getContentText: () => o.rawBody ?? JSON.stringify(response) };
       },
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props[k] ?? null, setProperty: (k: string, v: string) => { props[k] = v; } }) },
@@ -106,6 +126,7 @@ function allowed(w: Write): boolean {
   if (w.tab === 'Dữ liệu gói giá') return w.op === 'set' && w.row >= 2 && end <= 6 && w.rows === 1 && w.col === 4 && endC === 10;
   if (w.tab === 'Danh sách người chơi') return w.row >= 1 && w.row + w.rows - 1 <= 1001 && w.col === 1 && w.col + w.cols - 1 <= 30;
   if (w.tab === 'Dữ liệu khu vực') return w.row >= 2 && end <= 200 && w.col === 1 && endC === 6;
+  if (['Tracking', 'Survey_PartA', 'Survey_PartB', 'Contacts'].includes(w.tab)) return w.row === 1 && w.col === 1 && w.rows <= 10001 && w.cols <= 40;
   return false;
 }
 
@@ -134,7 +155,7 @@ describe('Code.gs: ghi đúng chỗ', () => {
   it('khóa chỉ nằm trong header, không nằm trong URL, không trong ô, không trong thông báo', () => {
     const h = harness();
     h.api.capNhatTuDong();
-    expect(h.fetches).toHaveLength(1);
+    expect(h.fetches).toHaveLength(5);
     expect(h.fetches[0].url).not.toContain(KEY);
     expect(h.fetches[0].opts.headers['x-stats-key']).toBe(KEY);
     expect(JSON.stringify(h.writes)).not.toContain(KEY);
@@ -187,28 +208,58 @@ describe('Code.gs: ghi đúng chỗ', () => {
   });
 });
 
+describe('Code.gs: export snapshot bảo vệ', () => {
+  it('kéo đủ bốn view riêng bằng header secret, tạo tab và giữ nguyên số 0 đầu của Zalo', () => {
+    const h = harness();
+    h.api.capNhatTuDong();
+    expect(h.fetches.map((f) => new URL(f.url).searchParams.get('view'))).toEqual([null, 'tracking', 'survey_a', 'survey_b', 'contacts']);
+    expect(h.fetches.every((f) => f.opts.headers['x-stats-key'] === KEY && !f.url.includes(KEY))).toBe(true);
+    expect(h.inserted).toEqual(['Tracking', 'Survey_PartA', 'Survey_PartB', 'Contacts']);
+    const contacts = h.writes.find((w) => w.tab === 'Contacts' && w.op === 'set')!;
+    expect(contacts.values?.[0]).toEqual(['lead_id', 'email', 'zalo_phone', 'consent', 'consent_version', 'consent_until', 'timestamp']);
+    expect(contacts.values?.[1][2]).toBe("'0912345678");
+  });
+
+  it('mỗi lần chạy thay snapshot export, không append các dòng đã đồng bộ', () => {
+    const h = harness();
+    h.api.capNhatTuDong();
+    h.api.capNhatTuDong();
+    for (const tab of ['Tracking', 'Survey_PartA', 'Survey_PartB', 'Contacts']) {
+      expect(h.writes.filter((w) => w.tab === tab && w.op === 'set')).toHaveLength(2);
+      expect(h.writes.filter((w) => w.tab === tab && w.op === 'clear')).toHaveLength(2);
+    }
+  });
+
+  it('phản hồi view liên hệ sai schema sẽ từ chối toàn bộ lần đồng bộ trước khi ghi', () => {
+    const h = harness({ contactsBody: makeExport(['lead_id', 'zalo_phone'], [['lead-1', 912345678]]) });
+    expect(() => h.api.capNhatTuDong()).toThrow(/schema|primitive|sai dạng|không hợp lệ/);
+    expect(h.writes).toHaveLength(0);
+    expect(h.props.LAST_OK).toBeUndefined();
+  });
+});
+
 describe('Code.gs: tab "Số liệu bổ sung"', () => {
   const extra = { columns: ['Ngày', 'Cuối game: Có'], rows: [{ cells: ['06/12/2026', 2] }, { cells: ['Cả kỳ', '=1+1'] }] };
   it('caiDat tạo tab còn thiếu rồi ghi từ data.extra, không gọi thêm view nào cho nó', () => {
     const h = harness({ body: makeData({ extra }), surveyBody: makeSurvey() });
     h.api.caiDat();
-    expect(h.inserted).toEqual(['Số liệu bổ sung', 'Khảo sát']);
+    expect(h.inserted).toEqual(['Số liệu bổ sung', 'Khảo sát', 'Tracking', 'Survey_PartA', 'Survey_PartB', 'Contacts']);
     const w = h.writes.filter((x) => x.tab === 'Số liệu bổ sung');
     expect(w).toEqual([{ tab: 'Số liệu bổ sung', op: 'set', row: 1, col: 1, rows: 3, cols: 2, values: [['Ngày', 'Cuối game: Có'], ['06/12/2026', 2], ['Cả kỳ', "'=1+1"]] }]);
-    expect(h.fetches.map((f) => f.url).filter((u) => u.includes('view='))).toEqual(['https://example.test/api/stats?view=survey']);
+    expect(h.fetches.map((f) => f.url).filter((u) => /[?&]view=survey$/.test(u))).toEqual(['https://example.test/api/stats?view=survey']);
   });
   it('máy chủ cũ không có extra, hoặc Sheet không có tab: bỏ qua', () => {
     const h = harness();
     h.api.capNhatTuDong();
     expect(h.writes.some((x) => x.tab === 'Số liệu bổ sung')).toBe(false);
-    expect(h.inserted).toEqual([]);
+    expect(h.inserted).toEqual(['Tracking', 'Survey_PartA', 'Survey_PartB', 'Contacts']);
   });
 });
 
 describe('Code.gs: lỗi thì không ghi gì', () => {
   const cases: [string, Opts, RegExp][] = [
-    ['thiếu STATS_URL', { props: { STATS_URL: '' } }, /STATS_URL/],
-    ['thiếu STATS_KEY', { props: { STATS_KEY: '' } }, /STATS_KEY/],
+    ['thiếu API_BASE_URL', { props: { API_BASE_URL: '', STATS_URL: '' } }, /API_BASE_URL/],
+    ['thiếu STATS_SECRET', { props: { STATS_SECRET: '', STATS_KEY: '' } }, /STATS_SECRET/],
     ['URL không https', { props: { STATS_URL: 'http://x.test/api/stats' } }, /https/],
     ['khóa nằm trong URL', { props: { STATS_URL: `https://x.test/api/stats?k=${KEY}` } }, /chứa khóa/],
     ['HTTP 404', { status: 404 }, /404/],
@@ -278,14 +329,14 @@ describe('Code.gs: thử lại và hàm người dùng', () => {
   it('thử lại tối đa 2 lần khi lỗi mạng rồi thành công', () => {
     const h = harness({ fetchThrows: 2 });
     h.api.capNhatTuDong();
-    expect(h.fetches).toHaveLength(3);
+    expect(h.fetches).toHaveLength(7);
     expect(h.sleeps).toHaveLength(2);
     expect(h.writes.length).toBeGreaterThan(0);
   });
   it('5xx rồi 200', () => {
     const h = harness({ statuses: [502, 200] });
     h.api.capNhatTuDong();
-    expect(h.fetches).toHaveLength(2);
+    expect(h.fetches).toHaveLength(6);
     expect(h.writes.length).toBeGreaterThan(0);
   });
   it('không thử lại với 404', () => {
@@ -346,38 +397,39 @@ describe('Code.gs: tab Danh sách người chơi (tùy chọn)', () => {
   it('không có tab → không gọi thêm, không ghi thêm', () => {
     const h = harness();
     h.api.capNhatTuDong();
-    expect(h.fetches).toHaveLength(1);
+    expect(h.fetches).toHaveLength(5);
     expect(h.writes.some((w) => w.tab === 'Danh sách người chơi')).toBe(false);
   });
   it('có tab → gọi ?view=players cùng khóa trong header, ghi tiêu đề + dòng, chặn công thức, xóa phần dư', () => {
     const h = harness({ withPlayers: true });
     h.api.capNhatTuDong();
-    expect(h.fetches).toHaveLength(2);
-    expect(h.fetches[1].url).toBe('https://example.test/api/stats?view=players');
-    expect(h.fetches[1].opts.headers['x-stats-key']).toBe(KEY);
-    expect(h.fetches[1].url).not.toContain(KEY);
+    expect(h.fetches).toHaveLength(6);
+    const fetch = h.fetches.find((f) => f.url.endsWith('view=players'))!;
+    expect(fetch.url).toBe('https://example.test/api/stats?view=players');
+    expect(fetch.opts.headers['x-stats-key']).toBe(KEY);
+    expect(fetch.url).not.toContain(KEY);
     const w = h.writes.filter((x) => x.tab === 'Danh sách người chơi');
     expect(w.every(allowed)).toBe(true);
     expect(w[0]).toMatchObject({ op: 'set', row: 1, col: 1, rows: 3, cols: 3 });
     expect(w[0].values).toEqual([['Tên đăng nhập', 'Ngày tạo', 'Phút chơi'], ['an_nhien', '06/12/2026', 12], [`'=HYPERLINK("x")`, '07/12/2026', '']]);
     expect(w[1]).toMatchObject({ op: 'clear', row: 4, col: 1, rows: 998, cols: 30 });
   });
-  it('phản hồi hỏng → số liệu chính vẫn ghi, rồi báo lỗi rõ', () => {
+  it('phản hồi hỏng → không ghi snapshot nào và báo lỗi rõ', () => {
     const h = harness({ withPlayers: true, playersBody: makePlayers({ rows: [['chi_mot_o']] }) });
-    expect(() => h.api.capNhatTuDong()).toThrow(/Số liệu chính đã cập nhật.*Danh sách người chơi.*sai số cột/);
-    expect(h.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(true);
+    expect(() => h.api.capNhatTuDong()).toThrow(/Danh sách người chơi.*sai số cột/);
+    expect(h.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(false);
     expect(h.writes.some((x) => x.tab === 'Danh sách người chơi')).toBe(false);
-    expect(h.props.LAST_OK).toBeTruthy();
+    expect(h.props.LAST_OK).toBeUndefined();
   });
   it('không có tab Khảo sát → không gọi ?view=survey', () => {
     const h = harness();
     h.api.capNhatTuDong();
-    expect(h.fetches.some((f) => f.url.includes('view=survey'))).toBe(false);
+    expect(h.fetches.some((f) => /[?&]view=survey$/.test(f.url))).toBe(false);
   });
   it('có tab Khảo sát → gọi ?view=survey cùng khóa trong header, ghi tiêu đề + phiếu, chặn công thức, xóa phần dư', () => {
     const h = harness({ withSurvey: true });
     h.api.capNhatTuDong();
-    const f = h.fetches.find((x) => x.url.includes('view=survey'))!;
+    const f = h.fetches.find((x) => /[?&]view=survey$/.test(x.url))!;
     expect(f.url).toBe('https://example.test/api/stats?view=survey');
     expect(f.opts.headers['x-stats-key']).toBe(KEY);
     const w = h.writes.filter((x) => x.tab === 'Khảo sát');
@@ -392,8 +444,8 @@ describe('Code.gs: tab Danh sách người chơi (tùy chọn)', () => {
   });
   it('phản hồi khảo sát hỏng hoặc quá 2000 phiếu → số liệu chính vẫn ghi, báo lỗi, không ghi tab Khảo sát', () => {
     const h = harness({ withSurvey: true, surveyBody: makeSurvey({ rows: [['chi_mot_o']] }) });
-    expect(() => h.api.capNhatTuDong()).toThrow(/Số liệu chính đã cập nhật.*Khảo sát.*sai số cột/);
-    expect(h.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(true);
+    expect(() => h.api.capNhatTuDong()).toThrow(/Bảng khảo sát.*sai số cột/);
+    expect(h.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(false);
     expect(h.writes.some((x) => x.tab === 'Khảo sát')).toBe(false);
     const many = Array.from({ length: 2001 }, () => ['x', 'y', 'z']);
     expect(() => harness().api.kiemTraKhaoSat_(makeSurvey({ rows: many }), false)).toThrow(/2001 phiếu/);
@@ -414,8 +466,8 @@ describe('Code.gs: tab Danh sách người chơi (tùy chọn)', () => {
     expect(w[0]).toMatchObject({ op: 'set', row: 1, col: 1, rows: 3, cols: 3 });
     expect(w[1]).toMatchObject({ op: 'clear', row: 4, col: 1, rows: 18, cols: 30 });
     const bad = harness({ withRetention: true, retentionBody: makeRetention({ rows: [['chi_mot_o']] }) });
-    expect(() => bad.api.capNhatTuDong()).toThrow(/Số liệu chính đã cập nhật.*Giữ chân.*sai số cột/);
-    expect(bad.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(true);
+    expect(() => bad.api.capNhatTuDong()).toThrow(/Bảng giữ chân.*sai số cột/);
+    expect(bad.writes.some((x) => x.tab === 'Dữ liệu tự động')).toBe(false);
     expect(bad.writes.some((x) => x.tab === 'Giữ chân')).toBe(false);
     expect(() => harness().api.kiemTraGiuChan_(makeRetention({ environment: 'test' }), false)).toThrow(/không phải số thật/);
   });
