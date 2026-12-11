@@ -281,7 +281,7 @@ export function treeCarving(o: { trunk: [number, number]; y: number; trunkR: num
     g.fillStyle = 'rgba(214,190,160,0.55)';
     g.beginPath(); g.ellipse(64, 64, 52, 58, 0, 0, Math.PI * 2); g.fill();     // vỏ cây bị cạo sáng màu
     g.strokeStyle = 'rgba(70,45,30,0.95)'; g.lineWidth = 6; g.lineCap = 'round';
-    g.font = '700 70px "Patrick Hand", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 70px "Patrick Hand", Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const [a = '', b = ''] = o.letters.split(/\s+/);
     g.strokeText(a, 52, 60); g.strokeText(b, 78, 72);
   });

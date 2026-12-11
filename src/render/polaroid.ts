@@ -28,7 +28,9 @@ export async function framePolaroid(photo: Blob, caption: string, quality = 0.88
     ctx.strokeRect(side, side, img.width, img.height);
     const px = Math.round(bottom * 0.36);
     ctx.fillStyle = cfg.ink;
-    ctx.font = `600 ${px}px Caveat, 'Patrick Hand', cursive`;
+    const font = `400 ${px}px 'Patrick Hand', Nunito, sans-serif`;
+    await document.fonts?.load(font, caption || 'a').catch(() => undefined);
+    ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(caption, canvas.width / 2, img.height + side + bottom / 2);

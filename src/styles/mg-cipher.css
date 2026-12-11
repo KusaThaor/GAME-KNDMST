@@ -4,7 +4,7 @@
 .mg-cipher-code {
   padding: 8px 14px; border: 2px solid #3a2c26; border-radius: 10px; background: #fffaf0;
   background-image: repeating-linear-gradient(transparent 0 27px, #cfe0f0 27px 28px);
-  font: 700 22px/1.3 'Comic Sans MS', 'Comic Neue', cursive; letter-spacing: .5px; text-align: center; overflow-wrap: anywhere;
+  font: 400 22px/1.3 var(--font-handwriting); letter-spacing: .5px; text-align: center; overflow-wrap: anywhere;
 }
 .mg-cipher-code.ink-black { color: #1f1a17; }
 .mg-cipher-code.ink-red { color: #c8241c; }

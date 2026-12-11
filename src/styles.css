@@ -2,6 +2,8 @@
   --ink: #3a2c26;
   --paper: #f6efe1;
   --accent: #d8332a;
+  /* chữ viết tay: nét rời, đủ dấu tiếng Việt. Không dùng Caveat/cursive (thiếu dấu; điện thoại rơi về chữ uốn lượn). */
+  --font-handwriting: 'Patrick Hand', Nunito, sans-serif;
   font-family: Nunito, 'DejaVu Sans', system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
@@ -356,7 +358,7 @@ body.game canvas { display: block; }
 .g-box3d-hover-name { font-weight: 800; color: #8e4b10; }
 .g-box3d-hover-desc { color: #4a382c; font-size: 14.5px; font-style: italic; }
 .g-box3d[data-first="true"] .g-box3d-hint { font-weight: 700; color: #9a5a00; opacity: 1; }
-.g-box3d-reading { display: inline-block; padding: 4px 12px; background: #fff6df; border: 1px dashed #b3262a; border-radius: 6px; color: #7d1a1f; font-family: "Caveat", cursive; font-size: 20px; }
+.g-box3d-reading { display: inline-block; padding: 4px 12px; background: #fff6df; border: 1px dashed #b3262a; border-radius: 6px; color: #7d1a1f; font-family: var(--font-handwriting); font-size: 20px; }
 
 /* --- Báo Cáo Tài Chính 2026 & Mảnh Thơ Con Cóc Học Trò --- */
 .g-corp-modal {
@@ -574,7 +576,7 @@ body.game canvas { display: block; }
   border-radius: 4px;
   box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.08);
   transform: rotate(1.2deg);
-  font-family: var(--font-handwriting, 'Patrick Hand', cursive);
+  font-family: var(--font-handwriting);
   font-size: 14.5px;
   color: #854d0e;
   line-height: 1.4;
@@ -653,13 +655,13 @@ body.game canvas { display: block; }
   font-weight: 900;
   color: #713f12;
   margin: 3px 0 2px 0;
-  font-family: var(--font-handwriting, 'Patrick Hand', cursive);
+  font-family: var(--font-handwriting);
 }
 .g-dropped-snippet {
   font-size: 14px;
   color: #854d0e;
   font-style: italic;
-  font-family: var(--font-handwriting, 'Patrick Hand', cursive);
+  font-family: var(--font-handwriting);
 }
 .g-dropped-cta {
   margin-top: 6px;
@@ -730,7 +732,7 @@ body.game canvas { display: block; }
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
   padding: 24px 28px;
   position: relative;
-  font-family: var(--font-handwriting, 'Patrick Hand', 'Caveat', cursive, sans-serif);
+  font-family: var(--font-handwriting);
   color: #4a154b;
   transform: rotate(-1deg);
 }
@@ -921,7 +923,7 @@ body.game canvas { display: block; }
 }
 .g-narrator.is-world-event { background: transparent; border: none; }
 .g-narrator .text {
-  font-family: 'Patrick Hand', 'Caveat', cursive, sans-serif;
+  font-family: var(--font-handwriting);
   font-size: clamp(24px, 3.4vw, 36px);
   font-weight: 500;
   line-height: 1.6;
@@ -2164,7 +2166,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 
 /* ===== Bảng "Việc nhỏ trước giờ tan trường" (VKU-R2) — góc trái, dưới mục tiêu ===== */
 .hud-checklist { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: calc(74px + env(safe-area-inset-top)); z-index: 2; width: 268px; background: rgba(255, 250, 238, .9); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 2px 0 rgba(58,44,38,.25); font-size: 14px; pointer-events: auto; }
-.g-ui .hud-checklist-head { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; cursor: pointer; font-weight: 800; font-family: 'Patrick Hand', 'Nunito', sans-serif; font-size: 17px; }
+.g-ui .hud-checklist-head { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; cursor: pointer; font-weight: 800; font-family: var(--font-handwriting); font-size: 17px; }
 .g-ui .hud-checklist-head .count { font-family: 'Nunito', sans-serif; font-size: 13px; background: #f2b53a; border: 2px solid var(--ink); border-radius: 999px; padding: 0 8px; }
 .hud-checklist.all-done .g-ui .hud-checklist-head .count { background: #8fc77a; }
 .hud-checklist ul { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 4px; }
@@ -2669,7 +2671,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-review-photo { margin: 0; display: grid; place-items: center; min-width: 0; }
 .g-review-print { position: relative; display: inline-block; max-width: 100%; padding: 10px 10px 30px; background: #fffdf8; border-radius: 4px; box-shadow: 0 2px 4px rgba(0, 0, 0, .3), 0 18px 40px rgba(0, 0, 0, .45); animation: g-print-in .35s ease-out; }
 .g-review-print img { display: block; max-width: 100%; max-height: min(48vh, 460px); }
-.g-review-badge { position: absolute; right: 10px; bottom: 6px; font: 400 15px 'Patrick Hand', cursive; color: #6b5142; }
+.g-review-badge { position: absolute; right: 10px; bottom: 6px; font: 400 15px var(--font-handwriting); color: #6b5142; }
 @keyframes g-print-in { from { opacity: 0; transform: translateY(14px) rotate(-1.4deg); } to { opacity: 1; transform: none; } }
 .g-review-panel { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; padding: 14px; border: 3px solid var(--ink); border-radius: 18px; background: #fffaee; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
 .g-review-panel h2 { margin: 0; font: 700 19px Nunito, sans-serif; }
@@ -2760,7 +2762,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-album .g-album-leaf > .g-page-corner.prev { left: 0; }
 .g-album .g-leaf-body > .g-album-page, .g-nbpeek .g-leaf-body > .g-album-page { height: 100%; min-height: 0; gap: 8px; }
 .g-leaf-foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; height: 34px; }
-.g-folio { min-width: 3.5em; text-align: center; font: 400 17px 'Patrick Hand', cursive; opacity: .65; }
+.g-folio { min-width: 3.5em; text-align: center; font: 400 17px var(--font-handwriting); opacity: .65; }
 .g-ui .g-leaf-arrow { width: 30px; height: 30px; min-width: 30px; padding: 0; border-radius: 999px; border: 1.5px solid rgba(58, 44, 38, .35); background: #fffdf6; color: var(--ink); font-size: 20px; line-height: 1; box-shadow: none; }
 .g-ui .g-leaf-arrow:disabled { opacity: .3; }
 
@@ -2859,12 +2861,12 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-snap-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .g-snap-blank { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; text-align: center; font-size: 12px; font-weight: 700; opacity: .6; }
 .g-snap figcaption { position: relative; flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.g-ui .g-snap .g-snap-caption, .g-snap .g-snap-caption { flex: 1; min-width: 0; min-height: 30px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: #3a2c26; font: 400 17px/1.2 'Patrick Hand', cursive; text-align: center; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.g-ui .g-snap .g-snap-caption, .g-snap .g-snap-caption { flex: 1; min-width: 0; min-height: 30px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: #3a2c26; font: 400 17px/1.2 var(--font-handwriting); text-align: center; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .g-ui .g-snap .g-snap-caption.is-empty { display: block; opacity: .5; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .g-ui .g-snap .g-snap-caption.note-sticky:not(.is-empty), .g-snap .g-snap-caption.note-sticky:not(.is-empty) { background: #fff3a0; box-shadow: 1px 2px 4px rgba(58, 44, 38, .2); transform: rotate(-.8deg); }
-.g-ui .g-snap .g-snap-caption.note-caption, .g-snap .g-snap-caption.note-caption { font: 400 15px/1.2 'Patrick Hand', cursive; letter-spacing: .2px; }
+.g-ui .g-snap .g-snap-caption.note-caption, .g-snap .g-snap-caption.note-caption { font: 400 15px/1.2 var(--font-handwriting); letter-spacing: .2px; }
 .g-ui .g-snap .g-snap-caption.note-ink, .g-snap .g-snap-caption.note-ink { font-size: 19px; color: #22428c; text-shadow: 0 0 .6px currentColor; }
-.g-snap-date { flex: none; font: 400 11.5px 'Patrick Hand', cursive; opacity: .6; }
+.g-snap-date { flex: none; font: 400 11.5px var(--font-handwriting); opacity: .6; }
 .g-snap-cell .g-snap-date { position: absolute; right: 5px; bottom: calc(100% + 5px); color: #fff6df; text-shadow: 0 0 3px rgba(0, 0, 0, .95), 0 1px 2px rgba(0, 0, 0, .8); opacity: .95; pointer-events: none; }
 
 /* bốn kiểu khung */
@@ -2875,7 +2877,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-snap.frame-stamp::before { content: ''; position: absolute; inset: 7px; background: #fffdf8; border: 1.5px solid #c46a4c; z-index: -1; }
 
 /* ô còn chờ ảnh */
-.g-snap.is-waiting { align-items: center; justify-content: center; gap: 10px; text-align: center; background: rgba(255, 253, 246, .6); border: 2px dashed rgba(58, 44, 38, .32); box-shadow: none; font: 400 17px 'Patrick Hand', cursive; }
+.g-snap.is-waiting { align-items: center; justify-content: center; gap: 10px; text-align: center; background: rgba(255, 253, 246, .6); border: 2px dashed rgba(58, 44, 38, .32); box-shadow: none; font: 400 17px var(--font-handwriting); }
 .g-snap.is-waiting > span:not(.g-washi) { opacity: .65; }
 .g-snap.is-beyond { visibility: hidden; }
 
@@ -2888,13 +2890,13 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-free-count i { flex: 1; height: 8px; overflow: hidden; border-radius: 999px; background: rgba(58, 44, 38, .15); }
 .g-free-count b { display: block; height: 100%; background: #f2b53a; }
 .g-panel p.g-free-message { padding: 6px 12px; border-radius: 10px; background: #eef6e4; color: #3a2c26; font-size: 13px; font-weight: 700; }
-.g-panel p.g-free-empty { max-width: 270px; text-align: center; font: 400 17px/1.3 'Patrick Hand', cursive; }
+.g-panel p.g-free-empty { max-width: 270px; text-align: center; font: 400 17px/1.3 var(--font-handwriting); }
 
 /* mảnh ghi chú dán tự do */
-.g-ui .g-page-note { position: absolute; z-index: 4; width: max-content; max-width: 64%; min-width: 88px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 2px; color: #3a2c26; font: 400 17px/1.25 'Patrick Hand', cursive; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; cursor: grab; touch-action: none; }
+.g-ui .g-page-note { position: absolute; z-index: 4; width: max-content; max-width: 64%; min-width: 88px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 2px; color: #3a2c26; font: 400 17px/1.25 var(--font-handwriting); white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; cursor: grab; touch-action: none; }
 .g-ui .g-page-note.is-dragging { cursor: grabbing; filter: brightness(1.04); }
 .g-ui .g-page-note.note-sticky { background: #fff08e; box-shadow: 2px 6px 12px rgba(58, 44, 38, .24); }
-.g-ui .g-page-note.note-caption { padding-bottom: 18px; background: #fffdf8; box-shadow: 0 5px 12px rgba(58, 44, 38, .24); font: 400 16px/1.25 'Patrick Hand', cursive; }
+.g-ui .g-page-note.note-caption { padding-bottom: 18px; background: #fffdf8; box-shadow: 0 5px 12px rgba(58, 44, 38, .24); font: 400 16px/1.25 var(--font-handwriting); }
 .g-ui .g-page-note.note-ink { background: transparent; color: #22428c; font-size: 21px; text-shadow: 0 0 .6px currentColor; }
 .g-ui .paper-midnight .g-page-note.note-ink { color: #c5d6ff; }
 
@@ -2902,7 +2904,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-free-sheet { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 12; display: flex; flex-direction: column; gap: 8px; width: min(440px, calc(100% - 20px)); max-height: calc(100% - 20px); overflow: auto; padding: 12px; background: #fffaee; color: #3a2c26; border: 2.5px solid var(--ink); border-radius: 16px; box-shadow: 0 16px 36px rgba(0, 0, 0, .38); text-align: left; }
 .g-free-text { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 800; }
 .g-free-text small { opacity: .55; }
-.g-free-text textarea { width: 100%; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 400 19px/1.25 'Patrick Hand', cursive; resize: none; pointer-events: auto; }
+.g-free-text textarea { width: 100%; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: 400 19px/1.25 var(--font-handwriting); resize: none; pointer-events: auto; }
 .g-decor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .g-decor-row > span { min-width: 64px; font-size: 11.5px; font-weight: 800; opacity: .75; }
 .g-decor-row.is-end { justify-content: flex-end; }

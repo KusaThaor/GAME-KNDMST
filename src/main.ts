@@ -2,8 +2,6 @@ import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import '@fontsource/patrick-hand/400.css';
-import '@fontsource/caveat/600.css';
-import '@fontsource/caveat/700.css';
 import './styles.css';
 import { cleanLegacyAnalytics } from './analytics/tracker';
 import { readIdentity } from './account/identity';
@@ -28,7 +26,9 @@ const HAS_GAME = RELEASES[__APP_ENV__].memory_day_ids.length > 0;
 /** Đường dẫn trang chính sách (khai thêm rewrite ở vercel.json). */
 const POLICY_PATHS: Record<string, 'privacy' | 'terms'> = { '/chinh-sach-du-lieu': 'privacy', '/dieu-khoan': 'terms' };
 
-const loadFonts = () => Promise.all([document.fonts.load('800 32px Nunito'), document.fonts.load('400 16px Nunito')]).catch(() => undefined);
+// Tập chữ tải theo ký tự (unicode-range): đưa chữ có dấu vào để canvas (biển, Polaroid) không vẽ bằng font thay thế.
+const FONT_SAMPLE = 'Tiếng Việt: ăâđêôơư Ạ Ữ';
+const loadFonts = () => Promise.all(['800 32px Nunito', '400 16px Nunito', '400 32px "Patrick Hand"'].map((f) => document.fonts.load(f, FONT_SAMPLE))).catch(() => undefined);
 
 /** Bản test: bot kiểm thử / có tham số công cụ thì vào thẳng như khách (trừ khi ?gate=1). */
 function testBypass(): boolean {
@@ -65,7 +65,7 @@ async function boot() {
   }
   const policy = POLICY_PATHS[location.pathname.replace(/\/+$/, '')];     // /chinh-sach-du-lieu, /dieu-khoan: trang đọc, không đếm landing
   if (policy) { const { mountPolicy } = await import('./landing'); mountPolicy(app, policy); return; }
-  if (params.has('play') && HAS_GAME && (readIdentity() || validConsent() || testBypass())) { await loadFonts(); await startGame(); return; }
+  if (params.has('play') && HAS_GAME && (readIdentity() || validConsent() || testBypass())) { await startGame(); return; }
   const { mountLanding } = await import('./landing');
   mountLanding(app);
 }
@@ -73,6 +73,7 @@ async function boot() {
 async function startGame() {
   document.body.classList.add('game');
   initFullscreen();                                   // trước khi tải game: lần chạm đầu có thể đến sớm
+  await loadFonts();                                  // mọi đường vào game (kể cả từ landing) đều có chữ viết tay trước khi dựng canvas
   const { runGame } = await import('./game/game');
   if (__DEV_TOOLS__) {
     const tools = await import('./lab/gameTools');
