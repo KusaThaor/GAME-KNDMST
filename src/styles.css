@@ -3210,3 +3210,10 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
 .g-thought-pop .next { font-size: 12.5px; font-weight: 800; opacity: .58; min-height: 1.2em; text-align: right; }
 .g-thought-pop .g-thought-actions { display: flex; justify-content: flex-end; min-height: 40px; align-items: center; }
 .g-card.g-thought-pop.is-recall { z-index: 40; }
+
+/* Cài đặt Chuyển động & camera (src/ui/MotionForm.tsx): thẻ trong game + thanh khi đang Thử */
+.g-motion { width: min(520px, calc(100% - 32px)); }
+.g-motion .ms-actions > button { min-height: 44px; }
+.g-motion-trial { pointer-events: auto; position: absolute; left: 50%; top: calc(8px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; width: min(640px, calc(100% - 16px)); padding: 8px 10px; background: rgba(255,250,238,.97); border: 3px solid var(--ink); border-radius: 14px; font-size: 14.5px; line-height: 1.25; }
+.g-motion-trial > span { flex: 1 1 auto; min-width: 0; }
+.g-motion-trial > button { flex: none; min-height: 44px; padding: 4px 14px; }

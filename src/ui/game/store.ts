@@ -244,7 +244,9 @@ export interface UiState {
   minigame: MinigameHost | null;
   notice: { title: string; text: string; effect: string } | null;
   /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức); 'book' = lật xem sách trên kệ. */
-  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | 'notebook' | null;
+  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | 'notebook' | 'motion' | null;
+  /** Đang thử điều khiển với cài đặt nháp (bảng Chuyển động & camera đóng tạm, người chơi đi lại được). */
+  motionTrial: boolean;
   /** Bật chế độ Demo Tiệm Ký Ức / Hệ thống vật phẩm (chỉ bật ở bản test hoặc khi cấu hình cho phép). */
   shopDemo: boolean;
   box: BoxView | null;
@@ -320,7 +322,7 @@ export interface UiState {
 export const initialUi: UiState = {
   ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
   dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, notice: null,
-  panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
+  panel: null, motionTrial: false, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
   thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null, memoryBlur: null,
 };
@@ -352,6 +354,14 @@ export interface UiActions {
   hubClick(id: string): void;
   openPanel(p: NonNullable<UiState['panel']>): void;
   closePanel(): void;
+  /** Menu → Chuyển động & camera. */
+  motionOpen(): void;
+  /** Từ bảng Chuyển động & camera về menu (sau Lưu / Hủy). */
+  motionBack(): void;
+  /** Thử điều khiển: đóng bảng, nhớ chỗ đứng + góc camera. */
+  motionTrialStart(): void;
+  /** Kết thúc thử: về đúng chỗ đứng + góc camera cũ, mở lại bảng với bản nháp. */
+  motionTrialEnd(): void;
   openArtifact(id: string): void;
   /** Bấm một món trong Hộp Kỷ Vật (cận cảnh): đồ linh tinh nói một câu; kỷ vật đang sáng đưa về quá khứ. */
   boxPick(id: string): void;

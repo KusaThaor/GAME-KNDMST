@@ -36,6 +36,7 @@ import { AlbumModel } from '../systems/album';
 import { GameFlow } from '../systems/gameFlow';
 import { HubModel } from '../systems/hub';
 import { QuestEngine } from '../systems/questEngine';
+import { setDraftMotion } from '../core/motionSettings';
 import { ReleaseTracker } from '../systems/release';
 import { ART_STYLES } from '../render/style';
 import { mountGameUi } from '../ui/game/GameUi';
@@ -172,6 +173,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const introDone = () => save.quests[introId]?.state === 'completed';
 
   let promptId: string | null = null;
+  /** Tư thế lúc bắt đầu Thử điều khiển (Cài đặt chuyển động) — trả lại khi kết thúc thử. */
+  let trialPose: { day?: import('./scenes/dayScene').DayPose; hub?: { x: number; z: number; yaw: number } } | null = null;
   const setPrompt = (id: string | null, prompt: UiState['prompt']) => { if (id !== promptId) { promptId = id; ui.set({ prompt }); } };
 
   let queue!: PresentationQueue;
@@ -409,7 +412,23 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ui.set({ panel: p, mapOpen: false, wipeArmed: false, prompt: null }); promptId = null; hubCtrl.onOpenPanel(p);
       if (p === 'album' && ui.get().albumTab === 'free') void gallery.open();
     },
-    closePanel: () => { if (hubCtrl.panelLocked()) return; gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null, ...albumTour.closed }); hubCtrl.onClosePanel(); },
+    motionOpen: () => { if (ui.get().panel === 'menu') ui.set({ panel: 'motion' }); },
+    motionBack: () => { if (ui.get().panel === 'motion') ui.set({ panel: 'menu' }); },
+    motionTrialStart: () => {
+      const s = ui.get();
+      if (s.panel !== 'motion' || s.motionTrial) return;
+      trialPose = s.mode === 'hub' ? (() => { const sc = hubCtrl.scene(); return sc ? { hub: { ...sc.player } } : null; })() : (() => { const sc = dayCtrl.scene(); return sc ? { day: sc.poseSnapshot() } : null; })();
+      if (!trialPose) return;
+      ui.set({ panel: null, motionTrial: true, prompt: null }); promptId = null;
+    },
+    motionTrialEnd: () => {
+      if (!ui.get().motionTrial) return;
+      const p = trialPose; trialPose = null;
+      if (p?.day) dayCtrl.scene()?.restorePose(p.day);
+      if (p?.hub) hubCtrl.scene()?.teleport(p.hub.x, p.hub.z, p.hub.yaw);
+      ui.set({ motionTrial: false, panel: 'motion' });
+    },
+    closePanel: () => { if (hubCtrl.panelLocked()) return; if (ui.get().panel === 'motion') setDraftMotion(null); gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null, ...albumTour.closed }); hubCtrl.onClosePanel(); },
     openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, openRulebook: () => hubCtrl.openRulebook(actions.openPanel), albumFlip: hubCtrl.albumFlip, albumSelect: hubCtrl.albumSelect,
     albumPlaceSticker: hubCtrl.albumPlaceSticker, albumMoveSticker: hubCtrl.albumMoveSticker, albumRemoveSticker: hubCtrl.albumRemoveSticker,
     albumSetStyle: hubCtrl.albumSetStyle, albumBuyIap: hubCtrl.albumBuyIap, albumPurchase: hubCtrl.albumPurchase, albumResetIap: hubCtrl.albumResetIap,
@@ -608,7 +627,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     if (isControl('interact', code)) interact();
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && s.choice && !s.panel) { const o = s.choice.options[Number(code.slice(-1)) - 1]; if (o) actions.choose(o.id); }
     else if (/^(Digit|Numpad)[1-9]$/.test(code) && s.photo?.phase === 'pick' && !s.panel) actions.photoPick(Number(code.slice(-1)) - 1);
-    else if (isControl('menu', code)) { if (s.mapOpen) ui.set({ mapOpen: false }); else if (s.panel) actions.closePanel(); else actions.openPanel('menu'); }
+    else if (isControl('menu', code)) { if (s.motionTrial) actions.motionTrialEnd(); else if (s.mapOpen) ui.set({ mapOpen: false }); else if (s.panel) actions.closePanel(); else actions.openPanel('menu'); }
     else if (isControl('journal', code) && s.mode === 'day') { if (s.panel === 'journal') actions.closePanel(); else actions.openPanel('journal'); }
     else if (isControl('camera_mode', code) && !queue.locked()) dayCtrl.toggleCameraMode();
     else if (isControl('free_look', code) && s.mode === 'day' && !queue.locked()) dayCtrl.toggleFreeLook();

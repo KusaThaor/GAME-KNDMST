@@ -9,6 +9,7 @@ import type { StoryTripod } from './photoModeController';
 import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
 import { Euler, MathUtils, Vector3 } from 'three';
 import { LOOK_SENSITIVITY } from '../../config/camera';
+import { lookScale } from '../../core/motionSettings';
 import { PHOTO_MODE_CONFIG } from '../../config/photoMode';
 import { fitFrame, liveFov } from '../../systems/photoFraming';
 import type { GameInput } from '../input';
@@ -187,8 +188,8 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       const blocked = ui.get().fade.on || !!ui.get().panel || !!ui.get().mapOpen;
       const look = blocked ? null : input.takeLook();
       if (look) {
-        aim.y -= look.dx * LOOK_SENSITIVITY.yaw;
-        aim.x = MathUtils.clamp(aim.x + look.dy * LOOK_SENSITIVITY.pitch, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+        aim.y -= look.dx * LOOK_SENSITIVITY.yaw * lookScale();
+        aim.x = MathUtils.clamp(aim.x + look.dy * LOOK_SENSITIVITY.pitch * lookScale(), -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
         lens.quaternion.setFromEuler(aim);
         if (look.zoom) {
           lens.fov = MathUtils.clamp(lens.fov + look.zoom * PHOTO_MODE_CONFIG.wheel_step_deg, PHOTO_MODE_CONFIG.min_fov, PHOTO_MODE_CONFIG.max_fov);

@@ -9,6 +9,7 @@
  *  - Cutscene/ảnh: `lock()` giữ camera ở một tư thế cố định, `release()` trả lại đúng trạng thái trước đó.
  */
 import * as THREE from 'three';
+import { lookScale } from '../../core/motionSettings';
 import { CAMERA_SAFE, LOOK_SENSITIVITY, type CameraPreset } from '../../config/camera';
 
 export interface CameraPose { position: [number, number, number]; look_at: [number, number, number]; fov?: number }
@@ -141,8 +142,9 @@ export class CameraManager {
     }
     const p = this.preset;
     if (input) {
-      this.yaw -= input.dx * LOOK_SENSITIVITY.yaw;
-      this.pitch = clamp(this.pitch + input.dy * LOOK_SENSITIVITY.pitch, deg(p.min_pitch_deg), deg(p.max_pitch_deg));
+      const ls = lookScale();
+      this.yaw -= input.dx * LOOK_SENSITIVITY.yaw * ls;
+      this.pitch = clamp(this.pitch + input.dy * LOOK_SENSITIVITY.pitch * ls, deg(p.min_pitch_deg), deg(p.max_pitch_deg));
       this.distance = clamp(this.distance + input.zoom * LOOK_SENSITIVITY.zoom_step, p.min_distance, p.max_distance);
     }
     if (this.camera.fov !== p.fov) { this.camera.fov += (p.fov - this.camera.fov) * Math.min(1, dt * 6); if (Math.abs(this.camera.fov - p.fov) < 0.05) this.camera.fov = p.fov; this.camera.updateProjectionMatrix(); }
