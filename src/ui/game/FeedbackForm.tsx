@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cleanComment } from '../../../shared/comment';
 import { normalizeEmail, normalizeZalo, type AnswerValue, type ContactRequest, type SurveyRequest } from '../../../shared/api';
-import { readIdentity } from '../../account/identity';
+import { readIdentity, saveSuffix, type Identity } from '../../account/identity';
 import { CONSENT_VERSION, CONTACT_TEXT } from '../../config/consent';
 import { SURVEY, setOfPlacement, surveyQuestions, surveyVisible, type SurveyQuestion } from '../../config/survey';
 import { getTmp } from './tmp';
@@ -27,6 +27,21 @@ function attemptFor(placement: string): string {
     sessionStorage.setItem(key, id);
     return id;
   } catch { return crypto.randomUUID(); }
+}
+
+/**
+ * Đáp án "nhận thông báo" đã gửi sau Trang 1: cuối game không hỏi lại nhưng gửi kèm, để phiếu cuối game vẫn có Phần A.
+ * Chỉ giữ trên máy, mỗi ô lưu một khóa — không đưa vào file lưu vì file lưu đồng bộ lên server theo tài khoản.
+ */
+const page1NotifyKey = (id: Identity | null) => `vku.survey.p1notify${saveSuffix(id)}`;
+function readPage1Notify(id: Identity | null): string | null {
+  try {
+    const v = localStorage.getItem(page1NotifyKey(id));
+    return v === 'yes' || v === 'maybe' || v === 'no' ? v : null;
+  } catch { return null; }
+}
+function keepPage1Notify(id: Identity | null, v: AnswerValue | undefined): void {
+  try { if (typeof v === 'string') localStorage.setItem(page1NotifyKey(id), v); } catch { /* bị chặn */ }
 }
 
 /** Bỏ đáp án của câu đang ẩn (show_if) — gọi sau mỗi lần đổi đáp án. */
@@ -59,6 +74,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const [attemptId] = useState(() => attemptFor(placement));
   const [step, setStep] = useState<1 | 2>(onlyB ? 2 : 1);
   const page1 = placement === 'page1';                          // một màn: Phần A + câu 2, gửi luôn
+  const [carried] = useState(() => (onlyB ? readPage1Notify(identity) : null));   // đáp án Phần A đã trả lời sau Trang 1
   const [answers, setAnswers] = useState<Answers>({});
   const [email, setEmail] = useState('');                      // Email/Zalo KHÔNG đi vào answers, không ghi log
   const [zalo, setZalo] = useState('');
@@ -85,7 +101,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   };
 
   function partAAnswers(): Answers {
-    const out: Answers = {};
+    const out: Answers = carried ? { notify: carried } : {};
     for (const q of qa) if (q.type !== 'contact' && answers[q.id] !== undefined) out[q.id] = answers[q.id];
     return out;
   }
@@ -137,11 +153,11 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
 
   // Đóng tab ở bước 2 khi Phần A chưa tới được server: gửi nốt một lần (server dedupe theo attempt_id).
   useEffect(() => {
-    if (review || step !== 2 || onlyB) return;
+    if (review || step !== 2 || (onlyB && !carried)) return;
     const onHide = () => {
       if (sent.current) return;
       sent.current = true;
-      const a: Answers = {};
+      const a: Answers = carried ? { notify: carried } : {};
       for (const q of qa) if (q.type !== 'contact' && latest.current[q.id] !== undefined) a[q.id] = latest.current[q.id];
       // fetch keepalive thay sendBeacon: Chrome chặn sendBeacon với Blob application/json (không thuộc loại CORS-safelisted)
       try {
@@ -193,7 +209,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   }
 
   async function finishPage1() {
-    if (await postFeedback('ab', partABAnswers())) { partADone?.(); submitted(true); }
+    if (await postFeedback('ab', partABAnswers())) { keepPage1Notify(identity, answers.notify); partADone?.(); submitted(true); }
   }
 
   async function submitAll() {
@@ -202,13 +218,15 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
     for (const q of qb) if (q.required && surveyVisible(q, answers) && answers[q.id] === undefined) { setError(`Bạn chưa trả lời: ${q.label}`); return; }
     posting.current = true; setBusy(true);
     const all = partABAnswers();
-    if (onlyB) for (const q of qa) delete all[q.id];
-    try { if (await postFeedback(onlyB ? 'b' : 'ab', all)) { if (onlyB) partADone?.(); submitted(true); } } finally { posting.current = false; setBusy(false); }
+    if (carried) all.notify = carried;
+    const stage: Stage = onlyB && !carried ? 'b' : 'ab';          // 'b' chỉ còn khi máy này không giữ đáp án sau Trang 1
+    try { if (await postFeedback(stage, all)) { if (onlyB) partADone?.(); submitted(true); } } finally { posting.current = false; setBusy(false); }
   }
 
   async function skipPartB() {
     if (posting.current) return;
-    if (onlyB) { partADone?.(); skip(); return; }
+    if (onlyB) partADone?.();
+    if (onlyB && !carried) { skip(); return; }
     posting.current = true; setBusy(true); setError('');
     const a = partAAnswers();
     try { if (savedA.current === JSON.stringify(a) || await postFeedback('a', a)) submitted(false); else skip(); } finally { posting.current = false; setBusy(false); }
