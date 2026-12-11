@@ -23,6 +23,7 @@ import { consentResearch, validConsent } from '../landing/consentState';
 import { callAuth } from '../account/api';
 import { CONSENT_VERSION } from '../config/consent';
 import { SURVEY } from '../config/survey';
+import { TOPUP_PACKS } from '../config/shopDemo';
 import { RELEASES } from '../content/release';
 import { furthestPage, LAST_SEEN_FLAG, LAST_SEEN_THROTTLE_MS, RETURN_ASKED_FLAG, shouldAskReturn } from './runtime/returnSurvey';
 import { indexContent, type ContentIndex } from '../content/indexContent';
@@ -406,6 +407,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (!restart) { queue.signal('replay'); return; }
       void (async () => {
         wiping = true;
+        bus.emit('progress_reset', { source: 'return_ask' });
         store.persist(await store.wipe(photos));
         location.href = `${location.pathname}?play=1`;
       })();
@@ -477,11 +479,13 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (!ui.get().wipeArmed) { ui.set({ wipeArmed: true }); return; }
       if (wiping) return;
       wiping = true;
+      bus.emit('progress_reset', { source: 'menu' });
       const fresh = await store.wipe(photos);
       // Lưu lượt mới để tài khoản đồng bộ đúng tiến trình khi vào lại game.
       store.persist(fresh);
       location.href = `${location.pathname}?play=1`;
     },
+    menuWipeCancel: () => ui.set({ wipeArmed: false }),
     gfxReload: () => {
       bus.emit('save_requested', { reason: 'gfx_reload' });
       location.href = `${location.pathname}?play=1`;
@@ -523,8 +527,12 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     feedbackPartADone: () => { save.flags[CONTACT_DONE_FLAG] = true; bus.emit('save_requested', { reason: 'contact_done' }); },
     // Nhớ gói giá người chơi đã bấm ô thanh toán (chỉ mã gói, gửi kèm liên hệ nếu họ để lại).
     payChoice: (packId) => {
-      if (!PACK_IDS.includes(packId)) return;
-      save.flags[`measure.pay.${packId}`] = true; bus.emit('save_requested', { reason: 'pay_choice' });
+      const pack = TOPUP_PACKS.find((p) => p.id === packId);
+      const flag = `measure.pay.${packId}`;
+      if (!pack || save.flags[flag] === true) return false;
+      save.flags[flag] = true; bus.emit('save_requested', { reason: 'pay_choice' });
+      hubCtrl.topupWallet('stamp', pack.stampAmount);
+      return true;
     },
     paidPacks: () => PACK_IDS.filter((id) => save.flags[`measure.pay.${id}`] === true),
     toggleChecklist: () => ui.set({ checklistCollapsed: !ui.get().checklistCollapsed }),

@@ -82,6 +82,7 @@ export function attachAnalytics(deps: { bus: EventBus; idx: ContentIndex; save: 
     bus.on('feedback_shown', (e) => T('feedback_shown', { placement: e.placement })),
     bus.on('feedback_submitted', (e) => T('feedback_submitted', { feedback_id: e.feedback_id })),
     bus.on('feedback_skipped', (e) => T('feedback_skipped', { placement: e.placement })),
+    bus.on('progress_reset', (e) => T('progress_reset', { source: e.source })),
   ];
   return () => offs.forEach((off) => off());
 }

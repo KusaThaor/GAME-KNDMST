@@ -5,7 +5,7 @@ import { photoBlocked } from '../../../game/runtime/photoModeController';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { isVaultEnabled } from '../../../config/minigameVault';
 import { enterFullscreen, watchFullscreenButton } from '../../../game/fullscreen';
-import { CoinSvg, ShopBagSvg, StampSvg } from '../panels/shopIcons';
+import { CoinSvg, StampSvg, WardrobeSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
 import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchControls';
 import { Kbd } from '../Kbd';
@@ -71,8 +71,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             )}
             {s.mode && (
               <button data-act="album-open" title="Album kỷ niệm" {...named('Album', 'Album kỷ niệm')} onClick={() => a.openPanel('album')}>
-                {/* cảm ứng: 🖼️ (Sổ tay giữ 📔, không trùng); máy tính giữ nguyên "📔 Album" */}
-                {touch ? '🖼️' : '📔'} <span class="g-btn-label">Album</span>
+                <span class="g-btn-text">Album</span>
               </button>
             )}
             {s.mode === 'day' && s.device !== 'touch' && s.camOptions.modeSwitch && (
@@ -90,7 +89,6 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
               >
                 <span class="g-hud-cur"><CoinSvg size={15} /> {wallet.coin}</span>
                 <span class="g-hud-cur"><StampSvg size={15} /> {wallet.stamp}</span>
-                <span class="g-shop-hud-label"><ShopBagSvg size={14} /> {SHOP_DEMO_CONFIG.ui.hud_button_label}</span>
               </button>
             )}
             {s.mode === 'hub' && isVaultEnabled(__APP_ENV__) && (
@@ -105,7 +103,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             )}
             {s.mode && (
               <button data-act="wardrobe" title="Tủ đồ & trang phục 3D" {...named('Tủ đồ', 'Tủ đồ & trang phục 3D')} onClick={() => a.openPanel('wardrobe')}>
-                👕 <span class="g-btn-label">Tủ đồ</span>
+                <WardrobeSvg size={18} /> <span class="g-btn-label">Tủ đồ</span>
               </button>
             )}
             <button data-act="motion-open" title="Setting camera di chuyển" {...named('Setting camera di chuyển')} onClick={() => a.openPanel('motion')}>
@@ -113,7 +111,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             </button>
             {s.canEndDay && <button class="primary" data-act="end-day" {...named('Kết thúc Ngày')} onClick={a.endDayNow}><span class="g-btn-label">Kết thúc Ngày</span></button>}
             {touch && <FullscreenButton />}
-            <button data-act="menu" {...named('Menu')} onClick={() => a.openPanel('menu')}><span class="g-btn-label">Menu</span> <Kbd>Esc</Kbd></button>
+            <button data-act="menu" {...named('Menu')} onClick={() => a.openPanel('menu')}><span class="g-btn-text">Menu</span></button>
           </div>
         </div>
       )}

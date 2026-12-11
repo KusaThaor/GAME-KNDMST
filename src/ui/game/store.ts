@@ -408,7 +408,7 @@ export interface UiActions {
   claimDailyQuest(questId: string): void;
   phoneOpenThread(id: string | null): void;
   phonePick(id: string): void; phoneErase(): void; phoneSend(): void; phoneSendCustom(text: string): void;
-  menuRestartDay(): void; menuLeaveDay(): void; menuSafeSpot(): void; menuWipe(): void;
+  menuRestartDay(): void; menuLeaveDay(): void; menuSafeSpot(): void; menuWipe(): void; menuWipeCancel(): void;
   /** Nút Thoát (Menu tạm dừng, cả phòng 2026, Ngày ký ức lẫn lúc đang chơi minigame): hiện Form phản hồi rồi rời game. */
   menuExit(): void;
   /** Lưu tiến trình rồi tải lại trang (dùng khi đồ họa 3D không tự khôi phục). */
@@ -420,8 +420,8 @@ export interface UiActions {
   closeThanksLetter(): void;
   /** Đã gửi / bỏ qua bảng nhận tin → tới khảo sát cuối game. */
   feedbackPartADone(): void;
-  /** Nhớ gói giá người chơi bấm ô thanh toán (flag `measure.pay.Px`, gửi kèm liên hệ). */
-  payChoice(packId: string): void;
+  /** Xác nhận chọn gói: nhớ lựa chọn (flag `measure.pay.Px`, gửi kèm liên hệ) và cộng Tem thử ĐÚNG MỘT LẦN mỗi gói. true = vừa cộng. */
+  payChoice(packId: string): boolean;
   /** Các gói đã bấm ô thanh toán trên máy này (gửi kèm liên hệ). */
   paidPacks(): string[];
   toggleCameraMode(): void;

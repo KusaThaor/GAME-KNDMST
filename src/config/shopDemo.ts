@@ -313,7 +313,11 @@ export const TOPUP_PACKS: readonly TopUpPack[] = PRICE_PACKS.map((p) => ({
 
 /** Nhãn của luồng chọn gói (Việc 4). Hộp thoại sau chọn dùng thêm PRICE_DISCLAIMER. */
 export const PACK_FLOW = {
-  pay_label: 'Chọn thanh toán gói này',
+  ask: (price: string) => `Nếu đây là phiên bản phát hành thật, bạn có sẵn sàng trả ${price} cho gói này không?`,
+  confirm_label: 'Xác nhận chọn gói này',
+  cancel_label: 'Để sau',
+  done_title: 'Đã ghi nhận lựa chọn của bạn',
+  already_note: 'Gói này bạn đã nhận Tem chơi thử một lần nên số dư không cộng thêm.',
   done_badge: 'Đã ghi nhận lựa chọn',
   got_badge: 'Đã nhận',
   done_note: 'Đây là bản thử nghiệm: không có khoản tiền nào bị trừ. Tem chơi đã được cộng vào ví để bạn dùng thử.',

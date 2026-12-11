@@ -24,6 +24,7 @@ export const EVENT_NAMES = [
   'album_page_restored', 'album_viewed', 'photo_back_viewed', 'pd_quest_step',
   'active_heartbeat',
   'feedback_shown', 'feedback_submitted', 'feedback_skipped',
+  'progress_reset',
   'game_error',
   // Kỳ đo MVP 12/2026: mọi lượt bấm/mở trong Tiệm, Nạp Tem, Túi mù — code ở shared/metrics.ts AREA_DEFS. Chỉ người đồng ý nghiên cứu mới có event thô.
   'area_event',
