@@ -9,7 +9,7 @@
  */
 import type { AppEnvironment } from '../../shared/events.js';
 import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
-import { SURVEY } from '../../src/config/survey.js';
+import { SURVEY, setOfPlacement, surveyQuestionsOf } from '../../src/config/survey.js';
 import { buildExtra } from './extraStats.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
@@ -150,7 +150,30 @@ export const SURVEY_SHORT: Readonly<Record<string, string>> = {
 };
 // Thứ tự cột = thứ tự khóa trong SURVEY_SHORT: câu mới thêm ở CUỐI để cột cũ trên Sheet không xê dịch; mã đã bỏ khỏi form vẫn giữ cột.
 const SURVEY_ANSWER_IDS = Object.keys(SURVEY_SHORT);
-export const SURVEY_COLUMNS = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id])] as const;
+// Ba cột đối soát đứng sau đáp án; khối "Đếm phiếu" nằm bên phải, trên mấy dòng đầu. Tổng cột phải ≤ 30 (PLAYERS_COLS_MAX trong Code.gs).
+const SURVEY_CHECK_COLUMNS = ['Mức hoàn thành', 'Số câu Phần B đã trả lời', 'Nguồn câu 1'];
+const SURVEY_SUMMARY_COLUMNS = ['', 'Đếm phiếu: loại', 'Số phiếu đã lưu', 'Số phiếu đã gửi Phần B', 'Số phiếu chỉ Phần A / bỏ qua Phần B', 'Số phiếu có điểm NPS hợp lệ'];
+export const SURVEY_COLUMNS: readonly string[] = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id]), ...SURVEY_CHECK_COLUMNS, ...SURVEY_SUMMARY_COLUMNS];
+
+/** Số câu Phần B có đáp án, theo đúng bản câu hỏi của phiếu. Phiếu ngắn Trang 1 không có Phần B (câu "vì sao" thuộc Phần A). */
+const partBCount = (d: FeedbackDoc): number => (d.placement === 'page1' ? 0
+  : surveyQuestionsOf(d.survey_version, setOfPlacement(d.placement)).filter((q) => q.part === 'b' && d.answers?.[q.id] !== undefined).length);
+/** Phiếu đã gửi Phần B? Phiếu cũ không có `stage` thì xét theo đáp án. */
+const sentPartB = (d: FeedbackDoc): boolean => d.placement !== 'page1' && (d.stage ? d.stage !== 'a' : partBCount(d) > 0);
+const validNps = (d: FeedbackDoc): boolean => { const v = d.answers?.recommend; return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10; };
+
+/** Khối đếm PHIẾU (không phải người): một người có thể có cả phiếu Trang 1, phiếu thoát và phiếu cuối game. */
+function surveySummary(list: readonly FeedbackDoc[]): (string | number)[][] {
+  const of = (p: FeedbackDoc['placement']) => list.filter((d) => d.placement === p);
+  const [page1, exit, end] = [of('page1'), of('exit'), of('demo_end')];
+  const row = (label: string, docs: readonly FeedbackDoc[], nps: string | number) => ['', label, docs.length, docs.filter(sentPartB).length, docs.filter((d) => !sentPartB(d)).length, nps];
+  return [
+    ['', 'Sau Trang 1', page1.length, '—', '—', '—'],
+    row('Thoát / bỏ dở', exit, '—'),
+    row('Cuối game', end, end.filter(validNps).length),
+    ['', 'Đây là số phiếu; không cộng ba loại để ra số người.', '', '', '', ''],
+  ];
+}
 export interface SurveyResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
 
 const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở', page1: 'Sau Trang 1' };
@@ -170,9 +193,18 @@ export function buildSurvey(docs: readonly FeedbackDoc[], now: number, env: AppE
   };
   const list = docs.filter((d) => !d.internal).sort((x, y) => x.created_ms - y.created_ms);
   const rows = list.map((d) => [
-    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '', d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
+    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.placement === 'page1' ? 'Sau Trang 1' : d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '',
+    d.placement === 'page1' ? 'Phiếu ngắn Trang 1' : d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
     KIND_LABEL[d.kind] ?? d.kind, d.survey_version, ...SURVEY_ANSWER_IDS.map((id) => cell(id, d.answers?.[id])),
+    d.placement === 'page1' ? 'Phiếu ngắn Trang 1' : sentPartB(d) ? 'Đã gửi Phần B' : 'Chỉ gửi Phần A / bỏ qua Phần B',
+    partBCount(d),
+    d.answers?.notify === undefined ? '' : d.carried && d.placement !== 'page1' ? 'Mang từ Trang 1' : 'Trả lời tại phiếu này',
   ]);
+  const summary = surveySummary(list);
+  const width = SURVEY_COLUMNS.length - SURVEY_SUMMARY_COLUMNS.length;
+  for (let i = 0; i < Math.max(rows.length, summary.length); i++) {
+    rows[i] = [...(rows[i] ?? Array<string>(width).fill('')), ...(summary[i] ?? SURVEY_SUMMARY_COLUMNS.map(() => ''))];
+  }
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: SURVEY_COLUMNS, rows };
 }
 

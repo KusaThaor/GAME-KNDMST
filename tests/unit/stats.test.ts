@@ -197,7 +197,7 @@ describe('GET /api/stats?view=survey', () => {
   it('mỗi phiếu một dòng: ngày, loại, nguồn, đủ/chỉ phần A, đáp án đổi ra chữ; bỏ phiếu nội bộ', async () => {
     const j = await (await run([doc(), doc({ internal: true }), doc({ placement: 'exit', trigger: 'return', stage: 'a', kind: 'guest', answers: { notify: 'no' } })])).json();
     expect(j.ok).toBe(true);
-    expect(j.rows).toHaveLength(2);
+    expect(j.rows.filter((r: unknown[]) => r[0] !== '')).toHaveLength(2);          // các dòng sau chỉ chứa khối đếm phiếu
     expect(j.rows.every((r: unknown[]) => r.length === j.columns.length)).toBe(true);
     const col = (name: string) => j.columns.indexOf(name);
     const r = j.rows[0];
@@ -206,12 +206,17 @@ describe('GET /api/stats?view=survey', () => {
     expect(r[col('Gợi nhớ kỷ niệm (sao 1–5, trước 09/12)')]).toBe(4);
     expect(r[col('Gợi nhớ kỷ niệm (1–10)')]).toBe(9);
     expect(r[col('Sẵn lòng giới thiệu (1–10)')]).toBe(8);
-    expect(j.columns.slice(-2)).toEqual(['Gợi nhớ kỷ niệm (1–10)', 'Sẵn lòng giới thiệu (1–10)']);
+    expect(j.columns.slice(18, 23)).toEqual(['Gợi nhớ kỷ niệm (1–10)', 'Sẵn lòng giới thiệu (1–10)', 'Mức hoàn thành', 'Số câu Phần B đã trả lời', 'Nguồn câu 1']);
+    expect(j.columns.length).toBeLessThanOrEqual(30);
     for (const q of SURVEY.questions) if (q.type !== 'contact') expect(SURVEY_SHORT[q.id]).toBeTruthy();
     expect(r[col('Chi tiết chạm cảm xúc')]).toBe('Cốt truyện và các đoạn hội thoại gợi nhớ kỷ niệm cũ; Phòng Hub 2026');
     expect(r[col('Gói hấp dẫn nhất')]).toBe('Hộp Tem Thanh Xuân, 49.000đ (gói sưu tầm, trang trí gắn với album)');
     expect(r[col('Giá thấy hợp lý (đ)')]).toBe(39000);
     expect(j.rows[1].slice(1, 5)).toEqual(['Thoát / bỏ dở', 'Hỏi lại khi quay lại', 'Chỉ Phần A', 'Khách không đồng ý nghiên cứu']);
+  });
+  it('hiện đúng nguồn và loại phiếu ngắn sau Trang 1 với dữ liệu đã lưu', async () => {
+    const j = await (await run([doc({ placement: 'page1', trigger: 'end', stage: 'ab', answers: { notify: 'no' } })])).json();
+    expect(j.rows[0].slice(1, 4)).toEqual(['Sau Trang 1', 'Sau Trang 1', 'Phiếu ngắn Trang 1']);
   });
   it('không lộ mã người, Email/Zalo hay giờ phút', async () => {
     const text = await (await run([doc({ answers: { notify: 'yes', contact: 'a@b.vn' } })])).text();

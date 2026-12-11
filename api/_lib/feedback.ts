@@ -4,7 +4,7 @@
  * Form lưu Phần A (stage 'a') ngay khi người chơi bấm Tiếp tục, rồi gửi 'ab' với CÙNG attempt_id: phiếu 'a' được cập nhật tại chỗ,
  * phiếu 'ab' không bao giờ bị ghi đè.
  */
-import { SURVEY, PREVIOUS_VERSION, setOfPlacement, surveyQuestionsOf, surveyVisible, type SurveySet, type SurveyStage } from '../../src/config/survey.js';
+import { SURVEY, OPTIONAL_NPS_VERSION, PREVIOUS_VERSION, setOfPlacement, surveyQuestionsOf, surveyVisible, type SurveySet, type SurveyStage } from '../../src/config/survey.js';
 import { cleanComment } from '../../shared/comment.js';
 import { isUuid, type AppEnvironment } from '../../shared/events.js';
 import type { AnswerValue } from '../../shared/api.js';
@@ -76,7 +76,7 @@ export function makeFeedbackHandler(deps: Deps) {
     if (!body.ok) return fail(body.status, body.status === 413 ? 'body_too_large' : 'bad_json');
     const b = body.value as Record<string, unknown> | null;
     if (b && typeof b === 'object') ctx = { placement: b.placement === 'demo_end' || b.placement === 'exit' || b.placement === 'page1' ? b.placement : undefined, who: b.who === 'account' || b.who === 'guest' ? b.who : undefined };
-    if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || (b.survey_version !== SURVEY.version && b.survey_version !== PREVIOUS_VERSION)
+    if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || (b.survey_version !== SURVEY.version && b.survey_version !== PREVIOUS_VERSION && b.survey_version !== OPTIONAL_NPS_VERSION)
       || (b.placement !== 'demo_end' && b.placement !== 'exit' && b.placement !== 'page1') || (b.stage !== 'a' && b.stage !== 'ab' && b.stage !== 'b') || (b.stage === 'b' && b.placement !== 'demo_end')
       || (b.trigger !== 'end' && b.trigger !== 'menu' && b.trigger !== 'return') || (b.placement === 'demo_end' && b.trigger === 'return') || (b.who !== 'account' && b.who !== 'guest')) return fail(400, 'bad_request');
 
@@ -105,8 +105,8 @@ export function makeFeedbackHandler(deps: Deps) {
           };
           const step = () => applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : placement === 'page1' ? 'survey_page1' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
           if (claim === 'dup') {
-            // Phiếu "thoát" gửi kèm → người đó quay lại chơi hết: chuyển chính phiếu đó thành "cuối game".
-            const moved = carried && old?.carried === true && old.placement === 'exit' && placement === 'demo_end';
+            // Chỉ cho tab đang mở bản 12-09: bản đó dùng một mã cho phiếu "thoát" gửi kèm và phiếu cuối game. Từ 12-11 mỗi loại một mã riêng.
+            const moved = b.survey_version === OPTIONAL_NPS_VERSION && carried && old?.carried === true && old.placement === 'exit' && placement === 'demo_end';
             const upgrade = !!old && old.stage === 'a' && old.aid === data.aid
               && (moved || (old.placement === placement && (stage === 'ab' || JSON.stringify(old.answers) !== JSON.stringify(answers))));
             if (!upgrade) return null;
