@@ -76,6 +76,8 @@ export interface SurveyRequest {
   tmp: string;
   /** KHÔNG chứa Email/Zalo: liên hệ đi riêng qua /api/contact. */
   answers: Record<string, AnswerValue>;
+  /** `notify` là đáp án đã trả lời sau Trang 1, gửi kèm chứ không hỏi lại (src/ui/game/page1Carry.ts). */
+  carried?: boolean;
 }
 
 // ---------- tiến độ tài khoản: GET/PUT /api/progress (cần cookie phiên vku_s) ----------

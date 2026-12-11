@@ -4,6 +4,7 @@ import { normalizeEmail, normalizeZalo, type AnswerValue, type ContactRequest, t
 import { readIdentity } from '../../account/identity';
 import { CONSENT_VERSION, CONTACT_TEXT } from '../../config/consent';
 import { SURVEY, setOfPlacement, surveyQuestions, surveyVisible, type SurveyQuestion } from '../../config/survey';
+import { keepCarry, readCarry } from './page1Carry';
 import { getTmp } from './tmp';
 
 type Answers = Record<string, AnswerValue>;
@@ -56,7 +57,9 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const all = [...qa, ...qb];
   const identity = readIdentity();
   const isAccount = identity?.mode === 'account';
-  const [attemptId] = useState(() => attemptFor(placement));
+  const [carry] = useState(() => (onlyB ? readCarry(identity) : null));             // đáp án Phần A đã trả lời sau Trang 1
+  const carried = carry?.notify ?? null;
+  const [attemptId] = useState(() => carry?.id ?? attemptFor(placement));
   const [step, setStep] = useState<1 | 2>(onlyB ? 2 : 1);
   const page1 = placement === 'page1';                          // một màn: Phần A + câu 2, gửi luôn
   const [answers, setAnswers] = useState<Answers>({});
@@ -85,7 +88,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   };
 
   function partAAnswers(): Answers {
-    const out: Answers = {};
+    const out: Answers = carried ? { notify: carried } : {};
     for (const q of qa) if (q.type !== 'contact' && answers[q.id] !== undefined) out[q.id] = answers[q.id];
     return out;
   }
@@ -104,7 +107,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const review = __DEV_TOOLS__ && new URLSearchParams(location.search).get('review') === '1';
   const bodyFor = (stage: Stage, a: Answers): SurveyRequest => ({
     attempt_id: attemptId, survey_version: SURVEY.version, placement, stage, trigger,
-    who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a,
+    who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a, ...(carried ? { carried: true } : {}),
   });
 
   async function postFeedback(stage: Stage, a: Answers): Promise<boolean> {
@@ -137,11 +140,11 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
 
   // Đóng tab ở bước 2 khi Phần A chưa tới được server: gửi nốt một lần (server dedupe theo attempt_id).
   useEffect(() => {
-    if (review || step !== 2 || onlyB) return;
+    if (review || step !== 2 || (onlyB && !carried)) return;
     const onHide = () => {
       if (sent.current) return;
       sent.current = true;
-      const a: Answers = {};
+      const a: Answers = carried ? { notify: carried } : {};
       for (const q of qa) if (q.type !== 'contact' && latest.current[q.id] !== undefined) a[q.id] = latest.current[q.id];
       // fetch keepalive thay sendBeacon: Chrome chặn sendBeacon với Blob application/json (không thuộc loại CORS-safelisted)
       try {
@@ -193,7 +196,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   }
 
   async function finishPage1() {
-    if (await postFeedback('ab', partABAnswers())) { partADone?.(); submitted(true); }
+    if (await postFeedback('ab', partABAnswers())) { keepCarry(identity, answers.notify); partADone?.(); submitted(true); }
   }
 
   async function submitAll() {
@@ -202,13 +205,15 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
     for (const q of qb) if (q.required && surveyVisible(q, answers) && answers[q.id] === undefined) { setError(`Bạn chưa trả lời: ${q.label}`); return; }
     posting.current = true; setBusy(true);
     const all = partABAnswers();
-    if (onlyB) for (const q of qa) delete all[q.id];
-    try { if (await postFeedback(onlyB ? 'b' : 'ab', all)) { if (onlyB) partADone?.(); submitted(true); } } finally { posting.current = false; setBusy(false); }
+    if (carried) all.notify = carried;
+    const stage: Stage = onlyB && !carried ? 'b' : 'ab';          // 'b' chỉ còn khi máy này không giữ đáp án sau Trang 1
+    try { if (await postFeedback(stage, all)) { if (onlyB) partADone?.(); submitted(true); } } finally { posting.current = false; setBusy(false); }
   }
 
   async function skipPartB() {
     if (posting.current) return;
-    if (onlyB) { partADone?.(); skip(); return; }
+    if (onlyB) partADone?.();
+    if (onlyB && !carried) { skip(); return; }
     posting.current = true; setBusy(true); setError('');
     const a = partAAnswers();
     try { if (savedA.current === JSON.stringify(a) || await postFeedback('a', a)) submitted(false); else skip(); } finally { posting.current = false; setBusy(false); }

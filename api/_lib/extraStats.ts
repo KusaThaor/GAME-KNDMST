@@ -42,7 +42,8 @@ function perPerson(docs: readonly FeedbackDoc[], q: string): Answer[] {
 
 export function buildExtra(people: readonly PersonDoc[], daily: Record<string, DailyDoc>, feedback: readonly FeedbackDoc[], days: readonly string[], today: string): { extra: StatsExtra; areas: StatsArea[] } {
   const docs = feedback.filter((d) => !d.internal && days.includes(vnDay(d.created_ms))).sort((a, b) => a.created_ms - b.created_ms);
-  const all = perPerson(docs, 'notify');
+  // Phiếu ẩn danh gửi kèm đáp án sau Trang 1 là người đã đếm ở phiếu 'page1' → không đếm lại ở KPI chung.
+  const all = perPerson(docs.filter((d) => !(d.carried && !d.aid)), 'notify');
   const end = perPerson(docs.filter((d) => d.placement === 'demo_end'), 'notify');
   const exit = perPerson(docs.filter((d) => d.placement === 'exit'), 'notify');
   const page1 = perPerson(docs.filter((d) => d.placement === 'page1'), 'notify');

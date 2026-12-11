@@ -71,6 +71,8 @@ export type PutProgressOutcome = { status: 'ok'; rev: number; updated_at: number
 export interface FeedbackDoc {
   survey_version: string; placement: 'demo_end' | 'exit' | 'page1'; finished: boolean; kind: string; internal: boolean; created_ms: number;
   stage?: 'a' | 'ab' | 'b'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
+  /** Đáp án `notify` lấy lại từ phiếu sau Trang 1. */
+  carried?: boolean;
 }
 
 export interface Store {
