@@ -180,8 +180,30 @@ describe('mg_cipher — đồng hồ, thua khi hết giờ, tạm dừng', () =>
       const g = mount({ phrase: 'duc' });
       for (const ch of CIPHERS.duc.answer.replace(/ /g, '')) fire('keydown', { key: baseChar(ch).toLowerCase() });
       vi.advanceTimersByTime(2000);
-      expect(g.results).toEqual([{ result: 'win' }]);
+      expect(g.results).toEqual([{ result: 'win', hints_used: 0 }]);
       g.inst.dispose();
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('mg_cipher — gợi ý (trang 11-12)', () => {
+  it('chuỗi ký hiệu mới của Châu, đáp án giữ nguyên', () => {
+    expect(CIPHERS.chau.code).toBe("(|-|0 +0' (|-|0j (|-|un9 v0'j +)u'0'.( |<|-|0n9?");
+    expect(CIPHERS.chau.answer).toBe('CHO TỚ CHƠI CHUNG VỚI ĐƯỢC KHÔNG');
+  });
+
+  it('ba gợi ý miễn phí: C của CHO → H của CHƠI → K của KHÔNG; ô đã mở không mở lại, không xóa được', () => {
+    const logic = new CipherVnLogic(CIPHERS.chau, 1);
+    const opened: string[] = [];
+    for (let i = logic.nextFreeHint(); i !== null; i = logic.nextFreeHint()) {
+      expect(logic.reveal(i)).toBe(true);
+      expect(logic.reveal(i)).toBe(false);
+      opened.push(`${logic.words[logic.wordOf[i]].join('')}:${logic.cells[i]}`);
+    }
+    expect(opened).toEqual(['CHO:C', 'CHƠI:H', 'KHÔNG:K']);
+    logic.select(0); logic.back();
+    expect(logic.filled[0]).toBe('C');
+    logic.type('h');                                       // ô 0 khóa → gõ vào ô kế
+    expect(logic.filled.slice(0, 2)).toEqual(['C', 'H']);
   });
 });

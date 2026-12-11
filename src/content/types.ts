@@ -163,6 +163,13 @@ export interface PhotoChallenge {
   aim_zone: string;
   /** Dáng/biểu cảm giao cho từng lần bấm (phần tử i = lần i+1); ID lấy từ PHOTO_POSES/PHOTO_FACES. */
   asks?: { pose?: string; face?: string }[];
+  /** Kịch bản dựng sẵn cho lượt đầu: các tấm trước tấm cuối chụp liền nhau (không hiện màn chọn). */
+  script?: {
+    /** Tấm `shot` (đếm từ 1): `actor` chạy lên che người chơi đúng lúc máy chụp, `cheer` tạo dáng; tấm đó không chấm "đủ mặt". */
+    block?: { shot: number; actor: ActorRef; motion: string; cheer: ActorRef; cheer_motion: string };
+    /** Thoại ngay sau tấm bị che. */
+    lines?: DialogueLine[];
+  };
 }
 export type PhoneScreen = 'contacts' | 'group_chat' | 'photos';
 
@@ -210,7 +217,9 @@ export type Step =
       /** Câu nhắc đúng một lần sau `remind_after_s` giây chơi chủ động. */
       remind_line?: DialogueLine; remind_after_s?: number;
       /** Suy nghĩ khi người chơi tới cửa trước NPC. */
-      door_locked_line?: DialogueLine })
+      door_locked_line?: DialogueLine;
+      /** NPC nói khi người chơi tới cửa trước và NPC phải chạy theo; nói xong mới mở cửa. */
+      arrive_lines?: DialogueLine[] })
   /** GDD Trang 1 v0.4 §8: đi tới `target`; tính phạt trễ (Xu) theo thời gian chơi chủ động cho tới khi tới nơi. */
   | (StepBase & { kind: 'late_return'; target: string; penalty_per_min: number; grace_s: number })
   | (StepBase & { kind: 'setFlag'; flag: string; value: FlagValue })

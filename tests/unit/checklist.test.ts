@@ -6,6 +6,7 @@ import { CONTENT, contentConfig } from '../../src/content/pack';
 import type { MemoryDay } from '../../src/content/types';
 import { EventBus } from '../../src/core/eventBus';
 import { newSave } from '../../src/core/save';
+import { wallet } from '../../src/systems/rewards';
 import { createChecklistRunner } from '../../src/game/runtime/checklistRunner';
 import { applySignal, checklistRecord, checklistView, effectiveNeed } from '../../src/systems/checklist';
 import { createUiStore } from '../../src/ui/game/store';
@@ -73,11 +74,12 @@ describe('Bảng việc nhỏ — chạy trong Trang', () => {
 
   it('đủ 4 việc: bảng cập nhật, báo từng việc, báo "xong hết" một lần, ghi bản lưu', () => {
     const { save, bus, ui, fired, saves, runner } = setup();
+    const before = wallet(save).coin;
     runner.mount(day, { zonesAvailable: 4, discoveryAvailable: 4, mainDone: false });
     expect(ui.get().checklist).toMatchObject({ title: CHECKLIST_CONFIG.title, done: 0, total: 4 });
     for (const z of ['zone.thcs.yard', 'zone.thcs.corridor', 'zone.thcs.yard', 'zone.thcs.gate']) bus.emit('zone_entered', { memory_day_id: day.id, zone_id: z });
     expect(ui.get().checklist!.done).toBe(1);
-    expect(ui.get().checklistToast).toBe('Xong: Ghé 3 khu khác nhau trong trường');
+    expect(ui.get().checklistToast).toBe('Xong: Ghé 3 khu khác nhau trong trường · +5 xu');
     bus.emit('free_photo_taken', { memory_day_id: 'd.g07.01', zone_id: null });       // Trang khác: bỏ qua
     expect(ui.get().checklist!.done).toBe(1);
     bus.emit('free_photo_taken', { memory_day_id: day.id, zone_id: null });
@@ -85,14 +87,16 @@ describe('Bảng việc nhỏ — chạy trong Trang', () => {
     bus.emit('discovery_found', { item_id: 'kp_05', page_id: day.id });
     bus.emit('main_chain_completed', { day_id: day.id, is_replay: false });
     expect(ui.get().checklist).toMatchObject({ done: 4, total: 4 });
-    expect(ui.get().checklistToast).toBe(CHECKLIST_CONFIG.all_done_toast);
+    expect(ui.get().checklistToast).toBe(CHECKLIST_CONFIG.all_done_toast + ' · +15 xu');
     expect(fired).toHaveLength(4);
     expect(fired[3]).toEqual({ item_id: 'ck_main', page_id: day.id, done: 4, total: 4 });
     expect(save.checklist![day.id]).toMatchObject({ photos: 1, found: 2, main: true, all_done: true });
     expect(saves.length).toBeGreaterThan(0);
     // vào lại Trang (F5): bảng giữ nguyên, không báo lại
+    expect(wallet(save).coin - before).toBe(30);                                     // 4 × 5 + 10
     runner.mount(day, { zonesAvailable: 4, discoveryAvailable: 2, mainDone: true });
     expect(ui.get().checklist).toMatchObject({ done: 4, total: 4 });
+    expect(wallet(save).coin - before).toBe(30);                                     // tải lại không cộng trùng
     runner.dispose();
     expect(ui.get().checklist).toBeNull();
     bus.emit('free_photo_taken', { memory_day_id: day.id, zone_id: null });          // đã gỡ: không nghe nữa

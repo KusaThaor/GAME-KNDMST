@@ -14,6 +14,8 @@ export interface MinigameCtx {
   difficulty: string | null;
   /** Tham số riêng của bước (`Step.minigame.params`, vd. mg_cipher `{ phrase: 'duc' }`); Kho không truyền. */
   params?: Readonly<Record<string, unknown>>;
+  /** Ví Xu Kỷ Niệm (chỉ cốt truyện) cho gợi ý trả phí; `spend` trả false khi thiếu xu và không trừ gì. */
+  wallet?: { balance(): number; spend(coins: number): boolean };
   save: { get(key: string): unknown; set(key: string, value: unknown): void };
 }
 

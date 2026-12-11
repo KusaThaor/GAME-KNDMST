@@ -67,6 +67,8 @@
   /* Giải mật lệnh (GDD §7.1): mật lệnh + đồng hồ một hàng, ô theo cụm từ, bàn phím game ≥ 44 px; cao theo màn */
   .g-ui.g-ui .mg-cipher { gap: 6px; }
   .g-ui.g-ui .mg-cipher-top { flex-wrap: nowrap; gap: 8px; }
+  .g-ui.g-ui .mg-cipher-top:has(.mg-cipher-hint.is-asking) { flex-wrap: wrap; }
+  .g-ui.g-ui .mg-cipher-hint { flex-wrap: nowrap; gap: 6px; font-size: 12px; }
   .g-ui.g-ui .mg-cipher-code { min-width: 0; padding: 3px 8px; font-size: clamp(14px, 5.6cqh, 18px); line-height: 1.25; background-image: none; }
   .g-ui.g-ui .mg-cipher-timer { flex: none; min-width: 62px; padding: 2px 8px; font-size: 16px; }
   .g-ui.g-ui .mg-cipher-cells { gap: 4px 10px; max-width: 100%; }

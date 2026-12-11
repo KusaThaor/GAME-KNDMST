@@ -12,7 +12,9 @@ import {
   type ChecklistContext, type ChecklistSignal, type ChecklistView,
 } from '../../systems/checklist';
 import type { UiStore } from '../../ui/game/store';
+import { grantRun } from '../../systems/rewards';
 import { playSfx } from '../sfx';
+import { syncWalletView } from './walletSync';
 
 export interface ChecklistRunnerDeps {
   save: SaveState;
@@ -49,6 +51,16 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
     toastTimer = setTimeout(() => ui.set({ checklistToast: null }), cfg.toast_ms);
   }
 
+  /** Trả xu cho các việc đã xong (khóa `grantRun` nên tải lại / chơi lại không cộng trùng). Trả số xu vừa cộng. */
+  function reward(v: ChecklistView): number {
+    if (!day || !cfg.reward.day_ids.includes(day.id)) return 0;
+    let coins = 0;
+    for (const it of v.items) if (it.done) coins += grantRun(save, `checklist:${day.id}/${it.id}`, cfg.reward.item);
+    if (v.total && v.done === v.total) coins += grantRun(save, `checklist:${day.id}/all`, cfg.reward.all);
+    if (coins) syncWalletView(ui, save);
+    return coins;
+  }
+
   function signal(s: ChecklistSignal) {
     if (!day) return;
     const before = view()!;
@@ -60,13 +72,15 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
     for (const it of fresh) {
       bus.emit('checklist_item_done', { item_id: it.id, page_id: day.id, done: after.done, total: after.total });
     }
+    const coins = reward(after);
+    const earned = coins ? ` · +${coins} xu` : '';
     if (after.total && after.done === after.total && !rec.all_done) {
       rec.all_done = true;
       playSfx('sfx_checklist_all');
-      toast(cfg.all_done_toast);
+      toast(cfg.all_done_toast + earned);
     } else if (fresh.length) {
       playSfx('sfx_checklist_tick');
-      toast(cfg.item_done_toast.replace('{label}', fresh[fresh.length - 1].label));
+      toast(cfg.item_done_toast.replace('{label}', fresh[fresh.length - 1].label) + earned);
     }
     bus.emit('save_requested', { reason: 'checklist' });
   }
@@ -91,6 +105,7 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
       bus.on('main_chain_completed', (e) => { if (e.day_id === d.id) signal({ type: 'main' }); }),
     ];
     publish();
+    if (reward(view()!)) bus.emit('save_requested', { reason: 'checklist' });
   }
 
   function dispose() {

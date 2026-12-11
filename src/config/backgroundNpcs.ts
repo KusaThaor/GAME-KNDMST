@@ -6,8 +6,8 @@
  */
 import type { CharacterId, HairStyle } from '../actors/character/presets';
 
-/** recess = giờ ra chơi (lớp trống) · after_school = tan trường · rain_recess = mưa, ai cũng ở dưới mái. */
-export type BgScene = 'recess' | 'after_school' | 'rain_recess';
+/** class_time = đang giờ học (sân chỉ còn thầy cô) · recess = giờ ra chơi (lớp trống) · after_school = tan trường · rain_recess = mưa, ai cũng ở dưới mái. */
+export type BgScene = 'recess' | 'class_time' | 'after_school' | 'rain_recess';
 
 export interface BgLook {
   /** Khung dáng lấy từ bộ nhân vật chính (bề ngang, màu cặp). */
@@ -56,17 +56,17 @@ export const BG_NPC_ROSTER: readonly BgNpcSpec[] = [
   { id: 'bg_student_board_1', role: 'student', pose: 'stand', x: 6.65, z: -21.4, facing: 2.55, look: student('player2', 'ponytail_low'), carry: 'bag', chat: 'board', when: ['recess', 'rain_recess'] },
   { id: 'bg_student_board_2', role: 'student', pose: 'stand', x: 9.25, z: -21.4, facing: -2.55, look: student('duc', 'side_part'), carry: 'book', chat: 'board', when: ['recess', 'rain_recess'] },
   // thầy cô nói chuyện với học sinh ở mép sân
-  { id: 'bg_teacher_yard', role: 'teacher', pose: 'stand', x: 4.6, z: -16.4, facing: PI / 2, look: femaleTeacher('#c9ddef'), chat: 'yard', when: ['recess'] },
+  { id: 'bg_teacher_yard', role: 'teacher', pose: 'stand', x: 4.6, z: -16.4, facing: PI / 2, look: femaleTeacher('#c9ddef'), chat: 'yard', when: ['recess', 'class_time'] },
   { id: 'bg_student_yard_1', role: 'student', pose: 'stand', x: 5.65, z: -16.15, facing: -1.8, look: student('duc', 'short_fringe', '#2c2420'), carry: 'book', chat: 'yard', when: ['recess'] },
   // trước cổng
-  { id: 'bg_teacher_gate', role: 'teacher', pose: 'stand', x: 3.7, z: 20.5, facing: 1.15, look: maleTeacher('#b9cfe6', '#3b4252'), chat: 'gate', when: ['recess', 'after_school'] },
+  { id: 'bg_teacher_gate', role: 'teacher', pose: 'stand', x: 3.7, z: 20.5, facing: 1.15, look: maleTeacher('#b9cfe6', '#3b4252'), chat: 'gate', when: ['recess', 'class_time', 'after_school'] },
   { id: 'bg_student_gate_1', role: 'student', pose: 'stand', x: 4.75, z: 20.95, facing: -1.95, look: student('player1', 'spiky', '#1f1a1a'), carry: 'bag', chat: 'gate', when: ['recess', 'after_school'] },
   { id: 'bg_student_gate_2', role: 'student', pose: 'stand', x: 11.6, z: 24.2, facing: 1.1, look: student('player2', 'wavy_bob'), carry: 'bag', chat: 'gate_e', when: ['after_school'] },
   { id: 'bg_student_gate_3', role: 'student', pose: 'stand', x: 12.55, z: 24.65, facing: -2.05, look: student('quan', 'side_part', '#2c2420'), carry: 'bag', chat: 'gate_e', when: ['after_school'] },
   // đi dạo chậm dọc hành lang
   {
     id: 'bg_teacher_walk_corridor', role: 'teacher', pose: 'walk', x: 11, z: -20.55, facing: PI / 2, look: maleTeacher('#e9e4d6', '#454a55'),
-    path: walk([11, -20.55, 2.2], [17.5, -20.55, 2.6]), speed: 0.7, when: ['recess'],
+    path: walk([11, -20.55, 2.2], [17.5, -20.55, 2.6]), speed: 0.7, when: ['recess', 'class_time'],
   },
   {
     id: 'bg_student_walk_corridor', role: 'student', pose: 'walk', x: -27.5, z: -20.5, facing: PI / 2, look: student('chau', 'ponytail_low'), carry: 'bag',
@@ -109,8 +109,12 @@ export const BG_NPC_ROSTER: readonly BgNpcSpec[] = [
 const SCHEDULE: Record<string, { base: BgScene; steps?: Record<string, BgScene> }> = {
   'd.g06.01': {
     base: 'recess',
-    // "Mấy tháng sau…" trở đi là hoàng hôn tan học
-    steps: { 'q_m1_main_01.s05': 'after_school', 'q_m1_main_01.s06': 'after_school', 'q_m1_main_01.s07': 'after_school', 'q_m1_main_01.s08': 'after_school' },
+    // Vào lớp (sau khi mở cửa) và sau tiếng trống hết đá cầu = giờ học; "Mấy tháng sau…" trở đi là hoàng hôn tan học
+    steps: {
+      'q_m1_main_01.s01c': 'class_time', 'q_m1_main_01.s02': 'class_time', 'q_m1_main_01.s02b': 'class_time',
+      'q_m1_main_01.s03b': 'class_time', 'q_m1_main_01.s03c': 'class_time', 'q_m1_main_01.s04': 'class_time',
+      'q_m1_main_01.s05': 'after_school', 'q_m1_main_01.s06': 'after_school', 'q_m1_main_01.s07': 'after_school', 'q_m1_main_01.s08': 'after_school', 'q_m1_main_01.s08a': 'after_school', 'q_m1_main_01.s08b': 'after_school',
+    },
   },
   'd.g07.01': { base: 'rain_recess' },
   'd.g07.02': { base: 'after_school' },

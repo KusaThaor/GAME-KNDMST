@@ -24,6 +24,8 @@ export const CIPHER = {
 export const CIPHER_UI = {
   /** Giữ màn "giải xong" một chút rồi mới sang kết quả. */
   finishDelayMs: 900,
+  /** Giá mở thêm một ô sau khi hết gợi ý miễn phí (xu kỷ niệm). */
+  hintPrice: 25,
   /** Câu dẫn chuyện khi người chơi "Bỏ qua" (GDD §7.1: hiện lời giải trước thoại kế). */
   reveal: (answer: string) => `Lời giải mật lệnh: “${answer}”.`,
 } as const;
@@ -78,6 +80,8 @@ export class CipherVnLogic {
   /** Phím game: mỗi chữ khác nhau một phím, đã xáo theo `seed`. */
   readonly keys: string[];
   readonly filled: (string | null)[];
+  /** Ô đã mở bằng gợi ý: đúng sẵn, không gõ/xóa được. */
+  readonly locked = new Set<number>();
   cursor = 0;
 
   constructor(readonly phrase: CipherPhrase, seed: number) {
@@ -104,11 +108,40 @@ export class CipherVnLogic {
     return need - used;
   }
 
+  /** Ô trống/chưa khóa gần nhất từ `from` theo hướng `d`; không có thì null. */
+  private free(from: number, d: 1 | -1) {
+    for (let i = from; i >= 0 && i < this.cells.length; i += d) if (!this.locked.has(i)) return i;
+    return null;
+  }
+
   private put(ch: string): CipherInput {
     if (this.solved) return 'ignored';
+    if (this.locked.has(this.cursor)) {
+      const at = this.free(this.cursor, 1);
+      if (at === null) return 'ignored';
+      this.cursor = at;
+    }
     this.filled[this.cursor] = ch;
-    if (this.cursor < this.cells.length - 1) this.cursor++;
+    this.cursor = this.free(this.cursor + 1, 1) ?? this.cursor;
     return 'filled';
+  }
+
+  /** Mở một ô: điền đúng chữ và khóa. Trả false nếu ô đã mở (không tính tiền lần nữa). */
+  reveal(i: number) {
+    if (i < 0 || i >= this.cells.length || this.locked.has(i)) return false;
+    this.filled[i] = this.cells[i];
+    this.locked.add(i);
+    if (this.cursor === i) this.cursor = this.free(i, 1) ?? this.free(i, -1) ?? i;
+    return true;
+  }
+
+  /** Ô của gợi ý miễn phí kế tiếp (bỏ qua ô đã mở); null = hết gợi ý miễn phí. */
+  nextFreeHint(): number | null {
+    for (const [word, letter] of this.phrase.hints ?? []) {
+      const i = this.wordOf.indexOf(word) + letter;
+      if (!this.locked.has(i)) return i;
+    }
+    return null;
   }
 
   /**
@@ -133,8 +166,8 @@ export class CipherVnLogic {
   /** Xóa lùi: ô đang chọn có chữ thì xóa, trống thì lùi một ô rồi xóa. */
   back() {
     if (this.solved) return;
-    if (this.filled[this.cursor] === null && this.cursor > 0) this.cursor--;
-    this.filled[this.cursor] = null;
+    if (this.locked.has(this.cursor) || this.filled[this.cursor] === null) this.cursor = this.free(this.cursor - 1, -1) ?? this.cursor;
+    if (!this.locked.has(this.cursor)) this.filled[this.cursor] = null;
   }
 
   select(i: number) {
@@ -176,6 +209,7 @@ export default {
       <div class="mg-cipher-top">
         <div class="mg-cipher-code ink-${phrase.ink}" data-testid="mg-cipher-code">${esc(phrase.code)}</div>
         <div class="mg-cipher-timer" data-testid="mg-cipher-timer" role="timer" aria-live="off"></div>
+        <div class="mg-cipher-hint" data-testid="mg-cipher-hint" hidden></div>
       </div>
       <div class="mg-cipher-cells" data-testid="mg-cipher-cells"></div>
       <div class="mg-cipher-keys" data-testid="mg-cipher-keys"></div>`;
@@ -183,6 +217,32 @@ export default {
     const timerEl = root.querySelector<HTMLElement>('.mg-cipher-timer')!;
     const cellsEl = root.querySelector<HTMLElement>('.mg-cipher-cells')!;
     const keysEl = root.querySelector<HTMLElement>('.mg-cipher-keys')!;
+
+    // ---- gợi ý (trang 12): 3 ô miễn phí theo thứ tự, sau đó chọn ô rồi xác nhận trả xu; ô đã mở được nhớ lại khi chơi lại
+    const hintEl = root.querySelector<HTMLElement>('.mg-cipher-hint')!;
+    const hintKey = `hints_${phrase.id}`;
+    const saved = phrase.hints ? ctx.save.get(hintKey) : undefined;
+    if (Array.isArray(saved)) for (const i of saved) if (typeof i === 'number') logic.reveal(i);
+    let hintsUsed = 0;
+    let picking = false;
+    let pending: number | null = null;
+    let note = '';
+    const keepHints = () => ctx.save.set(hintKey, [...logic.locked]);
+    const drawHint = () => {
+      hintEl.hidden = !phrase.hints || !ctx.wallet;
+      if (hintEl.hidden) return;
+      hintEl.classList.toggle('is-asking', picking || pending !== null || !!note);
+      const freeLeft = (phrase.hints ?? []).filter(([w, l]) => !logic.locked.has(logic.wordOf.indexOf(w) + l)).length;
+      const price = CIPHER_UI.hintPrice;
+      hintEl.innerHTML = pending !== null
+        ? `<span>Mở ô ${pending + 1} tốn ${price} xu kỷ niệm?</span>
+           <button type="button" class="primary" data-act="cipher-hint-buy">Mở</button>
+           <button type="button" data-act="cipher-hint-cancel">Hủy</button>`
+        : picking
+          ? `<span>Chạm ô muốn mở (${price} xu)</span><button type="button" data-act="cipher-hint-cancel">Hủy</button>`
+          : `<button type="button" data-act="cipher-hint" aria-label="${freeLeft ? `Gợi ý, còn ${freeLeft} lượt miễn phí` : `Mở một ô, ${price} xu kỷ niệm`}" ${logic.solved ? 'disabled' : ''}>💡 ${freeLeft ? `×${freeLeft}` : `${price} xu`}</button>`
+            + (note ? `<span role="status">${esc(note)}</span>` : '');
+    };
 
     let shown = '';
     const drawTimer = (elapsed: number) => {
@@ -210,7 +270,7 @@ export default {
       let i = 0;
       cellsEl.innerHTML = logic.words.map(w => `<span class="mg-cipher-word">${w.map(() => {
         const k = i++, ch = logic.filled[k];
-        const cls = ['mg-cipher-cell', k === logic.cursor && !logic.solved ? 'is-cursor' : '', ch ? 'is-filled' : '', logic.wrong(k) ? 'is-wrong' : '', logic.solved ? 'is-solved' : ''].filter(Boolean).join(' ');
+        const cls = ['mg-cipher-cell', k === logic.cursor && !logic.solved ? 'is-cursor' : '', logic.locked.has(k) ? 'is-locked' : '', ch ? 'is-filled' : '', logic.wrong(k) ? 'is-wrong' : '', logic.solved ? 'is-solved' : ''].filter(Boolean).join(' ');
         return `<span class="${cls}" data-cell="${k}" role="img" aria-label="Ô ${k + 1}${ch ? `: ${ch}` : ''}">${ch ?? ''}</span>`;
       }).join('')}</span>`).join('');
       keysEl.innerHTML = logic.keys.map(key => {
@@ -221,29 +281,58 @@ export default {
       if (logic.solved && !root.querySelector('[data-testid="mg-cipher-solved"]')) {
         root.insertAdjacentHTML('beforeend', `<div class="mg-cipher-solved" data-testid="mg-cipher-solved">${esc(phrase.answer)}</div>`);
       }
+      drawHint();
     };
 
     const changed = (r: CipherInput | void) => {
       if (r === 'ignored') return;
       render();
-      if (logic.solved) loop.scheduleFinish(CIPHER_UI.finishDelayMs, () => logic.result());
+      if (logic.solved) loop.scheduleFinish(CIPHER_UI.finishDelayMs, () => ({ ...logic.result(), hints_used: hintsUsed }));
+    };
+    const open = (i: number) => {
+      if (!logic.reveal(i)) return;
+      hintsUsed++;
+      keepHints();
+      changed();
     };
 
     loop.on(root, 'click', e => {
       if (loop.paused || logic.solved) return;
       const t = e.target as HTMLElement;
+      const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
+      if (act === 'cipher-hint') {
+        note = '';
+        const free = logic.nextFreeHint();
+        if (free !== null) return open(free);
+        if (ctx.wallet!.balance() < CIPHER_UI.hintPrice) note = 'Chưa đủ xu kỷ niệm';
+        else picking = true;
+        return drawHint();
+      }
+      if (act === 'cipher-hint-cancel') { picking = false; pending = null; return drawHint(); }
+      if (act === 'cipher-hint-buy') {
+        const i = pending;
+        pending = null; picking = false;                      // chạm đúp: lần hai không còn gì để mua
+        if (i === null || logic.locked.has(i)) return drawHint();
+        if (!ctx.wallet!.spend(CIPHER_UI.hintPrice)) { note = 'Chưa đủ xu kỷ niệm'; return drawHint(); }
+        return open(i);
+      }
       const key = t.closest<HTMLElement>('[data-key]')?.dataset.key;
       if (key) return changed(logic.press(key));
       if (t.closest('[data-act="cipher-back"]')) { logic.back(); return changed(); }
       const cell = t.closest<HTMLElement>('[data-cell]')?.dataset.cell;
-      if (cell !== undefined) { logic.select(Number(cell)); render(); }
+      if (cell === undefined) return;
+      if (picking) {
+        if (!logic.locked.has(Number(cell))) { pending = Number(cell); drawHint(); }
+        return;
+      }
+      logic.select(Number(cell)); render();
     });
 
     loop.on(window, 'keydown', (e: KeyboardEvent) => {
       if (loop.paused || logic.solved || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault();
-        if (e.key === 'Delete') logic.filled[logic.cursor] = null; else logic.back();
+        if (e.key !== 'Delete') logic.back(); else if (!logic.locked.has(logic.cursor)) logic.filled[logic.cursor] = null;
         return changed();
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); logic.move(e.key === 'ArrowLeft' ? -1 : 1); return render(); }

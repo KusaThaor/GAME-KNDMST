@@ -11,7 +11,9 @@
  *              từ điểm nhập tuyến gần nhất. Hai lần đón cách nhau ≥ remind_gap_s (đứng sát ranh giới không bị lặp).
  *  - nhắc 2 phút: `remind_after_s` giây CHƠI CHỦ ĐỘNG (người gọi chỉ truyền `active: true` khi không menu/thoại/fade/tab ẩn),
  *    đúng một lần ở lúc người chơi nghe được; trùng với câu "rẽ lạc" thì ưu tiên câu 2 phút.
- *  - cửa: Đức tới trước thì đứng đợi ở ngưỡng cửa; người chơi tới trước thử vào → `locked`; cả hai có mặt → `open` (một lần).
+ *  - vượt trước: người chơi đã đi xa hơn Đức trên tuyến thì Đức KHÔNG đứng đợi mà chạy theo.
+ *  - cửa: Đức tới trước thì đứng đợi ở ngưỡng cửa; người chơi tới trước → `locked` khi thử vào, Đức chạy tới (`catchup`)
+ *    rồi `open` với `caughtUp: true` (người gọi nói đủ lời `arrive_lines` trước khi mở). Mỗi lượt chỉ `open` một lần.
  */
 
 export interface Pt { x: number; z: number }
@@ -42,8 +44,12 @@ export interface GuideConfig {
   locked_gap_s: number;
   /** Tới điểm tuyến trong bán kính này thì sang điểm kế. */
   arrive_radius: number;
-  /** Chạy tới gần người chơi tới mức này thì coi là đã đón xong. */
+  /** Chạy tới gần người chơi tới mức này thì coi là đã đón xong (đứng ngay cạnh mới nói). */
   fetch_stop: number;
+  /** Đang ở trong mức này thì nói ngay được, không cần chạy lại. */
+  talk_dist: number;
+  /** Người chơi đi xa hơn Đức trên tuyến quá mức này = "chạy vượt". */
+  overtake_m: number;
   /** Chốt chặn: đón không được thì sau chừng này giây coi như xong. */
   fetch_timeout_s: number;
   /** Lệnh `move` phát lại mỗi chừng này giây (đường kẹt / hết thời gian thì tự dựng lại). */
@@ -54,10 +60,10 @@ export const GUIDE_CONFIG: GuideConfig = {
   lead_min: 3, lead_max: 4, wait_dist: 6, resume_dist: 3,
   off_route_dist: 5, off_route_s: 2, remind_gap_s: 20, hear_dist: 14,
   door_radius: 3, guide_door_radius: 2.2, door_try_dist: 1.9, locked_gap_s: 8,
-  arrive_radius: 0.9, fetch_stop: 2.6, fetch_timeout_s: 8, refresh_s: 0.5,
+  arrive_radius: 0.9, fetch_stop: 1.6, talk_dist: 2.6, overtake_m: 1.5, fetch_timeout_s: 8, refresh_s: 0.5,
 };
 
-export type GuideMode = 'lead' | 'wait' | 'fetch' | 'opened';
+export type GuideMode = 'lead' | 'wait' | 'fetch' | 'catchup' | 'opened';
 
 export type GuideAction =
   | { type: 'move'; to: Pt; pace: 'walk' | 'run' }
@@ -69,8 +75,8 @@ export type GuideAction =
   | { type: 'say'; kind: 'lost' | 'remind'; index: number }
   /** Người chơi thử vào khi cửa còn khóa → hiện suy nghĩ. */
   | { type: 'locked' }
-  /** Cả hai có mặt tại cửa: mở cửa (đúng một lần). */
-  | { type: 'open' };
+  /** Cả hai có mặt tại cửa: mở cửa (đúng một lần). `caughtUp` = người chơi tới trước, Đức phải chạy theo. */
+  | { type: 'open'; caughtUp?: boolean };
 
 export interface GuideInput {
   /** Giây trôi qua kể từ khung trước. */
@@ -121,6 +127,14 @@ export function pickLine(count: number, last: number | null, rng: () => number):
   return i;
 }
 
+/** Quãng đường (m) dọc tuyến tới điểm gần `p` nhất. */
+export function progressOnPolyline(p: Pt, pts: readonly Pt[]): number {
+  const near = nearestOnPolyline(p, pts);
+  let along = 0;
+  for (let i = 0; i < near.segment; i++) along += dist(pts[i], pts[i + 1]);
+  return along + dist(pts[near.segment], near.point);
+}
+
 export interface GuideSnapshot {
   mode: GuideMode;
   leg: number;
@@ -151,6 +165,8 @@ export function createGuideRunner(opts: GuideOptions) {
   let lastLost: number | null = null;
   let opened = false;
   let waving = false;
+  /** Câu 2 phút đang chờ nói (Đức còn phải chạy lại gần). */
+  let pendingRemind = false;
 
   const guideAtDoor = (g: Pt) => leg > last || dist(g, route[last]) <= cfg.guide_door_radius;
 
@@ -164,12 +180,25 @@ export function createGuideRunner(opts: GuideOptions) {
 
     // ---- cửa: cả hai có mặt → mở (một lần); người chơi tới trước thử vào → suy nghĩ ----
     const playerAtDoor = dist(p, opts.door) <= cfg.door_radius;
-    if (playerAtDoor && guideAtDoor(g)) { opened = true; mode = 'opened'; out.push({ type: 'open' }); return out; }
+    if (playerAtDoor && mode !== 'catchup' && guideAtDoor(g)) { opened = true; mode = 'opened'; out.push({ type: 'open' }); return out; }
     if (dist(p, opts.door) <= cfg.door_try_dist && sinceLocked >= cfg.locked_gap_s) { sinceLocked = 0; out.push({ type: 'locked' }); }
+
+    // ---- người chơi tới cửa trước: chạy theo cho tới khi đứng cạnh, rồi mới mở ----
+    if (playerAtDoor) {
+      if (mode !== 'catchup') { mode = 'catchup'; fetchS = 0; waving = false; out.push({ type: 'fetch' }); return out; }
+      fetchS += dt;
+      if (d <= cfg.fetch_stop || fetchS >= cfg.fetch_timeout_s) { opened = true; mode = 'opened'; out.push({ type: 'open', caughtUp: true }); }
+      return out;
+    }
+    if (mode === 'catchup') { mode = 'lead'; refresh = cfg.refresh_s; }
 
     // ---- nhắc 2 phút: đúng một lần, khi người chơi nghe được ----
     let remindNow = false;
-    if (!remindDone && activeS >= remindAfter && d <= cfg.hear_dist) { remindDone = true; remindNow = true; sinceLost = 0; out.push({ type: 'say', kind: 'remind', index: 0 }); }
+    if (!remindDone && activeS >= remindAfter && d <= cfg.hear_dist) {
+      remindDone = true; sinceLost = 0;
+      if (d <= cfg.talk_dist) { remindNow = true; out.push({ type: 'say', kind: 'remind', index: 0 }); }
+      else { pendingRemind = true; if (mode !== 'fetch') { mode = 'fetch'; fetchS = 0; waving = false; out.push({ type: 'fetch' }); return out; } }
+    }
 
     // ---- đếm thời gian rẽ lạc ----
     const off = nearestOnPolyline(p, route).dist > cfg.off_route_dist;
@@ -178,7 +207,8 @@ export function createGuideRunner(opts: GuideOptions) {
     if (mode === 'fetch') {
       fetchS += dt;
       if (d <= cfg.fetch_stop || fetchS >= cfg.fetch_timeout_s) {
-        if (!remindNow && opts.lostCount > 0) {
+        if (pendingRemind) { pendingRemind = false; out.push({ type: 'say', kind: 'remind', index: 0 }); }
+        else if (!remindNow && opts.lostCount > 0) {
           lastLost = pickLine(opts.lostCount, lastLost, rng);
           out.push({ type: 'say', kind: 'lost', index: lastLost });
         }
@@ -192,11 +222,14 @@ export function createGuideRunner(opts: GuideOptions) {
       return out;
     }
 
+    // chạy vượt: đã đi xa hơn Đức trên tuyến → Đức đuổi theo thay vì đứng đợi
+    const ahead = !off && progressOnPolyline(p, route) > progressOnPolyline(g, route) + cfg.overtake_m;
+
     if (mode === 'wait') {
-      if (d < cfg.resume_dist) { mode = 'lead'; waving = false; refresh = cfg.refresh_s; }
+      if (d < cfg.resume_dist || ahead) { mode = 'lead'; waving = false; refresh = cfg.refresh_s; }
       else if (offS >= cfg.off_route_s && sinceLost >= cfg.remind_gap_s) { mode = 'fetch'; fetchS = 0; waving = false; out.push({ type: 'fetch' }); return out; }
       else { if (!waving) { waving = true; out.push({ type: 'hold', wave: true }); } return out; }
-    } else if (d > cfg.wait_dist) {
+    } else if (d > cfg.wait_dist && !ahead) {
       mode = 'wait'; waving = true; out.push({ type: 'hold', wave: true }); return out;
     }
 
@@ -212,7 +245,7 @@ export function createGuideRunner(opts: GuideOptions) {
       refresh = cfg.refresh_s;
       return out.concat(leg > last ? [{ type: 'hold', wave: false }] : []);
     }
-    if (refresh >= cfg.refresh_s) { refresh = 0; out.push({ type: 'move', to: aim, pace: 'walk' }); }
+    if (refresh >= cfg.refresh_s) { refresh = 0; out.push({ type: 'move', to: aim, pace: ahead ? 'run' : 'walk' }); }
     return out;
   }
 

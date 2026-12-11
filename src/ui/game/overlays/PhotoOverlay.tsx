@@ -108,18 +108,20 @@ export function PhotoOverlay({ photo, touch, a }: { photo: Photo; touch: boolean
  */
 function ChallengeOverlay({ photo, c, touch, a }: { photo: Photo; c: PhotoChallengeView; touch: boolean; a: UiActions }) {
   if (photo.phase === 'ready') {
+    // Luật chỉ hiện ở tấm đầu tiên
+    const howto = c.shot === 1 && c.attempt === 1;
     return (
       <Pop class="g-card g-photo-ready g-photo-challenge" testid="photo-ready">
         <h2>Ảnh bộ ba — tấm {c.shot}/{c.max}</h2>
         {photo.prompt && <p>{photo.prompt}</p>}
         {c.ask && <p data-testid="photo-ask"><b>Tấm này cần:</b> {c.ask}</p>}
-        <p>Bấm <b>Chụp</b>, máy đếm {photo.seconds} giây rồi tự chụp. Trong lúc đếm, làm đủ 3 việc:</p>
+        {howto && <><p>Bấm <b>Chụp</b>, máy đếm {photo.seconds} giây rồi tự chụp. Trong lúc đếm, làm đủ 3 việc:</p>
         <ol class="g-photo-howto" data-testid="photo-howto" style={{ margin: '0 0 4px', paddingLeft: '1.3em', textAlign: 'left' }}>
           <li>{touch ? 'Kéo ngón trên màn' : 'Kéo chuột (hoặc phím đi)'} để đưa dấu <b>+</b> giữa màn vào <b>vòng nét đứt</b> — vòng chuyển <b>xanh</b> là đúng chỗ.</li>
           <li>Giữ <b>cả ba bạn</b> trong khung, không ai bị che mặt.</li>
           <li>Chạm nút dáng/biểu cảm có dấu <b>★</b> ở cuối màn.</li>
         </ol>
-        <p class="g-photo-tries">Mỗi lượt được chụp {c.max} tấm; chỉ cần một tấm đạt là chọn giữ được.</p>
+        <p class="g-photo-tries">Mỗi lượt được chụp {c.max} tấm; chỉ cần một tấm đạt là chọn giữ được.</p></>}
         {c.fails > 0 && <p class="g-photo-fails" data-testid="photo-fails">Đã thua {c.fails} lượt{c.skip ? ' · đã mở Bỏ qua' : ''}</p>}
         <button class="primary" data-act="photo-start" data-shot={c.shot} onClick={a.photoStart}>Chụp</button>
       </Pop>

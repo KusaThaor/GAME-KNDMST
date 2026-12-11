@@ -1,11 +1,10 @@
 /**
  * GDD Trang 1 v0.4 §6 — nối bước `follow` (Đức dẫn tới cửa lớp 6A1) vào cảnh 3D.
  * Logic quyết định nằm ở guideRunner.ts (thuần); file này đọc vị trí từ dayScene, thực thi lệnh (đi, đứng đợi, chạy đi đón),
- * hiện bong bóng ngắn tự biến mất, mở cửa và hoàn thành bước. Cửa mở = mốc lưu (engine.complete → checkpoint).
+ * phát lời bằng khung thoại thường (mỗi câu một khung), mở cửa và hoàn thành bước. Cửa mở = mốc lưu (engine.complete → checkpoint).
  */
 import type { DialogueLine, MemoryDay, Step } from '../../content/types';
 import type { QuestEngine } from '../../systems/questEngine';
-import type { UiStore } from '../../ui/game/store';
 import type { DayScene } from '../scenes/dayScene';
 import { createGuideRunner, nearestOnPolyline, type GuideAction, type GuideRunner, type Pt } from './guideRunner';
 
@@ -13,17 +12,15 @@ type FollowStep = Extract<Step, { kind: 'follow' }>;
 
 export interface FollowControllerDeps {
   engine: QuestEngine;
-  ui: UiStore;
   scene: () => DayScene | null;
   day: () => MemoryDay | null;
-  /** Tên hiện trên bong bóng cho một vai (NPC_A → Đức, player → tên người chơi). */
-  nameOf: (speaker: string) => string;
-  fmt: (text: string) => string;
+  /** Phát lời bằng khung thoại thường (xếp hàng); resolve false khi cảnh bị hủy. Điều khiển khóa trong lúc thoại. */
+  say: (lines: DialogueLine[]) => Promise<boolean>;
   rng?: () => number;
 }
 
-/** Bong bóng tự biến mất sau chừng này giây (chơi chủ động hoặc không — chỉ để chữ không đọng lại). */
-const BUBBLE_S = 6;
+/** Đi dẫn đường chậm hơn đi bộ thường để người chơi theo kịp. */
+const LEAD_SPEED = 0.8;
 
 /** Đã đi qua bước `follow` của quest chưa (cửa lớp phải mở) — dùng cả khi tải lại giữa chừng. */
 export function doorsShouldBeOpen(engine: QuestEngine, day: MemoryDay): boolean {
@@ -35,22 +32,31 @@ export function doorsShouldBeOpen(engine: QuestEngine, day: MemoryDay): boolean 
 }
 
 export function createFollowController(deps: FollowControllerDeps) {
-  const { engine, ui } = deps;
+  const { engine } = deps;
   let runner: GuideRunner | null = null;
   let stepId: string | null = null;
   let resumedMount = false;
-  let bubbleLeft = 0;
+  /** Đang nói / đang kết thúc đoạn dẫn: không nhận lệnh mới. */
+  let talking = false;
+  let generation = 0;
 
-  function bubble(line: DialogueLine | undefined) {
-    if (!line) return;
-    ui.set({ guideBubble: { who: line.label ?? deps.nameOf(line.speaker), text: deps.fmt(line.text), thought: line.thought === true } });
-    bubbleLeft = BUBBLE_S;
+  /** Đức đứng lại, quay mặt về người chơi rồi nói; xong mới đi tiếp. */
+  function speak(step: FollowStep, scene: DayScene, lines: DialogueLine[], then?: () => void) {
+    if (talking) return;
+    talking = true;
+    const mine = generation;
+    const finish = (ok: boolean) => {
+      if (mine !== generation) return;
+      talking = false;
+      if (ok) then?.();
+    };
+    scene.stopActor(step.guide);
+    scene.faceActor(step.guide, 'player');
+    void deps.say(lines).then(finish, () => finish(false));
   }
-  const clearBubble = () => { bubbleLeft = 0; if (ui.get().guideBubble) ui.set({ guideBubble: null }); };
 
   function reset() {
-    runner = null; stepId = null;
-    clearBubble();
+    runner = null; stepId = null; talking = false; generation++;
   }
 
   /** Mỗi lần dựng lại cảnh Ngày: `resumed` = tải lại giữa chừng (đặt lại Đức/người chơi vào tuyến). */
@@ -82,23 +88,29 @@ export function createFollowController(deps: FollowControllerDeps) {
 
   function act(a: GuideAction, step: FollowStep, scene: DayScene) {
     switch (a.type) {
-      case 'move': void scene.moveActorToPoint(step.guide, a.to.x, a.to.z, a.pace); break;
+      case 'move': void scene.moveActorToPoint(step.guide, a.to.x, a.to.z, a.pace, { speed: a.pace === 'walk' ? LEAD_SPEED : 1, aroundPlayer: true }); break;
       case 'hold':
         scene.stopActor(step.guide);
         if (a.wave) { scene.faceActor(step.guide, 'player'); scene.setActorMotion(step.guide, 'pose_wave'); }
         break;
       case 'fetch': scene.stopActor(step.guide); void scene.approachPlayer(step.guide); break;
-      case 'say':
-        if (a.kind === 'remind') bubble(step.remind_line);
-        else bubble(step.lost_lines?.[a.index]);
+      case 'say': {
+        const line = a.kind === 'remind' ? step.remind_line : step.lost_lines?.[a.index];
+        if (line) speak(step, scene, [line]);
         break;
-      case 'locked': bubble(step.door_locked_line); break;
+      }
+      // suy nghĩ của người chơi: không dừng Đức đang chạy tới
+      case 'locked':
+        if (step.door_locked_line && !talking) void deps.say([step.door_locked_line]);
+        break;
       case 'open': {
-        const day = deps.day();
-        for (const id of day?.closed_doors ?? []) scene.setDoorOpen(id, true);
-        scene.stopActor(step.guide);
-        clearBubble();
-        engine.complete(step.id);
+        const done = () => {
+          for (const id of deps.day()?.closed_doors ?? []) scene.setDoorOpen(id, true);
+          scene.stopActor(step.guide);
+          engine.complete(step.id);
+        };
+        if (a.caughtUp && step.arrive_lines?.length) speak(step, scene, step.arrive_lines, done);
+        else done();
         break;
       }
     }
@@ -106,12 +118,11 @@ export function createFollowController(deps: FollowControllerDeps) {
 
   /** `active`: đang chơi chủ động (không menu/thoại/fade/tab ẩn). */
   function tick(dt: number, active: boolean) {
-    if (bubbleLeft > 0) { bubbleLeft -= dt; if (bubbleLeft <= 0) clearBubble(); }
     const scene = deps.scene();
     const step = engine.mainStep()?.step;
     if (!scene || !step || step.kind !== 'follow') { if (runner) reset(); return; }
     if (stepId !== step.id) start(step, scene);
-    if (!runner) return;
+    if (!runner || talking) return;
     const guide = scene.actorPose(step.guide);
     if (!guide) return;
     const p = scene.playerPosition;

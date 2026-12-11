@@ -158,3 +158,23 @@ describe('guideRunner — cửa (ca 09)', () => {
     expect(h.run(0.2)).toEqual([{ type: 'open' }]);
   });
 });
+
+describe('guideRunner — người chơi chạy vượt / tới cửa trước (trang 10-11)', () => {
+  it('chạy vượt giữa đường: Đức không đứng đợi mà chạy theo', () => {
+    const h = make();
+    h.guide.x = 2; h.player.x = 12;                       // vượt 10 m
+    const out = h.run(0.6);
+    expect(h.r.mode()).toBe('lead');
+    expect(out.find((a) => a.type === 'move')).toMatchObject({ pace: 'run' });
+  });
+
+  it('người chơi tới cửa trước: Đức chạy tới cạnh rồi mới mở, kèm lời tới sau', () => {
+    const h = make();
+    h.guide.x = 5; h.player.x = 22;
+    expect(types(h.run(1))).toContain('fetch');
+    expect(h.r.opened()).toBe(false);
+    h.guide.x = 21;                                       // đã đứng cạnh
+    expect(h.run(0.2)).toEqual([{ type: 'open', caughtUp: true }]);
+    expect(h.run(5)).toEqual([]);
+  });
+});

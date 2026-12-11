@@ -111,6 +111,13 @@ export const quests: Quest[] = [
         ],
         remind_line: { speaker: 'NPC_A', text: 'Êi, cậu lại đi nhầm rồi. Bên này nè, sao cậu cứ đi lung tung vậy.' },
         remind_after_s: 120,
+        // Trang 11: người chơi tới lớp trước → Đức chạy tới rồi nói đủ bốn câu.
+        arrive_lines: [
+          { speaker: 'NPC_A', text: 'Đúng rồi đây là lớp của tụi mình. Sao cậu đi nhanh thế!' },
+          { speaker: 'NPC_A', text: 'Cậu không có đợi tớ.' },
+          { speaker: 'NPC_A', text: 'Mà thôi vào lớp nào' },
+          { speaker: 'NPC_A', text: 'Nhớ ngồi cạnh tớ nha' },
+        ],
         door_locked_line: { speaker: 'player', thought: true, text: 'Chưa biết đúng lớp mình chưa, đợi Đức tới hỏi thử xem sao.' },
       },
       {
@@ -261,6 +268,14 @@ export const quests: Quest[] = [
         grace_s: 0,
         // Câu của chủ dự án; đồng hồ trừ Xu hiện kèm ở LateTimerBadge (HUD)
         objective: 'Về lớp trước khi bị trừ Xu: −10 Xu mỗi phút',
+        narrative: {
+          before: [{
+            id: 'narr_p1_c4_class_bell',
+            channel: 'narrator',
+            text: 'Tùng.. tùng…tùng… Tiếng trống vào học',
+            sfx: 'sfx_school_drum_single',
+          }],
+        },
         stage: [
           { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.board_group_1', at: 'start' },
           { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.board_chau', at: 'start' },
@@ -273,7 +288,7 @@ export const quests: Quest[] = [
         // PROPOSED: gợi ý thao tác theo thiết bị qua {act:*} (cảm ứng không hiện tên phím)
         objective: 'Tới bảng đen, {act:interact_bam} để nói chuyện với Minh Châu',
         lines: [
-          { speaker: 'NPC_B', text: 'Ghế tui xếp xong rồi. Bảng là phần hai người nha.' },
+          { speaker: 'NPC_B', text: 'Tan học rồi, nay bọn mình trực nhật đó' },
         ],
       },
       {
@@ -346,8 +361,9 @@ export const quests: Quest[] = [
           { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.grocery_2', at: 'start' },
         ],
         intro_lines: [
-          { speaker: 'player', text: 'Từ từ, đợi mình với.' },
-          { speaker: 'player', text: 'Đưa mì đây, mình bóp cho.' },
+          { speaker: 'player', text: 'Từ từ đợi mình với' },
+          { speaker: 'NPC_B', text: '{player_name}, {g:ông|bà} lẹ lên. Tí nổ tính ăn một mình nè' },
+          { speaker: 'player', text: 'Đợi xíu, để tạ lỗi thì đưa mì đây tui bóp cho!' },
         ],
         lines: [
           { speaker: 'NPC_A', text: 'Có mỗi một gói à, chia ba ra còn có chút xíu.' },
@@ -373,7 +389,16 @@ export const quests: Quest[] = [
           timer_s: 5,
           max_shots: 3,
           aim_zone: 'spot.thcs.grocery_aim',
-          asks: [{ pose: 'peace' }, { face: 'laugh' }, { pose: 'wave', face: 'happy' }],
+          // Trang 16: cả ba tấm chỉ cần vẫy tay + cười
+          asks: [{ pose: 'wave', face: 'happy' }, { pose: 'wave', face: 'happy' }, { pose: 'wave', face: 'happy' }],
+          // Trang 15: tấm 2 Đức chạy lên che người chơi, Châu cũng tạo dáng; chụp liền đủ ba tấm rồi mới chọn
+          script: {
+            block: { shot: 2, actor: 'NPC_A', motion: 'pose_tada', cheer: 'NPC_B', cheer_motion: 'pose_peace' },
+            lines: [
+              { speaker: 'player', text: 'Đức. Cậu che tớ rồi' },
+              { speaker: 'player', text: 'Chụp lại nè, lần cuối nha' },
+            ],
+          },
         },
         // §11: Album chỉ giữ đúng tấm đã xác nhận (không có tab Ảnh 1/2/3)
         keep: 'selected',
@@ -384,7 +409,7 @@ export const quests: Quest[] = [
         ],
         prompt: 'Chọn một tấm ưng ý nhất để lưu vào cuốn Album',
         // TONG_DUYET Trang 1 Cảnh 8, lần bấm 1. Câu này từng nằm cứng trong game.ts (N-14), bị rơi khi R-B3 chuyển sang dữ liệu.
-        first_line: { speaker: 'NPC_B', text: 'Khoan! Đức, tóc ông dựng lọt hết vô khung kìa!' },
+        first_line: { speaker: 'NPC_B', text: 'Ơ từ từ, tui chưa kịp tạo dáng, chụp lại đi!' },
         stage: [
           // Cảnh 8 — người chơi vào giữa hai bạn trên bậc thềm (khuất sau màn tối); như s06 giữ chỗ đứng + ánh sáng khi tải lại giữa chừng
           { cue: 'fade', on: true, at: 'start' },
@@ -404,9 +429,44 @@ export const quests: Quest[] = [
       {
         id: 'q_m1_main_01.s08',
         kind: 'cutscene',
+        // Trang 16-17
         lines: [
-          { speaker: 'NPC_A', text: 'Tấm này hư cấu quá! Chụp lại đi!' },
-          { speaker: 'NPC_B', text: 'Tui thấy giữ tấm này được nè. Nhìn ngố y chang ông đó Đức.' },
+          { speaker: 'NPC_A', text: 'Tự nhiên nhìn tao thấy xấu quá! Hay chụp lại lần nữa đi' },
+          { speaker: 'NPC_B', text: 'Ai biểu ông nhoi quá làm chi' },
+          { speaker: 'NPC_B', text: '{player_name} ơi, tui thấy giữ tấm này được nè. Kệ Tí nổ đi' },
+          { speaker: 'NPC_A', text: 'Hai người vậy mà không để ý tao' },
+        ],
+      },
+      {
+        id: 'q_m1_main_01.s08a',
+        kind: 'choice',
+        choice_id: 'ch_m1_selfie_keep',
+        measured: false,
+        options: [
+          {
+            id: 'ignore',
+            text: 'Ừ, kệ cậu',
+            lines: [
+              { speaker: 'NPC_A', text: 'Lần sau không rủ hai người đi ăn nữa' },
+              { speaker: 'NPC_B', text: 'Thì thôi' },
+              { speaker: 'NPC_B', text: 'Được rồi về nhà thôi, trễ giờ rồi!' },
+            ],
+          },
+          {
+            id: 'next_time',
+            text: 'Được rồi, lần sau chụp đẹp hơn.',
+            lines: [
+              { speaker: 'NPC_A', text: 'Phải vậy chứ' },
+              { speaker: 'NPC_B', text: 'Ông chỉ đợi có vậy' },
+              { speaker: 'NPC_B', text: 'Được rồi về nhà thôi, trễ giờ rồi!' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'q_m1_main_01.s08b',
+        kind: 'cutscene',
+        lines: [
           { speaker: 'player', text: 'Mai mốt nhất định tụi mình phải chụp thêm nhiều tấm nữa nha.' },
           { speaker: 'NPC_A', text: 'Chốt! Sau này chụp đủ một bộ sưu tập luôn!' },
         ],

@@ -371,7 +371,6 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       wallet: h.save.wallet ? { ...h.save.wallet } : null,
       late: h.save.late ? { ...h.save.late } : null,
       late_timer: h.ui.get().lateTimer ?? null,
-      guide_bubble: h.ui.get().guideBubble ?? null,
       tone_counts: Object.fromEntries(Object.entries(h.save.relationships).map(([k, v]) => [k, v.tone_counts])),
       phone: Object.fromEntries(Object.entries(h.save.phone).map(([k, v]) => [k, v.length])),
       pde_done: [...h.save.pde_done],

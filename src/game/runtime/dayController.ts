@@ -12,7 +12,6 @@ import type { ArtStyle } from '../../render/style';
 import type { GameFlow } from '../../systems/gameFlow';
 import type { QuestEngine, TriggerResult } from '../../systems/questEngine';
 import type { UiState, UiStore } from '../../ui/game/store';
-import { speakerName } from '../../systems/dialogue';
 import { formatProblems } from '../../world/validate';
 import type { GameInput } from '../input';
 import { buildDayScene, type DayControl, type DayScene } from '../scenes/dayScene';
@@ -66,6 +65,7 @@ export function createDayController(deps: DayControllerDeps) {
   let dayScene: DayScene | null = null;
   let currentDay: MemoryDay | null = null;
   let toastTimer = 0;
+  let lateNoticeTimer = 0;
   let lastZoneName: string | null = null;
   let unsubStepCompleted: (() => void) | null = null;
   let cachedRegions: MapZoneRegion[] = [];
@@ -94,9 +94,21 @@ export function createDayController(deps: DayControllerDeps) {
   });
 
   /** GDD §6: bước `follow` (Đức dẫn tới cửa 6A1) và §8: bước `late_return` (phạt về lớp trễ). */
-  const nameOf = (speaker: string) => speakerName(speaker, idx, { player_name: save.player_name, gender: save.appearance.gender });
-  const follow = createFollowController({ engine, ui, scene: () => dayScene, day: () => currentDay, nameOf, fmt });
-  const late = createLateRunner({ save, bus, engine, ui, onCharged: (coins) => toast(`Về lớp trễ: −${coins} Xu Kỷ Niệm`, 3200) });
+  const follow = createFollowController({
+    engine, scene: () => dayScene, day: () => currentDay,
+    say: async (lines) => {
+      const q = getQueue();
+      const ep = q.getEpoch();
+      let ok = false as boolean;
+      await q.enqueue(async () => { if (ep === q.getEpoch()) ok = await q.playLines(lines); });
+      return ok;
+    },
+  });
+  const late = createLateRunner({ save, bus, engine, ui, onCharged: (coins) => {
+    window.clearTimeout(lateNoticeTimer);
+    ui.set({ lateNotice: `Về lớp trễ: −${coins} Xu Kỷ Niệm` });
+    lateNoticeTimer = window.setTimeout(() => ui.set({ lateNotice: null }), 3200);
+  } });
   /** Hướng dẫn di chuyển đang chạy ở lượt này (đã bắt đầu, chưa xong) → xong thì ghi cờ hồ sơ. */
   let tutorialPending = false;
   /** Bước Main đã thấy ở khung trước (phát hiện đổi bước để chạy cue/lời dẫn của bước không tự hiện). */

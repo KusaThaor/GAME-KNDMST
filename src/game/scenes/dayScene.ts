@@ -58,6 +58,10 @@ export interface MoveActorOptions {
   leadTimeout?: number;
   /** Giới hạn thời gian di chuyển tối đa (s) khi gặp vật cản (mặc định 20 s). */
   maxDuration?: number;
+  /** Hệ số tốc độ (1 = đi/chạy thường). */
+  speed?: number;
+  /** Đường bị chắn thì tìm lối vòng (dẫn đường, chạy tới người chơi). */
+  aroundPlayer?: boolean;
 }
 
 export interface DaySceneOptions extends Pick<AtmosphereDeps, 'bus' | 'stepId' | 'rainAudio'> {
@@ -593,6 +597,9 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     pace: 'walk' | 'run';
     opts: MoveActorOptions;
     steerSign: 0 | 1 | -1;
+    /** Phía đang vòng qua người chơi. */
+    orbitSign?: 1 | -1;
+    orbitFlipped?: boolean;
     elapsed: number;
     stuckTime: number;
     waitTime: number;
@@ -669,6 +676,27 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     return points[1];
   };
 
+  /** NPC tự đi không xuyên qua người chơi: bước lấn vào thân người chơi thì trượt vòng quanh. */
+  const BODY_GAP = 0.7;
+  const clearOfPlayer = (m: ActiveMove, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) => {
+    const before = Math.hypot(from.x - ctl.x, from.z - ctl.z), after = Math.hypot(to.x - ctl.x, to.z - ctl.z);
+    if (after >= BODY_GAP || after >= before || Math.abs(from.y - ctl.y) > 0.8) return to;
+    const radius = Math.max(BODY_GAP, before);
+    const angle = Math.atan2(from.x - ctl.x, from.z - ctl.z);
+    // chọn phía vòng một lần theo đích rồi giữ nguyên, tránh lắc qua lắc lại khi đích nằm thẳng sau lưng người chơi
+    m.orbitSign ??= Math.sin(Math.atan2(m.to.x - ctl.x, m.to.z - ctl.z) - angle) >= 0 ? 1 : -1;
+    const turn = Math.hypot(to.x - from.x, to.z - from.z) / radius;
+    const x = ctl.x + Math.sin(angle + m.orbitSign * turn) * radius, z = ctl.z + Math.cos(angle + m.orbitSign * turn) * radius;
+    const y = world.ground(x, z, from.y);
+    if (y !== null && y - from.y <= move.max_step_up) {
+      const r = resolveForActor(m.actor, x, z, y);
+      if (Math.hypot(r.x - x, r.z - z) < 0.1) return { x, y, z };
+    }
+    // phía này vướng tường: đổi phía đúng một lần (đổi qua lại sẽ lắc tại chỗ); vẫn vướng thì đứng yên cho cơ chế kẹt xử lý
+    if (!m.orbitFlipped) { m.orbitFlipped = true; m.orbitSign = -m.orbitSign as 1 | -1; }
+    return from;
+  };
+
   const stepActorMoves = (dt: number) => {
     if (disposed || dt <= 0 || activeMoves.size === 0) return;
     const STEER_ANGLES = [0.65, 1.15, 1.65];
@@ -690,6 +718,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const dx = m.to.x - cx, dz = m.to.z - cz;
       const goalDistance = Math.hypot(dx, dz);
       if (m.follow !== undefined && goalDistance <= m.follow) { finishMove(m); continue; }
+      // người chơi đứng ngay trên đích: tới sát là xong, không đi vòng quanh mãi
+      if (!isPlayer && Math.hypot(m.to.x - ctl.x, m.to.z - ctl.z) < BODY_GAP && Math.hypot(cx - ctl.x, cz - ctl.z) <= BODY_GAP + 0.1) { finishMove(m); continue; }
       if (goalDistance <= 0.25) {
         const r = resolveForActor(m.actor, m.to.x, m.to.z, cy);
         const g = world.ground(r.x, r.z, cy);
@@ -725,7 +755,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       }
 
       const isGuide = !!guide;
-      const storyTravel = !!m.companion || isGuide;
+      const storyTravel = !!m.companion || isGuide || !!m.opts.aroundPlayer;
       if (storyTravel) {
         const watch = m.lowProgress;
         if (!watch || Math.hypot(cx - watch.from.x, cz - watch.from.z) >= 0.85) {
@@ -749,7 +779,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       const target = storyTravel ? routeAroundObstacle(m, { x: cx, z: cz }, cy, goalDistance, dt) : m.to;
       const dist = Math.hypot(target.x - cx, target.z - cz);
       if (m.companion) m.pace = ctl.state === 'run' || goalDistance > 3 ? 'run' : 'walk';
-      const speed = (m.pace === 'run' ? move.run : move.walk) * (m.companion ? speedScale() : 1);
+      const speed = (m.pace === 'run' ? move.run : move.walk) * (m.companion ? speedScale() : m.opts.speed ?? 1);
       m.elapsed += dt;
       if (m.elapsed >= (m.opts.maxDuration ?? 20)) { finishMove(m); continue; }
 
@@ -806,6 +836,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         }
       }
 
+      if (!isPlayer) ({ x: nx, y: ny, z: nz } = clearOfPlayer(m, { x: cx, y: cy, z: cz }, { x: nx, y: ny, z: nz }));
       const moved = Math.hypot(nx - cx, nz - cz);
       if (moved < speed * dt * 0.12) {
         m.stuckTime += dt;
@@ -1341,13 +1372,16 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (disposed || !av || actor === 'player') return false;
       cancelMove(actor);
       const at = av.root.position;
-      if (Math.hypot(at.x - ctl.x, at.z - ctl.z) > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.5 || !clearFromPlayer(at.x, at.y, at.z)) {
+      // Chạy từ đúng chỗ đang đứng (vòng qua vật cản). Chỉ khi cách quá xa hoặc khác tầng sàn (vd. người chơi đã vào lớp)
+      // mới đặt lại gần rồi chạy tiếp — đường đó không tìm lối được.
+      if (Math.hypot(at.x - ctl.x, at.z - ctl.z) > APPROACH.max_run_from || Math.abs(at.y - ctl.y) > 0.5) {
         const start = spotNearPlayer(actor, APPROACH.from) ?? spotNearPlayer(actor, APPROACH.stop);
         if (start) putActor(actor, start);
       }
+      const seconds = Math.max(APPROACH.max_seconds, (Math.hypot(at.x - ctl.x, at.z - ctl.z) * 1.6) / move.run + 2);
       await new Promise<void>((resolve) => {
         activeMoves.set(actor, {
-          actor, to: { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 }, pace: 'run', follow: APPROACH.stop, opts: { maxDuration: APPROACH.max_seconds },
+          actor, to: { x: ctl.x, y: ctl.y, z: ctl.z, facing: 0 }, pace: 'run', follow: APPROACH.stop, opts: { maxDuration: seconds, aroundPlayer: true },
           steerSign: 0, elapsed: 0, stuckTime: 0, waitTime: 0, waitTimedOut: false, lastSyncX: av.root.position.x, lastSyncZ: av.root.position.z, resolve,
         });
       });

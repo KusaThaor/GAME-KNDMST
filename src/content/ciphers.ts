@@ -15,6 +15,8 @@ export interface CipherPhrase {
   time_s: number;
   /** Màu mực khi hiện lại trên mẩu giấy ở HUB. */
   ink: 'black' | 'red';
+  /** Gợi ý miễn phí, theo thứ tự lộ: [chỉ số từ, chỉ số chữ trong từ]. Có trường này thì câu có nút gợi ý. */
+  hints?: readonly (readonly [number, number])[];
 }
 
 export const CIPHERS: Record<CipherPhrase['id'], CipherPhrase> = {
@@ -29,10 +31,12 @@ export const CIPHERS: Record<CipherPhrase['id'], CipherPhrase> = {
   chau: {
     id: 'chau',
     author: 'NPC_B',
-    code: '(h0 t0\' (h0j (hun9 v0\'j +)u0c kh0n9?',
+    code: '(|-|0 +0\' (|-|0j (|-|un9 v0\'j +)u\'0\'.( |<|-|0n9?',
     answer: 'CHO TỚ CHƠI CHUNG VỚI ĐƯỢC KHÔNG',
     time_s: 60,
     ink: 'red',
+    // trang 12: C của CHO → H của CHƠI → K của KHÔNG
+    hints: [[0, 0], [2, 1], [6, 0]],
   },
 };
 

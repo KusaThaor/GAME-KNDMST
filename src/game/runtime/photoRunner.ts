@@ -146,6 +146,9 @@ export interface PhotoRunnerDeps {
 }
 
 type PhotoStep = Extract<Step, { kind: 'photo' }>;
+/** Còn bấy nhiêu giây thì người che bắt đầu chạy lên; đứng cách người chơi bấy nhiêu mét về phía máy. */
+const BLOCK_LEAD_S = 1.4;
+const BLOCK_GAP_M = 0.85;
 /** Nhãn ba điều kiện của thử thách, theo thứ tự hiển thị. */
 const CHALLENGE_MARKS = (c: ShotChecks) => [
   { label: CH.labels.aim, ok: c.aim }, { label: CH.labels.faces, ok: c.faces }, { label: CH.labels.pose, ok: c.pose },
@@ -435,6 +438,31 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     scene.lockCamera(null);
   }
 
+  type Block = NonNullable<NonNullable<PhotoChallenge['script']>['block']>;
+  /** `actor` chạy lên đứng chắn giữa người chơi và ống kính; `cheer` tạo dáng theo. */
+  function startBlock(scene: DayScene, block: Block, lens: THREE.PerspectiveCamera) {
+    const p = scene.playerPosition;
+    const dx = lens.position.x - p.x, dz = lens.position.z - p.z;
+    const d = Math.max(0.01, Math.hypot(dx, dz));
+    const step = Math.min(BLOCK_GAP_M, d * 0.5);
+    scene.setActorMotion(block.cheer, block.cheer_motion);
+    void scene.moveActorToPoint(block.actor, p.x + (dx / d) * step, p.z + (dz / d) * step, 'run').then(() => {
+      scene.faceActor(block.actor, 'player');
+      scene.setActorMotion(block.actor, block.motion);
+    });
+  }
+
+  /** Trả hai bạn về chỗ đứng của bước (cue `teleport` trong `stage`). */
+  function endBlock(scene: DayScene, block: Block, s: PhotoStep) {
+    scene.stopActor(block.actor);
+    for (const actor of [block.actor, block.cheer]) {
+      const home = s.stage?.find((c) => c.cue === 'teleport' && c.actor === actor);
+      if (home?.cue === 'teleport') scene.teleportActor(actor, home.to);
+      const motion = s.stage?.find((c) => c.cue === 'motion' && c.actor === actor);
+      scene.setActorMotion(actor, motion?.cue === 'motion' ? motion.motion : 'idle');
+    }
+  }
+
   /** Khóa camera theo hướng đang canh và cập nhật vùng canh trên màn. */
   function applyAim() {
     const a = aiming;
@@ -501,8 +529,11 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
           let left = timer;
           ui.set({ photo: { ...(ui.get().photo as PhotoView), phase: 'countdown', seconds: left, posed: true } });
           const done = queue.wait('photo_shutter');
+          const block = attempt === 0 && ch.script?.block?.shot === n + 1 ? ch.script.block : null;
+          let blocking = false;
           const tick = (dt: number) => {
             const before = Math.ceil(left); left -= dt;
+            if (block && !blocking && left <= BLOCK_LEAD_S) { blocking = true; startBlock(scene, block, cam); }
             const cur = ui.get().photo;
             if (cur && Math.ceil(left) !== before) ui.set({ photo: { ...cur, seconds: Math.max(0, left) } });
             if (left <= 0) { queue.deleteTicker(tick); queue.signal('photo_shutter'); }
@@ -513,7 +544,8 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
           const a = aiming!;
           aiming = null;
           const shotCam = aimedCamera(cam, a.aim);
-          const faces = scene.faceCheck ? allFacesOk(scene.faceCheck(shotCam, s.subjects), s.subjects) : scene.allInFrame(shotCam, s.subjects);
+          // tấm bị che theo kịch bản không tính là lỗi "đủ mặt"
+          const faces = !!block || (scene.faceCheck ? allFacesOk(scene.faceCheck(shotCam, s.subjects), s.subjects) : scene.allInFrame(shotCam, s.subjects));
           const checks: ShotChecks = {
             aim: aimPoint ? aimInZone(shotCam, aimPoint) : true,
             faces,
@@ -524,6 +556,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
           scene.setGizmosVisible(true);
           const blob = await shot;
           if (!alive()) { revokeAll(); return false; }
+          if (block) endBlock(scene, block, s);
           shots.push({ blob, url: URL.createObjectURL(blob), checks, ok: shotPassed(checks) });
           bus.emit('photo_attempt', { step_id: s.id, mode: s.mode, retry_index: attempt, ...challengeCriteria(checks) });
           // hết lượt mà chưa tấm nào đạt = một lần thua (ghi ngay để tải lại vẫn giữ)
@@ -535,6 +568,12 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
             ui.set({ photo: null });
             if (!(await queue.playLines([s.first_line])) || !alive()) { revokeAll(); return false; }
           }
+          if (block && ch.script?.lines?.length) {
+            ui.set({ photo: null });
+            if (!(await queue.playLines(ch.script.lines)) || !alive()) { revokeAll(); return false; }
+          }
+          // lượt đầu theo kịch bản: chụp liền đủ các tấm rồi mới mở màn chọn
+          if (ch.script && attempt === 0 && shots.length < max) continue;
         }
         needShot = false;
         // ---- màn xem lại: đạt/chưa từng điều kiện trên từng tấm
