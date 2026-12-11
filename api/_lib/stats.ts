@@ -170,7 +170,8 @@ export function buildSurvey(docs: readonly FeedbackDoc[], now: number, env: AppE
   };
   const list = docs.filter((d) => !d.internal).sort((x, y) => x.created_ms - y.created_ms);
   const rows = list.map((d) => [
-    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '', d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
+    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.placement === 'page1' ? 'Sau Trang 1' : d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '',
+    d.placement === 'page1' ? 'Phiếu ngắn Trang 1' : d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
     KIND_LABEL[d.kind] ?? d.kind, d.survey_version, ...SURVEY_ANSWER_IDS.map((id) => cell(id, d.answers?.[id])),
   ]);
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: SURVEY_COLUMNS, rows };

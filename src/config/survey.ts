@@ -60,7 +60,7 @@ export const SURVEY: {
   text_note: string;
   questions: readonly SurveyQuestion[];
 } = {
-  version: 'mvp-2026-12-09',
+  version: 'mvp-2026-12-11',
   title: { end: 'Phản hồi sau khi chơi', exit: 'Trước khi bạn đi', page1: 'Phản hồi sau Trang 1' },
   part_title: { a: 'Nhận thông báo', b: 'Khảo sát sau khi chơi' },
   return_intro: 'Lần trước bạn dừng ở {page}. Cho nhóm hỏi vài câu ngắn nhé.',
@@ -102,7 +102,7 @@ export const SURVEY: {
       low_label: 'Không gợi lại', high_label: 'Gợi lại rất rõ',
     },
     {
-      id: 'recommend', type: 'scale', part: 'b', sets: END, required: false, min: 1, max: 10,
+      id: 'recommend', type: 'scale', part: 'b', sets: END, required: true, min: 1, max: 10,
       label: 'Bạn sẵn lòng giới thiệu Memoria cho một người bạn ở mức nào?',
       low_label: 'Không giới thiệu', high_label: 'Chắc chắn giới thiệu',
     },
@@ -171,11 +171,13 @@ export const SURVEY: {
 };
 
 /** Bản câu hỏi liền trước: tab game mở trước lúc cập nhật vẫn gửi được phiếu (server nhận cả hai). */
+export const OPTIONAL_NPS_VERSION = 'mvp-2026-12-09';
 export const PREVIOUS_VERSION = 'mvp-2026-12-07';
 
 /** Câu của bộ `set` theo đúng bản người chơi đang thấy. Bản trước: điểm kỷ niệm 1–5 (`nostalgia`), chưa có câu giới thiệu. */
 export function surveyQuestionsOf(version: string, set: SurveySet): SurveyQuestion[] {
   const now = surveyQuestions(set);
+  if (version === OPTIONAL_NPS_VERSION) return now.map(q => q.id === 'recommend' ? { ...q, required: false } : q);
   if (version !== PREVIOUS_VERSION) return now;
   return now.filter((q) => q.id !== 'recommend')
     .map((q) => (q.type === 'scale' && q.id === 'nostalgia10' ? { ...q, id: 'nostalgia', max: 5 } : q));
