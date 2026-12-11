@@ -18,7 +18,9 @@ export interface PageView {
 }
 
 /** Khóa ảnh tự chụp (máy ảnh ảo đặt sẵn) của một ô — cũng là ảnh dự phòng khi ảnh của người chơi bị mất. */
-export const autoPhotoKey = (entryId: string) => `auto:${entryId}`;
+export const autoPhotoKey = (entryId: string) => STORY_AUTO_V2.has(entryId) ? `auto:v2:${entryId}` : `auto:${entryId}`;
+/** Hai ảnh nhóm Trang 4: bản tự chụp cũ đặt máy lọt trong người nhân vật (ảnh hỏng) → đổi khóa để dựng lại. */
+const STORY_AUTO_V2 = new Set(['alb.d.g07.03.01', 'alb.d.g07.03.cover']);
 const PHOTO_SLOTS = new Set(['main_photo', 'free_photo']);
 
 /**

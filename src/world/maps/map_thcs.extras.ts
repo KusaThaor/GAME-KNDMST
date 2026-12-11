@@ -99,26 +99,26 @@ export const M1_MARKERS = [
   marker('interact', 'itr.thcs.rain_shelter', Z.corridor, [-11.5, CORRIDOR_Y, -20.4], 0, 0.8),
   ...([[-13.0, -20.7, 0.45], [-12.25, -20.5, 0.2], [-10.75, -20.5, -0.2], [-10.0, -20.7, -0.45]] as const).map(
     ([x, z, facing], i) => marker('spot', 'spot.thcs.shelter_' + (i + 1), Z.corridor, [x, CORRIDOR_Y, z], facing)),
-  marker('interact', 'itr.thcs.rainbow_photo', Z.base, [49, 0, -25], PI, 1.4),
+  marker('interact', 'itr.thcs.rainbow_photo', Z.field, [46, 0, 15], PI, 1.4),
   // Trang 4 — Cảnh 2–5: ảnh dưới tán phượng, chân máy trên sân
   marker('spot', 'spot.thcs.phuong_group_tripod', Z.yard, [-6, 0, -1.5], PI),
-  marker('spot', 'spot.thcs.rainbow_group_tripod', Z.base, [49, 0, -23.5], PI),
+  marker('spot', 'spot.thcs.rainbow_group_tripod', Z.field, [46, 0, 17.4], PI),
   ...cameraPair('cam.thcs.phuong_group', Z.yard, [-6, 1.35, -1.5], [-9.5, 1.48, -5]),
-  marker('spot', 'spot.thcs.phuong_group_1', Z.yard, [-10.63, 0, -3.87], -0.83),
-  marker('spot', 'spot.thcs.phuong_group_2', Z.yard, [-10.07, 0, -4.43], -0.98),
+  // cách nhau ~1 m để dáng giơ tay không bị thu lại (FRIEND_CROWD_M)
+  marker('spot', 'spot.thcs.phuong_group_1', Z.yard, [-10.91, 0, -3.59], -0.83),
+  marker('spot', 'spot.thcs.phuong_group_2', Z.yard, [-10.21, 0, -4.29], -0.98),
   marker('spot', 'spot.thcs.phuong_group', Z.yard, [-9.5, 0, -5.0], -1.12),
-  marker('spot', 'spot.thcs.phuong_group_3', Z.yard, [-8.93, 0, -5.57], -1.27),
-  marker('spot', 'spot.thcs.phuong_group_4', Z.yard, [-8.37, 0, -6.13], -1.42),
-  // Trang 4 — Cảnh 7: ảnh cầu vồng ở căn cứ. Cầu vồng ở sky.ts luôn nằm phía bắc máy (theo máy) →
-  // máy nhìn thẳng bắc, ngửa 8° (khác ảnh Trang 8: cam.thcs.m2_campfire_group ngang tầm lửa trại).
-  // Chủ dự án 11/12: dời cả cụm sang đông, tránh tán cây lớn, để cung cầu vồng nằm trong khoảng trời thoáng.
+  marker('spot', 'spot.thcs.phuong_group_3', Z.yard, [-8.79, 0, -5.71], -1.27),
+  marker('spot', 'spot.thcs.phuong_group_4', Z.yard, [-8.09, 0, -6.41], -1.42),
+  // Trang 4 — Cảnh 7: ảnh cầu vồng ở Bãi đất trống, trước khúc gỗ dài (PROP_log 46, 11). Cầu vồng ở sky.ts luôn nằm
+  // phía bắc máy → máy nhìn thẳng bắc, ngửa 8°, nền trời thoáng. Chủ dự án 11/12: dời từ Căn cứ ra đây.
   marker('interact', 'itr.thcs.field_log_cam', Z.field, [46.3, 0, 12.1], PI),                    // đứng phía nam khúc gỗ đặt máy
-  ...cameraPair('cam.thcs.rainbow_log', Z.base, [49.0, 0.62, -23.5], [49.08, 1.27, -28.1]),          // R-D4 khai fov 44
-  marker('spot', 'spot.thcs.rainbow_group_1', Z.base, [47.47, 0.0, -27.87], 0.34),
-  marker('spot', 'spot.thcs.rainbow_group_2', Z.base, [48.28, 0.0, -28.04], 0.16),
-  marker('spot', 'spot.thcs.rainbow_group', Z.base, [49.08, 0.0, -28.1], -0.01),
-  marker('spot', 'spot.thcs.rainbow_group_3', Z.base, [49.88, 0.0, -28.0], -0.19),
-  marker('spot', 'spot.thcs.rainbow_group_4', Z.base, [50.68, 0.0, -27.82], -0.37),
+  ...cameraPair('cam.thcs.rainbow_log', Z.field, [46.0, 0.62, 17.4], [46.08, 1.27, 12.8]),          // R-D4 khai fov 44
+  marker('spot', 'spot.thcs.rainbow_group_1', Z.field, [43.95, 0, 13.07], 0.34),
+  marker('spot', 'spot.thcs.rainbow_group_2', Z.field, [44.95, 0, 12.86], 0.16),
+  marker('spot', 'spot.thcs.rainbow_group', Z.field, [46.0, 0, 12.8], -0.01),
+  marker('spot', 'spot.thcs.rainbow_group_3', Z.field, [47.05, 0, 12.9], -0.19),
+  marker('spot', 'spot.thcs.rainbow_group_4', Z.field, [48.05, 0, 13.08], -0.37),
   // Trang 4 — Cảnh 8: tường dán ảnh trong chòi Căn cứ (vách sau COLLIDER_hut_back)
   marker('interact', 'itr.thcs.base_photo_wall', Z.base, [47.6, 0, -31.9], PI),
   ...cameraPair('cam.thcs.base_photo_wall', Z.base, [47.6, 1.5, -30.4], [47.6, 1.35, -32.85]),

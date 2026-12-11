@@ -100,6 +100,8 @@ export function isFriendNear(dx: number, dy: number, dz: number, radius: number)
 export function friendMotion(choice: PhotoFriendPoseId, index: number, current: string): Motion | null {
   if (choice === 'keep' || seated(current)) return null;
   if (choice === 'auto') return CHEER[index % CHEER.length];
+  if (choice === 'tada') return 'pose_tada';
+  if (choice === 'cheer') return 'cheer';
   return PHOTO_POSES.find((p) => p.id === choice)?.motion ?? 'idle';
 }
 

@@ -531,7 +531,7 @@ export function createDayController(deps: DayControllerDeps) {
         idleAtBase = 0;
       } else idleAtBase += dt;
       if (idleAtBase >= 12) {
-        const reminders = ['Quân: Lối này nè, cậu. Qua tới căn cứ là thấy.', 'Châu: Còn thấy cầu vồng kìa! Mấy người lẹ chút đi!'];
+        const reminders = ['Quân: Lối này nè, cậu. Qua tới bãi đất là thấy.', 'Châu: Còn thấy cầu vồng kìa! Mấy người lẹ chút đi!'];
         lastReminder = lastReminder < 0 ? Math.floor(Math.random() * reminders.length) : 1 - lastReminder;
         toast(reminders[lastReminder]);
         idleAtBase = 0;

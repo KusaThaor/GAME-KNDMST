@@ -38,6 +38,7 @@ export const FEEDBACK_SENT_FLAG = 'hub.feedback_sent';
 /** Hai cờ tách riêng: gửi khi thoát giữa chừng KHÔNG chặn khảo sát sau màn 4 (hỏi lại đúng một lần). */
 export const FEEDBACK_EXIT_FLAG = 'hub.feedback_exit_sent';
 export const FEEDBACK_END_FLAG = 'hub.feedback_end_sent';
+export const FEEDBACK_PAGE1_FLAG = 'hub.feedback_page1_sent';
 /** Đã gửi hoặc bỏ qua bảng nhận tin ở ô lưu này. */
 export const CONTACT_DONE_FLAG = 'hub.contact_done';
 /** Phiếu 'demo_end' đã gửi? Cờ cũ chỉ tính khi màn kết đã hiện (cờ cũ không phân biệt nơi gửi). */
@@ -289,7 +290,7 @@ export function createHubController(deps: HubControllerDeps) {
   function showDemoEndForms() { if (!endFeedbackSent(save)) ui.set({ surveyAsk: 'end' }); }
   function showEndFeedback() {
     if (endFeedbackSent(save)) return;
-    ui.set({ feedback: 'demo_end' });
+    ui.set({ feedback: 'demo_end', surveyOnlyB: !!save.flags[FEEDBACK_PAGE1_FLAG] });
     bus.emit('feedback_shown', { placement: 'demo_end' });
   }
 

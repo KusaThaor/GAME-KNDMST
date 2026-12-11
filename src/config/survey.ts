@@ -6,14 +6,16 @@
  * Hai bộ phiếu (`sets`):
  *  - 'end'  = sau màn kết bản thử (placement demo_end).
  *  - 'exit' = bấm Thoát giữa chừng, hoặc hỏi lại khi người bỏ dở quay lại game (placement exit, bản rút gọn).
+ *  - 'page1' = sau Trang 1 (từ 11/12): nguyên Phần A + câu "vì sao nhận / không nhận thông báo".
+ * Phiếu cuối của người đã gửi phiếu 'page1' chỉ gửi Phần B (stage 'b').
  * Hai phần (`part`): 'a' = câu North Star (nhận thông báo), 'b' = khảo sát sau khi chơi.
  */
-export type SurveySet = 'end' | 'exit';
+export type SurveySet = 'end' | 'exit' | 'page1';
 export type SurveyPart = 'a' | 'b';
-export type SurveyStage = 'a' | 'ab';                 // phiếu gửi: chỉ Phần A (bỏ qua Phần B) hay đủ hai phần
+export type SurveyStage = 'a' | 'ab' | 'b';           // phiếu gửi: chỉ Phần A (bỏ qua Phần B), đủ hai phần, hay chỉ Phần B
 export type SurveyTrigger = 'end' | 'menu' | 'return'; // phiếu mở từ đâu: màn kết / nút Thoát / hỏi lại khi quay lại
 /** Bộ câu hỏi theo placement của phiếu (shared/api.ts SurveyPlacement). */
-export const setOfPlacement = (p: 'demo_end' | 'exit'): SurveySet => (p === 'demo_end' ? 'end' : 'exit');
+export const setOfPlacement = (p: 'demo_end' | 'exit' | 'page1'): SurveySet => (p === 'demo_end' ? 'end' : p);
 export interface SurveyOption { id: string; label: string }
 
 interface Base {
@@ -44,6 +46,7 @@ export type SurveyQuestion = Base & (
 );
 
 const BOTH: readonly SurveySet[] = ['end', 'exit'];
+const ALL: readonly SurveySet[] = ['end', 'exit', 'page1'];
 const END: readonly SurveySet[] = ['end'];
 const EXIT: readonly SurveySet[] = ['exit'];
 export const TEXT_MAX = 500;
@@ -58,14 +61,14 @@ export const SURVEY: {
   questions: readonly SurveyQuestion[];
 } = {
   version: 'mvp-2026-12-09',
-  title: { end: 'Phản hồi sau khi chơi', exit: 'Trước khi bạn đi' },
+  title: { end: 'Phản hồi sau khi chơi', exit: 'Trước khi bạn đi', page1: 'Phản hồi sau Trang 1' },
   part_title: { a: 'Nhận thông báo', b: 'Khảo sát sau khi chơi' },
   return_intro: 'Lần trước bạn dừng ở {page}. Cho nhóm hỏi vài câu ngắn nhé.',
   text_note: 'Đừng ghi tên, số điện thoại hay thông tin cá nhân.',
   questions: [
     // ---------- Phần A ----------
     {
-      id: 'notify', type: 'single', part: 'a', sets: BOTH, required: true,
+      id: 'notify', type: 'single', part: 'a', sets: ALL, required: true,
       label: 'Sau khi trải nghiệm bản web MVP, bạn có muốn nhận thông báo khi Memoria ra mắt bản chính thức không?',
       options: [
         { id: 'yes', label: 'Có, mình muốn nhận thông báo' },
@@ -74,14 +77,14 @@ export const SURVEY: {
       ],
     },
     {
-      id: 'contact', type: 'contact', part: 'a', sets: BOTH, required: false,
+      id: 'contact', type: 'contact', part: 'a', sets: ALL, required: false,
       show_if: { q: 'notify', in: ['yes', 'maybe'] },
       label: 'Bạn để lại email hoặc Zalo để tụi mình báo tin nhé (không bắt buộc):',
       max_length: 120, email_label: 'Email', email_placeholder: 'ten@gmail.com', zalo_label: 'Số điện thoại Zalo', zalo_placeholder: '0912345678',
     },
     // ---------- Phần B ----------
     {
-      id: 'notify_reason', type: 'text', part: 'b', sets: END, required: false, max_length: TEXT_MAX,
+      id: 'notify_reason', type: 'text', part: 'b', sets: ['end', 'page1'], required: false, max_length: TEXT_MAX,
       label: 'Bạn chọn (hoặc không chọn) nhận thông báo vì điều gì?', placeholder: 'Không bắt buộc',
     },
     {

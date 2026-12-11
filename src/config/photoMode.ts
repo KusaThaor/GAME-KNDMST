@@ -55,7 +55,8 @@ export const PHOTO_FACES: readonly { id: PhotoFaceId; label: string; icon: strin
 ];
 
 /** Dáng cho bạn đứng gần: 'auto' = mỗi người tự hưởng ứng một kiểu, 'keep' = để nguyên. */
-export type PhotoFriendPoseId = 'auto' | 'keep' | PhotoPoseId;
+/** 'tada' / 'cheer' chỉ dùng cho ảnh theo kịch bản (không có nút trong bảng chọn dáng). */
+export type PhotoFriendPoseId = 'auto' | 'keep' | PhotoPoseId | 'tada' | 'cheer';
 export const PHOTO_FRIEND_POSES: readonly { id: PhotoFriendPoseId; label: string; icon: string }[] = [
   { id: 'auto', label: 'Hưởng ứng', icon: '🎉' },
   { id: 'keep', label: 'Để nguyên', icon: '➖' },

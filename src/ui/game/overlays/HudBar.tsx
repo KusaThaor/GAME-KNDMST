@@ -111,7 +111,6 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
             <button data-act="motion-open" title="Setting camera di chuyển" {...named('Setting camera di chuyển')} onClick={() => a.openPanel('motion')}>
               🎥 <span class="g-btn-label">Setting camera di chuyển</span>
             </button>
-            {s.mode === 'day' && <button data-act="journal" {...named('Sổ tay')} onClick={() => a.openPanel('journal')}><span class="g-btn-label">Sổ tay</span> <Kbd>J</Kbd></button>}
             {s.canEndDay && <button class="primary" data-act="end-day" {...named('Kết thúc Ngày')} onClick={a.endDayNow}><span class="g-btn-label">Kết thúc Ngày</span></button>}
             {touch && <FullscreenButton />}
             <button data-act="menu" {...named('Menu')} onClick={() => a.openPanel('menu')}><span class="g-btn-label">Menu</span> <Kbd>Esc</Kbd></button>

@@ -7,7 +7,7 @@ import { SURVEY, setOfPlacement, surveyQuestions, surveyVisible, type SurveyQues
 import { getTmp } from './tmp';
 
 type Answers = Record<string, AnswerValue>;
-type Stage = 'a' | 'ab';
+type Stage = 'a' | 'ab' | 'b';
 type Trigger = 'end' | 'menu' | 'return';
 type Q<T extends SurveyQuestion['type']> = Extract<SurveyQuestion, { type: T }>;
 
@@ -46,8 +46,8 @@ function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers 
  * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); gửi Phần B dùng cùng attempt_id nên server cập nhật đúng phiếu đó.
  * Bước 2 = Phần B. `placement` là loại phiếu về số liệu, `trigger` là phiếu mở từ đâu.
  */
-export function FeedbackForm({ placement, trigger, heading, intro, skip, submitted, cancel, partADone, paidPacks }: {
-  placement: 'demo_end' | 'exit'; trigger: Trigger; heading?: string; intro?: string;
+export function FeedbackForm({ placement, trigger, heading, intro, skip, submitted, cancel, partADone, paidPacks, onlyB = false }: {
+  placement: 'demo_end' | 'exit' | 'page1'; trigger: Trigger; /** Đã gửi phiếu sau Trang 1 → chỉ hỏi Phần B. */ onlyB?: boolean; heading?: string; intro?: string;
   skip(): void; /** `full` = đã gửi trọn Phần A + B (không phải bỏ qua Phần B). */ submitted(full: boolean): void; cancel?: () => void; partADone?: () => void; paidPacks?: () => string[];
 }) {
   const set = setOfPlacement(placement);
@@ -57,7 +57,8 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const identity = readIdentity();
   const isAccount = identity?.mode === 'account';
   const [attemptId] = useState(() => attemptFor(placement));
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2>(onlyB ? 2 : 1);
+  const page1 = placement === 'page1';                          // một màn: Phần A + câu 2, gửi luôn
   const [answers, setAnswers] = useState<Answers>({});
   const [email, setEmail] = useState('');                      // Email/Zalo KHÔNG đi vào answers, không ghi log
   const [zalo, setZalo] = useState('');
@@ -136,7 +137,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
 
   // Đóng tab ở bước 2 khi Phần A chưa tới được server: gửi nốt một lần (server dedupe theo attempt_id).
   useEffect(() => {
-    if (review || step !== 2) return;
+    if (review || step !== 2 || onlyB) return;
     const onHide = () => {
       if (sent.current) return;
       sent.current = true;
@@ -185,10 +186,14 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
     if ((mail || phone) && !agree) { setError('Hãy tick đồng ý nhận tin nếu muốn để lại Email/Zalo, hoặc để trống hai ô.'); return; }
     posting.current = true; setBusy(true);
     try {
-      void savePartA(partAAnswers());
+      if (!page1) void savePartA(partAAnswers());
       if ((mail || phone) && !(await postContact(mail, phone))) return;
-      goPartB();
+      if (page1) await finishPage1(); else goPartB();
     } finally { posting.current = false; setBusy(false); }
+  }
+
+  async function finishPage1() {
+    if (await postFeedback('ab', partABAnswers())) { partADone?.(); submitted(true); }
   }
 
   async function submitAll() {
@@ -196,11 +201,14 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
     setError('');
     for (const q of qb) if (q.required && surveyVisible(q, answers) && answers[q.id] === undefined) { setError(`Bạn chưa trả lời: ${q.label}`); return; }
     posting.current = true; setBusy(true);
-    try { if (await postFeedback('ab', partABAnswers())) submitted(true); } finally { posting.current = false; setBusy(false); }
+    const all = partABAnswers();
+    if (onlyB) for (const q of qa) delete all[q.id];
+    try { if (await postFeedback(onlyB ? 'b' : 'ab', all)) { if (onlyB) partADone?.(); submitted(true); } } finally { posting.current = false; setBusy(false); }
   }
 
   async function skipPartB() {
     if (posting.current) return;
+    if (onlyB) { partADone?.(); skip(); return; }
     posting.current = true; setBusy(true); setError('');
     const a = partAAnswers();
     try { if (savedA.current === JSON.stringify(a) || await postFeedback('a', a)) submitted(false); else skip(); } finally { posting.current = false; setBusy(false); }
@@ -314,16 +322,16 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   return <form class="g-survey" data-step={step} onSubmit={(e) => { e.preventDefault(); void (step === 1 ? next() : submitAll()); }}>
     <h2>{step === 1 ? (heading ?? SURVEY.title[set]) : SURVEY.part_title.b}</h2>
     {step === 1 && intro && <p class="g-survey-intro" data-testid="feedback-intro">{intro}</p>}
-    <p class="g-survey-part">{step === 1 ? `Bước 1/2 · ${SURVEY.part_title.a}` : `Bước 2/2 · ${SURVEY.part_title.b}`}</p>
+    {!page1 && !onlyB && <p class="g-survey-part">{step === 1 ? `Bước 1/2 · ${SURVEY.part_title.a}` : `Bước 2/2 · ${SURVEY.part_title.b}`}</p>}
     <fieldset disabled={busy} class="g-survey-fields">
-      {step === 1 ? stepA : qb.map(field)}
+      {step === 1 ? <>{stepA}{page1 && qb.map(field)}</> : qb.map(field)}
       {error && <p role="alert" class="g-form-error" data-testid="feedback-error">{error}</p>}
       <div class="g-row">
         {step === 1
-          ? <button class="primary" type="submit" data-act="feedback-next">{busy ? 'Đang gửi…' : 'Tiếp tục tới khảo sát'}</button>
+          ? <button class="primary" type="submit" data-act="feedback-next">{busy ? 'Đang gửi…' : page1 ? 'Gửi khảo sát' : 'Tiếp tục tới khảo sát'}</button>
           : <button class="primary" type="submit" data-act="feedback-submit">{busy ? 'Đang gửi…' : 'Gửi khảo sát'}</button>}
-        {step === 1 && contactFailed && <button type="button" data-act="contact-skip" onClick={goPartB}>Tiếp tục, không gửi liên hệ</button>}
-        {step === 2 && <button type="button" data-act="feedback-back" onClick={() => { setError(''); setStep(1); }}>Quay lại</button>}
+        {step === 1 && contactFailed && <button type="button" data-act="contact-skip" onClick={() => { if (page1) void finishPage1(); else goPartB(); }}>Tiếp tục, không gửi liên hệ</button>}
+        {step === 2 && !onlyB && <button type="button" data-act="feedback-back" onClick={() => { setError(''); setStep(1); }}>Quay lại</button>}
         <button type="button" data-act="feedback-skip" onClick={() => { if (step === 1) skip(); else void skipPartB(); }}>Bỏ qua</button>
         {cancel && <button type="button" data-act="feedback-cancel" onClick={cancel}>Quay lại chơi</button>}
       </div>

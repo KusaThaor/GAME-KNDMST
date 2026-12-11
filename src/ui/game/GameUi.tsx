@@ -105,7 +105,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.panel === 'motion' && <MotionPanel s={s} a={a} />}
       {s.motionTrial && <MotionTrialBar a={a} />}
       {s.noteViewer && (s.panel === 'box' || s.panel === 'album') && <NoteViewer id={s.noteViewer} a={a} />}
-      {s.feedback && <FeedbackModal a={a} placement={s.feedback} intro={s.feedbackIntro} />}
+      {s.feedback && <FeedbackModal a={a} placement={s.feedback} intro={s.feedbackIntro} onlyB={s.surveyOnlyB} />}
       {s.thanksLetter != null && <ThanksLetter name={s.thanksLetter} a={a} />}
       {s.a2hsCard && <AddToHomeCard from={s.a2hsCard} a={a} />}
       {s.accountGate && <AccountGate a={a} />}

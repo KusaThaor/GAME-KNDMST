@@ -23,6 +23,7 @@ export const EXTRA_COLUMNS: string[] = [
   ...NOTIFY.map((v) => `Cuối game: ${NOTIFY_LABEL[v]}`), ...NOTIFY.map((v) => `Thoát giữa chừng: ${NOTIFY_LABEL[v]}`),
   'Người để lại Email/Zalo', 'Giới thiệu: số người trả lời', 'Giới thiệu 9–10', 'Giới thiệu 7–8', 'Giới thiệu 1–6', 'NPS (thang 1–10)',
   ...LANDING_SRC_IDS.map((s) => `Landing_u: ${SRC_LABEL[s]}`), ...FLAGS.map(([, , label]) => label),
+  ...NOTIFY.map((v) => `Sau Trang 1: ${NOTIFY_LABEL[v]}`),            // thêm 11/12, để CUỐI cho cột cũ không xê dịch
 ];
 
 interface Answer { day: string; value: unknown }
@@ -44,6 +45,7 @@ export function buildExtra(people: readonly PersonDoc[], daily: Record<string, D
   const all = perPerson(docs, 'notify');
   const end = perPerson(docs.filter((d) => d.placement === 'demo_end'), 'notify');
   const exit = perPerson(docs.filter((d) => d.placement === 'exit'), 'notify');
+  const page1 = perPerson(docs.filter((d) => d.placement === 'page1'), 'notify');
   const recommend = perPerson(docs, 'recommend');
 
   /** Các ô sau cột "Ngày" cho một tập ngày. */
@@ -59,6 +61,7 @@ export function buildExtra(people: readonly PersonDoc[], daily: Record<string, D
       people.filter((p) => !p.internal && !!p.first.contact && set.includes(p.first.contact)).length,
       scores.length, hi, scores.length - hi - low, low, scores.length ? Math.round((hi - low) / scores.length * 100) : '',
       ...LANDING_SRC_IDS.map((s) => sum(`landing_u_${s}`)), ...FLAGS.map(([k]) => sum(k)),
+      ...NOTIFY.map((v) => count(page1, v)),
     ];
   };
   const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -72,6 +75,7 @@ export function buildExtra(people: readonly PersonDoc[], daily: Record<string, D
   const NOTIFY_AREA = 'Nhận thông báo (cả kỳ)', NPS_AREA = 'Giới thiệu bạn bè (cả kỳ)', SRC_AREA = 'Landing theo nguồn (từ 09/12)';
   const areas: StatsArea[] = [
     row(NOTIFY_AREA, 'notify.kpi_yes', 'KPI hứng thú: người chọn Có', t('KPI hứng thú (chọn Có)')),
+    ...NOTIFY.map((v) => row(NOTIFY_AREA, `notify.page1.${v}`, `Sau Trang 1: ${NOTIFY_LABEL[v]}`, t(`Sau Trang 1: ${NOTIFY_LABEL[v]}`))),
     ...NOTIFY.map((v) => row(NOTIFY_AREA, `notify.end.${v}`, `Cuối game: ${NOTIFY_LABEL[v]}`, t(`Cuối game: ${NOTIFY_LABEL[v]}`))),
     ...NOTIFY.map((v) => row(NOTIFY_AREA, `notify.exit.${v}`, `Thoát giữa chừng: ${NOTIFY_LABEL[v]}`, t(`Thoát giữa chừng: ${NOTIFY_LABEL[v]}`))),
     row(NPS_AREA, 'nps.answers', 'Số người trả lời', t('Giới thiệu: số người trả lời')),

@@ -2,10 +2,10 @@
  * Điều phối chụp ảnh trong Ngày ký ức: đếm ngược, tự sướng nhiều tấm, chọn/chụp lại,
  * cache URL ảnh từ IndexedDB và máy ảnh ảo tự chụp dự phòng khi bước hoàn thành.
  */
-import type { FriendBy } from '../../systems/photoFriends';
+import { friendMotion, type FriendBy } from '../../systems/photoFriends';
 import type * as THREE from 'three';
 import { CRITERIA_LABELS, PHOTO_CHALLENGE_CONFIG as CH, PHOTO_CONFIG, photoQuality } from '../../config/photo';
-import { PHOTO_FACES, PHOTO_POSES, type PhotoFaceId, type PhotoPoseId } from '../../config/photoMode';
+import { PHOTO_FACES, PHOTO_POSES, type PhotoFaceId, type PhotoFriendPoseId, type PhotoPoseId } from '../../config/photoMode';
 import type { StoryTripod } from './photoModeController';
 import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
 import { Euler, MathUtils, Vector3 } from 'three';
@@ -41,8 +41,38 @@ import { formatGameText } from './uiAdapters';
 /** Máy quay ngược nên khung lệch: [ngửa lên, xoay ngang] (độ) cho các lần trước tấm cuối. */
 const SELFIE_OFFSETS: [number, number][] = [[14, 9], [5, -4], [-4, 6], [8, -7]];
 
-/** Ảnh nhóm Trang 4: dáng riêng từng bạn, chọn dáng gọn vì các chỗ đứng cách nhau ~0,8 m. */
-const STORY_POSES: FriendBy = { NPC_A: { pose: 'peace' }, NPC_B: { pose: 'think' }, NPC_C: { pose: 'sit' }, NPC_D: { pose: 'stand' } };
+/** Ảnh nhóm Trang 4 (chủ dự án 11/12): dáng + mặt theo tâm trạng đã chọn, hai tấm khác hẳn nhau. Thứ tự: NPC_A → NPC_D. */
+type Mood = 'warm' | 'playful' | 'deep';
+type Pose = [PhotoFriendPoseId, PhotoFaceId];
+const STORY_POSES: Record<'phuong' | 'rainbow', Record<Mood, Pose[]>> = {
+  phuong: {
+    playful: [['tada', 'laugh'], ['peace', 'happy'], ['wave', 'laugh'], ['cheer', 'laugh']],
+    warm: [['wave', 'happy'], ['peace', 'happy'], ['sit', 'happy'], ['stand', 'happy']],
+    deep: [['think', 'auto'], ['stand', 'happy'], ['sit', 'happy'], ['wave', 'auto']],
+  },
+  rainbow: {
+    playful: [['cheer', 'laugh'], ['tada', 'laugh'], ['cheer', 'happy'], ['wave', 'laugh']],
+    warm: [['tada', 'happy'], ['wave', 'happy'], ['cheer', 'happy'], ['peace', 'happy']],
+    deep: [['wave', 'happy'], ['tada', 'auto'], ['think', 'happy'], ['sit', 'happy']],
+  },
+};
+const STORY_ACTORS = ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'];
+const storyPoses = (rainbow: boolean, style: unknown): FriendBy => {
+  const row = STORY_POSES[rainbow ? 'rainbow' : 'phuong'][style === 'playful' || style === 'deep' ? style : 'warm'];
+  return Object.fromEntries(STORY_ACTORS.map((id, i) => [id, { pose: row[i][0], face: row[i][1] }]));
+};
+
+/** Xếp cả năm người vào chỗ chụp với đúng dáng — dùng cho ảnh tự chụp dự phòng (nếu không, máy chỉ thấy cảnh trống hoặc lọt trong người). */
+function arrangeStoryGroup(scene: DayScene, rainbow: boolean, style: unknown) {
+  const spot = 'spot.thcs.' + (rainbow ? 'rainbow_group' : 'phuong_group');
+  const poses = storyPoses(rainbow, style);
+  for (const [i, actor] of STORY_ACTORS.entries()) {
+    scene.teleportActor(actor, spot + '_' + (i + 1));
+    scene.setActorMotion(actor, friendMotion(poses[actor].pose!, i, 'idle') ?? 'idle');
+  }
+  scene.teleportActor('player', spot);
+  scene.setPlayerMotion('pose_peace');
+}
 
 export function selfieAimOffset(n: number, total: number): [number, number] {
   if (total <= 1 || n >= total - 1) return [0, 0];
@@ -244,7 +274,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       const rainbow = s.album_entry_id.endsWith('.cover');
       const style = engine.flag('m1.group_photo_style');
       const group = rainbow ? 'rainbow_group' : 'phuong_group';
-      for (const [index, actor] of ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'].entries()) {
+      for (const [index, actor] of STORY_ACTORS.entries()) {
         scene.teleportActor(actor, 'spot.thcs.' + group + '_' + (index + 1));
       }
       scene.teleportActor('player', 'spot.thcs.' + group + '_tripod');
@@ -257,9 +287,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       let keptAttempt = 0;
       deps.openTripod({
         yaw: aim.y, pitch: -aim.x,
-        // Ảnh thẻ thì cả nhóm đứng nghiêm; còn lại mỗi đứa một dáng (chủ dự án 11/12)
-        friends: !rainbow && style === 'deep' ? { group: true, pose: 'stand', face: 'auto' }
-          : { group: true, pose: 'stand', face: !rainbow && style === 'playful' ? 'laugh' : 'happy', by: STORY_POSES },
+        friends: { group: true, pose: 'stand', face: 'happy', by: storyPoses(rainbow, style) },
         inFrame(lens) {
           if (!scene.allInFrame(lens, s.subjects) || !backdrop?.visible) return false;
           const points = rainbow ? Array.from({ length: 17 }, (_, i) => {
@@ -655,6 +683,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       const point = day.cameras.find((c) => c.id === entry.snapshot!.camera_id);
       const cam = point && scene.cameraFor(point);
       if (!cam) continue;
+      if (day.id === 'd.g07.03' && entry.slot_type === 'main_photo') arrangeStoryGroup(scene, entry.id.endsWith('.cover'), engine.flag('m1.group_photo_style'));
       scene.setGizmosVisible(false);
       const shot = view.capture(scene.scene, cam, PHOTO_CONFIG.jpeg);
       scene.setGizmosVisible(true);
@@ -680,7 +709,8 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         const tmp = await buildDayScene(day, idx, save.appearance.gender, { style, flag: n => engine.flag(n), stepId: entry.snapshot.at_step_id });
         const cam = tmp.cameraFor(point);
         if (cam) {
-          tmp.update(0, 0, { move: null, look: null }); tmp.setGizmosVisible(false);
+          if (day.id === 'd.g07.03' && entry.slot_type === 'main_photo') arrangeStoryGroup(tmp, entry.id.endsWith('.cover'), engine.flag('m1.group_photo_style'));
+          tmp.update(1, 0, { move: null, look: null }); tmp.setGizmosVisible(false);
           data = await view.capture(tmp.scene, cam, PHOTO_CONFIG.jpeg);
           await photos.put(autoPhotoKey(entry.id), data).catch(() => undefined);
         }

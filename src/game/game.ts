@@ -46,7 +46,7 @@ import { controlPermissions, surveyAskVisible } from './runtime/controlGate';
 import { createDayController } from './runtime/dayController';
 import { createAlbumTourRuntime } from './runtime/albumTourRuntime';
 import { choiceReadGate, readGate } from './readGate';
-import { CONTACT_DONE_FLAG, createHubController, endFeedbackSent, exitFeedbackSent, FEEDBACK_END_FLAG, FEEDBACK_EXIT_FLAG } from './runtime/hubController';
+import { CONTACT_DONE_FLAG, createHubController, endFeedbackSent, exitFeedbackSent, FEEDBACK_END_FLAG, FEEDBACK_EXIT_FLAG, FEEDBACK_PAGE1_FLAG } from './runtime/hubController';
 import { PACK_IDS } from '../../shared/packs';
 import { createMinigameRunner, writeMgData } from './runtime/minigameRunner';
 import { createNarrativeRunner } from './runtime/narrativeRunner';
@@ -395,11 +395,10 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       const kind = ui.get().surveyAsk;
       if (!kind) return;
       ui.set({ surveyAsk: false });
-      if (!now) { bus.emit('feedback_skipped', { placement: kind === 'end' ? 'demo_end' : 'exit' }); return; }
+      if (!now) { bus.emit('feedback_skipped', { placement: kind === 'end' ? 'demo_end' : 'page1' }); return; }
       if (kind === 'end') { hubCtrl.showEndFeedback(); return; }
-      // Giữa chừng (Trang 1–3) = bộ câu hỏi ngắn 'exit', số liệu không lẫn với người đã chơi hết.
-      ui.set({ feedback: 'page' });
-      bus.emit('feedback_shown', { placement: 'exit' });
+      ui.set({ feedback: 'page1' });
+      bus.emit('feedback_shown', { placement: 'page1' });
     },
     replayAnswer: (restart) => {
       if (!ui.get().replayAsk) return;
@@ -497,7 +496,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       // Đã xong bản thử → phiếu này là 'demo_end' về số liệu (và không hỏi lại nếu đã gửi); chưa xong → phiếu 'exit'.
       const done = save.public_demo_done;
       if (done ? endFeedbackSent(save) : exitFeedbackSent(save)) { leaveGame(); return; }
-      ui.set({ feedback: done ? 'exit_done' : 'exit' });
+      ui.set({ feedback: done ? 'exit_done' : 'exit', surveyOnlyB: !!save.flags[FEEDBACK_PAGE1_FLAG] });
       bus.emit('feedback_shown', { placement: done ? 'demo_end' : 'exit' });
     },
     closeThanksLetter: () => ui.set({ thanksLetter: null }),
@@ -506,7 +505,9 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (!placement) return;
       // Thư cảm ơn chỉ dành cho khảo sát cuối bản chơi gửi trọn; phiếu lúc thoát / hỏi lại thì không.
       ui.set({ feedback: false, feedbackIntro: null, thanksLetter: full && placement === 'demo_end' ? save.player_name : null });
-      save.flags[placement === 'exit' || placement === 'return' || placement === 'page' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
+      // Phiếu sau Trang 1 cũng đặt cờ "thoát": đã hỏi rồi thì không hỏi thêm lúc thoát / quay lại.
+      if (placement === 'page1') { save.flags[FEEDBACK_PAGE1_FLAG] = true; dayCtrl.toast('Cảm ơn bạn đã điền đánh giá!'); }
+      save.flags[placement === 'exit' || placement === 'return' || placement === 'page1' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
       bus.emit('feedback_submitted', { feedback_id: crypto.randomUUID() });
       if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
@@ -514,7 +515,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       const placement = ui.get().feedback;
       if (!placement) return;
       ui.set({ feedback: false, feedbackIntro: null });
-      bus.emit('feedback_skipped', { placement: placement === 'exit' || placement === 'return' || placement === 'page' ? 'exit' : 'demo_end' });
+      bus.emit('feedback_skipped', { placement: placement === 'page1' ? 'page1' : placement === 'exit' || placement === 'return' ? 'exit' : 'demo_end' });
       if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
     feedbackCancel: () => { if (ui.get().feedback === 'exit' || ui.get().feedback === 'exit_done') ui.set({ feedback: false }); },
@@ -606,10 +607,10 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   };
 
   bus.on('day_end_prompt', (e) => ui.set({ endPrompt: { open: e.open_side_quests.length } }));
-  /** Xong một Trang (lần đầu) → xin khảo sát. Trang cuối do phòng 2026 hỏi sau lời kết (hubController). Đã gửi phiếu rồi thì thôi. */
+  /** Xong Trang 1 (lần đầu) → xin khảo sát. Trang 2–3 không hỏi; sau Trang 4 do phòng 2026 hỏi (hubController). Đã gửi phiếu rồi thì thôi. */
   const askPageSurvey = (dayId: string, replay: boolean) => {
-    if (replay || dayId === RELEASES[__APP_ENV__].end_day_id || endFeedbackSent(save) || exitFeedbackSent(save)) return;
-    ui.set({ surveyAsk: 'page' });
+    if (replay || dayId !== idx.releaseDays[0]?.id || endFeedbackSent(save) || exitFeedbackSent(save)) return;
+    ui.set({ surveyAsk: 'page1' });
   };
   bus.on('day_completed', (e) => {
     flow.dispatch('day_completed'); queue.clearTickers(); promptId = null;

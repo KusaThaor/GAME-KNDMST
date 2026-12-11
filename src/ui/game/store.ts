@@ -245,8 +245,10 @@ export interface UiState {
   dayEnd: { title: string; replay: boolean } | null;
   /** Người chơi chọn "Ở lại" ở bảng kết Trang: còn trong cảnh, có nút "Về phòng" góc phải dưới. */
   dayStay: boolean;
-  /** Đang chờ xin làm khảo sát sau một Trang ('page' = Trang 1–3, 'end' = hết bản thử). Popup hiện khi màn yên. */
-  surveyAsk: false | 'page' | 'end';
+  /** Đang chờ xin làm khảo sát sau một Trang ('page1' = sau Trang 1, 'end' = hết bản thử). Popup hiện khi màn yên. */
+  surveyAsk: false | 'page1' | 'end';
+  /** Đã gửi phiếu sau Trang 1 → phiếu cuối chỉ còn Phần B. */
+  surveyOnlyB?: boolean;
   /** Người chơi cũ vào lại: hỏi có chơi lại từ đầu không. */
   replayAsk: false | 'account' | 'guest';
   photo: PhotoView | null;
@@ -277,7 +279,7 @@ export interface UiState {
    * Form phản hồi đang mở: 'demo_end' = sau màn kết bản thử; 'exit' = người chơi bấm Thoát giữa chừng (xong form thì rời game);
    * 'exit_done' = bấm Thoát khi ĐÃ xong bản thử (cách hiện như 'exit', nhưng phiếu tính là demo_end).
    */
-  feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page';
+  feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page1';
   /** Thư cảm ơn đang mở: tên người chơi để hiển thị ('' = dùng "bạn"); null = không mở. */
   thanksLetter: string | null;
   /** Dòng mở đầu phiếu hỏi lại khi quay lại (đã thay {page}); null = không có. */

@@ -78,12 +78,12 @@ export function ReplayAskModal({ kind, a }: { kind: 'account' | 'guest'; a: UiAc
   );
 }
 
-export function FeedbackModal({ a, placement, intro }: { a: UiActions; placement: 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page'; intro?: string | null }) {
-  const kind = placement === 'demo_end' ? 'demo_end' : placement === 'exit_done' ? 'demo_end' : 'exit';
-  const trigger = placement === 'demo_end' || placement === 'page' ? 'end' : placement === 'return' ? 'return' : 'menu';
+export function FeedbackModal({ a, placement, intro, onlyB }: { a: UiActions; placement: 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page1'; intro?: string | null; onlyB?: boolean }) {
+  const kind = placement === 'demo_end' || placement === 'exit_done' ? 'demo_end' : placement === 'page1' ? 'page1' : 'exit';
+  const trigger = placement === 'demo_end' || placement === 'page1' ? 'end' : placement === 'return' ? 'return' : 'menu';
   return (
     <Pop class="g-card" testid="feedback">
-      <FeedbackForm placement={kind} trigger={trigger} heading={placement === 'page' ? 'Phản hồi sau trang vừa chơi' : undefined} intro={intro ?? undefined} skip={a.feedbackSkip} submitted={a.feedbackSubmitted}
+      <FeedbackForm placement={kind} trigger={trigger} onlyB={kind === 'demo_end' && onlyB} intro={intro ?? undefined} skip={a.feedbackSkip} submitted={a.feedbackSubmitted}
         partADone={a.feedbackPartADone} paidPacks={a.paidPacks}
         cancel={placement === 'exit' || placement === 'exit_done' ? a.feedbackCancel : undefined} />
     </Pop>

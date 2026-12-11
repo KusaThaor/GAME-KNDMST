@@ -58,6 +58,8 @@ export function MemoryLeaf({ p, part, pageIdx, a, placed, dragging, onStartMoveS
   const dropId = partDropId(p.page_id, part.part);
   const unopened = !p.entries.some((e) => e.owned);
   const first = part.part === 0;
+  /** Trang 4: mỗi ô một ảnh đơn — không mặt sau, không chuyển Ảnh 1/2 (chủ dự án 11/12). */
+  const single = p.page_id === 'page.d.g07.03';
   const decos = first && !unopened && p.state !== 'faded' ? pageDecoStickers(p.page_id) : [];
   const photo = part.photo;
   const note = part.note;
@@ -90,21 +92,21 @@ export function MemoryLeaf({ p, part, pageIdx, a, placed, dragging, onStartMoveS
             <span class="g-washi" aria-hidden="true" />
             {!photo.owned ? (
               <div class="g-photo-blank" role="img" aria-label="Ảnh chưa mở"><CameraGlyph /></div>
-            ) : p.flipped && p.back ? (
+            ) : !single && p.flipped && p.back ? (
               <div class="g-back" data-testid="photo-back">{p.back.text}</div>
             ) : photo.url ? (
               <img src={photo.url} alt="" data-testid="album-photo" />
             ) : (
               <div class="g-loading">Đang dựng lại ảnh…</div>
             )}
-            {a && photo.owned && p.back && (
+            {a && !single && photo.owned && p.back && (
               <div class="g-scrap-caption">
                 <button type="button" data-act={`flip-${p.page_id}`} onClick={() => a.albumFlip(p.page_id)}>
                   {p.flipped ? 'Xem mặt trước' : 'Lật mặt sau'}
                 </button>
               </div>
             )}
-            {a && photo.owned && photo.variants > 1 && !photo.keepSelected && (
+            {a && !single && photo.owned && photo.variants > 1 && !photo.keepSelected && (
               <div class="g-row g-variants">
                 {Array.from({ length: photo.variants }, (_, k) => (
                   <button type="button" key={k} class={k === photo.selected ? 'on' : ''} data-act={`variant-${photo.id}-${k}`} onClick={() => a.albumSelect(photo.id, k)}>Ảnh {k + 1}</button>

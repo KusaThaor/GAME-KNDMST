@@ -21,10 +21,11 @@ export const STEP_IDS = [
   'price_view',                             // mở tab Nạp Tem (cột J)
   'pay_click',                              // bấm ô thanh toán của gói bất kỳ, tính người (cột K)
   'contact',                                // server đã lưu Email/Zalo (cột L) — CHỈ server ghi
+  'survey_page1',                           // server đã lưu phiếu sau Trang 1 — CHỈ server ghi
   'survey_end', 'survey_exit',              // server đã lưu phiếu (cột M / N) — CHỈ server ghi
 ] as const;
 export type StepId = (typeof STEP_IDS)[number];
-export const SERVER_ONLY_STEPS: ReadonlySet<string> = new Set(['contact', 'survey_end', 'survey_exit']);
+export const SERVER_ONLY_STEPS: ReadonlySet<string> = new Set(['contact', 'survey_page1', 'survey_end', 'survey_exit']);
 
 /** Một dòng của tab "Dữ liệu khu vực". `code` cố định trong cả kỳ đo. */
 export interface AreaDef { code: string; area: string; label: string }

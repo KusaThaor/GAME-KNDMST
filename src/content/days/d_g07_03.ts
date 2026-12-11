@@ -36,7 +36,7 @@ export const day: MemoryDay = {
   ],
   interactables: [
     { id: 'itr.thcs.rain_shelter', label: 'Vào hành lang trú mưa', zone_id: 'zone.thcs.corridor', kind: 'marker' },
-    { id: 'itr.thcs.rainbow_photo', label: 'Chụp ở đây', zone_id: 'zone.thcs.base', kind: 'marker' },
+    { id: 'itr.thcs.rainbow_photo', label: 'Chụp ở đây', zone_id: 'zone.thcs.field', kind: 'marker' },
     { id: 'itr.thcs.duty_spot', label: 'Chỗ để đồ trực nhật', zone_id: 'zone.thcs.yard', kind: 'object' },
     { id: 'itr.thcs.gutter', label: 'Rãnh nước mái hiên', zone_id: 'zone.thcs.corridor', kind: 'marker' },
     { id: 'itr.thcs.blackboard', label: 'Bảng đen lớp học', zone_id: 'zone.thcs.classroom', kind: 'marker' },
@@ -191,14 +191,14 @@ export const quests: Quest[] = [
           { speaker: 'NPC_C', text: 'Mọi người chụp một tấm với cầu vồng nha?' },
           { speaker: 'NPC_B', text: 'Tui cũng muốn có tấm chụp với cầu vồng!' },
           { speaker: 'player', text: 'Mình cũng tính rủ nè. Lẹ lên, lát nữa cầu vồng tan mất!' },
-          { speaker: 'NPC_D', text: 'Ra căn cứ chụp đi. Từ đó thấy trọn cầu vồng luôn.' },
-          { speaker: 'NPC_A', text: 'Ừ, tấm đủ năm đứa với cầu vồng phải chụp ở căn cứ mới được!' },
+          { speaker: 'NPC_D', text: 'Ra bãi đất chụp đi. Từ đó thấy trọn cầu vồng luôn.' },
+          { speaker: 'NPC_A', text: 'Ừ, tấm đủ năm đứa với cầu vồng phải chụp ngoài bãi đất mới được!' },
           { speaker: 'player', text: 'Đi thôi!' },
         ],
       },
       {
         id: 'q_m1_main_05.s12', kind: 'interact', target: 'itr.thcs.rainbow_photo',
-        followers: ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'], objective: 'Dẫn cả nhóm tới vùng vàng ở căn cứ',
+        followers: ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'], objective: 'Dẫn cả nhóm tới vùng vàng ở bãi đất',
         // rời mái hiên: bỏ dáng trú mưa (bạn đứng sẵn sát người chơi thì không phải đi nên dáng còn nguyên)
         stage: (['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'] as const).map((actor) => ({ cue: 'motion' as const, actor, motion: 'idle', at: 'start' as const })),
         lines: [
@@ -215,7 +215,7 @@ export const quests: Quest[] = [
         subjects: ['player', 'NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'],
         album_entry_id: 'alb.d.g07.03.cover',
         stand_zone: { marker: 'spot.thcs.rainbow_group', radius: 1.1 },
-        objective: 'Chụp cả nhóm ở căn cứ cùng cầu vồng',
+        objective: 'Chụp cả nhóm ở bãi đất cùng cầu vồng',
         after_lines: [
           { speaker: 'NPC_D', text: '…Đẹp thiệt.' },
           { speaker: 'NPC_A', text: 'Tấm này về phải in ra to nhất mới đã!' },
@@ -224,7 +224,7 @@ export const quests: Quest[] = [
       {
         id: 'q_m1_main_05.s08',
         kind: 'cutscene',
-        objective: 'Tiến lại bức tường gỗ Căn cứ dán bức ảnh cầu vồng năm đứa',
+        objective: 'Về bức tường gỗ Căn cứ dán bức ảnh cầu vồng năm đứa',
         stage: [
           { cue: 'prop', actor: 'player', prop: 'photo_print', at: 'start' },
           { cue: 'prop', actor: 'player', prop: null, at: 'end' },

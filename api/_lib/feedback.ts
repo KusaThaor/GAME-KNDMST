@@ -28,6 +28,7 @@ export function validateAnswers(raw: unknown, opts: { set: SurveySet; stage: Sur
   for (const q of surveyQuestionsOf(opts.version ?? SURVEY.version, opts.set)) {
     if (q.type === 'contact') continue;
     if (opts.stage === 'a' && q.part === 'b') continue;
+    if (opts.stage === 'b' && q.part === 'a') continue;
     if (!surveyVisible(q, out)) continue;
     const v = input[q.id];
     if (v === undefined || v === null || v === '') {
@@ -74,9 +75,9 @@ export function makeFeedbackHandler(deps: Deps) {
     const body = await readJson(req, BODY_LIMIT);
     if (!body.ok) return fail(body.status, body.status === 413 ? 'body_too_large' : 'bad_json');
     const b = body.value as Record<string, unknown> | null;
-    if (b && typeof b === 'object') ctx = { placement: b.placement === 'demo_end' || b.placement === 'exit' ? b.placement : undefined, who: b.who === 'account' || b.who === 'guest' ? b.who : undefined };
+    if (b && typeof b === 'object') ctx = { placement: b.placement === 'demo_end' || b.placement === 'exit' || b.placement === 'page1' ? b.placement : undefined, who: b.who === 'account' || b.who === 'guest' ? b.who : undefined };
     if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || (b.survey_version !== SURVEY.version && b.survey_version !== PREVIOUS_VERSION)
-      || (b.placement !== 'demo_end' && b.placement !== 'exit') || (b.stage !== 'a' && b.stage !== 'ab')
+      || (b.placement !== 'demo_end' && b.placement !== 'exit' && b.placement !== 'page1') || (b.stage !== 'a' && b.stage !== 'ab' && b.stage !== 'b') || (b.stage === 'b' && b.placement !== 'demo_end')
       || (b.trigger !== 'end' && b.trigger !== 'menu' && b.trigger !== 'return') || (b.placement === 'demo_end' && b.trigger === 'return') || (b.who !== 'account' && b.who !== 'guest')) return fail(400, 'bad_request');
 
     const t = now();
@@ -105,7 +106,7 @@ export function makeFeedbackHandler(deps: Deps) {
               && (stage === 'ab' || JSON.stringify(old.answers) !== JSON.stringify(answers));
             return upgrade ? { writes: [{ col: 'feedback', id: attemptId, data: { ...data, created_ms: old.created_ms, internal: internal || old.internal === true } }] } : null;
           }
-          const doc = applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
+          const doc = applyServerStep(prev, placement === 'demo_end' ? 'survey_end' : placement === 'page1' ? 'survey_page1' : 'survey_exit', { kind, internal, now: t, environment: deps.environment });
           return { doc, writes: [{ col: 'feedback', id: attemptId, data }] };
         },
         { col: 'feedback', ids: [attemptId] },
