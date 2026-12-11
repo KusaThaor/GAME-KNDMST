@@ -364,6 +364,8 @@ export interface UiActions {
   albumRemoveSticker(pageId: string, stickerId: string): void;
   albumSetStyle(patch: Partial<AlbumStyle>): void;
   albumBuyIap(packId: string): void;
+  /** Mua demo trong Studio sau khi đã xác nhận hai lần: trừ ví, cấp quyền, lưu. Gọi lại món đã có thì không trừ thêm. */
+  albumPurchase(target: import('./panels/albumShopStatus').BuyTarget): import('./panels/albumShopStatus').PurchaseResult;
   albumResetIap(): void;
   roomSetDecor(decor: RoomDecorStyle, persist: boolean): void;
   outfitSet(outfit: OutfitStyle, persist: boolean): void;

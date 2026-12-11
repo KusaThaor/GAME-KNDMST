@@ -25,3 +25,6 @@
   .g-alb-studio-modal .g-alb-pick { min-height: 0; padding: 3px 8px; font-size: 12.5px; line-height: 1.2; }
   .g-alb-studio-modal .g-alb-status { font-size: 12px; }
 }
+
+.g-alb-demo-note { margin: 4px 0 8px; font-size: 12px; font-weight: 700; color: #7a5a1c; text-align: center; }
+.g-alb-pick-err { color: #b3261e; font-weight: 700; }

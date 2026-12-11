@@ -119,6 +119,8 @@ export interface SaveState {
   album_style?: { paperColor: string; paperPattern: string; coverTheme: string; washiStyle: string };
   /** Các gói vật phẩm IAP đã mở khóa. */
   album_iap_packs?: string[];
+  /** Món lẻ đã mua trong Cửa hàng trang trí sổ (mã dạng `sticker:crown`). Save cũ thiếu trường = rỗng. */
+  album_iap_items?: string[];
   /** Tùy chỉnh trang trí Phòng 2026 (tường, rèm, thảm, vật trang trí 3D). */
   room_decor?: {
     wallColor: string; floorColor: string; curtainColor: string; rugColors: [string, string, string]; bedColor: string;

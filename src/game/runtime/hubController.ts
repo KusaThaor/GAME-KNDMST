@@ -2,6 +2,7 @@
  * Điều khiển phòng 2026 (Hub): cảnh 3D phòng trọ, Hộp Kỷ Vật, Album, Điện thoại,
  * chuỗi Present-day Event (`hubSettle`/`presentPde`) và tương tác gần/chuột ở Hub.
  */
+import { purchaseAlbum, type BuyTarget, type PurchaseResult } from '../../ui/game/panels/albumShopStatus';
 import { DEFAULT_OUTFIT, DEFAULT_ROOM_DECOR, type OutfitStyle, type RoomDecorStyle } from '../../config/cosmetics';
 import { HUB_CONFIG } from '../../config/hub';
 import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
@@ -230,7 +231,7 @@ export function createHubController(deps: HubControllerDeps) {
       flipped,
       placedStickers: save.album_stickers,
       albumStyle: save.album_style,
-      iapPacks: save.album_iap_packs,
+      iapPacks: [...(save.album_iap_packs ?? []), ...(save.album_iap_items ?? [])],
       fmt,
     });
   }
@@ -682,8 +683,20 @@ export function createHubController(deps: HubControllerDeps) {
     refreshPanels();
   }
 
+  function albumPurchase(target: BuyTarget): PurchaseResult {
+    const state = { wallet: ensureWallet(), packs: (save.album_iap_packs ??= []), items: (save.album_iap_items ??= []) };
+    const result = purchaseAlbum(state, target);
+    if (result.ok) {
+      bus.emit('save_requested', { reason: 'album_iap_purchase' });
+      ui.set({ cosmetics: currentCosmeticsView() });
+      refreshPanels();
+    }
+    return result;
+  }
+
   function albumResetIap() {
     save.album_iap_packs = [];
+    save.album_iap_items = [];
     save.album_style = { paperColor: 'cream', paperPattern: 'dots', coverTheme: 'classic', washiStyle: 'amber' };
     bus.emit('save_requested', { reason: 'album_iap_reset' });
     refreshPanels();
@@ -935,6 +948,7 @@ export function createHubController(deps: HubControllerDeps) {
     albumRemoveSticker,
     albumSetStyle,
     albumBuyIap,
+    albumPurchase,
     albumResetIap,
     roomSetDecor,
     outfitSet,

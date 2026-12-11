@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { SHOP_DEMO_CONFIG, TOPUP_PACKS } from '../../../config/shopDemo';
-import { PriceFootnote } from './ShopDemoPanel';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { playSfx } from '../../../game/sfx';
 import type { AlbumStyle, PlacedStickerView } from '../store';
 import {
@@ -16,7 +15,7 @@ import {
 } from './albumCatalog';
 import { AlbumSticker, type StickerKind } from './albumStickers';
 import { CoinSvg, ShopBagSvg, StampSvg } from './shopIcons';
-import { itemStatus, shortage, type ShopItemStatus } from './albumShopStatus';
+import { buyInfo, itemStatus, shortage, type BuyTarget, type PurchaseResult, type ShopItemStatus } from './albumShopStatus';
 import './albumShop.css';
 
 type StudioTab = 'packs' | 'stickers' | 'styles';
@@ -39,6 +38,7 @@ export function AlbumStudioModal({
   wallet: balance,
   onClose,
   onApplyToAlbum,
+  onPurchase,
 }: {
   baseStyle: AlbumStyle;
   pagesRestored: number;
@@ -46,6 +46,8 @@ export function AlbumStudioModal({
   wallet?: { coin: number; stamp: number };
   onClose: () => void;
   onApplyToAlbum: (style: AlbumStyle, stickers: PlacedStickerView[]) => void;
+  /** Giao dịch demo thật (trừ ví + cấp quyền + lưu), chỉ gọi sau hộp xác nhận thứ hai. */
+  onPurchase: (target: BuyTarget) => PurchaseResult;
 }) {
   const [tab, setTab] = useState<StudioTab>('packs');
   const [studioStyle, setStudioStyle] = useState<AlbumStyle>(baseStyle);
@@ -54,9 +56,13 @@ export function AlbumStudioModal({
     { id: 'smp-2', kind: 'polaroid', x: 18, y: 78, rotate: -9 },
   ]);
   const [drag, setDrag] = useState<StudioDrag | null>(null);
-  const [payPack, setPayPack] = useState<IapPackInfo | null>(null);
+  /** Hộp 1 (giá, số dư trước/sau) rồi hộp 2 (xác nhận mua demo). Hủy ở đâu cũng không trừ, không cấp. */
+  const [buy, setBuy] = useState<{ target: BuyTarget; stage: 1 | 2 } | null>(null);
   const [payNotice, setPayNotice] = useState<{ title: string; subtitle: string; currency: IapPackInfo['currency'] } | null>(null);
+  const [buyError, setBuyError] = useState<string | null>(null);
+  const buying = useRef(false);
   const [selected, setSelected] = useState<Selected | null>(null);
+  useEffect(() => setBuyError(null), [selected]);
   const openedAt = useRef(0);
   const justOpened = () => performance.now() - openedAt.current < DOUBLE_TAP_MS;
 
@@ -160,13 +166,13 @@ export function AlbumStudioModal({
     }
   };
 
-  const priceTag = (pack: IapPackInfo) => (
-    <span class={`g-alb-price is-${pack.currency}`}>{currencyIcon(pack.currency, 13)} {pack.price} {currencyShort(pack.currency)}</span>
+  const priceTag = (c: { currency: IapPackInfo['currency']; price: number }) => (
+    <span class={`g-alb-price is-${c.currency}`}>{currencyIcon(c.currency, 13)} {c.price} {currencyShort(c.currency)}</span>
   );
   const statusTag = (status: ShopItemStatus) => (
     <span class={`g-alb-status is-${status.kind}`}>
       <span>{status.text}</span>
-      {status.kind === 'pack' && priceTag(status.pack)}
+      {status.kind === 'pack' && priceTag(status.retail ? { currency: status.retail.currency, price: status.retail.price } : status.pack)}
     </span>
   );
 
@@ -211,50 +217,68 @@ export function AlbumStudioModal({
     `washi-${studioStyle.washiStyle}`,
   ].join(' ');
 
-  const shortageAmount = payPack ? shortage(payPack, wallet) : 0;
+  const info = buy ? buyInfo(buy.target) : null;
+  const shortageAmount = info ? shortage(info, wallet) : 0;
   const isInsufficient = shortageAmount > 0;
 
-  const openPay = (pack: IapPackInfo) => {
+  const openBuy = (target: BuyTarget) => {
     playSfx('sfx_tick');
     openedAt.current = performance.now();
-    setPayPack(pack);
+    buying.current = false;
+    setBuyError(null);
+    setBuy({ target, stage: 1 });
   };
-  const confirmDemo = (title: string, subtitle: string, currency: IapPackInfo['currency']) => {
-    if (justOpened()) return;
+  const toStage2 = () => {
+    if (justOpened() || !buy || isInsufficient) return;
     playSfx('sfx_tick');
     openedAt.current = performance.now();
-    setPayPack(null);
-    setPayNotice({ title, subtitle, currency });
+    setBuy({ ...buy, stage: 2 });
+  };
+  const confirmBuy = () => {
+    if (justOpened() || !buy || !info || buying.current) return;
+    buying.current = true;                       // một lần "Mua" chỉ chạy một giao dịch dù chạm nhiều lần
+    const result = onPurchase(buy.target);
+    playSfx('sfx_tick');
+    openedAt.current = performance.now();
+    setBuy(null);
+    if (result.ok) setPayNotice({ title: result.name, subtitle: `−${result.price} ${currencyName(result.currency)} · còn ${result.after}`, currency: result.currency });
+    else setBuyError(result.reason === 'owned' ? 'Món này bạn đã có rồi, không mua lại.' : result.reason === 'short' ? `Chưa đủ: còn thiếu ${result.shortBy} ${currencyName(info.currency)}.` : 'Món này không bán.');
   };
 
   const renderSelection = () => {
     if (!selected) return <div class="g-alb-pick" data-testid="album-selection"><span class="g-alb-pick-hint">Chạm một món để thử và xem giá. Chạm thử không tốn Xu hay Tem.</span></div>;
     let name: string;
     let status: ShopItemStatus;
+    let target: BuyTarget | null = null;
     if ('packId' in selected) {
       const pack = IAP_PACKS.find((p) => p.id === selected.packId)!;
       name = pack.title;
-      status = iapPacks.includes('pack_vip') || iapPacks.includes(pack.id) ? { kind: 'owned', text: 'Đã có' } : { kind: 'pack', text: pack.short, pack };
+      status = iapPacks.includes('pack_vip') || iapPacks.includes(pack.id) ? { kind: 'owned', text: 'Đã có' } : { kind: 'pack', text: pack.short, pack, retail: null };
+      target = { kind: 'pack', packId: pack.id };
     } else {
       name = selected.label;
       status = itemStatus(selected.rule, pagesRestored, iapPacks);
+      if (selected.rule.type === 'iap' && selected.rule.itemId) target = { kind: 'item', itemId: selected.rule.itemId };
     }
     const pack = status.kind === 'pack' ? status.pack : null;
+    const cost = status.kind === 'pack' ? (status.retail ?? status.pack) : null;
     return (
       <div class="g-alb-pick" data-testid="album-selection">
         <div class="g-alb-pick-info">
           <strong>{name}</strong>
-          {pack ? (
+          {pack && cost ? (
             <span>
-              {'packId' in selected ? 'Giá gói: ' : `Thuộc ${pack.short}, giá cả gói: `}
-              <b class={`g-alb-price is-${pack.currency}`}>{currencyIcon(pack.currency, 14)} {pack.price} {currencyName(pack.currency)}</b>
+              {'packId' in selected ? 'Giá gói: ' : 'Giá món: '}
+              <b class={`g-alb-price is-${cost.currency}`}>{currencyIcon(cost.currency, 14)} {cost.price} {currencyName(cost.currency)}</b>
+              {!('packId' in selected) && <small> · cả {pack.short}: {pack.price} {currencyShort(pack.currency)}</small>}
             </span>
           ) : (
             <span>{status.kind === 'owned' ? '✓ Đã có' : status.text}</span>
           )}
+          {buyError && <span class="g-alb-pick-err" role="status">{buyError}</span>}
         </div>
-        {pack && (
-          <button type="button" class="g-studio-unlock-cta" data-act="studio-unlock-current" data-pack={pack.id} onClick={() => openPay(pack)}>
+        {pack && target && (
+          <button type="button" class="g-studio-unlock-cta" data-act="studio-unlock-current" data-pack={pack.id} onClick={() => openBuy(target!)}>
             Mở khóa
           </button>
         )}
@@ -508,75 +532,64 @@ export function AlbumStudioModal({
         </div>
       )}
 
-      {/* POPUP KHUNG TIỀN (CHỈ HIỆN KHI BẤM MỞ KHÓA) */}
-      {payPack && (
-        <div class="g-shop-soon-backdrop" data-testid="album-pay-modal" onClick={(e) => { e.stopPropagation(); if (!justOpened()) setPayPack(null); }}>
+      {/* HỘP 1: tên món, giá, số dư trước/sau. HỘP 2: xác nhận mua (demo). */}
+      {buy && info && (
+        <div class="g-shop-soon-backdrop" data-testid={buy.stage === 1 ? 'album-pay-modal' : 'album-confirm-modal'} onClick={(e) => { e.stopPropagation(); if (!justOpened()) setBuy(null); }}>
           <div class="g-alb-pay-modal" onClick={(e) => e.stopPropagation()}>
             <div class="g-alb-pay-head">
-              <h3>Mở khóa {payPack.title}</h3>
-              <button type="button" class="g-iap-close" aria-label="Đóng" onClick={() => setPayPack(null)}>✕</button>
+              <h3>{buy.stage === 1 ? `Mở khóa ${info.name}` : 'Xác nhận mua?'}</h3>
+              <button type="button" class="g-iap-close" aria-label="Đóng" onClick={() => setBuy(null)}>✕</button>
             </div>
 
             <div class="g-alb-pay-summary">
               <div class="g-alb-pay-cost">
-                <span>Chi phí mở khóa</span>
-                <strong class={`is-${payPack.currency}`}>
-                  {payPack.currency === 'coin' ? <CoinSvg size={20} /> : <StampSvg size={20} />}
-                  <span>{payPack.price} {payPack.currency === 'coin' ? wallet.coin_label : wallet.stamp_label}</span>
+                <span>{buy.stage === 1 ? 'Giá' : info.name}</span>
+                <strong class={`is-${info.currency}`}>
+                  {currencyIcon(info.currency, 20)}
+                  <span>{info.price} {currencyName(info.currency)}</span>
                 </strong>
               </div>
               <div class="g-alb-pay-balance">
-                <span>Số dư hiện tại:</span>
-                <b>{wallet[payPack.currency]} {currencyShort(payPack.currency)}</b>
+                <span>Số dư trước:</span>
+                <b data-testid="album-balance-before">{wallet[info.currency]} {currencyShort(info.currency)}</b>
               </div>
+              {!isInsufficient && (
+                <div class="g-alb-pay-balance">
+                  <span>Số dư sau:</span>
+                  <b data-testid="album-balance-after">{wallet[info.currency] - info.price} {currencyShort(info.currency)}</b>
+                </div>
+              )}
             </div>
 
             {isInsufficient ? (
               <div class="g-alb-pay-shortage">
                 <p class="g-alb-shortage-msg">
-                  Bạn còn thiếu <b>{shortageAmount} {currencyName(payPack.currency)}</b>.{payPack.currency === 'stamp' ? ' Chọn nhanh gói nạp bên dưới:' : ''}
+                  Bạn còn thiếu <b>{shortageAmount} {currencyName(info.currency)}</b>. Chơi thêm để kiếm đủ rồi quay lại.
                 </p>
-                {payPack.currency === 'stamp' && <>
-                <div class="g-alb-quick-topup">
-                  {TOPUP_PACKS.filter((tp) => !tp.isPass).slice(0, 3).map((tp) => (
-                    <button
-                      key={tp.id}
-                      type="button"
-                      class="g-alb-topup-row"
-                      onClick={() => confirmDemo(tp.title, `+${tp.stampAmount} ${wallet.stamp_label} · ${tp.priceVnd}`, 'stamp')}
-                    >
-                      <span class="g-alb-topup-left">
-                        <StampSvg size={18} />
-                        <span><b>+{tp.stampAmount} Tem</b> <small>({tp.bonusLabel})</small></span>
-                      </span>
-                      <span class="g-alb-topup-price">{tp.priceVnd}</span>
-                    </button>
-                  ))}
-                </div>
-                <PriceFootnote />
-                </>}
+                <div class="g-alb-pay-actions"><button type="button" data-act="cancel-album-pay" onClick={() => setBuy(null)}>Hủy</button></div>
+              </div>
+            ) : buy.stage === 1 ? (
+              <div class="g-alb-pay-actions">
+                <button type="button" data-act="cancel-album-pay" onClick={() => setBuy(null)}>Hủy</button>
+                <button type="button" class="primary" data-act="album-pay-continue" onClick={toStage2}>Tiếp tục</button>
               </div>
             ) : (
-              <div class="g-alb-pay-actions">
-                <button type="button" onClick={() => setPayPack(null)}>Để sau</button>
-                <button
-                  type="button"
-                  class="primary"
-                  data-act="confirm-album-pay"
-                  onClick={() => confirmDemo(payPack.title, `${payPack.price} ${currencyName(payPack.currency)}`, payPack.currency)}
-                >
-                  Xác nhận mở khóa
-                </button>
-              </div>
+              <>
+                <p class="g-alb-demo-note">Bản demo, không thanh toán tiền thật.</p>
+                <div class="g-alb-pay-actions">
+                  <button type="button" data-act="cancel-album-pay" onClick={() => setBuy(null)}>Hủy</button>
+                  <button type="button" class="primary" data-act="confirm-album-pay" onClick={confirmBuy}>Mua</button>
+                </div>
+              </>
             )}
           </div>
         </div>
       )}
 
       {payNotice && (
-        <div class="g-shop-soon-backdrop" data-testid="album-coming-soon" onClick={(e) => { e.stopPropagation(); if (!justOpened()) setPayNotice(null); }}>
+        <div class="g-shop-soon-backdrop" data-testid="album-bought" onClick={(e) => { e.stopPropagation(); if (!justOpened()) setPayNotice(null); }}>
           <div class="g-shop-soon-modal" onClick={(e) => e.stopPropagation()}>
-            <span class="g-shop-soon-badge">{SHOP_DEMO_CONFIG.coming_soon.badge}</span>
+            <span class="g-shop-soon-badge">Bản demo</span>
             <div class="g-shop-soon-item">
               {currencyIcon(payNotice.currency, 32)}
               <div>
@@ -584,11 +597,9 @@ export function AlbumStudioModal({
                 <small>{payNotice.subtitle}</small>
               </div>
             </div>
-            <h4>{SHOP_DEMO_CONFIG.coming_soon.title}</h4>
-            <p>{SHOP_DEMO_CONFIG.coming_soon.body}</p>
-            <button type="button" class="primary" onClick={() => setPayNotice(null)}>
-              {SHOP_DEMO_CONFIG.coming_soon.confirm_label}
-            </button>
+            <h4>Đã mua (bản demo)</h4>
+            <p>Món đã vào kho trang trí của bạn. Chưa thu tiền thật.</p>
+            <button type="button" class="primary" onClick={() => { if (!justOpened()) setPayNotice(null); }}>Đã hiểu</button>
           </div>
         </div>
       )}
