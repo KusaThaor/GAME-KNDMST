@@ -647,6 +647,7 @@ export function AlbumPanel({ s, a }: { s: UiState; a: UiActions }) {
         baseStyle={effectiveStyle}
         pagesRestored={pagesRestored}
         iapPacks={iapPacks}
+        wallet={s.cosmetics?.wallet}
         onClose={() => setShopOpen(false)}
         onApplyToAlbum={(style, stickers) => {
           setPreviewStyle(style);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SHOP_DEMO_CONFIG, TOPUP_PACKS } from '../../../config/shopDemo';
 import { PriceFootnote } from './ShopDemoPanel';
 import { playSfx } from '../../../game/sfx';
@@ -6,18 +6,23 @@ import type { AlbumStyle, PlacedStickerView } from '../store';
 import {
   COVER_THEMES,
   IAP_PACKS,
-  isUnlocked,
   PAPER_COLORS,
   PAPER_PATTERNS,
   STICKER_CATALOG,
   WASHI_STYLES,
   type IapPackInfo,
   type StyleOption,
+  type UnlockRule,
 } from './albumCatalog';
 import { AlbumSticker, type StickerKind } from './albumStickers';
 import { CoinSvg, ShopBagSvg, StampSvg } from './shopIcons';
+import { itemStatus, shortage, type ShopItemStatus } from './albumShopStatus';
+import './albumShop.css';
 
 type StudioTab = 'packs' | 'stickers' | 'styles';
+type Selected = { label: string; rule: UnlockRule } | { packId: IapPackInfo['id'] };
+/** Cú chạm thứ hai của một lần chạm đôi không được bấm tiếp hay đóng hộp vừa hiện. */
+const DOUBLE_TAP_MS = 400;
 type StudioDrag = { kind: StickerKind; pointerId: number; x: number; y: number; startX: number; startY: number; id?: string };
 
 const SAMPLE_PRESET_SPOTS = [
@@ -31,12 +36,14 @@ export function AlbumStudioModal({
   baseStyle,
   pagesRestored,
   iapPacks,
+  wallet: balance,
   onClose,
   onApplyToAlbum,
 }: {
   baseStyle: AlbumStyle;
   pagesRestored: number;
   iapPacks: readonly string[];
+  wallet?: { coin: number; stamp: number };
   onClose: () => void;
   onApplyToAlbum: (style: AlbumStyle, stickers: PlacedStickerView[]) => void;
 }) {
@@ -48,13 +55,20 @@ export function AlbumStudioModal({
   ]);
   const [drag, setDrag] = useState<StudioDrag | null>(null);
   const [payPack, setPayPack] = useState<IapPackInfo | null>(null);
-  const [payNotice, setPayNotice] = useState<{ title: string; subtitle: string } | null>(null);
+  const [payNotice, setPayNotice] = useState<{ title: string; subtitle: string; currency: IapPackInfo['currency'] } | null>(null);
+  const [selected, setSelected] = useState<Selected | null>(null);
+  const openedAt = useRef(0);
+  const justOpened = () => performance.now() - openedAt.current < DOUBLE_TAP_MS;
 
   const dragRef = useRef<StudioDrag | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const wallet = SHOP_DEMO_CONFIG.demo_wallet;
+  const wallet = { ...SHOP_DEMO_CONFIG.demo_wallet, coin: balance?.coin ?? SHOP_DEMO_CONFIG.demo_wallet.coin, stamp: balance?.stamp ?? SHOP_DEMO_CONFIG.demo_wallet.stamp };
+  const currencyName = (c: IapPackInfo['currency']) => (c === 'coin' ? wallet.coin_label : wallet.stamp_label);
+  const currencyShort = (c: IapPackInfo['currency']) => (c === 'coin' ? 'Xu' : 'Tem');
+  const currencyIcon = (c: IapPackInfo['currency'], size: number) => (c === 'coin' ? <CoinSvg size={size} /> : <StampSvg size={size} />);
 
-  useEffect(() => {
+  // useLayoutEffect: gắn ngay khi bắt đầu kéo, chạm nhanh không lỡ pointerup (bóng sticker kẹt, các chạm sau bị bỏ qua)
+  useLayoutEffect(() => {
     if (!drag) return;
     const onMove = (e: PointerEvent) => {
       if (!dragRef.current || e.pointerId !== dragRef.current.pointerId) return;
@@ -68,6 +82,7 @@ export function AlbumStudioModal({
       dragRef.current = null;
       setDrag(null);
       if (!cur || !canvasRef.current || e.type === 'pointercancel') return;   // trình duyệt giành lại để cuộn danh sách: không dán gì
+      if (!cur.id) selectSticker(cur.kind);
       const moved = Math.hypot(e.clientX - cur.startX, e.clientY - cur.startY);
       const r = canvasRef.current.getBoundingClientRect();
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -103,6 +118,11 @@ export function AlbumStudioModal({
     };
   }, [!!drag, sampleStickers.length]);
 
+  const selectSticker = (kind: StickerKind) => {
+    const cat = STICKER_CATALOG.find((c) => c.kind === kind);
+    if (cat) setSelected({ label: `Sticker ${cat.label}`, rule: cat.unlock });
+  };
+
   const stickOnSample = (kind: StickerKind) => {
     playSfx('sfx_tick');
     const spot = SAMPLE_PRESET_SPOTS[sampleStickers.length % SAMPLE_PRESET_SPOTS.length];
@@ -121,6 +141,7 @@ export function AlbumStudioModal({
 
   const tryPackOnSample = (pack: IapPackInfo) => {
     playSfx('sfx_tick');
+    setSelected({ packId: pack.id });
     if (pack.previewStyle) {
       setStudioStyle((prev) => ({ ...prev, ...pack.previewStyle }));
     }
@@ -139,31 +160,15 @@ export function AlbumStudioModal({
     }
   };
 
-  const detectNeededPack = (): IapPackInfo => {
-    const usedPackIds = new Set<string>();
-    const checkRule = (list: readonly StyleOption[], selectedId: string) => {
-      const opt = list.find((o) => o.id === selectedId);
-      if (opt && !isUnlocked(opt.unlock, pagesRestored, iapPacks) && opt.unlock.type === 'iap') {
-        usedPackIds.add(opt.unlock.packId);
-      }
-    };
-    checkRule(PAPER_COLORS, studioStyle.paperColor);
-    checkRule(PAPER_PATTERNS, studioStyle.paperPattern);
-    checkRule(COVER_THEMES, studioStyle.coverTheme);
-    checkRule(WASHI_STYLES, studioStyle.washiStyle);
-    for (const st of sampleStickers) {
-      const cat = STICKER_CATALOG.find((c) => c.kind === st.kind);
-      if (cat && !isUnlocked(cat.unlock, pagesRestored, iapPacks) && cat.unlock.type === 'iap') {
-        usedPackIds.add(cat.unlock.packId);
-      }
-    }
-    if (usedPackIds.has('pack_vip') || (usedPackIds.has('pack_stickers') && usedPackIds.has('pack_papers'))) {
-      return IAP_PACKS.find((p) => p.id === 'pack_vip')!;
-    }
-    if (usedPackIds.has('pack_papers')) return IAP_PACKS.find((p) => p.id === 'pack_papers')!;
-    if (usedPackIds.has('pack_stickers')) return IAP_PACKS.find((p) => p.id === 'pack_stickers')!;
-    return IAP_PACKS[2];
-  };
+  const priceTag = (pack: IapPackInfo) => (
+    <span class={`g-alb-price is-${pack.currency}`}>{currencyIcon(pack.currency, 13)} {pack.price} {currencyShort(pack.currency)}</span>
+  );
+  const statusTag = (status: ShopItemStatus) => (
+    <span class={`g-alb-status is-${status.kind}`}>
+      <span>{status.text}</span>
+      {status.kind === 'pack' && priceTag(status.pack)}
+    </span>
+  );
 
   const renderStyleSection = (label: string, options: readonly StyleOption[], key: keyof AlbumStyle, isPattern = false) => (
     <div class="g-studio-style-block">
@@ -171,7 +176,8 @@ export function AlbumStudioModal({
       <div class="g-studio-style-chips">
         {options.map((opt) => {
           const active = studioStyle[key] === opt.id;
-          const unlocked = isUnlocked(opt.unlock, pagesRestored, iapPacks);
+          const status = itemStatus(opt.unlock, pagesRestored, iapPacks);
+          const unlocked = status.kind === 'free' || status.kind === 'owned';
           return (
             <button
               key={opt.id}
@@ -180,6 +186,7 @@ export function AlbumStudioModal({
               onClick={() => {
                 playSfx('sfx_tick');
                 setStudioStyle((prev) => ({ ...prev, [key]: opt.id }));
+                setSelected({ label: `${opt.label} · ${label}`, rule: opt.unlock });
               }}
             >
               <span
@@ -187,11 +194,7 @@ export function AlbumStudioModal({
                 style={{ background: opt.swatch, backgroundSize: isPattern ? '10px 10px' : undefined }}
               />
               <span>{opt.label}</span>
-              {!unlocked && (
-                <span class="g-lock-tag">
-                  {opt.unlock.type === 'iap' ? <StampSvg size={11} /> : opt.unlock.type === 'milestone' ? `${opt.unlock.pagesRequired}T` : ''}
-                </span>
-              )}
+              {statusTag(status)}
             </button>
           );
         })}
@@ -208,15 +211,59 @@ export function AlbumStudioModal({
     `washi-${studioStyle.washiStyle}`,
   ].join(' ');
 
-  const isInsufficient = payPack
-    ? (payPack.currency === 'coin' ? payPack.price > wallet.coin : payPack.price > wallet.stamp)
-    : false;
-  const shortageAmount = payPack
-    ? Math.max(0, payPack.price - (payPack.currency === 'coin' ? wallet.coin : wallet.stamp))
-    : 0;
+  const shortageAmount = payPack ? shortage(payPack, wallet) : 0;
+  const isInsufficient = shortageAmount > 0;
+
+  const openPay = (pack: IapPackInfo) => {
+    playSfx('sfx_tick');
+    openedAt.current = performance.now();
+    setPayPack(pack);
+  };
+  const confirmDemo = (title: string, subtitle: string, currency: IapPackInfo['currency']) => {
+    if (justOpened()) return;
+    playSfx('sfx_tick');
+    openedAt.current = performance.now();
+    setPayPack(null);
+    setPayNotice({ title, subtitle, currency });
+  };
+
+  const renderSelection = () => {
+    if (!selected) return <div class="g-alb-pick" data-testid="album-selection"><span class="g-alb-pick-hint">Chạm một món để thử và xem giá. Chạm thử không tốn Xu hay Tem.</span></div>;
+    let name: string;
+    let status: ShopItemStatus;
+    if ('packId' in selected) {
+      const pack = IAP_PACKS.find((p) => p.id === selected.packId)!;
+      name = pack.title;
+      status = iapPacks.includes('pack_vip') || iapPacks.includes(pack.id) ? { kind: 'owned', text: 'Đã có' } : { kind: 'pack', text: pack.short, pack };
+    } else {
+      name = selected.label;
+      status = itemStatus(selected.rule, pagesRestored, iapPacks);
+    }
+    const pack = status.kind === 'pack' ? status.pack : null;
+    return (
+      <div class="g-alb-pick" data-testid="album-selection">
+        <div class="g-alb-pick-info">
+          <strong>{name}</strong>
+          {pack ? (
+            <span>
+              {'packId' in selected ? 'Giá gói: ' : `Thuộc ${pack.short}, giá cả gói: `}
+              <b class={`g-alb-price is-${pack.currency}`}>{currencyIcon(pack.currency, 14)} {pack.price} {currencyName(pack.currency)}</b>
+            </span>
+          ) : (
+            <span>{status.kind === 'owned' ? '✓ Đã có' : status.text}</span>
+          )}
+        </div>
+        {pack && (
+          <button type="button" class="g-studio-unlock-cta" data-act="studio-unlock-current" data-pack={pack.id} onClick={() => openPay(pack)}>
+            Mở khóa
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div class="g-iap-backdrop" onClick={onClose}>
+    <div class="g-iap-backdrop" onClick={() => { if (!justOpened()) onClose(); }}>
       <div class="g-alb-studio-modal" onClick={(e) => e.stopPropagation()} data-testid="iap-shop-modal">
         <header class="g-alb-studio-head">
           <div class="g-alb-studio-title">
@@ -333,17 +380,6 @@ export function AlbumStudioModal({
 
             <div class="g-alb-studio-foot">
               <span>Kéo thả hoặc bấm sticker bên phải để dán lên trang mẫu</span>
-              <button
-                type="button"
-                class="g-studio-unlock-cta"
-                data-act="studio-unlock-current"
-                onClick={() => {
-                  playSfx('sfx_tick');
-                  setPayPack(detectNeededPack());
-                }}
-              >
-                Mở khóa bộ đang thử
-              </button>
             </div>
           </div>
 
@@ -378,12 +414,19 @@ export function AlbumStudioModal({
                 <div class="g-studio-pack-list">
                   {IAP_PACKS.map((pack) => {
                     const owned = iapPacks.includes('pack_vip') || iapPacks.includes(pack.id);
+                    const picked = !!selected && 'packId' in selected && selected.packId === pack.id;
                     return (
-                      <article key={pack.id} class={`g-studio-pack-card ${pack.id === 'pack_vip' ? 'vip' : ''}`}>
+                      <article
+                        key={pack.id}
+                        class={`g-studio-pack-card ${pack.id === 'pack_vip' ? 'vip' : ''} ${picked ? 'picked' : ''}`}
+                        data-pack={pack.id}
+                        onClick={() => setSelected({ packId: pack.id })}
+                      >
                         {pack.badge && <span class="g-studio-pack-badge">{pack.badge}</span>}
                         <div class="g-studio-pack-head">
                           <strong>{pack.title}</strong>
                           <small>{pack.subtitle}</small>
+                          <span class="g-alb-pack-price">{owned ? '✓ Đã có' : <>{priceTag(pack)} <small>{currencyName(pack.currency)}</small></>}</span>
                         </div>
                         <div class="g-iap-preview-strip">
                           {pack.previewStickers?.map((k) => (
@@ -392,7 +435,7 @@ export function AlbumStudioModal({
                               type="button"
                               class="g-studio-mini-stick"
                               title="Bấm để dán thử lên trang mẫu"
-                              onClick={() => stickOnSample(k)}
+                              onClick={(e) => { e.stopPropagation(); stickOnSample(k); selectSticker(k); }}
                             >
                               <AlbumSticker kind={k} />
                             </button>
@@ -408,21 +451,6 @@ export function AlbumStudioModal({
                           <button type="button" class="g-iap-try-btn" onClick={() => tryPackOnSample(pack)}>
                             Thử cả bộ lên mẫu
                           </button>
-                          {owned ? (
-                            <span class="g-iap-owned-pill">✓ Đã sở hữu</span>
-                          ) : (
-                            <button
-                              type="button"
-                              class="g-iap-buy-btn"
-                              data-act={`buy-${pack.id}`}
-                              onClick={() => {
-                                playSfx('sfx_tick');
-                                setPayPack(pack);
-                              }}
-                            >
-                              Mở khóa
-                            </button>
-                          )}
                         </div>
                       </article>
                     );
@@ -433,12 +461,15 @@ export function AlbumStudioModal({
               {tab === 'stickers' && (
                 <div class="g-studio-sticker-grid">
                   {STICKER_CATALOG.map((st) => {
-                    const unlocked = isUnlocked(st.unlock, pagesRestored, iapPacks);
+                    const status = itemStatus(st.unlock, pagesRestored, iapPacks);
+                    const unlocked = status.kind === 'free' || status.kind === 'owned';
                     return (
                       <button
                         key={st.kind}
                         type="button"
                         class={`g-studio-sticker-tile ${!unlocked ? 'locked' : ''}`}
+                        data-sticker={st.kind}
+                        onClick={(e) => { if (e.detail === 0) { stickOnSample(st.kind); selectSticker(st.kind); } }}
                         title={`Kéo hoặc bấm để dán "${st.label}" lên trang mẫu`}
                         onPointerDown={(e) => {
                           e.preventDefault();
@@ -450,11 +481,7 @@ export function AlbumStudioModal({
                       >
                         <AlbumSticker kind={st.kind} />
                         <span>{st.label}</span>
-                        {!unlocked && (
-                          <span class="g-tile-lock">
-                            {st.unlock.type === 'iap' ? <StampSvg size={12} /> : st.unlock.type === 'milestone' ? `${st.unlock.pagesRequired}T` : ''}
-                          </span>
-                        )}
+                        {statusTag(status)}
                       </button>
                     );
                   })}
@@ -470,6 +497,7 @@ export function AlbumStudioModal({
                 </div>
               )}
             </div>
+            {renderSelection()}
           </div>
         </div>
       </div>
@@ -482,7 +510,7 @@ export function AlbumStudioModal({
 
       {/* POPUP KHUNG TIỀN (CHỈ HIỆN KHI BẤM MỞ KHÓA) */}
       {payPack && (
-        <div class="g-shop-soon-backdrop" data-testid="album-pay-modal" onClick={() => setPayPack(null)}>
+        <div class="g-shop-soon-backdrop" data-testid="album-pay-modal" onClick={(e) => { e.stopPropagation(); if (!justOpened()) setPayPack(null); }}>
           <div class="g-alb-pay-modal" onClick={(e) => e.stopPropagation()}>
             <div class="g-alb-pay-head">
               <h3>Mở khóa {payPack.title}</h3>
@@ -499,28 +527,23 @@ export function AlbumStudioModal({
               </div>
               <div class="g-alb-pay-balance">
                 <span>Số dư hiện tại:</span>
-                <b>{payPack.currency === 'coin' ? wallet.coin : wallet.stamp} {payPack.currency === 'coin' ? 'Xu' : 'Tem'}</b>
+                <b>{wallet[payPack.currency]} {currencyShort(payPack.currency)}</b>
               </div>
             </div>
 
             {isInsufficient ? (
               <div class="g-alb-pay-shortage">
                 <p class="g-alb-shortage-msg">
-                  Bạn còn thiếu <b>{shortageAmount} {payPack.currency === 'coin' ? wallet.coin_label : wallet.stamp_label}</b>. Chọn nhanh gói nạp bên dưới:
+                  Bạn còn thiếu <b>{shortageAmount} {currencyName(payPack.currency)}</b>.{payPack.currency === 'stamp' ? ' Chọn nhanh gói nạp bên dưới:' : ''}
                 </p>
+                {payPack.currency === 'stamp' && <>
                 <div class="g-alb-quick-topup">
                   {TOPUP_PACKS.filter((tp) => !tp.isPass).slice(0, 3).map((tp) => (
                     <button
                       key={tp.id}
                       type="button"
                       class="g-alb-topup-row"
-                      onClick={() => {
-                        playSfx('sfx_tick');
-                        setPayNotice({
-                          title: tp.title,
-                          subtitle: `+${tp.stampAmount} ${wallet.stamp_label} · ${tp.priceVnd}`,
-                        });
-                      }}
+                      onClick={() => confirmDemo(tp.title, `+${tp.stampAmount} ${wallet.stamp_label} · ${tp.priceVnd}`, 'stamp')}
                     >
                       <span class="g-alb-topup-left">
                         <StampSvg size={18} />
@@ -531,6 +554,7 @@ export function AlbumStudioModal({
                   ))}
                 </div>
                 <PriceFootnote />
+                </>}
               </div>
             ) : (
               <div class="g-alb-pay-actions">
@@ -539,13 +563,7 @@ export function AlbumStudioModal({
                   type="button"
                   class="primary"
                   data-act="confirm-album-pay"
-                  onClick={() => {
-                    playSfx('sfx_tick');
-                    setPayNotice({
-                      title: payPack.title,
-                      subtitle: `${payPack.price} ${payPack.currency === 'coin' ? wallet.coin_label : wallet.stamp_label}`,
-                    });
-                  }}
+                  onClick={() => confirmDemo(payPack.title, `${payPack.price} ${currencyName(payPack.currency)}`, payPack.currency)}
                 >
                   Xác nhận mở khóa
                 </button>
@@ -556,11 +574,11 @@ export function AlbumStudioModal({
       )}
 
       {payNotice && (
-        <div class="g-shop-soon-backdrop" data-testid="album-coming-soon" onClick={() => setPayNotice(null)}>
+        <div class="g-shop-soon-backdrop" data-testid="album-coming-soon" onClick={(e) => { e.stopPropagation(); if (!justOpened()) setPayNotice(null); }}>
           <div class="g-shop-soon-modal" onClick={(e) => e.stopPropagation()}>
             <span class="g-shop-soon-badge">{SHOP_DEMO_CONFIG.coming_soon.badge}</span>
             <div class="g-shop-soon-item">
-              <StampSvg size={32} />
+              {currencyIcon(payNotice.currency, 32)}
               <div>
                 <h3>{payNotice.title}</h3>
                 <small>{payNotice.subtitle}</small>

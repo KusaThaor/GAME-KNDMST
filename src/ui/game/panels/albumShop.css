@@ -1,0 +1,27 @@
+/* Cửa hàng trang trí sổ: giá trên từng món + thanh "món đang chọn". Chỉ áp trong .g-alb-studio-modal. */
+.g-alb-studio-modal .g-alb-status { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px 5px; font-size: 12px; font-weight: 700; line-height: 1.2; color: #6b5848; }
+.g-alb-studio-modal .g-alb-status.is-owned, .g-alb-studio-modal .g-alb-status.is-free { color: #2b7a42; }
+.g-alb-studio-modal .g-alb-price { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; white-space: nowrap; }
+.g-alb-studio-modal .g-alb-price.is-coin { color: #92400e; }
+.g-alb-studio-modal .g-alb-price.is-stamp { color: #6b21a8; }
+.g-alb-studio-modal .g-alb-price svg, .g-ui .g-alb-studio-modal .g-studio-sticker-tile .g-alb-price svg { width: 14px; height: 14px; flex: none; }
+.g-alb-studio-modal .g-alb-pack-price { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 14px; font-weight: 800; }
+.g-alb-studio-modal .g-studio-pack-card { cursor: pointer; }
+.g-alb-studio-modal .g-studio-pack-card.picked { border-color: #7e22ce; box-shadow: 0 0 0 2px rgba(126,34,206,.25); }
+
+.g-alb-studio-modal .g-alb-pick { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 6px 10px; border: 2px solid rgba(126,34,206,.35); border-radius: 12px; background: #fff; font-size: 13px; line-height: 1.25; }
+.g-alb-studio-modal .g-alb-pick-info { display: flex; flex-direction: column; min-width: 0; }
+.g-alb-studio-modal .g-alb-pick-hint { font-weight: 700; opacity: .75; }
+.g-ui .g-alb-studio-modal .g-alb-pick .g-studio-unlock-cta { flex: none; min-width: 88px; min-height: 44px; }
+
+/* Trang mẫu phải thấy trọn, kể cả mép dưới */
+.g-alb-studio-modal .g-studio-sample-leaf { min-height: 0; overflow-y: auto; }
+.g-alb-studio-modal .g-studio-sample-photo svg { height: clamp(72px, 15vh, 108px); }
+
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-alb-studio-modal .g-alb-studio-left { grid-template-columns: minmax(0, .8fr) minmax(0, 1.4fr); }
+  .g-alb-studio-modal .g-studio-sample-photo svg { height: clamp(60px, 22dvh, 120px); }
+  .g-alb-studio-modal .g-alb-right, .g-alb-studio-modal .g-alb-studio-right { gap: 5px; }
+  .g-alb-studio-modal .g-alb-pick { min-height: 0; padding: 3px 8px; font-size: 12.5px; line-height: 1.2; }
+  .g-alb-studio-modal .g-alb-status { font-size: 12px; }
+}
