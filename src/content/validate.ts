@@ -108,7 +108,8 @@ function stepLines(s: Step): DialogueLine[] {
     case 'minigame': return [...(s.intro_lines ?? []), ...(s.lines ?? [])];
     case 'choice': return [...(s.prompt ? [s.prompt] : []), ...s.options.flatMap((o) => o.lines ?? [])];
     case 'collect': return Object.values(s.lines_by_target ?? {}).flat();
-    case 'photo': return [...(s.intro_lines ?? []), ...(s.first_line ? [s.first_line] : []), ...(s.countdown_lines ?? []), ...(s.after_lines ?? [])];
+    case 'follow': return [...(s.lost_lines ?? []), ...(s.arrive_lines ?? [])];
+    case 'photo': return [...(s.intro_lines ?? []), ...(s.first_line ? [s.first_line] : []), ...(s.challenge?.script?.lines ?? []), ...(s.countdown_lines ?? []), ...(s.after_lines ?? [])];
     default: return [];
   }
 }
@@ -252,9 +253,9 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
     checkFlags(q.rewards?.flags, `quest ${q.id}`);
     q.rewards?.fragment_ids?.forEach((f) => need(fragments, f, `quest ${q.id}`));
     q.rewards?.album_entry_ids?.forEach((e) => need(entries, e, `quest ${q.id}`));
-    const stepRe = new RegExp(`^${q.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.s\\d{2}$`);
+    const stepRe = new RegExp(`^${q.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.s\\d{2}[a-z]?$`);
     for (const s of q.steps) {
-      if (!stepRe.test(s.id)) err('bad_id', s.id, `bước "${s.id}" phải có dạng ${q.id}.sNN`);
+      if (!stepRe.test(s.id)) err('bad_id', s.id, `bước "${s.id}" phải có dạng ${q.id}.sNN (có thể thêm 1 chữ thường: sNNa)`);
       if (steps.has(s.id)) err('duplicate_id', s.id, `bước "${s.id}" bị trùng`);
       steps.set(s.id, { quest: q, step: s });
       for (const l of stepLines(s)) {
@@ -272,7 +273,12 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
         const report = config.environment === 'production' ? err : warn;
         report('minigame_unknown_id', s.id, `Bước ${s.id} dùng mã trò chưa có trong danh sách: "${s.game}"`);
       }
-      if (s.kind === 'choice') { s.options.forEach((o) => checkFlags(o.set_flags, `bước ${s.id}`)); s.about?.forEach((a) => checkActor(a, `bước ${s.id}`)); if (s.options.length < 2) err('bad_choice', s.id, `bước "${s.id}" cần ít nhất 2 lựa chọn`); }
+      if (s.kind === 'choice') {
+        s.options.forEach((option) => checkFlags(option.set_flags, `bước ${s.id}`));
+        s.about?.forEach((actor) => checkActor(actor, `bước ${s.id}`));
+        if (s.single_response && s.options.length !== 1) err('bad_choice', s.id, `bước "${s.id}" cần đúng một câu đáp`);
+        if (!s.single_response && s.options.length < 2) err('bad_choice', s.id, `bước "${s.id}" cần ít nhất 2 lựa chọn`);
+      }
       if (s.kind === 'setFlag') checkFlags({ [s.flag]: s.value }, `bước ${s.id}`);
       if (s.kind === 'compose_message') { need(threads, s.thread_id, `bước ${s.id}`); if (s.openers.length < 2) err('bad_choice', s.id, `bước "${s.id}" cần ít nhất 2 cách mở lời`); }
       if (s.kind === 'phone_ui' && s.thread_id) need(threads, s.thread_id, `bước ${s.id}`);
@@ -302,8 +308,21 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
         if (c.cue === 'camera' && c.camera_id !== null && cameras && !cameras.has(c.camera_id)) err('missing_ref', c.camera_id, `máy ảnh "${c.camera_id}" không có trong ${where} (cue ở bước ${s.id})`);
       }
       if (s.kind === 'goto' || s.kind === 'interact' || s.kind === 'place') tgt(s.target);
+      // GDD Trang 1 v0.4: bước theo-dõi (Đức dẫn tới cửa) và phạt về lớp trễ trỏ marker thật trên bản đồ
+      if (s.kind === 'follow') {
+        act(s.guide);
+        if (s.route.length < 2) err('bad_follow', s.id, `bước "${s.id}": tuyến dẫn đường cần ít nhất 2 điểm`);
+        for (const m of [...s.route, s.door]) place(m, s, ['spot', 'interact']);
+        if (s.remind_after_s !== undefined && s.remind_after_s <= 0) err('bad_follow', s.id, `bước "${s.id}": remind_after_s phải > 0`);
+      }
+      if (s.kind === 'late_return') {
+        place(s.target, s, ['spot', 'interact']);
+        if (!(s.penalty_per_min >= 0) || !(s.grace_s >= 0)) err('bad_late_return', s.id, `bước "${s.id}": penalty_per_min và grace_s phải ≥ 0`);
+      }
       if (s.kind === 'collect') s.targets.forEach(tgt);
       if (s.kind === 'talk') act(s.with);
+      for (const actor of s.followers ?? []) act(actor);
+      if (s.playerGuide) act(s.playerGuide.actor);
       if (s.kind === 'photo') { s.subjects.forEach(act); if (cameras && !cameras.has(s.camera_id)) err('missing_ref', s.camera_id, `máy ảnh "${s.camera_id}" không có trong ${where} (bước ${s.id})`); }
     }
   };
@@ -322,6 +341,10 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
     d.interactables.forEach((i) => { if (!ID_PATTERNS.interactable.test(i.id)) err('bad_id', i.id, `vật tương tác "${i.id}" sai mẫu itr.<map>.<slug>`); });
     d.cameras.forEach((c) => { if (!ID_PATTERNS.camera.test(c.id)) err('bad_id', c.id, `máy ảnh "${c.id}" sai mẫu cam.<slug>.<slug>`); });
     d.npc_placements.forEach((n) => checkActor(n.actor, where));
+    for (const m of d.name_masks ?? []) {
+      checkActor(m.actor, where);
+      if (!steps.get(m.until_step)) err('missing_ref', m.until_step, `bước "${m.until_step}" không tồn tại (name_masks, ${where})`);
+    }
     for (const o of d.zone_name_overrides ?? []) {
       if (map && !map.zones.some((z) => z.zone_id === o.zone_id)) err('missing_ref', o.zone_id, `khu "${o.zone_id}" không có trong ${d.map_id} (zone_name_overrides, ${where})`);
       if (!o.name.trim()) err('bad_zone_override', d.id, `${where}: zone_name_overrides cho ${o.zone_id} thiếu tên`);

@@ -39,6 +39,7 @@ export function cleanLegacyAnalytics(): void {
 export type FlushResult = { ok: boolean; status?: number; body?: unknown };
 
 export interface TrackerOptions {
+  disabled?: boolean;
   identity: Identity;
   releaseStage: ReleaseStage;
   endpoint?: string;
@@ -92,6 +93,13 @@ export class Tracker implements MeasureSink {
     this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
     this.now = opts.now ?? Date.now;
     this.buildVersion = opts.buildVersion ?? __BUILD_VERSION__;
+    if (opts.disabled) {
+      this.stopped = true;
+      this.tmp = this.seenKey = '';
+      this.queueStore = null;
+      this.seen = this.committed = { s: [], a: [], d: [] };
+      return;
+    }
     cleanLegacyAnalytics();
     this.tmp = this.loadTmp();
     this.queueStore = store(this.research ? 'local' : 'session');

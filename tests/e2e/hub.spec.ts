@@ -44,9 +44,8 @@ async function finishDay(page: Page) {
   const t0 = Date.now();
   while (!(await page.locator('[data-testid="day-end"]').count())) {
     await page.evaluate(() => {
-      // N-01: Trang 1 có trò thật (mật lệnh, đá cầu, lau bảng, mì tôm) — bot không chơi được nên bấm "Bỏ qua" như người chơi
-      const skip = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="minigame"] button')].find((b) => b.textContent?.trim() === 'Bỏ qua');
-      if (skip) skip.click(); else window.__game!.botStep({ name: 'Tí', optional: false });
+      // N-01: Trang 1 có trò thật (mật lệnh, đá cầu, lau bảng, mì tôm) — bot không chơi được nên chốt lượt đạt (botStep → passMinigame)
+      window.__game!.botStep({ name: 'Tí', optional: false });
     });
     await page.waitForTimeout(60);
     if (Date.now() - t0 > 200_000) throw new Error('không tới màn kết Trang');
@@ -70,6 +69,17 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     await page.locator('[data-act="profile-ok"]').click();
     await expect.poll(async () => (await state(page)).mode).toBe('hub');
     await expect(page.locator('[data-testid="keys"]')).toContainText('WASD');
+
+    // ---- GDD Trang 1 v0.4 §3: quest đầu là sổ đỏ — đọc xong (3 lượt, bằng Space) thì thùng mới "sáng" để mở ra lần đầu ----
+    const start = (await hubv(page)).player;
+    await page.evaluate(() => window.__game!.hubTeleport(1.85, -1.2, 0));
+    await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
+    await expect.poll(async () => {
+      const st = (await page.evaluate(() => window.__game!.state())) as unknown as { active: string[]; ui: { panel: string | null } };
+      if (st.active.includes('q_hub_pd_01.s02') || st.ui.panel) await page.keyboard.press('Space');
+      return st.active.includes('q_hub_pd_01.s02') || st.ui.panel !== null;
+    }, { timeout: 30_000, intervals: [250] }).toBe(false);
+    await page.evaluate(([x, z]) => window.__game!.hubTeleport(x, z, 0), [start.x, start.z]);
 
     // ---- nhìn quanh (đổi có chủ ý ở 5d07e15, 28/11: phòng quay 360°): rê con trỏ chỉ LIẾC ±35° quanh hướng người,
     //      để yên ở mép màn hình thì không quay vòng; xoay người thật bằng phím ←/→ hoặc kéo chuột/chạm ----
@@ -134,10 +144,11 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
 
     // bấm mật lệnh → độc thoại B10 của Player (N-08: mở thùng trước, độc thoại sau; chờ Space) → chuyển cảnh → Trang 1
     await clickHub(page, 'art_m1_01');
-    await expect(page.locator('[data-testid="dialogue"] .text')).toContainText('Mật lệnh này', { timeout: 10_000 });
+    // GDD v0.4 §3/§4: chọn mẩu giấy → 4 lượt (lời dẫn tả mẩu giấy trước, rồi thoại Player) → fade vào Trang 1
+    await expect(page.locator('[data-testid="narrator-banner"], [data-testid="dialogue"]').first()).toBeVisible({ timeout: 10_000 });
     await expect.poll(async () => {
       const s = await state(page);
-      if (s.ui.dialogue) await page.keyboard.press('Space');
+      if (s.ui.dialogue || (s.ui as { narrator?: unknown }).narrator) await page.keyboard.press('Space');
       return `${s.mode}|${s.day}`;
     }, { timeout: 60_000, intervals: [250] }).toBe('day|d.g06.01');
 
@@ -145,6 +156,9 @@ test.describe('phòng 2026 góc nhìn thứ nhất', () => {
     await finishDay(page);
     await spaceThrough(page, 30_000);                                           // thông báo Album / kệ
     h = await hubv(page);
+    // chủ dự án 11/12: sau mỗi ký ức về giữa phòng, không về ghế bàn học
+    expect(h.player.x).toBeCloseTo(0, 1);
+    expect(h.player.z).toBeCloseTo(0.4, 1);
     expect(item(h, 'art_m1_01')).toBeUndefined();
     expect(item(h, 'art_m1_02')).toMatchObject({ state: 'glow', clickable: true });
     expect(item(h, 'art_m1_03')).toMatchObject({ state: 'dim' });

@@ -63,6 +63,8 @@ export interface BoxView {
 export interface AlbumEntryView {
   id: string; slot_type: string; owned: boolean; text: string | null; url: string | null; isPhoto: boolean;
   variants: number; selected: number;
+  /** GDD §11: ô chỉ giữ tấm đã xác nhận (bước photo `keep: 'selected'`) → không hiện tab "Ảnh 1/2/3". */
+  keepSelected?: boolean;
 }
 export interface PlacedStickerView {
   id: string; kind: string; x: number; y: number; rotate: number;
@@ -77,7 +79,7 @@ export interface AlbumView {
   progress: string;
   pagesRestored: number;
   coverUrl: string | null;
-  pages: { page_id: string; title: string; state: string; entries: AlbumEntryView[]; back: { entry_id: string; text: string } | null; flipped: boolean }[];
+  pages: { page_id: string; title: string; state: string; entries: AlbumEntryView[]; back: { entry_id: string; text: string } | null; flipped: boolean; canRecall?: boolean }[];
   placedStickers?: Record<string, PlacedStickerView[]>;
   albumStyle?: AlbumStyle;
   iapPacks?: string[];
@@ -95,6 +97,8 @@ export interface PhoneView {
 }
 export interface PhotoView {
   phase: 'ready' | 'countdown' | 'preview' | 'pick';
+  keepDisabled?: boolean;
+  aimFrame?: { width: number; height: number };
   mode: string; seconds: number; posed: boolean;
   url: string | null; marks: { label: string; ok: boolean }[]; score: number; display: 'marks' | 'score';
   /** Chụp nhiều lần (N-14): lần đang chụp (đếm từ 1) / tổng số lần. */
@@ -106,12 +110,36 @@ export interface PhotoView {
   /** Thoại chen không chặn lúc đếm ngược (chỉ hiện trong phase 'countdown'). */
   countdownLine?: { who: string; color: string; text: string } | null;
   /** Màn chọn 1 tấm (phase 'pick'): các tấm vừa chụp và tấm đang chọn. */
-  picks?: { url: string; marks: { label: string; ok: boolean }[]; score: number }[];
+  picks?: { url: string; marks: { label: string; ok: boolean }[]; score: number; /** thử thách: tấm đạt đủ 3 điều kiện */ ok?: boolean }[];
   picked?: number;
+  /** GDD Trang 1 v0.4 §10.2: thử thách ảnh hẹn giờ (ảnh bộ ba). Không có = luồng chụp cũ. */
+  challenge?: PhotoChallengeView;
+}
+
+/** Trạng thái thử thách ảnh hẹn giờ cho PhotoOverlay (photoRunner đặt). */
+export interface PhotoChallengeView {
+  /** Tấm đang chụp (phase ready/countdown) hoặc số tấm đã chụp (phase pick) trong lượt; tối đa `max`. */
+  shot: number; max: number;
+  /** Lượt thử thứ mấy (đếm từ 1). */
+  attempt: number;
+  /** Dáng/biểu cảm được giao cho tấm này (nhãn), id để làm nổi nút. */
+  ask: string | null; askPose?: PhotoPoseId; askFace?: PhotoFaceId;
+  /** Đang chọn. */
+  pose: PhotoPoseId; face: PhotoFaceId;
+  /** Vùng canh trên màn (phần trăm khung cảnh); `ok` = tâm khung đang nằm trong vùng. null = không có vùng canh. */
+  aim: { x: number; y: number; ok: boolean; front: boolean } | null;
+  /** Số lần thua đã ghi của bước; `skip` = đã mở "Bỏ qua". */
+  fails: number; skip: boolean;
+  /** Màn xem lại: còn lượt bấm / hết lượt mà chưa tấm nào đạt / đã có tấm đạt. */
+  more?: boolean; exhausted?: boolean; anyPassed?: boolean;
+  /** Xu thưởng khi giữ ảnh đạt. */
+  reward: number;
 }
 
 /** Chế độ chụp ảnh tự do đang mở (ViewfinderHUD vẽ theo đây). */
 export interface CameraView {
+  story?: boolean;
+  retryLabel?: string;
   mode: PhotoShootMode;
   /** Chỉ có ở chân máy: nhìn qua ống kính, hay nhìn quanh như thường. */
   view: 'lens' | 'follow';
@@ -135,6 +163,9 @@ export interface CameraView {
   facingAway: boolean;
   /** Số bạn đứng gần đang tạo dáng cùng được. */
   friends: number;
+  /** Từng bạn đang tạo dáng cùng (mã, tên ngắn, dáng và mặt đang áp) và bạn đang chọn để chỉnh (null = cả nhóm). */
+  friendList: { id: string; name: string; pose: PhotoFriendPoseId; face: PhotoFaceId }[];
+  selectedFriend: string | null;
   /** Giây còn lại (làm tròn lên); null = không đếm ngược. */
   countdown: number | null;
   zoom: number; canZoomIn: boolean; canZoomOut: boolean;
@@ -144,7 +175,7 @@ export interface CameraView {
   busy: boolean;
   message: string | null;
   /** Màn xem lại ảnh vừa chụp. `full` = bộ nhớ đầy khi bấm lưu. */
-  review: { url: string; saved: boolean; saving: boolean; full: boolean; message: string | null } | null;
+  review: { url: string; canKeep?: boolean; saved: boolean; saving: boolean; full: boolean; message: string | null } | null;
 }
 
 /** Ảnh "Khoảnh khắc tự do" (tab trong Album và màn bộ nhớ đầy). */
@@ -189,6 +220,16 @@ export interface UiState {
   /** Có cho người chơi đổi kiểu camera / bật Nhìn tự do không (CAMERA_OPTIONS; mặc định tắt). */
   camOptions: { modeSwitch: boolean; freeLook: boolean };
   pointerLocked: boolean;
+  /**
+   * Quyền điều khiển hiện tại (runtime/controlGate.ts, controller Ngày/phòng 2026 cập nhật mỗi khi đổi).
+   * HUD đọc `move` để hiện nút tròn. Chưa có (null) = HUD dùng điều kiện cũ.
+   */
+  controls?: { move: boolean; look: boolean; interact: boolean; advance: boolean } | null;
+  /**
+   * Dàn cảnh khai quyền đi lại / xoay (controlGate.ts): `move: false` khóa đi lại, `move: true` cho đi lại trong lúc thoại,
+   * `look: false` = camera đạo diễn giữ khung. null = mặc định. `cancelAll` tự xóa.
+   */
+  stageControl?: { move?: boolean; look?: boolean } | null;
   dialogue: { who: string; color: string; text: string; speakerId?: string; rigId?: CharacterId; grade?: 6 | 9; thought?: boolean } | null;
   narrator: { text: string; channel: 'narrator' | 'world_event'; backdrop?: string | null } | null;
   /** `instant` = thẻ mở màn Ngày: hiện đủ ngay từ khung hình đầu (không mờ dần vào, không lộ cảnh 3D phía sau). */
@@ -202,17 +243,28 @@ export interface UiState {
   profile: boolean;
   endPrompt: { open: number } | null;
   dayEnd: { title: string; replay: boolean } | null;
+  /** Người chơi chọn "Ở lại" ở bảng kết Trang: còn trong cảnh, có nút "Về phòng" góc phải dưới. */
+  dayStay: boolean;
+  /** Đang chờ xin làm khảo sát sau một Trang ('page1' = sau Trang 1, 'end' = hết bản thử). Popup hiện khi màn yên. */
+  surveyAsk: false | 'page1' | 'end';
+  /** Đã gửi phiếu sau Trang 1 → phiếu cuối chỉ còn Phần B. */
+  surveyOnlyB?: boolean;
+  /** Người chơi cũ vào lại: hỏi có chơi lại từ đầu không. */
+  replayAsk: false | 'account' | 'guest';
   photo: PhotoView | null;
   minigame: MinigameHost | null;
-  free: { text: string } | null;
   notice: { title: string; text: string; effect: string } | null;
   /** 'box3d' = đang nhìn cận cảnh vào Hộp Kỷ Vật ở phòng 2026; 'box' = bảng kỷ vật trên kệ (xem lại ký ức); 'book' = lật xem sách trên kệ. */
-  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | null;
+  panel: 'box' | 'box3d' | 'album' | 'phone' | 'menu' | 'journal' | 'shop' | 'room_decor' | 'wardrobe' | 'vault' | 'book' | 'notebook' | 'motion' | null;
+  /** Đang thử điều khiển với cài đặt nháp (bảng Chuyển động & camera đóng tạm, người chơi đi lại được). */
+  motionTrial: boolean;
   /** Bật chế độ Demo Tiệm Ký Ức / Hệ thống vật phẩm (chỉ bật ở bản test hoặc khi cấu hình cho phép). */
   shopDemo: boolean;
   box: BoxView | null;
   /** Lớp chữ khi đang nhìn vào Hộp Kỷ Vật: dòng hướng dẫn + tên món dưới con trỏ + chú thích. */
-  boxView: { hint: string; hover: string | null; hoverDesc?: string | null; hoverIcon?: string | null; first: boolean; hasRulebook?: boolean } | null;
+  boxView: { hint: string; hover: string | null; hoverDesc?: string | null; hoverIcon?: string | null; first: boolean; hasRulebook?: boolean; reading?: string | null } | null;
+  /** Sổ đỏ ở HUB (GDD Trang 1 v0.4 §3): 'cover' = bìa, 'flipping' = đang tự lật, 'frames' = hiện 5 khung ảnh mờ. */
+  notebook?: { stage: 'cover' | 'flipping' | 'frames' } | null;
   album: AlbumView | null;
   phone: PhoneView | null;
   cosmetics?: CosmeticsView | null;
@@ -227,7 +279,9 @@ export interface UiState {
    * Form phản hồi đang mở: 'demo_end' = sau màn kết bản thử; 'exit' = người chơi bấm Thoát giữa chừng (xong form thì rời game);
    * 'exit_done' = bấm Thoát khi ĐÃ xong bản thử (cách hiện như 'exit', nhưng phiếu tính là demo_end).
    */
-  feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return';
+  feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page1';
+  /** Thư cảm ơn đang mở: tên người chơi để hiển thị ('' = dùng "bạn"); null = không mở. */
+  thanksLetter: string | null;
   /** Dòng mở đầu phiếu hỏi lại khi quay lại (đã thay {page}); null = không có. */
   feedbackIntro: string | null;
   /** Bảng nhận tin (Email/Zalo) sau màn kết bản thử; chỉ hiện với người có tài khoản. Đóng xong mới tới khảo sát. */
@@ -243,6 +297,19 @@ export interface UiState {
   freePhotos?: FreePhotosView | null;
   /** Tab đang mở trong Album: ảnh/sổ cốt truyện, hay ảnh tự chụp. */
   albumTab?: 'story' | 'free';
+  /** GDD §11: trang Album cần mở thẳng (page_id, vd. 'page.d.g06.01'); panel đọc một lần rồi xóa. */
+  albumPage?: string | null;
+  /** GDD §11.1: nhịp hướng dẫn hai phần Album đang hiện (1, 2, 3); null = không hướng dẫn. */
+  albumTour?: 1 | 2 | 3 | null;
+  /** GDD §11: lời hồi tưởng phát một lần ở lần mở Album đầu sau Trang 1 (hiện trong dải hướng dẫn); null = không. */
+  albumRecall?: string | null;
+  /** GDD §11: đang đọc mẩu giấy mật lệnh (ID hiện vật). */
+  noteViewer?: string | null;
+  /** GDD §8: đồng hồ về lớp trễ trên HUD — giây tới lần trừ kế, số xu đã trừ. */
+  lateTimer?: { next_s: number; lost: number } | null;
+  /** Thông báo vừa bị trừ xu vì về lớp trễ — hiện giữa màn hình. */
+  lateNotice?: string | null;
+  /** GDD §6: bong bóng ngắn tự biến mất của Đức khi dẫn đường (nhắc/quay lại đón) hoặc suy nghĩ "cửa khóa" — không chặn đi lại. */
   /** Câu báo kết quả khi tải/chia sẻ một ảnh trong tab ảnh tự chụp. */
   albumMessage?: string | null;
   /** Đã nhận ô ảnh mở rộng từ Tiệm Ký Ức chưa. */
@@ -256,7 +323,7 @@ export interface UiState {
   /** Góc khám phá: gợi ý trong Sổ tay, mỗi dòng một khu ("còn 2 món ở hành lang"). null/rỗng = không gợi ý. */
   discoveryLeft?: string[] | null;
   /** Bảng "Việc nhỏ trước giờ tan trường" của Trang đang chơi. null = Trang này không có bảng. */
-  checklist?: { title: string; items: { id: string; label: string; have: number; need: number; done: boolean }[]; done: number; total: number } | null;
+  checklist?: { title: string; items: { id: string; label: string; have: number; need: number; done: boolean }[]; done: number; total: number; reward?: { item: number; all: number } | null } | null;
   /** Bảng việc nhỏ đang thu gọn (người chơi bấm tiêu đề). Chỉ trong phiên, không lưu. */
   checklistCollapsed?: boolean;
   /** Thông báo của bảng việc nhỏ ("Xong: …"). */
@@ -268,8 +335,8 @@ export interface UiState {
 
 export const initialUi: UiState = {
   ready: false, a2hsCard: false, accountGate: false, a2hsAvailable: false, fade: { on: true, label: '' }, mode: null, objective: null, collectProgress: null, quests: [], prompt: null, toast: null, cameraMode: DEFAULT_CAMERA_MODE, device: 'keyboard', freeLook: false, pointerLocked: false, camOptions: { modeSwitch: false, freeLook: false },
-  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, photo: null, minigame: null, free: null, notice: null,
-  panel: null, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
+  dialogue: null, narrator: null, titleCard: null, keyHint: null, choice: null, profile: false, endPrompt: null, dayEnd: null, dayStay: false, surveyAsk: false, replayAsk: false, photo: null, minigame: null, notice: null,
+  panel: null, motionTrial: false, shopDemo: false, box: null, boxView: null, album: null, phone: null, feedback: false, feedbackIntro: null, thanksLetter: null, canEndDay: false, inReplay: false, wipeArmed: false, placeholderBanner: false,
   questCompass: null, minimap: null, mapOpen: false, shutterFlash: false,
   thought: null, discoveryToast: null, discovery: null, checklist: null, checklistCollapsed: false, checklistToast: null, memoryBlur: null,
 };
@@ -285,26 +352,50 @@ export interface UiActions {
   submitProfile(name: string, gender: Gender): void;
   endPrompt(answer: 'leave' | 'stay'): void;
   continueDayEnd(): void;
+  /** Bảng kết Trang: đóng bảng, ở lại cảnh. */
+  stayAfterDayEnd(): void;
+  surveyAskAnswer(now: boolean): void;
+  replayAnswer(restart: boolean): void;
   endDayNow(): void;
   photoStart(): void; photoPose(): void; photoKeep(): void; photoRetry(): void;
   /** Màn chọn 1 tấm: đánh dấu tấm thứ `index` (đếm từ 0); "Giữ ảnh này" mới lưu. */
   photoPick(index: number): void;
-  freeContinue(): void;
+  /**
+   * Một cú bấm/chạm đơn (đã phân loại là "tap", không phải kéo/giữ) lên ô thoại, vùng cảnh hoặc vùng đọc trống:
+   * qua đúng một lượt thoại nếu đang được phép (không fade). Lời dẫn đang gõ chữ thì chỉ hiện đủ câu.
+   */
+  tapAdvance(): void;
+  /** Thử thách ảnh: chọn dáng / biểu cảm cho Player trong lúc đếm. */
+  photoAsk(kind: 'pose' | 'face', id: string): void;
+  /** Thử thách ảnh: chỉnh hướng máy (độ) — phím mũi tên, công cụ test. */
+  photoAim(dPitch: number, dYaw: number): void;
   hubClick(id: string): void;
   openPanel(p: NonNullable<UiState['panel']>): void;
   closePanel(): void;
+  /** Menu → Chuyển động & camera. */
+  motionOpen(): void;
+  /** Từ bảng Chuyển động & camera về menu (sau Lưu / Hủy). */
+  motionBack(): void;
+  /** Thử điều khiển: đóng bảng, nhớ chỗ đứng + góc camera. */
+  motionTrialStart(): void;
+  /** Kết thúc thử: về đúng chỗ đứng + góc camera cũ, mở lại bảng với bản nháp. */
+  motionTrialEnd(): void;
   openArtifact(id: string): void;
   /** Bấm một món trong Hộp Kỷ Vật (cận cảnh): đồ linh tinh nói một câu; kỷ vật đang sáng đưa về quá khứ. */
   boxPick(id: string): void;
   /** Mở modal xem lại Cuốn sổ mật mã & Quy tắc Căn cứ từ Hộp Kỷ Vật / Kệ 2026. */
   openRulebook(): void;
   albumFlip(pageId: string): void;
+  /** Album → "Nhớ lại": chơi lại Ngày của trang này (không thưởng xu). */
+  albumRecall(pageId: string): void;
   albumSelect(entryId: string, index: number): void;
   albumPlaceSticker(pageId: string, kind: string, x: number, y: number): void;
   albumMoveSticker(pageId: string, stickerId: string, x: number, y: number): void;
   albumRemoveSticker(pageId: string, stickerId: string): void;
   albumSetStyle(patch: Partial<AlbumStyle>): void;
   albumBuyIap(packId: string): void;
+  /** Mua demo trong Studio sau khi đã xác nhận hai lần: trừ ví, cấp quyền, lưu. Gọi lại món đã có thì không trừ thêm. */
+  albumPurchase(target: import('./panels/albumShopStatus').BuyTarget): import('./panels/albumShopStatus').PurchaseResult;
   albumResetIap(): void;
   roomSetDecor(decor: RoomDecorStyle, persist: boolean): void;
   outfitSet(outfit: OutfitStyle, persist: boolean): void;
@@ -317,7 +408,7 @@ export interface UiActions {
   claimDailyQuest(questId: string): void;
   phoneOpenThread(id: string | null): void;
   phonePick(id: string): void; phoneErase(): void; phoneSend(): void; phoneSendCustom(text: string): void;
-  menuRestartDay(): void; menuLeaveDay(): void; menuSafeSpot(): void; menuWipe(): void;
+  menuRestartDay(): void; menuLeaveDay(): void; menuSafeSpot(): void; menuWipe(): void; menuWipeCancel(): void;
   /** Nút Thoát (Menu tạm dừng, cả phòng 2026, Ngày ký ức lẫn lúc đang chơi minigame): hiện Form phản hồi rồi rời game. */
   menuExit(): void;
   /** Lưu tiến trình rồi tải lại trang (dùng khi đồ họa 3D không tự khôi phục). */
@@ -325,11 +416,12 @@ export interface UiActions {
   /** Đóng Form phản hồi mở từ nút Thoát, quay lại chơi tiếp (không gửi, không rời game). */
   feedbackCancel(): void;
   feedbackSkip(): void;
-  feedbackSubmitted(): void;
+  feedbackSubmitted(full?: boolean): void;
+  closeThanksLetter(): void;
   /** Đã gửi / bỏ qua bảng nhận tin → tới khảo sát cuối game. */
   feedbackPartADone(): void;
-  /** Nhớ gói giá người chơi bấm ô thanh toán (flag `measure.pay.Px`, gửi kèm liên hệ). */
-  payChoice(packId: string): void;
+  /** Xác nhận chọn gói: nhớ lựa chọn (flag `measure.pay.Px`, gửi kèm liên hệ) và cộng Tem thử ĐÚNG MỘT LẦN mỗi gói. true = vừa cộng. */
+  payChoice(packId: string): boolean;
   /** Các gói đã bấm ô thanh toán trên máy này (gửi kèm liên hệ). */
   paidPacks(): string[];
   toggleCameraMode(): void;
@@ -366,6 +458,8 @@ export interface UiActions {
   /** "Vào thế": quay về máy và tạo dáng ngay. */
   cameraStrike(): void;
   cameraHelp(open: boolean): void;
+  /** Chọn bạn để chỉnh dáng/mặt (null = cả nhóm). */
+  cameraFriend(id: string | null): void;
   /** Giao diện đưa cho game khung vẽ của ô ống kính (null = ô đã gỡ). */
   cameraPip(canvas: HTMLCanvasElement | null): void;
   cameraZoom(direction: 1 | -1): void;
@@ -378,6 +472,13 @@ export interface UiActions {
   /** Mở Album thẳng vào tab ảnh tự chụp (đóng máy ảnh trước). */
   openPhotoAlbum(): void;
   albumTab(tab: 'story' | 'free'): void;
+  /** GDD §11.1: "Bỏ qua hướng dẫn" — kết thúc hướng dẫn Album, về Trang 1. */
+  albumTourSkip(): void;
+  /** Album đã mở tới `albumPage` → xóa yêu cầu. */
+  albumPageShown(): void;
+  /** GDD §11: mở / đóng trình đọc mẩu giấy (ID hiện vật). */
+  noteOpen(id: string): void;
+  noteClose(): void;
   freePhotoDelete(id: string): void;
   freePhotoDownload(id: string, decorated?: DecoratedPhoto): void;
   freePhotoShare(id: string, decorated?: DecoratedPhoto): void;

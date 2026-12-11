@@ -44,6 +44,8 @@ export interface GameEvents {
   feedback_shown: { placement: string };
   feedback_submitted: { feedback_id: string };
   feedback_skipped: { placement: string };
+  /** Người chơi chủ động xóa tiến trình để chơi lại từ đầu (Menu, hoặc câu hỏi khi vào lại). */
+  progress_reset: { source: 'menu' | 'return_ask' };
   save_requested: { reason: string };
   /** Góc khám phá: tìm thấy một món LẦN ĐẦU (bấm lại món đã tìm không phát). `page_id` = Trang đang chơi (d.gNN.KK). */
   discovery_found: { item_id: string; page_id: string };

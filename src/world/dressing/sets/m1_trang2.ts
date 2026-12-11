@@ -80,7 +80,7 @@ const m1Trang2Set: DressingSet = {
           setPhase('before_race');
         } else if (sid === 'q_m1_main_02.s04' && payload.kind === 'minigame') {
           setPhase('before_race');
-        } else if (sid === 'q_m1_main_02.s05' && payload.kind !== 'minigame' && payload.resumed) {
+        } else if ((sid === 'q_m1_main_02.s05' || sid === 'q_m1_main_02.s11') && payload.resumed) {
           setPhase('after_race');
         }
       }

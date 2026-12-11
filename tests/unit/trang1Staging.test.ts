@@ -40,11 +40,13 @@ const day = idx.days.get('d.g06.01') as MemoryDay;
 const step = (n: string): Step => idx.steps.get(`q_m1_main_01.${n}`)!.step;
 const lineCount = (s: Step) => ('lines' in s && s.lines ? s.lines.length : 0) + ('intro_lines' in s && s.intro_lines ? s.intro_lines.length : 0);
 
-/** Bước → khu người chơi phải đứng ngay sau khi bước bắt đầu (kịch bản Trang 1). */
-const EXPECTED_ZONE: [string, string][] = [['s02', 'classroom'], ['s03', 'yard'], ['s04', 'classroom'], ['s05', 'gate']];
+/** Bước → khu người chơi phải đứng ngay sau khi bước bắt đầu (kịch bản Trang 1). GDD v0.4: s03a/s03b/s05 người chơi TỰ ĐI, chỉ dời hai bạn. */
+const EXPECTED_ZONE: [string, string][] = [['s02', 'classroom'], ['s04', 'classroom']];
+/** Bước → khu hai bạn phải đứng ngay sau khi bước bắt đầu. */
+const NPC_ZONE: [string, string][] = [['s02', 'classroom'], ['s03a', 'yard'], ['s03b', 'classroom'], ['s04', 'classroom'], ['s05', 'gate']];
 
 describe('BUG-T1-B — dữ liệu cue Trang 1', () => {
-  it('s02–s05: dời người chơi ngay đầu bước', () => {
+  it('s02, s04: dời người chơi ngay đầu bước', () => {
     for (const [n] of EXPECTED_ZONE) {
       const cues = step(n).stage ?? [];
       expect(cues.some((c) => c.cue === 'teleport' && c.actor === 'player' && (c.at ?? 'start') === 'start'), n).toBe(true);
@@ -57,6 +59,7 @@ describe('BUG-T1-B — dữ liệu cue Trang 1', () => {
       const cues = s.step.stage ?? [];
       cues.forEach((c, i) => {
         if (c.cue !== 'teleport' || c.actor !== 'player') return;
+        if (c.to.startsWith('seat.') && s.step.id.endsWith('.s02b')) return;   // giữ chỗ ngồi đã ngồi ở s02: không đổi gì trên màn hình
         const sameAt = (x: StageCue) => JSON.stringify(x.at ?? 'start') === JSON.stringify(c.at ?? 'start');
         const before = cues.slice(0, i).filter(sameAt).filter((x) => x.cue === 'fade');
         const after = cues.slice(i + 1).filter(sameAt).filter((x) => x.cue === 'fade');
@@ -66,7 +69,7 @@ describe('BUG-T1-B — dữ liệu cue Trang 1', () => {
     }
   });
 
-  it('s05 "Mấy tháng sau": đổi ánh sáng sang hoàng hôn (preset có sẵn golden_sunset) trong lúc tối', () => {
+  it('s05 (cùng ngày, tan học): đổi ánh sáng sang hoàng hôn (preset có sẵn golden_sunset) trong lúc tối', () => {
     const cues = step('s05').stage ?? [];
     const w = cues.findIndex((c) => c.cue === 'weather' && c.preset === 'golden_sunset' && (c.at ?? 'start') === 'start');
     expect(w).toBeGreaterThanOrEqual(0);
@@ -80,7 +83,7 @@ describe('BUG-T1-B — dữ liệu cue Trang 1', () => {
     expect((step('s02').stage ?? []).some((c) => c.cue === 'move' && c.to === 'spot.thcs.class_list_1')).toBe(false);
   });
 
-  it('s02 Cảnh 3 (chủ dự án 29/11): không chỉnh camera; cả ba ngồi trong giờ học — người chơi cạnh Đức, Châu bàn trên', () => {
+  it('s02/s02b Cảnh 3 (chủ dự án 29/11): không chỉnh camera; cả ba ngồi trong giờ học — người chơi cạnh Đức, Châu bàn trên', () => {
     const cues = step('s02').stage ?? [];
     expect(cues.some((c) => c.cue === 'camera')).toBe(false);
     for (const a of ['player', 'NPC_A', 'NPC_B']) {
@@ -124,18 +127,22 @@ describe('BUG-T1-B — chạy cue Trang 1 trên bản đồ map_thcs thật', ()
     expect(npc('NPC_A').distanceTo(ds.playerPosition)).toBeLessThan(14);
   });
 
-  it('s02→s05: sau khi bước bắt đầu, người chơi + bạn đứng đúng khu; s05 ánh sáng hoàng hôn', async () => {
+  it('sau khi bước bắt đầu: người chơi + bạn đứng đúng khu; s05 ánh sáng hoàng hôn', async () => {
     const runner = createStageRunner({ getDayScene: () => ds, setFade: (on: boolean) => { fades.push(on); }, fadeMs: 0 });
-    for (const [n, zone] of EXPECTED_ZONE) {
+    for (const n of ['s01c', 's02', 's02b', 's03a', 's03', 's03b', 's04', 's05']) {
       const s = step(n);
       await runner.stage!(s, 'start');
-      expect(zoneOf(ds.playerPosition), `${n}: người chơi`).toBe(Z(zone));
-      expect(zoneOf(npc('NPC_A')), `${n}: Đức`).toBe(Z(zone));
-      expect(zoneOf(npc('NPC_B')), `${n}: Châu`).toBe(Z(zone));
-      if (n === 's03') {
+      const ez = EXPECTED_ZONE.find(([k]) => k === n);
+      if (ez) expect(zoneOf(ds.playerPosition), `${n}: người chơi`).toBe(Z(ez[1]));
+      const nz = NPC_ZONE.find(([k]) => k === n);
+      if (nz) {
+        expect(zoneOf(npc('NPC_A')), `${n}: Đức`).toBe(Z(nz[1]));
+        expect(zoneOf(npc('NPC_B')), `${n}: Châu`).toBe(Z(nz[1]));
+      }
+      if (n === 's03a') {
         const ring = ds.markerSpot('itr.thcs.shuttle_ring')!;
-        expect(dist(ds.playerPosition, ring.x, ring.z), 's03: người chơi ở vòng đá cầu').toBeLessThan(3);
-        expect(dist(npc('NPC_A'), ring.x, ring.z), 's03: Đức ở vòng đá cầu').toBeLessThan(3);
+        expect(dist(npc('NPC_A'), ring.x, ring.z), 's03a: Đức ở vòng đá cầu').toBeLessThan(3);
+        expect(dist(npc('NPC_B'), ring.x, ring.z), 's03a: Châu ở vòng đá cầu').toBeLessThan(3);
       }
       if (n === 's04') {
         const board = ds.markerSpot('itr.thcs.blackboard')!;
@@ -144,14 +151,8 @@ describe('BUG-T1-B — chạy cue Trang 1 trên bản đồ map_thcs thật', ()
       }
       if (n === 's05') {
         expect(ds.debug().weather).toBe('golden_sunset');
-        // Cảnh 6: người chơi đứng gần cổng nhìn về phía tiệm (camera góc ba ở phía cổng, không lọt vào trong tiệm)
-        const steps = ds.markerSpot('itr.thcs.grocery_steps')!;
-        expect(dist(ds.playerPosition, steps.x, steps.z), 's05: người chơi gần tiệm').toBeLessThan(4.5);
-        const facing = ds.debug().facing;
-        const toSteps = Math.atan2(steps.x - ds.playerPosition.x, steps.z - ds.playerPosition.z);
-        expect(Math.abs(Math.atan2(Math.sin(facing - toSteps), Math.cos(facing - toSteps))), 's05: nhìn về tiệm').toBeLessThan(0.4);
-        expect(dist(npc('NPC_A'), -8.6, 27.5), 's05: Đức về spot.thcs.grocery_1').toBeLessThan(0.3);
-        expect(dist(npc('NPC_B'), -6.9, 27.6), 's05: Châu về spot.thcs.grocery_2').toBeLessThan(0.3);
+        expect(dist(npc('NPC_A'), -8.85, 26.4), 's05: Đức về spot.thcs.grocery_1').toBeLessThan(0.3);
+        expect(dist(npc('NPC_B'), -6.65, 26.4), 's05: Châu về spot.thcs.grocery_2').toBeLessThan(0.3);
       }
       for (let i = 0; i < lineCount(s); i++) await runner.stage!(s, { line: i });
       await runner.stage!(s, 'end');
@@ -169,8 +170,8 @@ describe('BUG-T1-B — tiếp tục Ngày giữa chừng (tải lại trang ở 
         const runner = createStageRunner({ getDayScene: () => ds, fadeMs: 0 });
         await runner.stage!(step(n), 'start');
         const at = (id: string) => ds.targets.find((t) => t.id === id)!.position;
-        expect(Math.hypot(at('NPC_A').x + 8.6, at('NPC_A').z - 27.5), 'Đức ở spot.thcs.grocery_1').toBeLessThan(0.3);
-        expect(Math.hypot(at('NPC_B').x + 6.9, at('NPC_B').z - 27.6), 'Châu ở spot.thcs.grocery_2').toBeLessThan(0.3);
+        expect(Math.hypot(at('NPC_A').x + 8.85, at('NPC_A').z - 26.4), 'Đức ở spot.thcs.grocery_1').toBeLessThan(0.3);
+        expect(Math.hypot(at('NPC_B').x + 6.65, at('NPC_B').z - 26.4), 'Châu ở spot.thcs.grocery_2').toBeLessThan(0.3);
         expect(ds.debug().weather).toBe('golden_sunset');
         if (n === 's07') {
           // Cảnh 8: người chơi đứng giữa hai bạn trên bậc thềm cho ảnh tự sướng (cả khi tải lại giữa chừng)

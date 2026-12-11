@@ -17,8 +17,9 @@ import { flat, toon } from '../../render/materials';
 import { mergeStatic } from '../../render/merge';
 import { PAL, box } from '../../world/school/props';
 import { enableShadows } from '../../world/props/common/helpers';
+import { lookScale, speedScale } from '../../core/motionSettings';
 import { buildHubDecor } from '../../world/props/hub';
-import { lift, makeCurtain, makeDeskLamp, makeGlassFrame, makeNightWindow, makeRug, makeRulebook, makeWallFrame } from '../../world/props/hub/room';
+import { lift, makeCurtain, makeDeskLamp, makeGlassFrame, makeLaptop, makeNightWindow, makePaperStack, makeRedNotebook, makeRug, makeRulebook, makeWallFrame } from '../../world/props/hub/room';
 import { makeCompactCamera } from '../../world/props/m1/handProps';
 import { createPaperBoatGeometry } from '../../world/props/m1/paperBoats';
 import { makeRuleBook } from '../../world/props/m1/ruleBook';
@@ -37,6 +38,7 @@ export interface HubControl {
 }
 /** Một món trong Hộp Kỷ Vật. `glow` = món kế tiếp (bấm được để về quá khứ); `dim` = chưa tới lượt. */
 export interface BoxItemView { id: string; kind: 'artifact' | 'decor'; shape: string; state: 'glow' | 'normal' | 'dim' }
+export type HubShot = 'box' | 'window' | 'desk' | 'notebook';
 export interface HubPlayer { x: number; z: number; yaw: number; pitch: number }
 
 export interface HubScene {
@@ -66,14 +68,24 @@ export interface HubScene {
   setBoxItems(items: BoxItemView[]): void;
   /** Bật/tắt vòng sáng và mũi tên gợi ý bấm vào Hộp Kỷ Vật. */
   setBoxHint(visible: boolean): void;
+  /** GDD §11: vòng sáng + mũi tên trên Album ở bàn khi hướng dẫn hai phần Album chưa xong. */
+  setAlbumHint(visible: boolean): void;
+  /** GDD Trang 1 v0.4 §3: kim cương vàng trên cuốn sổ đỏ (Quest 1). */
+  setNotebookHint(visible: boolean): void;
+  /** Camera đạo diễn của cutscene mở đầu / cận sổ đỏ (null = trả về góc nhìn thứ nhất). */
+  setShot(shot: HubShot | null): void;
   /** Áp dụng gói/màu trang trí phòng 2026 theo thời gian thực. */
   setRoomDecor(decor: RoomDecorStyle): void;
   /** Bật / tắt đèn bàn làm việc. */
   toggleLamp(): boolean;
   readonly lampOn: boolean;
-  /** Ngồi lên / đứng dậy khỏi giường. */
+  /** Ngồi lên giường / đứng dậy (khỏi giường hoặc ghế). */
   toggleSitting(): boolean;
+  /** Ngồi vào ghế bàn học. Đang ngồi ghế thì đi tới/lui là đứng dậy. */
+  sitAtDesk(): void;
   readonly isSitting: boolean;
+  /** Đang ngồi ở đâu (null = đang đứng). */
+  readonly sittingAt: 'bed' | 'chair' | null;
   dispose(): void;
 }
 
@@ -153,7 +165,11 @@ const DECOR_SLOT: Record<string, [number, number, number]> = {
 /** Kỷ vật theo thứ tự Trang: Trang 1 ở góc trước-trái (gần người chơi nhất khi cúi nhìn). */
 const ART_SLOT: [number, number, number][] = [[-0.36, 0.1, -0.15], [0.12, 0.1, -0.15], [0.36, 0.1, 0.15], [-0.12, 0.1, 0.15]];
 
-export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
+/** Id vật tương tác của ghế bàn học (không có trong content/hub.ts: chỉ là chỗ ngồi). */
+export const HUB_CHAIR_ID = 'itr.hub.chair';
+
+/** `start`: 'desk' = ngồi ở ghế bàn học (phần mở đầu); 'room' = đứng giữa phòng (đã qua ký ức đầu). */
+export function buildHubScene(hub: HubContent, config: HubConfig, opts: { start?: 'desk' | 'room' } = {}): HubScene {
   const R = HUB_ROOM, L = R.layout;
   const W = R.size.w / 2, Dz = R.size.d / 2, H = R.size.h;
   const scene = new THREE.Scene();
@@ -242,7 +258,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     const flower = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), toon('#f28599'));
     flower.position.set(0, 0.135, 0);
     deskPlantGroup.add(pot, flower);
-    deskPlantGroup.position.set(L.desk.x - 0.7, 0.82, L.desk.z - 0.16);
+    deskPlantGroup.position.set(L.desk.x - 0.8, 0.82, L.desk.z - 0.16);
     deskPlantGroup.visible = false;
     room.add(deskPlantGroup);
   }
@@ -303,7 +319,8 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   // bàn học dưới kệ
   fix(box(1.9, 0.08, 0.8, C.desk), L.desk.x, 0.78, L.desk.z);
   for (const [dx, dz] of [[-0.85, -0.3], [0.85, -0.3], [-0.85, 0.3], [0.85, 0.3]]) fix(box(0.08, 0.76, 0.08, C.desk_leg), L.desk.x + dx, 0.38, L.desk.z + dz);
-  fix(makeGlassFrame(0.2, 0.15), L.desk.x + 0.1, 0.82, L.desk.z - 0.25, 0.15);      // khung kính trên bàn (N-08)
+  fix(makeGlassFrame(0.2, 0.15), L.frame.x, 0.82, L.frame.z, 0.1);                    // khung kính trên bàn (N-08)
+  fix(makePaperStack(), L.papers.x, 0.82, L.papers.z, 0.12);                          // xấp giấy trắng
   // đèn bàn: vật tự sáng (emissive), KHÔNG phải nguồn sáng. Độ sáng = preset.lamp (setLighting).
   const lamp = put(makeDeskLamp(), L.desk.x + 0.7, 0.82, L.desk.z - 0.2);
   const lampShade = lamp.getObjectByName('lamp:shade') as THREE.Mesh, lampBulb = lamp.getObjectByName('lamp:bulb') as THREE.Mesh;
@@ -350,7 +367,9 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   boxGroup.rotation.y = 0.35;
   items.set('itr.hub.memory_box', put(boxGroup, L.memory_box.x, 0, L.memory_box.z));
   spots.set('itr.hub.memory_box', L.memory_box);
-  items.set('itr.hub.album', put(box(0.5, 0.07, 0.38, '#8b3a3a', 0.02), L.album.x, 0.86, L.album.z)); spots.set('itr.hub.album', L.album);
+  put(makeLaptop(), L.laptop.x, 0.82, L.laptop.z);                                    // laptop trang trí trên bàn học
+  const NB = L.notebook;
+  items.set('itr.hub.notebook', put(makeRedNotebook(), NB.x, 0.82, NB.z)); spots.set('itr.hub.notebook', NB);
   items.set('itr.hub.phone', put(box(0.16, 0.025, 0.3, '#2c2f36', 0.01), L.phone.x, 0.835, L.phone.z)); spots.set('itr.hub.phone', L.phone);
   const shelf = new THREE.Group();
   shelf.add(box(1.8, 0.05, 0.3, C.shelf));
@@ -367,6 +386,11 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   const bedHit = put(box(1.5, 0.5, 2.2, '#000000', 0), L.bed.x, 0.25, L.bed.z);
   bedHit.visible = false;
   items.set('itr.hub.bed', bedHit); spots.set('itr.hub.bed', { x: L.bed.x - 0.55, z: L.bed.z });
+  // Ghế bàn học: bấm để ngồi. Hình ghế nằm trong đồ gộp, đây chỉ là khối bắt chuột/chạm.
+  const chair = R.decor.chair;
+  const chairHit = put(box(0.46, 0.88, 0.46, '#000000', 0), chair.x, 0.44, chair.z);
+  chairHit.visible = false;
+  items.set(HUB_CHAIR_ID, chairHit); spots.set(HUB_CHAIR_ID, { x: chair.x, z: chair.z });
   // Sách lưu bút trên kệ sách tường trái (decor.bookshelf x = -3.34)
   const bookProp = makeRulebook();
   bookProp.scale.setScalar(0.85);
@@ -392,6 +416,29 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   boxHintGroup.add(boxHintRing, boxHintGem);
   boxHintGroup.visible = false;
   room.add(boxHintGroup);
+  // Cùng kiểu cho Album trên bàn (GDD §11): vòng nằm trên mặt bàn quanh cuốn Album, mũi tên nổi phía trên.
+  const albumHintRingMat = flat('#f2b53a', { transparent: true, opacity: 0.85 });
+  const albumHintRing = new THREE.Mesh(new THREE.RingGeometry(0.265, 0.3, 32), albumHintRingMat);
+  albumHintRing.rotation.x = -Math.PI / 2; albumHintRing.position.y = 0.905;
+  const albumHintGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), toon('#f2b53a', { emissive: '#9a6200' }));
+  albumHintGem.position.y = 1.3;
+  const albumHintGroup = new THREE.Group();
+  albumHintGroup.name = 'hub:album-hint';
+  albumHintGroup.position.set(L.album.x, 0, L.album.z);
+  albumHintGroup.add(albumHintRing, albumHintGem);
+  albumHintGroup.visible = false;
+  room.add(albumHintGroup);
+  const nbHintRingMat = flat('#f2b53a', { transparent: true, opacity: 0.85 });
+  const nbHintRing = new THREE.Mesh(new THREE.RingGeometry(0.265, 0.3, 32), nbHintRingMat);
+  nbHintRing.rotation.x = -Math.PI / 2; nbHintRing.position.y = 0.87;
+  const nbHintGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.09), toon('#f2b53a', { emissive: '#9a6200' }));
+  nbHintGem.position.y = 1.2;
+  const nbHintGroup = new THREE.Group();
+  nbHintGroup.name = 'hub:notebook-hint';
+  nbHintGroup.position.set(NB.x, 0, NB.z);
+  nbHintGroup.add(nbHintRing, nbHintGem);
+  nbHintGroup.visible = false;
+  room.add(nbHintGroup);
 
   room.add(mergeStatic(decor));
 
@@ -404,7 +451,7 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     ...R.colliders,
   ];
   const body = R.move.body_radius;
-  const p: HubPlayer = { x: R.spawn.x, z: R.spawn.z, yaw: 0, pitch: R.look.base_pitch_deg * D2R };
+  const p: HubPlayer = { x: R.return_point.x, z: R.return_point.z, yaw: 0, pitch: R.look.base_pitch_deg * D2R };
   let bodyYaw = p.yaw;
   let yawT = p.yaw, pitchT = p.pitch;
   let pitchBase = p.pitch;
@@ -427,11 +474,25 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   // lookAt của camera quay trục −Z về phía mục tiêu (Object3D thường quay +Z) → phải dùng một camera tạm
   const boxCamQ = (() => { const o = new THREE.PerspectiveCamera(); o.position.copy(boxCamPos); o.lookAt(L.memory_box.x, 0.12, L.memory_box.z); return o.quaternion.clone(); })();
   let boxOpen = false, blend = 0;
+  // Camera đạo diễn (cutscene mở đầu): trượt mượt từ góc nhìn hiện tại tới khung đã đặt.
+  const SHOTS: Record<HubShot, { pos: [number, number, number]; look: [number, number, number] }> = {
+    box: { pos: [-1.55, 1.25, -0.75], look: [L.memory_box.x, 0.3, L.memory_box.z] },
+    window: { pos: [0.4, 1.55, 1.3], look: [L.window.x, 1.5, L.window.z] },
+    desk: { pos: [0.7, 1.45, -0.6], look: [1.8, 0.85, -2.0] },
+    notebook: { pos: [1.45, 1.28, -1.3], look: [1.66, 0.82, -1.92] },
+  };
+  const shotQ = Object.fromEntries((Object.keys(SHOTS) as HubShot[]).map((k) => {
+    const o = new THREE.PerspectiveCamera(); o.position.set(...SHOTS[k].pos); o.lookAt(...SHOTS[k].look);
+    return [k, o.quaternion.clone()];
+  })) as Record<HubShot, THREE.Quaternion>;
+  let shot: HubShot | null = null, lastShot: HubShot | null = null, shotBlend = 0;
+  const shotPos = new THREE.Vector3(), shotCur = new THREE.Quaternion();
   let eyeHeight: number = R.eye_height;
-  let sitting = false;
+  let sitting = false, sittingAt: 'bed' | 'chair' | null = null;
   function setSittingState(sit: boolean) {
     sitting = sit;
     if (sit) {
+      sittingAt = 'bed';
       settle(L.bed.x - 0.55, L.bed.z);
       bodyYaw = -Math.PI / 2;
       yawT = -Math.PI / 2;
@@ -441,6 +502,9 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     } else {
       eyeHeight = R.eye_height;
       pitchBase = base;
+      // đứng dậy khỏi ghế bàn học: lùi nửa bước ra khỏi ghế rồi mới đi (ghế là vật cản)
+      if (sittingAt === 'chair') { settle(R.seat.x, R.seat.z + 0.75); bodyYaw = yawT = p.yaw; }
+      sittingAt = null;
     }
   }
 
@@ -448,12 +512,31 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
   const pUp = lookCfg.pitch_up_deg * D2R, pDown = -lookCfg.pitch_down_deg * D2R, base = lookCfg.base_pitch_deg * D2R;
   const curve = (v: number) => { const a = Math.abs(v); return a <= lookCfg.dead_zone ? 0 : Math.sign(v) * Math.min(1, (a - lookCfg.dead_zone) / (1 - lookCfg.dead_zone)); };
   const forwardOf = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
+  /** Điểm nhìn đầu tiên của phòng: ngồi trên ghế bàn học, mắt hơi cúi nhìn vào bàn (R.seat). */
+  function sitAtDesk() {
+    const S = R.seat;
+    sitting = true; sittingAt = 'chair';
+    p.x = S.x; p.z = S.z;
+    p.yaw = bodyYaw = yawT = 0;                       // 0 = hướng tường z âm (bàn học, cửa sổ)
+    p.pitch = pitchBase = pitchT = S.pitch_deg * D2R;
+    eyeHeight = S.eye_height;
+  }
+  if ((opts.start ?? 'desk') === 'desk') sitAtDesk();
   function placeCamera() {
     fpPos.set(p.x, eyeHeight, p.z);
     fpE.set(p.pitch, p.yaw, 0, 'YXZ'); fpQ.setFromEuler(fpE);
     const e = blend * blend * (3 - 2 * blend);
     camera.position.lerpVectors(fpPos, boxCamPos, e);
     camera.quaternion.slerpQuaternions(fpQ, boxCamQ, e);
+    if (shotBlend > 0.001) {
+      const k = shotBlend * shotBlend * (3 - 2 * shotBlend), cur = shot ?? lastShot;
+      if (cur) {
+        shotPos.set(...SHOTS[cur].pos);
+        camera.position.lerp(shotPos, k);
+        shotCur.copy(shotQ[cur]);
+        camera.quaternion.slerp(shotCur, k);
+      }
+    }
   }
   placeCamera();
 
@@ -492,23 +575,28 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
       setSittingState(!sitting);
       return sitting;
     },
+    sitAtDesk() { sitAtDesk(); placeCamera(); },
     get isSitting() { return sitting; },
+    get sittingAt() { return sittingAt; },
     update(dt, t, ctl) {
       // 1. Kéo chuột hoặc chạm cảm ứng (drag): xoay góc nhìn 360 độ tự do
       if (ctl?.drag && (ctl.drag.dx || ctl.drag.dy)) {
-        bodyYaw -= ctl.drag.dx * lookCfg.touch_deg_per_px * D2R;
-        pitchBase = clamp(pitchBase - ctl.drag.dy * lookCfg.touch_deg_per_px * D2R, pDown, pUp);
+        const ls = lookScale();
+        bodyYaw -= ctl.drag.dx * lookCfg.touch_deg_per_px * ls * D2R;
+        pitchBase = clamp(pitchBase - ctl.drag.dy * lookCfg.touch_deg_per_px * ls * D2R, pDown, pUp);
       }
       // 2. Phím mũi tên (ArrowLeft / ArrowRight): xoay người 360 độ mượt mà
       if (ctl?.turn) {
-        bodyYaw += ctl.turn * 2.5 * dt;
+        bodyYaw += ctl.turn * 2.5 * lookScale() * dt;
       }
-      // 3. Rê chuột (cursor): liếc nhìn tự nhiên theo vị trí con trỏ chuột trong góc cố định (±35°),
+      // 3. Rê chuột (cursor): liếc nhìn tự nhiên theo vị trí con trỏ chuột trong góc cố định (±35°, thu hẹp theo độ nhạy),
       // TUYỆT ĐỐI KHÔNG quay vòng vòng liên tục khi chuột ở mép màn hình.
       if (ctl?.cursor && !boxOpen) {
-        const cy = curve(ctl.cursor.y);
+        // Độ nhạy thấp = cùng một quãng rê chuột thì xoay ít hơn. Trên 100% giữ biên độ gốc. Trục dọc giữ sàn cao để vẫn cúi nhìn được bàn.
+        const ls = Math.min(1, lookScale()), floor = lookCfg.cursor_min_scale;
+        const cy = curve(ctl.cursor.y) * Math.max(floor.pitch, ls);
         pitchT = cy >= 0 ? pitchBase + cy * (pUp - pitchBase) : pitchBase + cy * (pitchBase - pDown);
-        const headYaw = -curve(ctl.cursor.x) * (35 * D2R);
+        const headYaw = -curve(ctl.cursor.x) * (lookCfg.cursor_yaw_deg * D2R) * Math.max(floor.yaw, ls);
         yawT = bodyYaw + headYaw;
       } else {
         yawT = bodyYaw;
@@ -523,10 +611,11 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
       if (mv && !boxOpen && (mv.forward || mv.strafe)) {
         const f = forwardOf(p.yaw), r = { x: -f.z, z: f.x };
         const len = Math.hypot(mv.forward, mv.strafe) || 1;
-        const sp = (mv.run ? R.move.run : R.move.walk) * dt / Math.max(1, len);
+        const sp = (mv.run ? R.move.run : R.move.walk) * speedScale() * dt / Math.max(1, len);
         settle(p.x + (f.x * mv.forward + r.x * mv.strafe) * sp, p.z + (f.z * mv.forward + r.z * mv.strafe) * sp);
       }
       blend = clamp(blend + (boxOpen ? 1 : -1) * dt * 1.8, 0, 1);
+      shotBlend = clamp(shotBlend + (shot ? 1 : -1) * dt * 0.9, 0, 1);
       placeCamera();
       lidPivot.rotation.x = THREE.MathUtils.lerp(lidPivot.rotation.x, boxOpen ? -1.9 : 0, 0.12);
       for (const [id, obj] of items) {
@@ -537,6 +626,16 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
         boxHintGem.rotation.y = t * 1.8;
         boxHintGem.position.y = 0.85 + Math.sin(t * 3) * 0.06;
         boxHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
+      }
+      if (nbHintGroup.visible) {
+        nbHintGem.rotation.y = t * 1.8;
+        nbHintGem.position.y = 1.2 + Math.sin(t * 3) * 0.05;
+        nbHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
+      }
+      if (albumHintGroup.visible) {
+        albumHintGem.rotation.y = t * 1.8;
+        albumHintGem.position.y = 1.3 + Math.sin(t * 3) * 0.05;
+        albumHintRingMat.opacity = 0.5 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4));
       }
       for (const [id, it] of boxItems) {
         const s = id === hover && boxOpen ? 1.15 : 1;
@@ -551,7 +650,8 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     pick(x, y) {
       // hộp đang mở: chỉ chọn món trong hộp, và chỉ khi camera đã lướt gần tới cận cảnh
       if (boxOpen) return blend > 0.6 ? hit([...boxItems].map(([id, it]) => [id, it.obj] as [string, THREE.Object3D]), x, y) : null;
-      return hit(items, x, y);
+      // đang ngồi ghế thì ghế ở ngay dưới mắt: không để nó chắn cú bấm vào đồ trên bàn
+      return hit(sittingAt === 'chair' ? [...items].filter(([id]) => id !== HUB_CHAIR_ID) : items, x, y);
     },
     setHover(id) { hover = id; },
     screenPoint(id) {
@@ -566,15 +666,23 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
       const f = forwardOf(p.yaw), cone = Math.cos(R.view_cone_deg * D2R);
       let best: string | null = null, bestD = Infinity;
       for (const [id, s] of spots) {
+        if (id === HUB_CHAIR_ID) continue;                       // ghế xét riêng bên dưới
         const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz);
         if (d > R.reach || d >= bestD) continue;
         if (d > 0.3 && (dx * f.x + dz * f.z) / d < cone) continue;
         best = id; bestD = d;
       }
+      // Ghế: chỉ gợi ý khi đang nhìn thẳng vào ghế, hoặc không còn vật nào khác trước mặt — để không tranh với Album trên bàn.
+      if (sittingAt !== 'chair' && distTo(HUB_CHAIR_ID) <= R.reach) {
+        if (hit(items, 0, 0) === HUB_CHAIR_ID) return HUB_CHAIR_ID;
+        const s = spots.get(HUB_CHAIR_ID)!, dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz);
+        if (!best && (d <= 0.3 || (dx * f.x + dz * f.z) / d >= cone)) return HUB_CHAIR_ID;
+      }
       return best;
     },
     reachable(id) { return distTo(id) <= R.reach; },
     teleport(x, z, yaw) {
+      if (sitting) { sitting = false; sittingAt = null; eyeHeight = R.eye_height; pitchBase = base; }
       settle(x, z);
       if (yaw !== undefined) { p.yaw = yawT = bodyYaw = yaw; }
       placeCamera();
@@ -604,6 +712,9 @@ export function buildHubScene(hub: HubContent, config: HubConfig): HubScene {
     },
     setBoxOpen(open) { boxOpen = open; if (!open) hover = null; },
     setBoxHint(visible) { boxHintGroup.visible = visible; },
+    setAlbumHint(visible) { albumHintGroup.visible = visible; },
+    setNotebookHint(visible) { nbHintGroup.visible = visible; },
+    setShot(next) { if (next) lastShot = next; shot = next; },
     setRoomDecor(d) {
       wallMat.color.set(d.wallColor);
       wallSideMat.color.set(d.wallColor).multiplyScalar(0.95);

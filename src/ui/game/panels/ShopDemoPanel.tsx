@@ -34,7 +34,8 @@ export function PriceFootnote() {
 type NoticeModalState =
   | { kind: 'coming_soon'; art: ShopItemArtKind; title: string; subtitle: string }
   | { kind: 'bought'; art: ShopItemArtKind; title: string }
-  | { kind: 'topup_done'; art: ShopItemArtKind; title: string; subtitle: string; badge: string; disclaimer?: boolean }
+  | { kind: 'topup_confirm'; art: ShopItemArtKind; packId: string; title: string; price: string; stamps: number }
+  | { kind: 'topup_done'; art: ShopItemArtKind; title: string; subtitle: string; badge: string; disclaimer?: boolean; note?: string }
   | { kind: 'shortage'; art: ShopItemArtKind; title: string; currency: 'coin' | 'stamp'; required: number; current: number };
 
 function CurrencyBadge({ currency, price }: { currency: ShopCurrencyType; price: number }) {
@@ -210,7 +211,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                 <span class="g-wallet-plus" aria-hidden="true">+</span>
               </button>
             </div>
-            <button type="button" class="g-shop-close" data-act="close" onClick={a.closePanel}>Đóng</button>
+            <button type="button" class="g-shop-close" data-act="close" aria-label="Đóng" title="Đóng" onClick={a.closePanel}>×</button>
           </div>
         </header>
 
@@ -323,7 +324,10 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                           key={pack.id}
                           class={`g-topup-card ${pack.isPass ? 'is-pass' : ''} ${on ? 'is-picked' : ''}`}
                           data-topup-pack={pack.id}
-                          onClick={() => { playSfx('sfx_tick'); measure.area(`pack.${pack.id}`); setPicked(pack.id); }}
+                          onClick={() => {
+                            playSfx('sfx_tick'); measure.area(`pack.${pack.id}`); setPicked(pack.id);
+                            setModal({ kind: 'topup_confirm', art: pack.isPass ? 'pass' : 'diary_chau', packId: pack.id, title: pack.title, price: pack.priceVnd, stamps: pack.stampAmount });
+                          }}
                         >
                           {pack.badge && <span class="g-topup-badge">{pack.badge}</span>}
                           <button type="button" class="g-topup-pick" aria-pressed={on} data-act={`pack-${pack.id}`}>
@@ -336,31 +340,6 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                             <span class="g-topup-bonus">{pack.bonusLabel}</span>
                             <span class="g-topup-price">{pack.priceVnd}</span>
                           </button>
-                          {on && (
-                            <button
-                              type="button"
-                              class="g-topup-btn"
-                              data-act={`pay-${pack.id}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                playSfx('sfx_tick');
-                                measure.area(`pay.${pack.id}`);
-                                measure.step('pay_click');
-                                a.payChoice(pack.id);
-                                a.topupWallet('stamp', pack.stampAmount);
-                                setModal({
-                                  kind: 'topup_done',
-                                  art: pack.isPass ? 'pass' : 'diary_chau',
-                                  title: `Đã cộng +${pack.stampAmount} ${wallet.stamp_label} để chơi thử`,
-                                  subtitle: `${pack.title} · ${pack.priceVnd}`,
-                                  badge: PACK_FLOW.done_badge,
-                                  disclaimer: true,
-                                });
-                              }}
-                            >
-                              {PACK_FLOW.pay_label}
-                            </button>
-                          )}
                         </article>
                       );
                     })}
@@ -504,6 +483,30 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                 <p data-testid="shop-photo-card-bought">Bộ nhớ ảnh đã tăng thêm {PHOTO_SLOTS_CONFIG.shop_item.slots} ô. Mở Album, tab “Khoảnh khắc tự do” để xem.</p>
                 <button type="button" class="primary" data-act="close-bought" onClick={() => setModal(null)}>Tuyệt vời</button>
               </>
+            ) : modal.kind === 'topup_confirm' ? (
+              <>
+                <div class="g-shop-soon-item">
+                  <ItemArtSvg kind={modal.art} size={38} />
+                  <div><h3>{modal.title}</h3><small>+{modal.stamps} {wallet.stamp_label} · {modal.price}</small></div>
+                </div>
+                <p data-testid="pay-ask">{PACK_FLOW.ask(modal.price)}</p>
+                <p class="g-price-note">{PRICE_DISCLAIMER}</p>
+                <div class="g-row">
+                  <button type="button" data-act="pay-cancel" onClick={() => setModal(null)}>{PACK_FLOW.cancel_label}</button>
+                  <button type="button" class="primary" data-act={`pay-${modal.packId}`} onClick={() => {
+                    playSfx('sfx_tick');
+                    measure.area(`pay.${modal.packId}`);
+                    measure.step('pay_click');
+                    const granted = a.payChoice(modal.packId);
+                    setModal({
+                      kind: 'topup_done', art: modal.art, badge: PACK_FLOW.done_badge, disclaimer: true,
+                      title: granted ? `Đã cộng +${modal.stamps} ${wallet.stamp_label} để chơi thử` : PACK_FLOW.done_title,
+                      subtitle: `${modal.title} · ${modal.price}`,
+                      note: granted ? undefined : PACK_FLOW.already_note,
+                    });
+                  }}>{PACK_FLOW.confirm_label}</button>
+                </div>
+              </>
             ) : modal.kind === 'topup_done' ? (
               <>
                 <span class="g-shop-soon-badge" style={{ background: '#2b7a42', color: '#fff' }}>{modal.badge}</span>
@@ -514,7 +517,7 @@ export function ShopDemoPanel({ s, a }: { s: UiState; a: UiActions }) {
                     <small>{modal.subtitle}</small>
                   </div>
                 </div>
-                <p>Số dư mới của bạn đã được cập nhật. Bạn có thể dùng ngay để mở khóa vật phẩm trong Tủ Đồ, Trang Trí Phòng hoặc Album!</p>
+                <p>{modal.note ?? 'Số dư mới của bạn đã được cập nhật. Bạn có thể dùng ngay để mở khóa vật phẩm trong Tủ Đồ, Trang Trí Phòng hoặc Album!'}</p>
                 {modal.disclaimer && <p class="g-price-note" data-testid="pay-disclaimer">{PRICE_DISCLAIMER}</p>}
                 <button
                   type="button"

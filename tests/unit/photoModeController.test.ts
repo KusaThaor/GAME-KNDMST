@@ -31,6 +31,8 @@ function setup(opts: { tripod?: boolean; room?: boolean; run?: boolean; viewport
   const body = { position: [9, 0, 9] as [number, number, number], height: 1.35 };
   const facingOff = { value: 0 };
   const friends = { value: 0 };
+  /** Các bạn đang đứng trong tầm (mã) và bạn nằm dưới ngón chạm kế tiếp. */
+  const crowd = { ids: [] as string[], hit: null as string | null };
   const stick = { on: false };
   /** Chỗ đã canh: cách nhân vật bao xa (m); null = chưa có chỗ nào được nhớ. */
   const spot = { distance: null as number | null };
@@ -70,6 +72,8 @@ function setup(opts: { tripod?: boolean; room?: boolean; run?: boolean; viewport
     playerBody: () => body,
     facingOff: () => facingOff.value,
     friendCount: () => friends.value,
+    friendList: () => crowd.ids.map((id) => ({ id, name: id.toUpperCase() })),
+    pickFriend: () => crowd.hit,
     pushing: () => stick.on,
     asPhotographed: (_camera, draw) => { log.push('asPhotographed'); draw(); },
     removeTripod: () => { log.push('removeTripod'); spot.distance = null; },
@@ -101,7 +105,7 @@ function setup(opts: { tripod?: boolean; room?: boolean; run?: boolean; viewport
   });
   const run = (seconds: number) => { for (let t = 0; t < seconds - 1e-9; t += 0.25) ctl.frame(0.25, NO_LOOK); };
   return {
-    ctl, ui, storage, gallery, photos, frames, log, body, facingOff, friends, stick, spot, capture, share, download, onShot, onToggle, preview, viewport, revoked, run,
+    ctl, ui, storage, gallery, photos, frames, log, body, facingOff, friends, crowd, stick, spot, capture, share, download, onShot, onToggle, preview, viewport, revoked, run,
     cam: () => ui.get().camera!,
     setLocked: (v: boolean) => { locked = v; },
     dropStage: () => { current = null; },
@@ -783,12 +787,86 @@ describe('biểu cảm và bạn đứng gần', () => {
     const s = setup();
     s.friends.value = 2;
     s.ctl.open();
-    expect(s.frames.at(-1)!.friends).toEqual({ pose: 'auto', face: 'auto' });
+    expect(s.frames.at(-1)!.friends).toMatchObject({ pose: 'auto', face: 'auto', selected: null });
     s.ctl.frame(0.016, NO_LOOK);
     expect(s.cam().friends).toBe(2);
     s.ctl.setOption({ friendPose: 'cool', friendFace: 'shy' });
-    expect(s.frames.at(-1)!.friends).toEqual({ pose: 'cool', face: 'shy' });
+    expect(s.frames.at(-1)!.friends).toMatchObject({ pose: 'cool', face: 'shy' });
     expect(s.cam()).toMatchObject({ friendPose: 'cool', friendFace: 'shy' });
+  });
+});
+
+describe('chọn từng bạn để chỉnh dáng và mặt', () => {
+  const crowded = () => {
+    const s = setup();
+    s.friends.value = 3;
+    s.crowd.ids = ['lan', 'duc', 'mai'];
+    s.ctl.open();
+    s.ctl.frame(0.016, NO_LOOK);
+    return s;
+  };
+
+  it('chạm trúng một bạn thì chọn bạn đó; chỉ bạn đó đổi dáng, hai bạn kia giữ mặc định', () => {
+    const s = crowded();
+    s.crowd.hit = 'duc';
+    s.ctl.pickFriendAt(0.1, 0);
+    expect(s.cam().selectedFriend).toBe('duc');
+    s.ctl.setOption({ friendPose: 'wave', friendFace: 'wink' });
+    const f = s.frames.at(-1)!.friends;
+    expect(f).toMatchObject({ pose: 'auto', face: 'auto', selected: 'duc', by: { duc: { pose: 'wave', face: 'wink' } } });
+    expect(f.by).not.toHaveProperty('lan');
+    expect(f.by).not.toHaveProperty('mai');
+    // bảng dáng hiện đúng giá trị của bạn đang chọn; danh sách cho thấy từng bạn
+    expect(s.cam()).toMatchObject({ friendPose: 'wave', friendFace: 'wink' });
+    expect(s.cam().friendList.map((x) => [x.id, x.pose])).toEqual([['lan', 'auto'], ['duc', 'wave'], ['mai', 'auto']]);
+  });
+
+  it('đổi dáng hai bạn liên tiếp: bạn trước giữ nguyên dáng của mình', () => {
+    const s = crowded();
+    s.ctl.selectFriend('lan'); s.ctl.setOption({ friendPose: 'peace' });
+    s.ctl.selectFriend('mai'); s.ctl.setOption({ friendPose: 'sit' });
+    expect(s.frames.at(-1)!.friends.by).toEqual({ lan: { pose: 'peace' }, mai: { pose: 'sit' } });
+    expect(s.cam().friendPose).toBe('sit');
+    s.ctl.selectFriend('lan');
+    expect(s.cam().friendPose).toBe('peace');
+  });
+
+  it('chạm lại bạn đang chọn hoặc chạm khoảng trống thì bỏ chọn; chạm vào người không đứng gần thì bỏ qua', () => {
+    const s = crowded();
+    s.crowd.hit = 'lan'; s.ctl.pickFriendAt(0, 0);
+    s.ctl.pickFriendAt(0, 0);
+    expect(s.cam().selectedFriend).toBeNull();
+    s.ctl.selectFriend('lan'); s.crowd.hit = null; s.ctl.pickFriendAt(0.5, 0.5);
+    expect(s.cam().selectedFriend).toBeNull();
+    s.ctl.selectFriend('khong-co');
+    expect(s.cam().selectedFriend).toBeNull();
+  });
+
+  it('không chọn ai thì đổi dáng là đổi cả nhóm và xóa phần riêng (chọn lại "Hưởng ứng" = tự động)', () => {
+    const s = crowded();
+    s.ctl.selectFriend('duc'); s.ctl.setOption({ friendPose: 'cool' });
+    s.ctl.selectFriend(null);
+    s.ctl.setOption({ friendPose: 'auto' });
+    expect(s.frames.at(-1)!.friends).toMatchObject({ pose: 'auto', by: {}, selected: null });
+  });
+
+  it('bạn rời khỏi tầm thì bỏ chọn; đóng máy xóa phần riêng', () => {
+    const s = crowded();
+    s.ctl.selectFriend('mai'); s.ctl.setOption({ friendPose: 'think' });
+    s.crowd.ids = ['lan', 'duc'];
+    s.ctl.frame(0.016, NO_LOOK);
+    expect(s.cam().selectedFriend).toBeNull();
+    s.ctl.close(); s.ctl.open();
+    expect(s.frames.at(-1)!.friends).toMatchObject({ by: {}, selected: null });
+  });
+
+  it('đang xem lại ảnh thì chạm cảnh không chọn bạn', async () => {
+    const s = crowded();
+    s.crowd.hit = 'lan';
+    s.ctl.shutter();
+    await flush();
+    s.ctl.pickFriendAt(0, 0);
+    expect(s.cam().selectedFriend).toBeNull();
   });
 });
 
@@ -920,4 +998,28 @@ describe('đặt lại zoom từ thanh trạng thái', () => {
     ctl.zoomReset();
     expect(cam().zoom).toBeCloseTo(1, 5);
   });
+});
+
+it('Trang 4: ba tấm đầu miễn phí, tấm thứ tư mất 50 xu khi chụp và vẫn giữ được tấm đạt trước đó', async () => {
+  const { ctl, cam, run } = setup();
+  let coins = 50;
+  let valid = true;
+  const keep = vi.fn(async () => undefined);
+  ctl.open({ yaw: 0, pitch: 0, friends: { pose: 'stand', face: 'happy' },
+    inFrame: () => valid, coins: () => coins, pay: () => { coins -= 50; },
+    attempt: () => {}, countdown: () => null, keep });
+  ctl.shutter();
+  for (let i = 0; i < 4; i++) {
+    expect(coins).toBe(50);
+    ctl.shutter();
+    run(11);
+    await flush();
+    expect(cam().review?.canKeep).toBe(true);
+    if (i === 2) expect(cam().retryLabel).toContain('50 xu');
+    if (i < 3) ctl.retake();
+    valid = false;
+  }
+  expect(coins).toBe(0);
+  await ctl.save();
+  expect(keep).toHaveBeenCalledOnce();
 });

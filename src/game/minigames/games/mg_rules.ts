@@ -15,8 +15,8 @@ export const RULES = {
     { by: 'Châu', head: 'không tự lấy đồ', tail: 'của người khác.' },
     { by: 'Đức', head: 'đứa nào ăn hết đồ ăn', tail: 'thì tự giác mua thêm!' },
     { by: 'Quân', head: 'Ai tới trước', tail: 'thì dọn chỗ ngồi.' },
-    { by: 'Hạ', head: 'Nếu có ai buồn thì…', tail: 'mọi người đừng bỏ bạn đó ở lại một mình nha.' },
-    { by: null, head: 'chụp ảnh', tail: 'thì phải đủ người.' },
+    { by: 'Hạ', head: 'Và ở căn cứ,', tail: 'mọi người không được cãi nhau nha.' },
+    { by: null, head: 'Chụp ảnh', tail: 'phải có đủ người.' },
   ] as { by: string | null; head: string; tail: string }[],
   /** Bìa sổ (kỷ vật Trang 3: "cuốn sổ bìa xanh ghi LUẬT"). */
   cover: 'LUẬT',

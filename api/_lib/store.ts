@@ -69,8 +69,8 @@ export type PutProgressOutcome = { status: 'ok'; rev: number; updated_at: number
 
 /** Phiếu khảo sát như ghi bởi api/_lib/feedback.ts. `aid` có thể có nhưng KHÔNG bao giờ đưa ra Sheet. */
 export interface FeedbackDoc {
-  survey_version: string; placement: 'demo_end' | 'exit'; finished: boolean; kind: string; internal: boolean; created_ms: number;
-  stage?: 'a' | 'ab'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
+  survey_version: string; placement: 'demo_end' | 'exit' | 'page1'; finished: boolean; kind: string; internal: boolean; created_ms: number;
+  stage?: 'a' | 'ab' | 'b'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
 }
 
 export interface Store {

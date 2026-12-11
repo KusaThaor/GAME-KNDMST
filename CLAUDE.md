@@ -31,6 +31,8 @@ Cập nhật 29/11/2026. Hạn xong bản playtest: **05/12/2026** (chủ dự �
 5. **Nhãn nội dung:** chữ hiện có trong code của 4 Trang Mốc 1 được chủ dự án chấp nhận là bản chính thức — `HUMAN_CANON` nghĩa là "chủ dự án đã duyệt", không còn nghĩa "người viết". Side/Daily do AI nghĩ giữ `AI_PROPOSED` + `[PLACEHOLDER]` và bị tắt ở production.
 6. **(05/12) Kỳ đo MVP:** tiền trong Tiệm gọi là **"Tem"**, giá và tên 5 gói theo Sheet, mã P1–P5 cố định *(thay "Ngọc" 29/11 — SUPERSEDED)*. Đồng ý dữ liệu hỏi ở landing lúc tạo tài khoản, không hỏi trong game. Người không đồng ý vẫn được **đếm ẩn danh** *(thay "từ chối thì không gửi gì" — SUPERSEDED)*.
 
+7. **(10/12) HUB 2026 (đổi GDD Trang 1 v0.4 §5–6, chủ dự án chốt):** (a) **Sổ đỏ và Album là một**: vật thể trên bàn giữ hình quyển sổ đỏ, nhưng mở ra là giao diện Album (bản rút gọn hai chế độ: Kỷ niệm/Sticker và Tự do/Giấy & Bìa), không còn bảng sổ riêng. (b) **Điểm nhìn đầu tiên của HUB là ngồi trên ghế bàn học**, không phải đứng giữa phòng (`hubRoom.ts` spawn). (c) Thêm **laptop procedural** trên bàn học. Nhánh `feat/trang1-gdd-v04`, chưa gộp dev (kỳ đo).
+
 ## 4. Quy tắc bắt buộc
 - **Trong kỳ đo 06–15/12 chỉ sửa lỗi:** không đổi định nghĩa số, tên bước, mã khu vực, mã gói, giá. Đổi chữ ở `src/config/consent.ts` thì phải đổi `CONSENT_VERSION`. Mỗi lần lên production ghi `docs/RELEASE_LOG.md`.
 - Không đưa tên đăng nhập, mật khẩu, tên nhân vật, Email, Zalo, IP vào event, số đếm hay log. Chỉ server đọc/ghi Firestore. Import trong `api/`, `shared/` phải có đuôi `.js`.

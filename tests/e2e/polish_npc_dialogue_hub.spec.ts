@@ -76,6 +76,10 @@ test('phòng 2026: thoại không có model nửa người; Hộp Kỷ Vật ch�
   await page.locator('[data-act="profile-ok"]').click();
   await expect.poll(() => page.evaluate(() => (window.__game!.state() as { mode: string }).mode)).toBe('hub');
   await page.waitForTimeout(800);
+  // GDD Trang 1 v0.4 §3: đọc sổ đỏ trước, thùng mới mở theo chuỗi kể chuyện
+  await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
+  await advanceUntil(page, () => page.evaluate(() => { const g = window.__game!.state() as unknown as { active: string[]; ui: { panel: string | null } }; return g.active.includes('q_hub_pd_04.s01') && !g.ui.panel; }));
+  await page.waitForTimeout(500);
 
   await page.evaluate(() => window.__game!.hubClick('itr.hub.memory_box'));
   const bar = page.locator('[data-testid="panel-box3d"]');

@@ -32,7 +32,7 @@ for (const device of [
 ]) {
   test(`chụp cùng bạn: tạo dáng, đặt chân máy rồi chạy vào khung — ${device.name}`, async ({ browser }) => {
     test.setTimeout(600_000);
-    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, baseURL: 'http://localhost:5174' });
+    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -134,7 +134,7 @@ for (const device of [
     await expect(page.getByTestId('photo-review')).toBeVisible({ timeout: 240_000 });
     await page.waitForTimeout(400);
     await shot('8-anh-chup-duoc');
-    // năm nút phụ xếp cân: hàng trên 3, hàng dưới 2, giãn đều, chữ không bị cắt
+    // năm nút phụ: mọi màn ngang xếp MỘT hàng dưới ảnh, ảnh lớn nằm giữa (không chia đôi màn)
     const rows = await page.locator('.g-review-secondary button').evaluateAll((els) => {
       const byTop = new Map<number, { x: number; w: number; clipped: boolean }[]>();
       for (const el of els) {
@@ -145,12 +145,14 @@ for (const device of [
       }
       return [...byTop.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list.sort((a, b) => a.x - b.x));
     });
-    expect(rows.map((r) => r.length), 'năm nút phụ: 3 + 2').toEqual([3, 2]);
-    for (const row of rows) {
-      expect(Math.max(...row.map((b) => b.w)) - Math.min(...row.map((b) => b.w)), 'các nút cùng hàng rộng bằng nhau').toBeLessThanOrEqual(1);
-      expect(row.some((b) => b.clipped), 'chữ nút phụ không bị cắt').toBe(false);
+    expect(rows.map((r) => r.length), 'năm nút phụ: một hàng').toEqual([5]);
+    for (const row of rows) expect(row.some((b) => b.clipped), 'chữ nút phụ không bị cắt').toBe(false);
+    {
+      const photo = (await page.locator('.g-review-print img').boundingBox())!, save = (await page.locator('[data-act="cam-save"]').boundingBox())!;
+      expect(save.y, 'hàng nút nằm dưới ảnh').toBeGreaterThan(photo.y + photo.height - 1);
+      expect(Math.abs(photo.x + photo.width / 2 - device.viewport.width / 2), 'ảnh nằm giữa màn hình').toBeLessThan(6);
+      expect(photo.height, 'ảnh đủ lớn').toBeGreaterThan(device.viewport.height * 0.45);
     }
-    expect(Math.abs(rows[0][0].x - rows[1][0].x) < 1.5 && Math.abs(rows[0][2].x + rows[0][2].w - (rows[1][1].x + rows[1][1].w)) < 1.5, 'hai hàng cùng mép trái và phải').toBe(true);
     if (device.touch) await expectCleanLayout(page, 'xem ảnh 5 nút (điện thoại)', '[data-testid="photo-review"]');
     await press('cam-save');
     await expect(page.getByTestId('review-message')).toContainText('Đã lưu');
@@ -187,7 +189,7 @@ for (const device of [
  */
 test('ô Ống kính không để lại hình sót: màn chính được xóa trước mỗi lượt vẽ', async ({ browser }) => {
   test.setTimeout(240_000);
-  const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 640 }, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   await context.addInitScript(() => {
     const w = window as unknown as { __glog: unknown[][] | null };
     w.__glog = null;

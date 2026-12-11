@@ -1,72 +1,23 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
 import type { UiActions, UiState } from '../store';
+import { useAdvanceTap } from '../useAdvanceTap';
+import { useReadFrame } from '../useReadFrame';
 
 export function NarratorBanner({
   narrator,
-  touch,
   a,
 }: {
   narrator: NonNullable<UiState['narrator']>;
-  touch: boolean;
+  touch?: boolean;
   a: UiActions;
 }) {
   const fullText = narrator.text || '';
-  // chữ đã gõ gắn với đúng câu đang hiện: sang câu mới thì tự về 0, không nháy độ dài của câu cũ
-  const [typed, setTyped] = useState({ text: fullText, length: 0 });
-  const displayedLength = typed.text === fullText ? typed.length : 0;
-  const isTyping = displayedLength < fullText.length;
-  const isTypingRef = useRef(isTyping);
-  isTypingRef.current = isTyping;
-  const timerRef = useRef<number | null>(null);
-  const stopTimer = () => {
-    if (timerRef.current !== null) window.clearInterval(timerRef.current);
-    timerRef.current = null;
-  };
-  /** Hiện đủ câu ngay và HỦY nhịp gõ — không hủy thì nhịp kế tiếp ghi đè, chữ tụt lại. */
-  const finishTyping = () => {
-    stopTimer();
-    isTypingRef.current = false;       // lần bấm kế tiếp (kể cả trước khi vẽ lại) đã tính là "đóng"
-    setTyped({ text: fullText, length: fullText.length });
-  };
+  // Luật đọc chung (game/readGate.ts): gõ dần → bấm hiện đủ → 500 ms bỏ mọi cú bấm → hiện "Tiếp" → một lần bấm mới mới sang câu.
+  // Khóa khung = đối tượng `narrator` (không phải chữ): hai lời dẫn giống chữ vẫn là hai khung.
+  const { shown, typing: isTyping, ready } = useReadFrame(fullText, narrator);
+  const tapNext = useAdvanceTap(a.tapAdvance, { token: narrator });
 
-  useEffect(() => {
-    stopTimer();
-    setTyped({ text: fullText, length: 0 });
-    if (!fullText) return;
-
-    let idx = 0;
-    // Tốc độ gõ phím mượt mà, cozy (~24ms mỗi ký tự)
-    timerRef.current = window.setInterval(() => {
-      idx += 1;
-      setTyped({ text: fullText, length: idx });
-      if (idx >= fullText.length) stopTimer();
-    }, 24);
-
-    return stopTimer;
-  }, [fullText]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.key === ' ' || e.code === 'Enter') {
-        if (isTypingRef.current) {
-          // chặn tại đây để phím này không đồng thời đóng khung (game.ts · continueKey)
-          e.preventDefault();
-          e.stopPropagation();
-          finishTyping();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, { capture: true });
-    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [fullText]);
-
-  const handleClick = (e: MouseEvent) => {
-    e.stopPropagation();
-    if (isTypingRef.current) finishTyping();   // đang gõ: hiện toàn bộ đoạn chữ
-    else a.next();                             // đã đủ chữ: đóng / sang câu kế ngay
-  };
-
-  const visibleText = fullText.slice(0, displayedLength);
+  const visibleText = fullText.slice(0, shown);
+  const hiddenRest = fullText.slice(shown);
 
   return (
     <>
@@ -78,7 +29,7 @@ export function NarratorBanner({
       <div
         class="g-narrator-screen-wrap"
         data-act="next"
-        onClick={handleClick}
+        {...tapNext}
       >
         <div
           class={`g-narrator g-click${narrator.channel === 'world_event' ? ' is-world-event' : ''}`}
@@ -88,12 +39,9 @@ export function NarratorBanner({
           <div class="text" data-full-text={fullText}>
             <span>{visibleText}</span>
             {isTyping && <span class="g-narrator-cursor" aria-hidden="true">|</span>}
+            {hiddenRest && <span class="g-read-rest" aria-hidden="true">{hiddenRest}</span>}
           </div>
-          {!isTyping && (
-            <div class="next">
-              {touch ? 'Chạm bất kỳ để tiếp tục ▸' : 'Nhấn Space để tiếp tục ▸'}
-            </div>
-          )}
+          {ready && <div class="next" data-testid="read-next">Tiếp ▸</div>}
         </div>
       </div>
     </>

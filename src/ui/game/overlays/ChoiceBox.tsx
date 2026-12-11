@@ -4,7 +4,7 @@ import { Kbd } from '../Kbd';
 export function ChoiceBox({ choice, a }: { choice: NonNullable<UiState['choice']>; a: UiActions }) {
   return (
     <div class="hud-dialogue" data-testid="choice">
-      {choice.who && <div class="who">{choice.who}</div>}
+      {choice.who && <div class="g-dlg-name-oval g-frame-tag">{choice.who}</div>}
       {choice.prompt && <div class="text">{choice.prompt}</div>}
       <div class="choices">
         {choice.options.map((o, i) => (

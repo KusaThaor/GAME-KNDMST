@@ -153,7 +153,7 @@ const SURVEY_ANSWER_IDS = Object.keys(SURVEY_SHORT);
 export const SURVEY_COLUMNS = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id])] as const;
 export interface SurveyResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
 
-const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở' };
+const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở', page1: 'Sau Trang 1' };
 const TRIGGER_LABEL: Record<string, string> = { end: 'Màn kết', menu: 'Nút Thoát', return: 'Hỏi lại khi quay lại' };
 const KIND_LABEL: Record<string, string> = { research: 'Tài khoản/khách đồng ý nghiên cứu', account: 'Tài khoản không đồng ý nghiên cứu', guest: 'Khách không đồng ý nghiên cứu' };
 
@@ -170,7 +170,7 @@ export function buildSurvey(docs: readonly FeedbackDoc[], now: number, env: AppE
   };
   const list = docs.filter((d) => !d.internal).sort((x, y) => x.created_ms - y.created_ms);
   const rows = list.map((d) => [
-    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '', d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : '',
+    dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '', d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
     KIND_LABEL[d.kind] ?? d.kind, d.survey_version, ...SURVEY_ANSWER_IDS.map((id) => cell(id, d.answers?.[id])),
   ]);
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: SURVEY_COLUMNS, rows };

@@ -52,6 +52,15 @@ Ai gặp Player ở lớp 6: **Đức + Châu** (D-01, CONFIRMED 19/11). Quân v
 | Quân | "tớ – cậu" |
 | Player | Theo người đối diện |
 
+**Mốc áp dụng trong 4 Trang Mốc 1** *(chủ dự án chốt 11/12, "lại chơi và fix" trang 21–22)*:
+| Mốc | Bắt đầu từ | Quy tắc |
+|---|---|---|
+| Đi bóp mì | Trang 1, cảnh tan học đi bóp mì (`q_m1_main_01.s06`) trở đi, mọi Trang sau | Đức ↔ Player cố định "tao – mày" |
+| Đặt biệt danh | Trang 1, Châu đặt "Tí Nổ" (`q_m1_main_01.s03`) trở đi | Châu gọi Đức là "Tí Nổ", không gọi "Đức" / "ông Đức" |
+| Giới thiệu Hạ | Trang 2, `q_m1_main_02.s09` | Trước câu "Mình tên là Hạ." chỉ hiện "Bạn học nữ" (nhãn tương tác và khung thoại) |
+
+**Ngoại lệ (giữ nguyên theo kịch bản trang 15–17):** sau selfie ở Trang 1, Player còn nói "Đức. Cậu che tớ rồi" và lựa chọn "Ừ, kệ cậu".
+
 > **SUPERSEDED:** D-14 ("giữ cậu – tớ cho cả nhóm, 'tui' chỉ cho nhân vật phụ") và quy tắc "cậu – tớ" của `GDD.md` v0.3 §6.
 
 Từ đệm miền Nam vừa phải: "nè", "nha", "nghen", "hông", "lẹ", "vầy". Không dùng tên người thật, không dùng thuật ngữ bệnh lý cho áp lực học.
@@ -124,25 +133,15 @@ Thoại mẫu trích từ bản v1.3/v1.4. Vài câu lấy từ bản trước k
 | 2 · Hai người lạ | Đi tới đầu hiên (K1) | **Hạ:** "Có… nếu mọi người không ngại." · **Quân:** "Tớ giữ giấy. Gió thổi bay mất." |
 | 3 · Gấp thuyền, viết lời ước | Chọn kiểu gấp; chọn lời ước: "Mai mốt vẫn chơi chung vầy." / "Lớp 7 vui hơn lớp 6." / "Bí mật." | **Hạ:** "Viết một điều ước lên buồm đi. Thuyền chạy tới đâu, điều ước theo tới đó." · **Đức:** "Tớ ước… thuyền tớ đừng lật!" |
 | 4 · Đua thuyền | Minigame thả thuyền + lái tránh rác và xoáy nước (`02` §2.4.2). Thắng = thuyền người chơi về đích không lật. Cố định: thuyền Đức lật ngay khi thả, **Quân luôn về nhất** (CONFIRMED 20/11), Hạ đẹp nhất nhưng chậm | **Đức:** "Có người tác động dòng nước!" · **Quân:** "Thuyền tớ… hình như xa nhất." |
-| 5 · Ký tên | Chụp năm chiếc thuyền **ngay lúc vừa thả**; thuyền Player trôi mất nên chép lời ước lên buồm thuyền Hạ; mọi người ký (K2, K1) | **Hạ:** "Hạ nè. Lớp bên." · **Quân:** "Quân. Cũng lớp bên." |
+| 5 · Ký tên | Chụp năm chiếc thuyền **ngay lúc vừa thả**; thuyền Player trôi mất nên chép lời ước lên buồm thuyền Hạ; mọi người ký (K2, K1) | **Hạ:** "Mình tên là Hạ." · **Quân:** "Quân. Cũng lớp bên." |
 
 - **Hết Trang khi:** ký xong buồm. **Nhận được:** trang Album "Lần đầu đủ năm" (ảnh năm chiếc thuyền, không có người).
 - **Phòng 2026:** thuyền giấy trên bàn, cạnh khung kính mật lệnh. **Lưu:** lời ước (1 trong 3).
 - Đã bỏ câu "Triệu hồi Chaien" (v1.4: tên nhân vật có bản quyền, dễ thành chọc ngoại hình Quân).
 
 #### TRANG 3 · CĂN CỨ BÍ MẬT (lớp 7, đầu học kỳ II)
-**Kỷ vật dẫn vào:** biển tên nguệch ngoạc "CĂN CỨ BÍ MẬT" + sổ bìa xanh ghi "LUẬT". **[PLAYER_NAME]** (2026, lật trang đầu): "Tụi mình còn ra luật nữa hả trời."
 
-**Cảnh A — "Đầu học kỳ II"**
-| Bước | Người chơi làm | Thoại mẫu |
-|---|---|---|
-| 1 · Một chỗ riêng | Nghe Đức rủ; Quân chỉ góc sân sau gần nhà kho (K1) | **Hạ:** "Hạ thấy chỗ đó rồi. Có gốc cây đẹp lắm." |
-| 2 · Khảo sát | Đi xem 3 chỗ: mái che, gốc cây, đống thùng giấy cũ | **Châu:** "Hợp thì hợp, nhưng dọn trước đã. Bụi quá trời." |
-| 3 · Dựng Căn cứ | Nhặt thùng, kê bàn, chọn kiểu trang trí: giấy màu / hoa / ảnh (K3). Quân khiêng, Châu xếp, Hạ trang trí, Đức làm biển | **Đức:** "Bớt khó tính đi trời! Tao đang phát biểu khai trương mà!" · **Châu:** "Không có chuyện đó. Ai cũng bằng nhau." |
-| 4 · Luật Căn cứ | Viết 5 quy tắc vào sổ (K4); quy tắc của Player: "Chụp ảnh thì phải đủ người." | (nội dung 4 quy tắc còn lại: xem bản v1.4) |
-
-- **Hết Trang khi:** ghi xong quy tắc cuối. **Phòng 2026:** biển tên và sổ luật đặt trên kệ.
-- **Lưu:** kiểu trang trí Căn cứ (dùng lại ở Trang 4, 6, 7, 9); tên nhóm và luật (dùng cho nhóm chat 2026).
+Theo [GDD Trang 3 đã duyệt ngày 10/12/2026](TRANG_3_CAN_CU_BI_MAT.md), Player tìm Quân, Châu rồi Đức. Cả năm gặp nhau tại góc sân cũ, khảo sát ba điểm, dọn và trang trí, ghép năm điều luật, treo và chụp biển tên. Sau khi giữ ảnh, Player chọn một hoạt động rồi kết Trang. Kỷ vật là biển tên và sổ luật bìa xanh. Phòng 2026 và Album dùng tiến trình mở khóa hiện có.
 
 #### TRANG 4 · ĐỦ NĂM ĐỨA (cuối lớp 7)
 **Kỷ vật dẫn vào:** ảnh nhóm bị ố (in từ ảnh hẹn giờ, để lâu nên ố).
@@ -153,7 +152,7 @@ Thoại mẫu trích từ bản v1.3/v1.4. Vài câu lấy từ bản trước k
 | 2 · Hẹn giờ | Hẹn giờ, chạy vào khung (K2) | — |
 | 3 · Mưa | Trời đổ mưa, cả nhóm chạy về Căn cứ vừa dựng để trú | Căn cứ thành chỗ trú |
 | 4 · Cầu vồng | Tạnh mưa, ra lại gốc phượng, hẹn giờ lần hai | **Đức:** "Ông trời thưởng vì tụi mình chụp đủ năm đứa đó!" |
-| 5 · "Mấy hôm sau" | Thẻ chữ để kịp in ảnh | Bản v1.4 ghi rõ ảnh nào lên bìa Album, ảnh nào vào trang |
+| 5 · "Mấy hôm sau" | ~~Thẻ chữ để kịp in ảnh~~ — **bỏ thẻ (chủ dự án 11/12)**: vào thẳng bước dán ảnh | Bản v1.4 ghi rõ ảnh nào lên bìa Album, ảnh nào vào trang |
 
 - **Hết Trang khi:** giữ ảnh cầu vồng. **Nhận được:** ảnh bìa Album + trang "Đủ năm đứa".
 - **Lưu:** kiểu ảnh đủ năm đứa.

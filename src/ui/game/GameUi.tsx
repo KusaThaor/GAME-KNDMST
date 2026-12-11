@@ -16,7 +16,9 @@ import { KeyHintCard, TutorialPointer } from './overlays/KeyHintCard';
 import { MinimapOverlay } from './overlays/MinimapOverlay';
 import { NarratorBanner } from './overlays/NarratorBanner';
 import { AddToHomeCard } from './overlays/AddToHomeCard';
-import { DayEndModal, EndPromptModal, FeedbackModal, NoticeModal } from './overlays/NoticeModal';
+import { DayEndModal, EndPromptModal, FeedbackModal, NoticeModal, ReplayAskModal, SurveyAskModal } from './overlays/NoticeModal';
+import { surveyAskVisible } from '../../game/runtime/controlGate';
+import { ThanksLetter } from './overlays/ThanksLetter';
 import { PhotoOverlay } from './overlays/PhotoOverlay';
 import { PhotoReviewModal } from './overlays/PhotoReviewModal';
 import { RotateGate } from './overlays/RotateGate';
@@ -27,7 +29,10 @@ import { BookModal } from './panels/BookModal';
 import { Box3dBar, BoxPanel } from './panels/BoxPanel';
 import { JournalPanel } from './panels/JournalPanel';
 import { MenuModal } from './panels/MenuModal';
+import { MotionPanel, MotionTrialBar } from './panels/MotionPanel';
 import { MinigameVaultPanel } from './panels/MinigameVaultPanel';
+import { NoteViewer } from './panels/NoteViewer';
+import { NotebookPeek } from './panels/NotebookPeek';
 import { PhonePanel } from './panels/PhonePanel';
 import { ProfileCard } from './panels/ProfileCard';
 import { RoomDecorPanel } from './panels/RoomDecorPanel';
@@ -43,18 +48,18 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   // đăng ký xong thì đọc lại ngay: trạng thái có thể đã đổi giữa lần vẽ đầu và lúc effect chạy (vd. câu hỏi đồng ý lúc mở game)
   useEffect(() => { const off = store.subscribe(setS); setS(store.get()); return off; }, []);
   const touch = s.device === 'touch';
-  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.a2hsCard || s.accountGate || s.panel || s.mapOpen);
-  const canClickAdvance = !!(s.dialogue || s.narrator) && !s.panel && !s.mapOpen && !s.choice && !s.profile && !s.endPrompt && !s.dayEnd && !s.minigame && !s.notice && !s.feedback && !s.a2hsCard && !s.accountGate && !s.fade.on;
+  const aimingAtBoats = s.photo?.phase === 'ready' && !!s.photo.aimFrame;
+  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate || s.panel || s.mapOpen || s.replayAsk || surveyAskVisible(s));
   const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && !s.camera ? s.keyHint : null;
   return (
     // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
     <DeviceContext.Provider value={s.device}>
     <div class="g-ui" data-ready={String(s.ready)} data-mode={s.mode ?? ''} data-device={s.device} data-tutorial={tutorial ? (tutorial.done ? 'praise' : tutorial.step) : undefined}>
-      {canClickAdvance && <div class="g-next-backdrop" data-act="next-backdrop" onClick={a.next} />}
+      {/* Không còn lớp phủ bắt click khi có thoại (GDD §12): vùng cảnh nhận thẳng con trỏ — bấm đơn qua thoại, giữ-kéo xoay (input.ts). */}
       {s.placeholderBanner && !s.camera && <div class="g-banner">Bản khung — nội dung [PLACEHOLDER], không phải cốt truyện</div>}
       {/* Cầm máy ảnh thì HUD thường ẩn hết, chỉ còn khung ngắm. */}
-      {!s.camera && <HudBar s={s} a={a} blocking={blocking} />}
-      {!s.camera && <MinimapOverlay s={s} a={a} blocking={blocking} />}
+      {!s.camera && !aimingAtBoats && <HudBar s={s} a={a} blocking={blocking} />}
+      {!s.camera && !aimingAtBoats && <MinimapOverlay s={s} a={a} blocking={blocking} />}
       {s.camera && <ViewfinderHUD s={s} a={a} />}
       {s.camera?.review && <PhotoReviewModal s={s} a={a} />}
       {s.shutterFlash && <div class="g-shutter-flash" data-testid="shutter-flash" />}
@@ -81,24 +86,27 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.profile && <ProfileCard a={a} />}
       {s.endPrompt && <EndPromptModal endPrompt={s.endPrompt} a={a} />}
       {s.dayEnd && <DayEndModal dayEnd={s.dayEnd} a={a} />}
+      {surveyAskVisible(s) && <SurveyAskModal a={a} />}
+      {s.replayAsk && <ReplayAskModal kind={s.replayAsk} a={a} />}
       {s.photo && <PhotoOverlay photo={s.photo} touch={touch} a={a} />}
       {s.minigame && <MinigameFrame host={s.minigame} onExit={a.menuExit} />}
-      {/* Đang cầm máy ảnh: không để thanh "Đi tiếp" nằm đè khung ngắm — bấm nhầm là cốt truyện chạy tiếp. */}
-      {s.free && !blocking && !s.camera && (
-        <div class="g-free" data-testid="free"><span>{s.free.text}</span><button class="primary" data-act="free-continue" onClick={a.freeContinue}>Đi tiếp</button></div>
-      )}
       {s.notice && <NoticeModal notice={s.notice} a={a} />}
       {s.panel === 'box' && <BoxPanel s={s} a={a} />}
       {s.panel === 'album' && <AlbumPanel s={s} a={a} />}
       {s.panel === 'phone' && <PhonePanel s={s} a={a} />}
       {s.panel === 'journal' && <JournalPanel s={s} a={a} />}
       {s.panel === 'book' && <BookModal s={s} a={a} />}
+      {s.panel === 'notebook' && <NotebookPeek s={s} />}
       {s.panel === 'room_decor' && <RoomDecorPanel s={s} a={a} />}
       {s.panel === 'wardrobe' && <WardrobePanel s={s} a={a} />}
       {s.panel === 'vault' && <MinigameVaultPanel s={s} a={a} />}
       {s.shopDemo && s.panel === 'shop' && <ShopDemoPanel s={s} a={a} />}
       {s.panel === 'menu' && <MenuModal s={s} a={a} />}
-      {s.feedback && <FeedbackModal a={a} placement={s.feedback} intro={s.feedbackIntro} />}
+      {s.panel === 'motion' && <MotionPanel s={s} a={a} />}
+      {s.motionTrial && <MotionTrialBar a={a} />}
+      {s.noteViewer && (s.panel === 'box' || s.panel === 'album') && <NoteViewer id={s.noteViewer} a={a} />}
+      {s.feedback && <FeedbackModal a={a} placement={s.feedback} intro={s.feedbackIntro} onlyB={s.surveyOnlyB} />}
+      {s.thanksLetter != null && <ThanksLetter name={s.thanksLetter} a={a} />}
       {s.a2hsCard && <AddToHomeCard from={s.a2hsCard} a={a} />}
       {s.accountGate && <AccountGate a={a} />}
       {s.gfxLost && (

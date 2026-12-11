@@ -1,12 +1,12 @@
 /**
  * TRANG 3 (d.g07.02) — CĂN CỨ BÍ MẬT (Lớp 7, Đầu HK II, 2016)
- * Kịch bản nguồn: KICH_BAN_DEMO_M1_M2_v1.md v1.4 & 01_NARRATIVE_AND_SCENES.md
+ * Kịch bản nguồn: GDD Trang 3 đã duyệt theo Trang 3.docx và Phụ lục E của kịch bản gốc.
  * Xưng hô: Đức xưng "mày - tao" với cả nhóm; Châu xưng "tui - ông/bà"; Quân xưng "cậu - tớ"; Hạ xưng tên.
  * Chuẩn hóa N-01 (B5, C1, C2, D2, G-7).
  */
 import type { AlbumEntry, Artifact, MemoryDay, MemoryFragment, Quest } from '../types';
 
-const meta = { owner: 'NARRATIVE_APPROVED', ownership_label: 'HUMAN_CANON', status: 'SPEC_READY', version: 'v1.4' } as const;
+const meta = { owner: 'NARRATIVE_APPROVED', ownership_label: 'HUMAN_CANON', status: 'SPEC_READY', version: 'v1.5' } as const;
 
 export const day: MemoryDay = {
   id: 'd.g07.02',
@@ -24,8 +24,8 @@ export const day: MemoryDay = {
   side_quests: [],
   daily_pool: [],
   npc_placements: [
-    { actor: 'NPC_A', marker: 'spot.thcs.base_table', motion: 'idle' },
-    { actor: 'NPC_B', marker: 'spot.thcs.field_log', motion: 'idle' },
+    { actor: 'NPC_A', marker: 'spot.thcs.base_duc', motion: 'idle' },
+    { actor: 'NPC_B', marker: 'spot.thcs.field_chau', motion: 'idle' },
     { actor: 'NPC_C', marker: 'spot.thcs.yard_group_3', motion: 'idle' },
     { actor: 'NPC_D', marker: 'spot.thcs.yard_group_4', motion: 'idle' },
   ],
@@ -39,10 +39,13 @@ export const day: MemoryDay = {
     { id: 'itr.thcs.stone_bench', label: 'Ghế đá sân trường', zone_id: 'zone.thcs.yard', kind: 'object' },
     { id: 'itr.thcs.duty_spot', label: 'Chỗ trực nhật', zone_id: 'zone.thcs.yard', kind: 'object' },
   ],
-  cameras: [{ id: 'cam.d0702.base', marker: 'cam.thcs.base_sign', fov: 40 }],
+  cameras: [{ id: 'cam.d0702.base', marker: 'cam.thcs.base_sign', fov: 36 }],
   album_page_id: 'page.d.g07.02',
   completion: 'main_chain',
 };
+
+const guideToChau = ['spot.thcs.quan_yard', 'spot.thcs.quan_clear_bench', 'spot.thcs.quan_gate_in', 'spot.thcs.quan_gate_out', 'spot.thcs.quan_chau'] as const;
+const guideToBase = [...guideToChau, 'spot.thcs.quan_backyard', 'spot.thcs.quan_base_entry', 'spot.thcs.base_quan'] as const;
 
 export const quests: Quest[] = [
   {
@@ -57,19 +60,87 @@ export const quests: Quest[] = [
       {
         id: 'q_m1_main_03.s01',
         kind: 'talk',
-        with: 'NPC_A',
-        objective: 'Tới nói chuyện với Đức và nhóm bạn giữa sân trường',
+        with: 'NPC_D',
+        objective: 'Tới gặp Quân và Hạ để hỏi tin Đức và Châu',
         title_card: { id: 'tc_p3_c1', title: 'Đầu học kỳ II', subtitle: 'Lớp 7 · Giờ về', duration_ms: 3000, backdrop: 'assets/backdrops/yard_afternoon.jpg' },
-        stage: [
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: 'start' },
-          { cue: 'motion', actor: 'NPC_A', motion: 'cheer', at: { line: 4 } },
-        ],
         lines: [
-          { speaker: 'NPC_A', text: 'Tao mới nghĩ ra cái này nè! Kiếm chỗ nào riêng cho tụi mình tụ tập đi.' },
-          { speaker: 'NPC_B', text: 'Chỗ nào? Trường đâu phải nhà mình.' },
-          { speaker: 'NPC_D', text: '…Góc sân sau, gần nhà kho. Hình như chỗ đó ít ai ra.' },
-          { speaker: 'NPC_C', text: 'Hạ biết chỗ đó rồi. Có gốc cây đẹp lắm luôn.' },
-          { speaker: 'NPC_A', text: 'Chốt! Ra khám phá chỗ mới liền đi tụi mày!' },
+          { speaker: 'player', text: 'Êi, cậu có thấy thằng Tí Nổ và Châu ở đâu không?' },
+          { speaker: 'NPC_D', text: 'Tớ cũng không biết nữa. Tớ với Hạ cũng đang đi kiếm nè.' },
+          { speaker: 'NPC_C', text: 'Hình như nãy Hạ nghe Châu nói gì với Đức mà đi kiếm chỗ bí mật gì đó.' },
+          { speaker: 'NPC_D', text: 'Êi, căn cứ bí mật hả?! Vậy thì tớ nghĩ tớ biết hai người đó đi đâu rồi!' },
+          { speaker: 'player', text: 'Sao mà cậu biết?' },
+          { speaker: 'NPC_D', text: 'Thì tại tớ cũng mới biết ngay hôm qua mà.' },
+          { speaker: 'NPC_C', text: 'Vậy mọi người cùng đi kiếm Đức và Châu đi.' },
+          { speaker: 'NPC_D', text: 'Đi theo tớ đi. Mà chỗ đó hơi khó đi. Cậu với Hạ đi cẩn thận nha.' },
+        ],
+      },
+      {
+        id: 'q_m1_main_03.s08',
+        kind: 'talk',
+        with: 'NPC_B',
+        playerGuide: { actor: 'NPC_D', waypoints: guideToChau },
+        followers: ['NPC_C'],
+        objective: 'Đi theo Quân ra sân sau tìm Châu',
+        lines: [
+          { speaker: 'player', text: 'Sao bà chui ra tít tận đây vậy? Tí Nổ đâu?' },
+          { speaker: 'NPC_B', text: 'Tui cũng không biết. Tí Nổ rủ tui đi kiếm căn cứ bí mật.' },
+        ],
+      },
+      {
+        id: 'q_m1_main_03.s09',
+        kind: 'talk',
+        with: 'NPC_A',
+        playerGuide: { actor: 'NPC_D', waypoints: guideToBase },
+        followers: ['NPC_C', 'NPC_B'],
+        objective: 'Đi theo Quân tới chỗ Đức ở căn cứ',
+        stage: [
+          { cue: 'teleport', actor: 'NPC_B', to: 'spot.thcs.base_chau' },
+          { cue: 'teleport', actor: 'NPC_C', to: 'spot.thcs.base_ha' },
+          { cue: 'teleport', actor: 'NPC_D', to: 'spot.thcs.base_quan' },
+          { cue: 'face', actor: 'NPC_A', toward: 'player' },
+          { cue: 'face', actor: 'NPC_B', toward: 'NPC_A' },
+          { cue: 'face', actor: 'NPC_C', toward: 'NPC_A' },
+          { cue: 'face', actor: 'NPC_D', toward: 'NPC_A' },
+        ],
+        lines: [{ speaker: 'NPC_A', text: 'Êi, sao mày ra đây rồi! Tao chuẩn bị quay lại rủ tụi mày nè. Đây sẽ là căn cứ bí mật để tụi mình bàn chuyện trọng đại.' }],
+      },
+      {
+        id: 'q_m1_main_03.s10',
+        kind: 'choice',
+        choice_id: 'c_m1_03_find_base',
+        objective: 'Nghe Đức kể về căn cứ',
+        options: [
+          {
+            id: 'ask_where',
+            text: 'Là sao…? Mà đây là đâu?',
+            lines: [
+              { speaker: 'NPC_D', text: 'Đây là góc sân cũ của trường đó, mà tớ với Đức nghe đồn trường đang bỏ trống để bàn giao lại cho xã để xây công viên.' },
+              { speaker: 'NPC_A', text: 'Tao nghe Quân nói vậy thôi, chứ tao cũng không biết. Nhưng đây sẽ là căn cứ bí mật của tụi mình.' },
+              { speaker: 'NPC_B', text: 'Sao mà được, chỗ này ở trong trường mà. Chơi ở đây rồi cổng trường đóng sao ra?' },
+              { speaker: 'NPC_C', text: 'Châu nói đúng rồi. Ở đây thì khi tan trường mọi người không chơi với nhau được…' },
+              { speaker: 'NPC_D', text: 'Yên tâm, có một mảng tường đổ để ra ngoài luôn. Hôm qua tớ với Tí Nổ đã đi thám thính rồi.' },
+            ],
+          },
+          {
+            id: 'ask_how',
+            text: 'Được đó, mà sao mày kiếm ra được chỗ này?',
+            lines: [
+              { speaker: 'NPC_A', text: 'Tuyệt vời, vậy đây sẽ là căn cứ bí mật của tụi mình.' },
+              { speaker: 'NPC_B', text: 'Nhưng đây là đâu? Với lại đây trong trường mà. Chơi ở đây rồi cổng trường đóng sao ra?' },
+              { speaker: 'NPC_C', text: 'Châu nói đúng rồi. Ở đây thì khi tan trường mọi người không chơi với nhau được…' },
+              { speaker: 'NPC_D', text: 'Đây là góc sân cũ của trường đó, mà tớ với Đức nghe đồn trường đang bỏ trống để bàn giao lại cho xã để xây công viên.' },
+              { speaker: 'NPC_A', text: 'Còn chỗ ra thì hãy tin tao. Nhà chiến lược gia đại tài. Hôm qua tao với Quân đã đi thám thính khắp chỗ này rồi.' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'q_m1_main_03.s16',
+        kind: 'cutscene',
+        objective: 'Khảo sát góc sân cũ',
+        lines: [
+          { speaker: 'NPC_A', text: 'Vậy chốt đây sẽ là căn cứ của tụi mình, mau đi khai phá địa bàn thôi.' },
+          { speaker: 'player', text: 'Bây giờ mình phải đi kiếm vị trí để tụ họp. Bên kia thấy có mái che, bàn để họp và mấy cái thùng giấy. Đi kiếm thử xem sao.', thought: true },
         ],
       },
       {
@@ -80,10 +151,6 @@ export const quests: Quest[] = [
         count: 3,
         show_counter: true,
         objective: 'Khảo sát 3 vị trí quanh khu vực: Mái che · Gốc cây · Thùng giấy',
-        stage: [
-          { cue: 'teleport', actor: 'NPC_A', to: 'spot.thcs.base_table', at: 'start' },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: 'start' },
-        ],
         lines_by_target: {
           'itr.thcs.base_survey_roof': [{ speaker: 'NPC_A', text: 'Có mái che nè, mưa xuống cũng khỏi sợ ướt!' }],
           'itr.thcs.base_survey_stump': [{ speaker: 'NPC_B', text: 'Gốc cây này ngồi mát thiệt. Hạ nói đúng.' }],
@@ -97,15 +164,24 @@ export const quests: Quest[] = [
         level: 'min',
         objective: 'Dọn dẹp bụi bặm và kê bàn ghế dưới mái che',
         intro_lines: [
-          { speaker: 'NPC_B', text: 'Hợp thì hợp, nhưng dọn trước đã. Bụi quá trời.' },
+          { speaker: 'NPC_B', text: 'Cũng đủ đồ rồi, mấy người dọn dẹp với tui nha. Dơ quá, Hạ sẽ không thích đâu.' },
+          { speaker: 'NPC_C', text: 'Hì hì, cảm ơn Châu. Để Hạ giúp Châu dọn đồ nha.' },
+          { speaker: 'player', text: 'Để mình phụ sắp xếp bàn ghế cho.' },
         ],
         stage: [
           { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: 'end' },
         ],
         lines: [
-          { speaker: 'NPC_B', text: 'Sạch sẽ gọn gàng rồi đó. Giờ tui mới công nhận.' },
-          { speaker: 'NPC_A', text: 'Từ hôm nay, đây chính thức là Căn cứ Bí mật của tụi mình!' },
+          { speaker: 'NPC_B', text: 'Sạch sẽ gọn gàng, được rồi đó.' },
+          { speaker: 'NPC_D', text: 'Vậy từ hôm nay, đây chính là căn cứ của tụi mình.' },
         ],
+      },
+      {
+        id: 'q_m1_main_03.s11',
+        kind: 'talk',
+        with: 'NPC_C',
+        objective: 'Tới gặp Hạ để chọn cách trang trí căn cứ',
+        lines: [],
       },
       {
         id: 'q_m1_main_03.s03',
@@ -114,7 +190,6 @@ export const quests: Quest[] = [
         measured: true,
         about: ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'],
         objective: 'Chọn 1 trong 3 phong cách trang trí: Giấy màu · Hoa dại · Dây ảnh',
-        title_card: { id: 'zone_p3_c4_new_name', title: 'Căn cứ Bí mật', subtitle: 'Địa bàn chính thức của nhóm năm đứa', duration_ms: 3500, backdrop: 'assets/backdrops/base_secret.jpg' },
         prompt: {
           speaker: 'NPC_C',
           text: 'Căn cứ còn trống quá, {player_name} chọn kiểu trang trí giùm Hạ nha.',
@@ -144,6 +219,36 @@ export const quests: Quest[] = [
         ],
       },
       {
+        id: 'q_m1_main_03.s12',
+        kind: 'talk',
+        with: 'NPC_B',
+        objective: 'Tới gặp Châu để đặt luật căn cứ',
+        stage: [{ cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 2 } }],
+        lines: [
+          { speaker: 'NPC_B', text: 'Được rồi, đã là căn cứ thì phải có luật.' },
+          { speaker: 'NPC_B', text: 'Điều 1: Không tự lấy đồ của người khác.' },
+          { speaker: 'NPC_A', text: 'Điều 2: Đứa nào ăn hết đồ ăn thì tự giác mua thêm!' },
+        ],
+      },
+      {
+        id: 'q_m1_main_03.s13',
+        kind: 'choice',
+        choice_id: 'c_m1_03_tease_duc',
+        single_response: true,
+        objective: 'Đáp lời Đức',
+        options: [
+          {
+            id: 'tease',
+            text: 'Sao lúc nào mày cũng nghĩ đến chuyện ăn vậy?',
+            lines: [
+              { speaker: 'NPC_D', text: '...Ai tới trước thì dọn chỗ ngồi.' },
+              { speaker: 'NPC_C', text: 'Và ở căn cứ, mọi người không được cãi nhau nha.' },
+              { speaker: 'player', text: 'Điều 5: Chụp ảnh phải có đủ người.' },
+            ],
+          },
+        ],
+      },
+      {
         id: 'q_m1_main_03.s05',
         kind: 'minigame',
         game: 'mg_rules',
@@ -151,16 +256,7 @@ export const quests: Quest[] = [
         objective: 'Mở cuốn sổ bìa xanh và ghép 5 điều luật Căn cứ',
         stage: [
           { cue: 'prop', actor: 'player', prop: 'rulebook', at: 'start' },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 0 } },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_peace', at: { line: 2 } },
           { cue: 'prop', actor: 'player', prop: null, at: 'end' },
-        ],
-        intro_lines: [
-          { speaker: 'NPC_B', text: 'Phải có luật. Điều 1: không tự lấy đồ của người khác.' },
-          { speaker: 'NPC_A', text: 'Điều 2: đứa nào ăn hết đồ ăn thì tự giác mua thêm!' },
-          { speaker: 'NPC_D', text: '…Ai tới trước thì dọn chỗ ngồi.' },
-          { speaker: 'NPC_C', text: 'Nếu có ai buồn thì… mọi người đừng bỏ bạn đó ở lại một mình nha.' },
-          { speaker: 'player', text: 'Điều 5: chụp ảnh thì phải đủ người.' },
         ],
         lines: [
           { speaker: 'NPC_A', text: 'Chốt! Sổ luật viết xong rồi, ai vô Căn cứ cũng phải tuân thủ!' },
@@ -170,15 +266,17 @@ export const quests: Quest[] = [
       },
       {
         id: 'q_m1_main_03.s06',
-        kind: 'cutscene',
-        objective: 'Treo biển tên Căn cứ Bí mật',
+        kind: 'talk',
+        with: 'NPC_A',
+        objective: 'Tới gặp Đức để treo biển tên Căn cứ Bí mật',
         stage: [
           { cue: 'prop', actor: 'NPC_A', prop: 'base_sign', at: 'start' },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 5 } },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: { line: 7 } },
+          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 6 } },
+          { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: { line: 8 } },
           { cue: 'prop', actor: 'NPC_A', prop: null, at: 'end' },
         ],
         lines: [
+          { speaker: 'NPC_A', text: 'Viết bảng tên đánh dấu địa bàn nào.' },
           { speaker: 'NPC_A', text: 'Tên tao trên biển phải viết to nhất!' },
           { speaker: 'NPC_B', text: 'Không có chuyện đó. Ai cũng bằng nhau.' },
           { speaker: 'NPC_C', text: 'Đức mà viết to nhất là tên Quân bị chen mất đó.' },
@@ -195,6 +293,7 @@ export const quests: Quest[] = [
         mode: 'handheld',
         camera_id: 'cam.d0702.base',
         subjects: [],
+        require_base_sign: true,
         album_entry_id: 'alb.d.g07.02.01',
         objective: 'Căn góc máy chụp tấm biển Căn cứ sao cho rõ từng nét chữ',
         prompt: 'Chụp tấm biển cho rõ chữ',
@@ -204,8 +303,28 @@ export const quests: Quest[] = [
           { cue: 'prop', actor: 'player', prop: null, at: 'end' },
         ],
         after_lines: [
-          { speaker: 'NPC_B', text: 'Rõ từng chữ. Lần này {g:ông|bà} chụp đàng hoàng thiệt.' },
-          { speaker: 'NPC_A', text: 'Thấy chưa, chữ tao viết đẹp ghê hông!' },
+          { speaker: 'NPC_C', text: 'Đẹp ghê, vậy sau này Hạ sẽ ra đây vẽ tranh.' },
+          { speaker: 'NPC_B', text: 'Tui sẽ chơi ô ăn quan.' },
+          { speaker: 'NPC_D', text: 'Tớ với Đức đá cầu.' },
+        ],
+      },
+      {
+        id: 'q_m1_main_03.s14',
+        kind: 'choice',
+        choice_id: 'c_m1_03_base_activity',
+        prompt: { speaker: 'player', text: 'Mình sẽ chơi…' },
+        objective: 'Chọn một việc muốn làm ở căn cứ',
+        options: [
+          { id: 'o_an_quan', text: 'Ô ăn quan với Châu.' },
+          { id: 'shuttlecock', text: 'Đá cầu chung với Quân và Đức.' },
+          { id: 'photo', text: 'Mình sẽ chụp ảnh mọi người lại.' },
+        ],
+      },
+      {
+        id: 'q_m1_main_03.s15',
+        kind: 'cutscene',
+        lines: [
+          { speaker: 'player', text: 'Vậy là hôm nay tụi mình có căn cứ bí mật rồi.', thought: true },
         ],
       },
     ],

@@ -94,7 +94,7 @@ const AFTER_DRAG_MS = 500;
 for (const device of DEVICES) {
   test(`máy ảnh + album bằng nút trên màn hình — ${device.name}`, async ({ browser }) => {
     test.setTimeout(480_000);                            // màn 1920×1080 vẽ 3D bằng phần mềm rất chậm
-    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, acceptDownloads: true, baseURL: 'http://localhost:5174' });
+    const context = await browser.newContext({ viewport: device.viewport, hasTouch: device.touch, isMobile: device.touch, acceptDownloads: true, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -266,8 +266,11 @@ for (const device of DEVICES) {
     await expect(page.getByTestId('free-decor')).toBeVisible();
     await page.locator('[data-act="free-caption-input"]').fill('Giờ ra chơi vui nhất');
     await press('free-note-style-ink');
+    await press('free-tool-frame');
     await press('free-frame-stamp');
+    await press('free-tool-washi');
     await press('free-washi-none');
+    await press('free-tool-tilt');
     await press('free-tilt-zero');
     await press('free-tilt-right');
     await page.waitForTimeout(300);
@@ -296,7 +299,8 @@ for (const device of DEVICES) {
     await expect.poll(async () => Math.round((await note.boundingBox())!.y)).toBeLessThan(Math.round(before.y) - 25);
     await expect(page.getByTestId('free-note-editor')).toHaveCount(0);   // kéo thì không mở hộp sửa
     // giấy & bìa dùng chung với tab Kỷ niệm
-    await hit(page.getByRole('button', { name: 'Giấy & Bìa' }));
+    await press('album-decor-toggle');                     // thanh trang trí thu gọn mặc định
+    await hit(page.getByRole('button', { name: 'Giấy', exact: true }));
     await hit(page.locator('.g-style-chip', { hasText: 'Giấy trơn' }));
     await expect(page.getByTestId('panel-album')).toHaveClass(/pattern-blank/);
     await hit(page.getByRole('button', { name: 'Sticker', exact: true }));
@@ -391,7 +395,7 @@ for (const device of DEVICES) {
 
 test('điện thoại cầm dọc chỉ thấy màn nhắc xoay; xoay ngang thì mở được máy ảnh, khung đúng', async ({ browser }) => {
   test.setTimeout(180_000);
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -457,32 +461,24 @@ test('hướng dẫn đầu cảnh: bước chụp ảnh qua được chỉ bằ
   expect(errors).toEqual([]);
 });
 
-test('đang cầm máy ảnh: không còn nút "Đi tiếp", cốt truyện không nhảy tiếp', async ({ page }) => {
+test('đang cầm máy ảnh: không có thanh "Đi tiếp", Space/Enter không làm cốt truyện nhảy tiếp', async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?play=1&day=d.g06.01');
   await freeInDay(page);
-  // chơi tới lúc thanh "Tự do di chuyển · Đi tiếp" hiện ra (dừng lại trước khi bot bấm nó)
-  const next = page.locator('[data-act="free-continue"]');
-  await expect.poll(async () => {
-    if (await next.count()) return true;
-    await page.evaluate(() => window.__game!.botStep({ name: 'Bot' }));
-    return false;
-  }, { timeout: 120_000, intervals: [250] }).toBe(true);
+  // GDD §12: thanh "Tự do di chuyển · Đi tiếp" đã bỏ — quest đang chờ hành động thì không có nút nào để bấm nhảy tiếp
+  await expect(page.locator('[data-testid="free"], [data-act="free-continue"]')).toHaveCount(0);
   const story = () => page.evaluate(() => {
     const s = window.__game!.state() as unknown as { step: string | null; ui: { dialogue: string | null; narrator: string | null } };
     return JSON.stringify([s.step, s.ui.dialogue, s.ui.narrator]);
   });
   const before = await story();
-  const stale = (await next.elementHandle())!;                 // giữ lại nút cũ để thử gọi thẳng hành động
 
   await page.locator('[data-act="camera-open"]').first().click();
   await expect(page.getByTestId('viewfinder')).toBeVisible();
-  await expect(page.getByTestId('free')).toHaveCount(0);
   await page.screenshot({ path: `${OUT}/no-free-prompt.png` });
-  await stale.evaluate((el) => (el as HTMLElement).click());   // hành động freeContinue bị chặn ở game.ts
   await page.keyboard.press('Space');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(1200);
@@ -490,7 +486,8 @@ test('đang cầm máy ảnh: không còn nút "Đi tiếp", cốt truyện khô
   expect(await story()).toBe(before);
 
   await page.locator('[data-act="cam-close"]').click();
-  await expect(next).toBeVisible();                           // đóng máy thì lời mời "Đi tiếp" còn nguyên
+  await expect(page.getByTestId('viewfinder')).toHaveCount(0);
+  await expect(page.locator('[data-testid="free"], [data-act="free-continue"]')).toHaveCount(0);
   expect(await story()).toBe(before);
   expect(errors).toEqual([]);
 });
@@ -573,7 +570,7 @@ test('phòng 2026: chỉ chụp cầm tay, chân máy bị khóa, chụp và lư
 test('lần đầu mở máy ảnh bảng Hướng dẫn tự hiện; đóng rồi mở lại (kể cả tải lại trang) thì không hiện nữa', async ({ browser }) => {
   test.skip(!PHOTO_MODE_CONFIG.help_enabled, 'Hướng dẫn máy ảnh đang tạm ẩn');
   test.setTimeout(240_000);
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -616,7 +613,7 @@ test('lần đầu mở máy ảnh bảng Hướng dẫn tự hiện; đóng r�
 test('đang tạm ẩn Hướng dẫn: lần đầu mở máy ảnh không tự hiện bảng, cả hai chế độ không có nút "?"', async ({ browser }) => {
   test.skip(PHOTO_MODE_CONFIG.help_enabled, 'Hướng dẫn máy ảnh đang bật');
   test.setTimeout(240_000);
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:5174' });
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 720 }, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

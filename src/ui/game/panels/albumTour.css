@@ -1,0 +1,47 @@
+/* GDD Trang 1 v0.4 §11.1 — dải hướng dẫn hai phần Album + làm nổi tab/nút. Nạp từ AlbumTour.tsx.
+   Dải nằm trong luồng bố cục của bảng (không nổi đè), nên không che tab, nút Đóng, nút được làm nổi ở mọi cỡ màn. */
+.g-album-tour {
+  flex: none; display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 6px 8px 6px 12px; border: 2px solid #c98a12; border-radius: 12px;
+  background: #fff3cf; box-shadow: 0 2px 0 rgba(58, 44, 38, .15);
+}
+.g-album-tour-text { flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; line-height: 1.3; font-weight: 700; }
+.g-album-tour-text strong { font-weight: 900; color: #7a4a00; }
+.g-album-tour-hint { display: inline-block; font-weight: 800; color: #5b3a00; }
+.g-album-tour-hint::before { content: '→ '; }
+.g-album-tour-recall { font-style: italic; font-weight: 700; }
+.g-album-tour-who { display: inline-block; margin-right: 4px; padding: 0 7px; border-radius: 999px; background: #3a2c26; color: #fff7dc; font-style: normal; font-size: 12px; font-weight: 800; vertical-align: 1px; }
+.g-album-tour-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+.g-ui .g-album-tour-actions button { padding: 5px 12px; font-size: 13.5px; line-height: 1.15; white-space: nowrap; }
+.g-ui .g-album-tour-skip { background: #fffdf6; }
+
+/* Tab đang được giới thiệu: viền vàng đậm; tab cần bấm tiếp theo: vòng sáng nhấp nháy. */
+.g-ui .g-album-tabs button.is-tour-target { box-shadow: 0 0 0 3px #f2b53a; }
+.g-ui .g-album-tabs button.is-tour-next,
+.g-ui .g-album.tour-2 [data-act="free-open-camera"],
+.g-ui:has(.g-album.tour-2) .g-buttons [data-act="camera-open"] { border-color: #f2b53a; animation: g-album-tour-ring 1.1s ease-out infinite; }
+@keyframes g-album-tour-ring { 0% { box-shadow: 0 0 0 0 rgba(242, 181, 58, .95); } 100% { box-shadow: 0 0 0 14px rgba(242, 181, 58, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .g-ui .g-album-tabs button.is-tour-next,
+  .g-ui .g-album.tour-2 [data-act="free-open-camera"] { animation: none; box-shadow: 0 0 0 3px #f2b53a; }
+}
+
+/* Viền tiêu điểm bàn phím cho hai tab (Tab / ←→). */
+.g-ui .g-album-tabs button:focus-visible { outline: 3px solid #2f6fd6; outline-offset: 2px; }
+
+/* Ô hiện vật có trình đọc (mẩu giấy) trong trang Album */
+.g-ui .g-scrap-read { margin-top: 4px; padding: 3px 12px; font-size: 13px; }
+
+/* Cảm ứng (mọi cỡ, kể cả máy tính bảng): hai tab và nút hướng dẫn vùng chạm ≥ 44 px. */
+@media (pointer: coarse) and (hover: none) {
+  .g-ui .g-album-tabs button, .g-ui .g-album-tour-actions button, .g-ui .g-scrap-read { min-height: 44px; }
+}
+
+/* Điện thoại ngang: dải hướng dẫn gọn, nút giữ 44 px. */
+@media (pointer: coarse) and (hover: none) and (max-height: 500px) and (orientation: landscape) {
+  .g-album > .g-album-tour { gap: 6px; padding: 2px 4px 2px 9px; border-width: 1.5px; border-radius: 10px; }
+  .g-album-tour-text { font-size: 13px; line-height: 1.22; }
+  .g-album-tour-who { font-size: 12px; }
+  .g-album-tour-actions { gap: 8px; }
+  .g-ui .g-album-tour-actions button { padding: 2px 10px; font-size: 13px; white-space: normal; max-width: 9.5em; }
+}

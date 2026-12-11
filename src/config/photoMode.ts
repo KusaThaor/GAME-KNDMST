@@ -55,7 +55,8 @@ export const PHOTO_FACES: readonly { id: PhotoFaceId; label: string; icon: strin
 ];
 
 /** Dáng cho bạn đứng gần: 'auto' = mỗi người tự hưởng ứng một kiểu, 'keep' = để nguyên. */
-export type PhotoFriendPoseId = 'auto' | 'keep' | PhotoPoseId;
+/** 'tada' / 'cheer' chỉ dùng cho ảnh theo kịch bản (không có nút trong bảng chọn dáng). */
+export type PhotoFriendPoseId = 'auto' | 'keep' | PhotoPoseId | 'tada' | 'cheer';
 export const PHOTO_FRIEND_POSES: readonly { id: PhotoFriendPoseId; label: string; icon: string }[] = [
   { id: 'auto', label: 'Hưởng ứng', icon: '🎉' },
   { id: 'keep', label: 'Để nguyên', icon: '➖' },
@@ -225,6 +226,9 @@ export const PHOTO_TEXT = {
   replace_long: 'Đặt lại chân máy',
   who_me: 'Mình',
   who_friends: 'Bạn bè',
+  who_group: 'Cả nhóm',
+  who_editing: 'Đang chỉnh',
+  friend_pick_hint: 'Chạm vào một bạn trên màn hình để chỉnh riêng bạn đó',
   part_pose: 'Dáng',
   part_face: 'Mặt',
   zoom_reset: 'Đặt lại zoom 1×',
@@ -262,6 +266,8 @@ export const PHOTO_TEXT = {
   decorate: 'Trang trí',
   decor_frame: 'Khung',
   decor_washi: 'Băng dính',
+  decor_tools: 'Công cụ chỉnh ảnh',
+  decor_tool_text: 'Chữ',
   decor_note_style: 'Kiểu chữ',
   decor_tilt: 'Nghiêng',
   tilt_left: 'Nghiêng trái',
@@ -272,6 +278,8 @@ export const PHOTO_TEXT = {
   washi_locked_shop: 'Đang xem thử. Mở khóa trong Cửa hàng của Album để dùng.',
   add_note: 'Thêm ghi chú / quote',
   add_note_short: 'Ghi chú',
+  /** Chữ trên nút ở hàng đầu quyển sổ (chủ dự án 11/12); tên đọc được vẫn là `add_note`. */
+  add_note_button: '+ NOTE',
   note_label: 'Ghi chú / quote',
   note_placeholder: 'Ghi chú…',
   note_drag_hint: 'Kéo mảnh ghi chú trên trang để dời chỗ.',

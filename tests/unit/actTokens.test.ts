@@ -51,7 +51,9 @@ describe('token {act:...}', () => {
 
 describe('chuỗi đã thay: laptop y nguyên, cảm ứng sạch', () => {
   const cases: { name: string; raw: string; old: string }[] = [
-    { name: 'hub.ts mục tiêu mở Hộp', raw: JSON.stringify(hubContent).match(/Bước tới chiếc thùng cũ[^"]*/)![0], old: 'Bước tới chiếc thùng cũ góc phòng, nhấn E để mở Hộp Kỷ Vật' },
+    { name: 'hub.ts mục tiêu sổ đỏ', raw: JSON.stringify(hubContent).match(/Lại bàn học xem cuốn sổ cũ ·[^"]*/)![0], old: 'Lại bàn học xem cuốn sổ cũ · nhấn E khi tới gần Album có kim cương vàng' },
+    { name: 'hub.ts mục tiêu mở thùng', raw: JSON.stringify(hubContent).match(/Tìm kỷ vật của nhóm trong thùng carton cũ ·[^"]*/)![0], old: 'Tìm kỷ vật của nhóm trong thùng carton cũ · nhấn E để mở thùng' },
+    { name: 'hubRoom view', raw: HUB_BOX_HINTS.view, old: 'Mẩu giấy chưa sáng — hãy xem cuốn Album trên bàn học trước. Giờ cứ xem thử các món trong thùng · Esc để đóng hộp' },
     { name: 'hubRoom first', raw: HUB_BOX_HINTS.first, old: 'Bấm vào mẩu giấy gấp tư đang sáng · hoặc rê chuột khám phá các đồ vật trong thùng' },
     { name: 'hubRoom normal', raw: HUB_BOX_HINTS.normal, old: 'Bấm vào một món để xem · món đang sáng sẽ đưa bạn về quá khứ · Esc để đóng hộp' },
     ...[
@@ -77,11 +79,12 @@ describe('minigame: luật bàn phím giữ nguyên, bản cảm ứng chỉ ch�
     mg_lineup: ['Kéo năm người vào năm chỗ đứng trong khung ảnh.', 'Không để ai bị che: người hàng trước không được cao hơn người đứng ngay sau lưng.', 'Bàn phím: ←/→ chọn người, phím 1–5 đặt vào chỗ có số đó.'],
     mg_rules: ['Cả nhóm nói từng điều theo lượt; sổ đã ghi nửa đầu.', 'Chọn mảnh câu ghép đúng nửa sau của điều đang ghi. Đủ 5 điều là xong.', 'Bàn phím: ←/→ chọn mảnh, Enter ghép (hoặc phím 1–5).'],
     mg_base_build: ['Kéo bàn và thùng giấy vào đúng chỗ đánh dấu dưới mái che.', 'Đặt đủ 6 món là xong.', 'Bàn phím: ←/→ chọn món, phím 1–6 đặt vào chỗ có số đó.'],
-    mg_cipher: ['Mỗi ký hiệu trong mật lệnh của Đức là một chữ cái.', 'Chọn ký hiệu rồi chọn chữ cái hợp với nó (chuột, hoặc phím mũi tên + Enter).', 'Ghép sai thì Châu gạch bút đỏ và khoanh chữ đúng.'],
+    // GDD Trang 1 v0.4 §7.1: trò viết lại (ô chữ tiếng Việt + đồng hồ) nên luật đổi theo
+    mg_cipher: ['Đọc mật lệnh rồi điền đáp án vào các ô, mỗi ô là một chữ.', 'Gõ phím hoặc bấm chữ bên dưới — gõ không dấu, ô tự hiện đúng dấu. Backspace để xóa.', 'Đồng hồ chạy khi bắt đầu; hết giờ là thua và được chơi lại.'],
     mg_boat: ['Chọn kiểu gấp, rồi giữ chuột (hoặc Space) cho thanh lực chạy; thả lúc kim ở vùng xanh.', 'Lái bằng A/D, ←/→ hoặc giữ chuột kéo trái/phải để tránh rác và xoáy nước.', 'Đụng rác 3 lần là thuyền lật. Về đích không lật là thắng.'],
     mg_wipe_board: ['Giữ chuột trái và di chuột để lau bảng (bàn phím: giữ Space, di bằng phím mũi tên).', 'Lau sạch 90% bảng là xong.', 'Xong trong 10 giây: 3 sao · trong 16 giây: 2 sao.'],
     mg_footbag: ['Quả cầu bay tới, vòng quanh điểm rơi thu nhỏ dần.', 'Bấm Space hoặc click khi vòng trùng vòng đích.', 'Chuyền 10 lượt liên tiếp là thắng; hụt 3 lần là thua.'],
-    mg_fold_boat: ['Vuốt dọc theo đường nét đứt (hoặc bấm Space/Enter) để gấp tờ giấy thành chiếc thuyền.', 'Chọn một điều ước, rồi giữ chuột kéo tô theo nét chữ mờ trên cánh buồm (hoặc giữ Space).', 'Không có thua — tô rõ điều ước lên buồm là thuyền sẵn sàng xuống nước.'],
+    mg_fold_boat: ['Vuốt dọc theo đường nét đứt (hoặc bấm Space/Enter) để gấp tờ giấy thành chiếc thuyền.', 'Chọn một câu để ghi lên buồm, rồi giữ chuột kéo tô theo nét chữ mờ trên cánh buồm (hoặc giữ Space).', 'Không có thua — tô rõ câu đã chọn lên buồm là thuyền sẵn sàng xuống nước.'],
     mg_noodle: ['Giữ chuột trên gói mì và lắc qua lại tới khi thanh Vụn đầy.', 'Kéo gói gia vị thả vào bịch, rồi giữ chuột lắc bịch tới khi thanh Đều vị đầy.', 'Bàn phím: giữ Space, bấm ←/→ để lắc; Enter thả gia vị. Xong trong 6 giây: 3 sao.'],
   };
   for (const [id, old] of Object.entries(OLD)) {

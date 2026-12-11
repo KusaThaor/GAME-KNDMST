@@ -147,8 +147,8 @@ describe('mg_rules — luật Căn cứ', () => {
       'Điều 1: không tự lấy đồ của người khác.',
       'Điều 2: đứa nào ăn hết đồ ăn thì tự giác mua thêm!',
       'Điều 3: Ai tới trước thì dọn chỗ ngồi.',
-      'Điều 4: Nếu có ai buồn thì… mọi người đừng bỏ bạn đó ở lại một mình nha.',
-      'Điều 5: chụp ảnh thì phải đủ người.',
+      'Điều 4: Và ở căn cứ, mọi người không được cãi nhau nha.',
+      'Điều 5: Chụp ảnh phải có đủ người.',
     ]);
     expect(RULES.lines.map(l => l.by)).toEqual(['Châu', 'Đức', 'Quân', 'Hạ', null]);
   });

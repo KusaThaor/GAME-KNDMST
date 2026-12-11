@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { realpathSync } from 'node:fs';
 import preact from '@preact/preset-vite';
 import { execSync } from 'node:child_process';
 import { devApi } from './vite.devapi';
@@ -46,5 +47,9 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 900,
   },
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // Worktree phụ nối node_modules bằng junction: cho phép đường thật của node_modules để font/asset không bị chặn 403.
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), realpathSync('node_modules')] },
+  },
 });

@@ -45,7 +45,7 @@ async function cardFromDom(el: HTMLElement, photo: FreePhotoView, style: AlbumSt
     const lineHeight = size * 1.2;
     const box = boxIn(el, captionEl);
     const probe = document.createElement('canvas').getContext('2d')!;
-    probe.font = `400 ${size}px 'Patrick Hand', cursive`;
+    probe.font = `400 ${size}px 'Patrick Hand', Nunito, sans-serif`;
     caption = { box, size, lineHeight, style: photo.noteStyle, lines: wrapText(photo.caption, box.w - 10, (s) => probe.measureText(s).width, 2) };
   }
   // dấu ngày chỉ vẽ khi trang trên máy này đang hiện nó (màn thấp thì ẩn)

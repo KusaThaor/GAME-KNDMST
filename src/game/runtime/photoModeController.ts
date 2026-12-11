@@ -6,6 +6,7 @@
 import type * as THREE from 'three';
 import type { Motion } from '../../actors/character/animate';
 import { LOOK_SENSITIVITY } from '../../config/camera';
+import { lookScale } from '../../core/motionSettings';
 import { SELFIE_FRAME } from '../../config/photo';
 import {
   PHONE_FRAME, PHOTO_FILTERS, PHOTO_MODE_CONFIG as CFG, PHOTO_POSES, PHOTO_RATIOS, PHOTO_TEXT,
@@ -14,6 +15,7 @@ import {
 import type { Expression } from '../../actors/character/build';
 import type { BakeOptions } from '../../render/photoProcess';
 import { cssFilter, fitFrame, liveFov } from '../../systems/photoFraming';
+import { friendChoiceFor, withFriendChoice, type FriendBy, type FriendsSetting } from '../../systems/photoFriends';
 import { bodyInFrame, type Vec3 } from '../../systems/photoRig';
 import type { PhotoStorageManager } from '../../systems/photoStorage';
 import type { CameraView, UiState, UiStore } from '../../ui/game/store';
@@ -33,7 +35,7 @@ export interface StageFrame {
   /** Mặt người chơi tự chọn; null = đi theo dáng. */
   face: Expression | null;
   /** Bạn đứng gần tạo dáng thế nào. */
-  friends: { pose: PhotoFriendPoseId; face: PhotoFaceId };
+  friends: FriendsSetting;
   /** Giữ nhân vật đứng yên (đã vào thế mà người chơi còn đang bấm đi). */
   hold: boolean;
 }
@@ -72,6 +74,10 @@ export interface PhotoStage {
   facingOff(): number;
   /** Số bạn đứng gần đang tạo dáng cùng được. */
   friendCount(): number;
+  /** Các bạn đang tạo dáng cùng (mã + tên ngắn); thiếu = cảnh không cho chọn từng bạn. */
+  friendList?(): { id: string; name: string }[];
+  /** Bạn nào nằm dưới điểm chạm (NDC của khung 3D); null = không trúng ai. */
+  pickFriend?(ndcX: number, ndcY: number): string | null;
   /** Người chơi đang bấm đi (nút tròn / WASD), kể cả khi đang bị giữ yên. */
   pushing(): boolean;
   /** Gọi `draw` khi cảnh đang ăn mặc đúng như lúc ống kính `camera` chụp (không chân máy, không vòng đứng). */
@@ -128,13 +134,28 @@ function phoneInset(v: ReturnType<PhotoModeDeps['viewport']>, ratio: (typeof PHO
 /** Cốt truyện / giao diện khác đang giữ màn hình → không được mở máy, đang mở thì đóng. */
 export function photoBlocked(s: UiState): boolean {
   return !!(!s.mode || s.fade.on || s.dialogue || s.narrator || s.titleCard || s.choice || s.profile
-    || s.photo || s.minigame || s.notice || s.dayEnd || s.endPrompt || s.feedback || s.memoryBlur || s.gfxLost
+    || s.photo || s.minigame || s.notice || s.dayEnd || s.endPrompt || s.feedback || s.thanksLetter != null || s.memoryBlur || s.gfxLost
     || s.panel || s.mapOpen);
 }
 
 interface Review { blob: Blob; url: string; name: string; saved: boolean; saving: boolean; full: boolean; message: string | null }
 
+export interface StoryTripod {
+  yaw: number;
+  pitch: number;
+  friends: StageFrame['friends'];
+  inFrame(camera: THREE.PerspectiveCamera): boolean;
+  attempt(ok: boolean): void;
+  countdown(seconds: number): string | null;
+  coins(): number;
+  pay(): void;
+  keep(blob: Blob): Promise<void>;
+}
+
 interface Session {
+  story?: StoryTripod;
+  attempts: number;
+  best?: Blob;
   stage: PhotoStage;
   mode: PhotoShootMode;
   view: 'lens' | 'follow';
@@ -167,6 +188,9 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   /** Lựa chọn khung/màu/tư thế/giờ được giữ giữa các lần mở trong phiên chơi. */
   const options = { ratio: '4:3' as PhotoRatioId, filter: 'standard' as PhotoFilterId, pose: 'stand' as PhotoPoseId, timer: CFG.default_timer, face: 'auto' as PhotoFaceId, friendPose: 'auto' as PhotoFriendPoseId, friendFace: 'auto' as PhotoFaceId };
   let published = '';
+  /** Dáng/mặt riêng từng bạn (theo mã nhân vật) và bạn đang được chọn để chỉnh; chỉ giữ trong một lần mở máy. */
+  let friendBy: FriendBy = {};
+  let selectedFriend: string | null = null;
 
   const ratioOf = () => PHOTO_RATIOS.find((r) => r.id === options.ratio) ?? PHOTO_RATIOS[0];
 
@@ -202,8 +226,11 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     const s = session;
     if (!s) return;
     const view: CameraView = {
-      mode: s.mode, view: s.view, tripodAvailable: s.stage.tripodAvailable,
+      story: !!s.story, retryLabel: s.story && s.attempts >= 3 ? (s.story.coins() >= 50 ? 'Chụp thêm · 50 xu' : s.best ? 'Hết xu' : 'Chơi lại cảnh chụp') : undefined, mode: s.mode, view: s.view, tripodAvailable: s.stage.tripodAvailable,
       ...options,
+      ...(selectedFriend ? ((c) => ({ friendPose: c.pose, friendFace: c.face }))(friendChoiceFor({ pose: options.friendPose, face: options.friendFace, by: friendBy }, selectedFriend)) : {}),
+      friendList: (s.stage.friendList?.() ?? []).map((f) => ({ ...f, ...friendChoiceFor({ pose: options.friendPose, face: options.friendFace, by: friendBy }, f.id) })),
+      selectedFriend,
       step: s.mode !== 'tripod' ? null : !s.tripod ? 'frame' : s.running ? 'run' : 'stand',
       placed: !!s.tripod, inFrame: s.inFrame, posed: s.posed, facingAway: facingAway(s), friends: s.stage.friendCount(), help: s.help,
       countdown: s.countdown === null ? null : Math.max(1, Math.ceil(s.countdown)),
@@ -211,8 +238,8 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       canZoomIn: s.fov > CFG.min_fov + 0.01, canZoomOut: s.fov < CFG.max_fov - 0.01,
       frame: { width: Math.round(s.frame.width), height: Math.round(s.frame.height) },
       used: storage.items().length, capacity: storage.capacity(),
-      busy: s.shooting, message: s.message,
-      review: s.review ? { url: s.review.url, saved: s.review.saved, saving: s.review.saving, full: s.review.full, message: s.review.message } : null,
+      busy: s.shooting, message: (s.story && s.countdown !== null ? s.story.countdown(s.countdown) : null) ?? s.message ?? (s.story ? (s.attempts < 3 ? 'Còn ' + (3 - s.attempts) + ' lượt chụp miễn phí' : 'Chụp thêm · 50 xu') : null),
+      review: s.review ? { url: s.review.url, canKeep: !s.story || !!s.best, saved: s.review.saved, saving: s.review.saving, full: s.review.full, message: s.review.message } : null,
     };
     const key = JSON.stringify(view);
     if (key === published && ui.get().camera) return;
@@ -227,28 +254,30 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     gallery.close();
   }
 
-  function close() {
+  function close(force = false) {
     const s = session;
     if (!s) return;
+    if (s.story && !force) return;
     dropReview();
     session = null;
     published = '';
     deps.preview('none');
     s.stage.removeTripod();
     s.stage.exit();
+    friendBy = {}; selectedFriend = null;
     Object.assign(options, { face: 'auto', friendPose: 'auto', friendFace: 'auto' });   // mặt và dáng của bạn chỉ giữ trong một lần mở máy
     ui.set({ camera: null });
     deps.onToggle(false);
   }
 
-  function open() {
-    if (session || deps.queueLocked() || photoBlocked(ui.get())) return;
+  function open(story?: StoryTripod) {
+    if (session || (!story && (deps.queueLocked() || photoBlocked(ui.get())))) return;
     const stage = deps.stage();
     if (!stage) return;
     deps.onToggle(true);
     const aim = stage.enter();
     session = {
-      stage, mode: 'pov', view: 'lens', yaw: aim.yaw, pitch: aim.pitch, fov: CFG.fov,
+      stage, story, attempts: 0, mode: story ? 'tripod' : 'pov', view: 'lens', yaw: story?.yaw ?? aim.yaw, pitch: story?.pitch ?? aim.pitch, fov: CFG.fov,
       tripod: null, countdown: null, inFrame: null, running: false, posed: false, hold: null, still: 0, viewBeforeShot: 'lens', help: false, pip: null,
       shooting: false, review: null, message: null, frame: { width: 1, height: 1 },
     };
@@ -259,6 +288,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
   }
 
   function update(s: Session) {
+    if (selectedFriend && !s.stage.friendList?.().some((f) => f.id === selectedFriend)) selectedFriend = null;   // bạn đã đi khỏi tầm
     const pose = PHOTO_POSES.find((p) => p.id === options.pose);
     s.stage.update({
       mode: s.mode, view: s.view, yaw: s.yaw, pitch: s.pitch, tripod: s.tripod,
@@ -266,7 +296,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       motion: s.tripod && s.posed ? pose?.motion ?? null : null,
       hold: s.hold !== null,
       face: s.tripod && options.face !== 'auto' ? options.face : null,
-      friends: { pose: options.friendPose, face: options.friendFace },
+      friends: s.story?.friends ?? { pose: options.friendPose, face: options.friendFace, by: friendBy, selected: selectedFriend },
     });
     s.stage.setFrameMark(s.running && s.countdown !== null);   // vòng sáng chỉ khi đang chạy về
     s.inFrame = s.tripod ? standsInFrame(s) : null;
@@ -334,6 +364,9 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     try {
       const ratio = ratioOf();
       const lens = s.stage.lens(s.fov);
+      lens.aspect = ratio.aspect;
+      lens.updateProjectionMatrix();
+      const valid = s.story?.inFrame(lens) ?? true;
       s.stage.setTripodVisible(false);
       let shot: Promise<Blob>;
       try {
@@ -347,7 +380,14 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       const blob = await deps.bake(await shot, { filter: options.filter, ratio: ratio.id, caption: deps.caption(), quality: CFG.jpeg_quality, seed: at.getTime() });
       if (session !== s) return;                             // đã đóng máy trong lúc xử lý
       s.review = { blob, url: deps.urls.create(blob), name: photoFileName(at), saved: false, saving: false, full: false, message: null };
-      deps.onShot(true);
+      if (s.story) {
+        if (s.attempts >= 3) s.story.pay();
+        s.attempts++;
+        if (valid) s.best = blob;
+        s.story.attempt(valid);
+        s.review.message = valid ? 'Đủ năm đứa rồi!' : 'Canh lại để thấy đủ năm bạn và hậu cảnh.';
+        if (!valid && s.best) s.review.message += ' Bấm lưu để giữ ảnh đạt lần trước.';
+      } else deps.onShot(true);
     } catch {
       if (session !== s) return;
       s.message = PHOTO_TEXT.capture_error;
@@ -359,8 +399,41 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     }
   }
 
+  /**
+   * Đổi dáng/mặt của bạn: đang chọn một bạn thì CHỈ bạn đó đổi (phần riêng); không chọn ai thì cả nhóm đổi
+   * và các phần riêng được xóa (bấm "Hưởng ứng" là quay lại chế độ tự động cho cả nhóm).
+   */
+  function routeFriendPatch(patch: Partial<typeof options>): Partial<typeof options> {
+    const { friendPose, friendFace, ...rest } = patch;
+    if (friendPose === undefined && friendFace === undefined) return patch;
+    if (selectedFriend) {
+      friendBy = withFriendChoice(friendBy, selectedFriend, { ...(friendPose !== undefined && { pose: friendPose }), ...(friendFace !== undefined && { face: friendFace }) });
+      return rest;
+    }
+    friendBy = {};
+    return patch;
+  }
+
+  /** Chọn bạn để chỉnh (hoặc bỏ chọn bằng null). Chỉ chọn được bạn đang đứng trong tầm chụp. */
+  function selectFriend(id: string | null) {
+    const s = session;
+    if (!s || s.review || s.help) return;
+    if (id !== null && !s.stage.friendList?.().some((f) => f.id === id)) return;
+    selectedFriend = id;
+    update(s);
+    publish();
+  }
+
   return {
     active: () => session !== null,
+    selectFriend,
+    /** Chạm lên cảnh (không phải kéo): trúng bạn nào thì chọn bạn đó; chạm lại bạn đang chọn hoặc chạm khoảng trống thì bỏ chọn. */
+    pickFriendAt(ndcX: number, ndcY: number) {
+      const s = session;
+      if (!s || s.review || s.help || s.shooting || !s.stage.pickFriend) return;
+      const id = s.stage.pickFriend(ndcX, ndcY);
+      selectFriend(id === selectedFriend ? null : id);
+    },
     /** Đang xem lại ảnh vừa chụp → cảnh phía sau đứng yên. */
     reviewing: () => !!session?.review,
     /** Cần vẽ ô ống kính không, và vẽ bằng gì: chỉ khi đã đặt máy và người chơi đang nhìn quanh để đi vào khung. */
@@ -391,11 +464,11 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
       const s = session;
       if (!s) return;
       const stage = deps.stage();
-      if (deps.queueLocked() || photoBlocked(ui.get()) || !stage || stage.scene !== s.stage.scene) { close(); return; }
+      if ((!s.story && (deps.queueLocked() || photoBlocked(ui.get()))) || !stage || stage.scene !== s.stage.scene) { close(true); return; }
       s.frame = frameSize();
       if (!s.review && !s.help && look && s.view === 'lens') {
-        s.yaw -= look.dx * LOOK_SENSITIVITY.yaw;
-        s.pitch = clamp(s.pitch + look.dy * LOOK_SENSITIVITY.pitch, rad(CFG.pitch_min_deg), rad(CFG.pitch_max_deg));
+        s.yaw -= look.dx * LOOK_SENSITIVITY.yaw * lookScale();
+        s.pitch = clamp(s.pitch + look.dy * LOOK_SENSITIVITY.pitch * lookScale(), rad(CFG.pitch_min_deg), rad(CFG.pitch_max_deg));
         if (look.zoom) s.fov = clamp(s.fov + look.zoom * CFG.wheel_step_deg, CFG.min_fov, CFG.max_fov);
       }
       if (s.review?.full && !storage.isFull()) { s.review.full = false; s.review.message = null; }
@@ -424,7 +497,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
 
     setMode(mode: PhotoShootMode) {
       const s = session;
-      if (!s || s.review || s.shooting || s.mode === mode) return;
+      if (!s || s.review || s.shooting || s.mode === mode || s.story) return;
       stopCountdown(s);
       s.message = null;
       // chọn Chân máy mới chỉ là canh góc — máy được đặt khi bấm nút chụp (xem `shutter`)
@@ -452,6 +525,7 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     setOption(patch: Partial<typeof options>) {
       const s = session;
       if (!s || s.review) return;
+      patch = routeFriendPatch(patch);
       Object.assign(options, patch);
       s.message = null;
       s.frame = frameSize();
@@ -552,6 +626,9 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
         update(s);                                              // nhả ống kính trước, rồi mới xoay được camera bám theo
         s.stage.lookAtSpot();
       }                                                         // ngoài khung hoặc không có chỗ xuất phát: đếm tại chỗ
+      if (s.story && s.attempts >= 3 && s.story.coins() < 50) {
+        backToSpot(s); s.message = 'Chưa đủ 50 xu để chụp thêm.'; publish(); return;
+      }
       s.countdown = options.timer;
       s.still = 0;
       deps.sfx('sfx_tick');
@@ -562,6 +639,22 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
     async save(): Promise<void> {
       const s = session, r = s?.review;
       if (!s || !r || r.saved || r.saving) return;
+      if (s.story) {
+        if (!s.best) return;
+        const { keep } = s.story;
+        const best = s.best;
+        r.saving = true;
+        publish();
+        try {
+          await keep(best);
+          if (session === s) close(true);
+        } catch {
+          r.saving = false;
+          r.message = PHOTO_TEXT.save_error;
+          publish();
+        }
+        return;
+      }
       r.saving = true;
       publish();
       const result = await storage.add(r.blob, { day_id: s.stage.dayId, mode: s.mode, ratio: options.ratio, filter: options.filter });
@@ -597,7 +690,11 @@ export function createPhotoModeController(deps: PhotoModeDeps) {
 
     retake() {
       const s = session;
-      if (!s?.review) return;
+      if (!s?.review || s.review.saving) return;
+      if (s.story && s.attempts >= 3 && s.story.coins() < 50) {
+        if (s.best) return;
+        s.attempts = 0;
+      }
       dropReview();
       if (s.running) { backToSpot(s); update(s); }              // chụp lại: về đúng chỗ đã canh
       else if (s.tripod && s.view !== s.viewBeforeShot) { s.view = s.viewBeforeShot; applyPreview(); update(s); }

@@ -53,7 +53,8 @@ async function untilFree(page: Page, mode: 'day' | 'hub') {
     const s = await state(page);
     const ready = await page.evaluate(() => window.__game!.ready());
     if (await page.locator('.g-tut-skip').count()) { await page.locator('.g-tut-skip').click({ timeout: 2_000 }).catch(() => {}); return false; }
-    if (ready && s.mode === mode && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
+    // B2 (GDD v0.4): Trang 1 mở bằng s01 (9 lượt thoại, có khoảng nghỉ giữa các lượt) → chưa "tự do" cho tới khi sang bước sau
+    if (ready && s.mode === mode && (s as { step?: string | null }).step !== 'q_m1_main_01.s01' && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
       && !(await page.locator('[data-testid="narrator-banner"], [data-testid="title-card"]').count())) return true;
     await page.evaluate((m) => {
       const g = window.__game!;
@@ -142,6 +143,8 @@ async function check(page: Page, scenario: Scenario, vp: { width: number; height
   await page.setViewportSize(vp);
   await settle(page);
   const where = `${scenario} ${vp.width}×${vp.height}`;
+  // bong bóng lời Đức khi dẫn đường (GDD Trang 1 v0.4 §6) là thông báo tạm ~6 s, hiện lại theo nhịp nhắc → không phải HUD cố định; kích thước của nó kiểm ở trang1_gdd_v04
+  await page.addStyleTag({ content: '[data-testid="guide-bubble"]{display:none!important}' });
   await page.screenshot({ path: `${SHOTS}/${scenario}-${vp.width}x${vp.height}.png` });
   const m = await page.evaluate(measureInPage);
   const bt = m.buttons.filter((b) => !EXEMPT_NAMES.includes(b.name) && b.act !== 'interact');
@@ -175,11 +178,12 @@ test('mật độ HUD: Phòng 2026', async ({ page }) => {
 test('mật độ HUD: trong Ngày — bình thường, rồi bảng việc mở', async ({ page }) => {
   test.setTimeout(360_000);
   const errors = collectErrors(page);
-  // d.g06.01 sau cảnh mở đầu: đứng tự do giữa sân, có mục tiêu + thanh "Đi tiếp" — đúng trạng thái đi lại bình thường của một Ngày
+  // d.g06.01 sau cảnh mở đầu: đứng tự do giữa sân, có mục tiêu + nút tròn — đúng trạng thái đi lại bình thường của một Ngày (GDD §12: không còn thanh "Đi tiếp")
   await open(page, '&day=d.g06.01');
   await untilFree(page, 'day');
   await expect(page.locator('[data-testid="checklist"]')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-testid="free"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid="stick"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid="free"]')).toHaveCount(0);
   const toggle = page.locator('[data-act="checklist-toggle"]');
   const isOpen = () => page.locator('[data-testid="checklist"] li').count().then((n) => n > 0);
   for (const wantOpen of [false, true]) {
@@ -236,7 +240,7 @@ test('mật độ HUD: ChoiceBox — lựa chọn xếp ngang, mỗi nút cao �
   await open(page, '&day=d.g07.03&step=q_m1_main_05.s02');
   await expect.poll(async () => {
     if (await page.locator('[data-act^="choice-"]').count()) return true;
-    await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+    await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
     return false;
   }, { timeout: 90_000, intervals: [300] }).toBe(true);
   await backToTouch(page);

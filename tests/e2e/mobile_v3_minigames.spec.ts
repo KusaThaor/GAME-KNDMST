@@ -45,7 +45,7 @@ async function play(page: Page, id: string) {
   await expect(page.locator(MG)).toBeVisible();
 }
 const leave = async (page: Page) => {
-  await page.locator(`${MG} .g-mg-tools button`, { hasText: 'Bỏ qua' }).tap();
+  await page.locator(`${MG} [data-act="minigame-quit"]`).tap();          // Kho: bỏ ván = về Kho (GDD §13)
   await expect(page.locator(MG)).toHaveCount(0);
 };
 
@@ -85,7 +85,7 @@ async function checkPlaying(page: Page, name: string, board: string | null, size
     expect.soft([m.scroll <= 0, m.scrollX <= 0, m.inner], `${where}: không có gì phải cuộn`).toEqual([true, true, false]);
     expect.soft(m.spill, `${where}: nội dung tràn khỏi bàn chơi`).toEqual([]);
     expect.soft(m.kbd, `${where}: gợi ý phím`).toBe(0);
-    expect.soft(m.tools.length, `${where}: đủ ?, Bỏ qua, Menu`).toBe(3);
+    expect.soft(m.tools.length, `${where}: đủ ?, Bỏ ván, Menu`).toBe(3);
     for (const t of m.tools) expect.soft([t.w >= 44, t.h >= 43.5, t.over], `${where}: nút cột phải`).toEqual([true, true, false]);
     if (m.canvas) {
       expect.soft(m.skew, `${where}: khung vẽ bị méo`).toBeLessThan(0.02);
@@ -175,29 +175,26 @@ test('trạng thái giữa và cuối ván: điều ước, tô chữ, giải xo
   await page.locator('[data-act="minigame-done"]').tap();
 
   await play(page, 'mg_cipher');
-  const solve = async (n: number) => {
-    const syms = await page.locator('[data-sym]').evaluateAll((els) => [...new Set(els.map((e) => (e as HTMLElement).dataset.sym!))]);
-    for (const s of syms.slice(0, n)) {
-      await page.locator(`[data-sym="${s}"]`).first().tap();
-      for (let i = 0; i < 6; i++) {
-        const got = await page.locator(`[data-sym="${s}"] b`).first().innerText();
-        if (got) break;
-        const free = page.locator('[data-letter]:not([disabled])').nth(i % (await page.locator('[data-letter]:not([disabled])').count()));
-        await free.tap();
-      }
-    }
-  };
-  await solve(5);
+  // GDD Trang 1 v0.4 §7.1: ô theo cụm từ + bàn phím game; Kho không truyền params → câu của Đức
+  const answer = await page.evaluate(async () => { const path = '/src/content/ciphers.ts'; return ((await import(/* @vite-ignore */ path)) as { CIPHERS: { duc: { answer: string } } }).CIPHERS.duc.answer; });
+  const letters = [...answer.normalize('NFC')].filter((c) => c !== ' ');
+  for (const b of await page.locator('.mg-cipher-keys button').all()) {
+    const box = (await b.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+  const fill = async (from: number, to: number) => { for (const ch of letters.slice(from, to)) await page.locator(`[data-key="${ch}"]`).tap(); };
+  await fill(0, 12);
   await checkPlaying(page, 'mg_cipher-mid', 'mg-cipher');
-  // "giải xong" chỉ hiện 1,2 giây rồi sang kết quả → đo một lần ở cỡ khó nhất
+  // "giải xong" chỉ hiện chưa tới 1 giây rồi sang kết quả → đo một lần ở cỡ khó nhất
   await page.setViewportSize({ width: 800, height: 300 });
   await applyTextZoom(page, BIG_TEXT);
-  await solve(6);
+  await fill(12, letters.length);
   await expect(page.getByTestId('mg-cipher-solved')).toBeVisible();
   const solved = await measure(page, 'mg-cipher');
   await page.screenshot({ path: `${SHOTS}/mg_cipher-solved-800x300-1.3.png` });
   expect([solved.spill, solved.scroll <= 0]).toEqual([[], true]);
   await expect(page.locator('.g-mg-result')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('minigame-coin')).toBeVisible();          // lượt Kho hợp lệ: +50 Xu Kỷ Niệm
   await applyTextZoom(page, 1);
   await page.locator('[data-act="minigame-done"]').tap();
 
@@ -218,7 +215,7 @@ test('màn luật lần đầu (trong Ngày): vừa màn, bấm Bắt đầu và
   await openGame(page, '&day=d.g06.01&step=q_m1_main_01.s03');
   await expect.poll(async () => {
     if (await page.locator(MG).count()) return true;
-    await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+    await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
     return false;
   }, { timeout: 120_000, intervals: [300] }).toBe(true);
   await page.touchscreen.tap(5, 5);

@@ -32,6 +32,21 @@ function setup() {
   return { save, idx, bus, engine, album, hub, sent, names, of, attempt: () => attempt };
 }
 
+/** Trang 1 theo GDD v0.4: từ sau s01 tới hết s06 (follow, bàn, hai mật lệnh, đá cầu, về lớp, Châu ở bảng, lau bảng, tiệm, bóp mì). */
+function playTrang1Middle(e: QuestEngine) {
+  e.complete('q_m1_main_01.s01b');
+  e.trigger('arrive', 'itr.thcs.desk3');
+  e.complete('q_m1_main_01.s02');
+  e.complete('q_m1_main_01.s02b');
+  e.trigger('arrive', 'itr.thcs.shuttle_ring');
+  e.complete('q_m1_main_01.s03');
+  e.complete('q_m1_main_01.s03b');
+  e.trigger('interact', 'NPC_B'); e.complete('q_m1_main_01.s03c');
+  e.complete('q_m1_main_01.s04');
+  e.trigger('arrive', 'itr.thcs.grocery_steps');
+  e.complete('q_m1_main_01.s06');
+}
+
 /** Chơi hết gói nội dung giả bằng engine (không cần trình duyệt). */
 function playAll(t: ReturnType<typeof setup>) {
   const { engine: e, hub, bus, album } = t;
@@ -39,44 +54,53 @@ function playAll(t: ReturnType<typeof setup>) {
   e.enterHub();
   e.complete('q_hub_pd_01.s01');
   bus.emit('profile_set', { gender: 'female' });
-  e.trigger('interact', 'itr.hub.memory_box'); hub.refresh();
+  e.trigger('interact', 'itr.hub.notebook'); e.trigger('interact', 'itr.hub.memory_box'); hub.refresh();
   hub.openArtifact('art_m1_01');
   e.startDay('d.g06.01');
   e.trigger('interact', 'NPC_B'); e.complete('q_m1_ai_side_01.s01'); e.trigger('arrive', 'itr.thcs.flagpole');
   e.trigger('interact', 'itr.thcs.duty_spot');
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_01.s01');
-  e.complete('q_m1_main_01.s02');
-  e.complete('q_m1_main_01.s03');
-  e.complete('q_m1_main_01.s04');
-  e.complete('q_m1_main_01.s05');
-  e.complete('q_m1_main_01.s06');
+  playTrang1Middle(e);
   bus.emit('photo_attempt', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_01.s07');
-  e.complete('q_m1_main_01.s08');
+  e.complete('q_m1_main_01.s08'); e.complete('q_m1_main_01.s08a', { option_id: 'ignore' }); e.complete('q_m1_main_01.s08b');
   e.enterHub(); hub.refresh(); hub.runPdes();
 
   hub.openArtifact('art_m1_02');
   e.startDay('d.g07.01');
+  e.complete('q_m1_main_02.s08');
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_02.s01');
   e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_02.s02');
+  e.complete('q_m1_main_02.s09', { option_id: 'draw' });
+  e.trigger('interact', 'NPC_D'); e.complete('q_m1_main_02.s10');
   e.recordMinigameChoice('q_m1_main_02.s06', 'friendship');   // R-D5: điều ước chọn trong trò gấp thuyền
   e.complete('q_m1_main_02.s06');
   e.complete('q_m1_main_02.s07');
-  e.trigger('interact', 'itr.thcs.gutter'); e.complete('q_m1_main_02.s04');
+  e.complete('q_m1_main_02.s04');
+  e.complete('q_m1_main_02.s11');
   e.complete('q_m1_main_02.s05');
   e.answerEndPrompt('leave');
   e.enterHub(); hub.refresh(); hub.runPdes();
 
   hub.openArtifact('art_m1_03');
   e.startDay('d.g07.02');
-  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_03.s01');
+  e.trigger('interact', 'NPC_D'); e.complete('q_m1_main_03.s01');
+  e.trigger('interact', 'NPC_B'); e.complete('q_m1_main_03.s08');
+  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_03.s09');
+  e.complete('q_m1_main_03.s10', { option_id: 'ask_where' });
+  e.complete('q_m1_main_03.s16');
   e.trigger('interact', 'itr.thcs.base_survey_roof'); e.trigger('interact', 'itr.thcs.base_survey_stump'); e.trigger('interact', 'itr.thcs.base_survey_boxes');
   e.complete('q_m1_main_03.s04');
+  e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_03.s11');
   e.complete('q_m1_main_03.s03', { option_id: 'photos' });
+  e.trigger('interact', 'NPC_B'); e.complete('q_m1_main_03.s12');
+  e.complete('q_m1_main_03.s13', { option_id: 'tease' });
   e.complete('q_m1_main_03.s05');
-  e.complete('q_m1_main_03.s06');
+  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_03.s06');
   e.complete('q_m1_main_03.s07');
+  e.complete('q_m1_main_03.s14', { option_id: 'photo' });
+  e.complete('q_m1_main_03.s15');
   e.answerEndPrompt('leave');
   e.enterHub(); hub.refresh(); hub.runPdes();
 
@@ -86,13 +110,16 @@ function playAll(t: ReturnType<typeof setup>) {
   // Side giả 02 (thêm ở S2): đi một vòng 5 khu còn lại của bản đồ
   for (const place of ['gutter', 'blackboard', 'snack_cart', 'marble_spot', 'old_table']) e.trigger('arrive', `itr.thcs.${place}`);
   e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_05.s01');
+  e.trigger('interact', 'NPC_C'); e.complete('q_m1_main_05.s03');
   e.complete('q_m1_main_05.s02', { option_id: 'gentle' });
-  e.trigger('interact', 'itr.thcs.tripod_spot'); e.complete('q_m1_main_05.s03');
-  e.complete('q_m1_main_05.s04');
   bus.emit('photo_attempt', { step_id: 'q_m1_main_05.s05', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_05.s05', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_05.s05');
   e.complete('q_m1_main_05.s06');
+  e.trigger('arrive', 'itr.thcs.rain_shelter');
+  e.trigger('interact', 'NPC_A'); e.complete('q_m1_main_05.s10');
+  e.complete('q_m1_main_05.s11');
+  e.trigger('interact', 'itr.thcs.rainbow_photo'); e.complete('q_m1_main_05.s12');
   bus.emit('photo_attempt', { step_id: 'q_m1_main_05.s07', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   bus.emit('photo_kept', { step_id: 'q_m1_main_05.s07', mode: 'timer', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
   e.complete('q_m1_main_05.s07');
@@ -169,15 +196,11 @@ describe('cầu nối analytics (F8)', () => {
     t.hub.openArtifact('art_m1_01');
     t.engine.startDay('d.g06.01', { replay: true });
     t.engine.trigger('interact', 'NPC_A'); t.engine.complete('q_m1_main_01.s01');
-    t.engine.complete('q_m1_main_01.s02');
-    t.engine.complete('q_m1_main_01.s03');
-    t.engine.complete('q_m1_main_01.s04');
-    t.engine.complete('q_m1_main_01.s05');
-    t.engine.complete('q_m1_main_01.s06');
+    playTrang1Middle(t.engine);
     t.bus.emit('photo_attempt', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.bus.emit('photo_kept', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.engine.complete('q_m1_main_01.s07');
-    t.engine.complete('q_m1_main_01.s08');
+    t.engine.complete('q_m1_main_01.s08'); t.engine.complete('q_m1_main_01.s08a', { option_id: 'ignore' }); t.engine.complete('q_m1_main_01.s08b');
     for (const n of ['artifact_opened', 'page_started', 'page_completed', 'quest_started', 'quest_step_completed', 'quest_completed'] as const) {
       expect(t.of(n).length, n).toBeGreaterThan(0);
       expect(t.of(n).every((p) => p.is_replay === true), n).toBe(true);
@@ -188,18 +211,14 @@ describe('cầu nối analytics (F8)', () => {
 
   it('lời nhắc kết ngày → skip_prompt_answered', () => {
     const t = setup();
-    t.engine.enterHub(); t.engine.complete('q_hub_pd_01.s01'); t.engine.trigger('interact', 'itr.hub.memory_box');
+    t.engine.enterHub(); t.engine.complete('q_hub_pd_01.s01'); t.engine.trigger('interact', 'itr.hub.notebook'); t.engine.trigger('interact', 'itr.hub.memory_box');
     t.engine.startDay('d.g06.01');
     t.engine.trigger('interact', 'NPC_A'); t.engine.complete('q_m1_main_01.s01');
-    t.engine.complete('q_m1_main_01.s02');
-    t.engine.complete('q_m1_main_01.s03');
-    t.engine.complete('q_m1_main_01.s04');
-    t.engine.complete('q_m1_main_01.s05');
-    t.engine.complete('q_m1_main_01.s06');
+    playTrang1Middle(t.engine);
     t.bus.emit('photo_attempt', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.bus.emit('photo_kept', { step_id: 'q_m1_main_01.s07', mode: 'handheld', retry_index: 0, all_in_frame: true, player_in_zone: false, posed_in_time: true });
     t.engine.complete('q_m1_main_01.s07');
-    t.engine.complete('q_m1_main_01.s08');
+    t.engine.complete('q_m1_main_01.s08'); t.engine.complete('q_m1_main_01.s08a', { option_id: 'ignore' }); t.engine.complete('q_m1_main_01.s08b');
     t.engine.answerEndPrompt('leave');
     expect(t.of('skip_prompt_answered')).toEqual([{ answer: 'leave', open_side_quests: 1 }]);
   });

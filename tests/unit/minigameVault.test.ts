@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { MinigameHost } from '../../src/game/minigames/host';
+import { getMinigame } from '../../src/game/minigames/registry';
+import type { MinigameCtx } from '../../src/game/minigames/types';
+import { nextVaultRunKey, settleVaultRound } from '../../src/systems/rewards';
 import { getVaultStats, isMinigameUnlocked, isVaultEnabled } from '../../src/config/minigameVault';
 import { newSave, recordMg } from '../../src/core/save';
 import { FootbagLogic, footbagConfigFor } from '../../src/game/minigames/games/mg_footbag';
@@ -117,5 +121,49 @@ describe('Kho trò chơi chỉ bật ở bản test (chưa duyệt vào game ch�
   it('test/Preview: bật; production: tắt', () => {
     expect(isVaultEnabled('test')).toBe(true);
     expect(isVaultEnabled('production')).toBe(false);
+  });
+});
+
+describe('Kho Minigame: +50 Xu mỗi lượt hợp lệ (GDD §13, ca 17–18)', () => {
+  /** Dựng host giống `hubController.playVaultMinigame`: khóa lượt tạo khi bắt đầu, chốt khi kết thúc, bỏ ván = về Kho. */
+  function vault(gameId = 'mg_oan_quan') {
+    const save = newSave('vault');
+    save.wallet = { coin: 450, stamp: 50 };
+    let ctx: MinigameCtx | undefined;
+    let runKey: string | null = null;
+    const close = vi.fn();
+    const host = new MinigameHost({ ...getMinigame(gameId), mount(_el, c) { ctx = c; return { pause() {}, resume() {}, dispose() {} }; } }, true,
+      { opponentId: null, difficulty: 'normal', save: { get: () => undefined, set: () => {} } }, {
+        changed() {}, started() { runKey = nextVaultRunKey(save, gameId); },
+        finished(round) {
+          if (round.result === 'quit') return;
+          recordMg(save, gameId, round, null, 'hub', 'normal');
+          return settleVaultRound(save, runKey!);
+        },
+        next: close, close,
+      });
+    return { save, host, close, play: () => host.play({} as HTMLElement), ctx: () => ctx! };
+  }
+
+  it('thắng, thua, hòa đều +50; callback lặp chỉ một khoản; Chơi lại là lượt mới', () => {
+    const v = vault();
+    for (const result of ['win', 'lose', 'draw'] as const) {
+      v.play();
+      v.ctx().onFinish({ result });
+      v.ctx().onFinish({ result });
+      expect(v.host.outcome).toMatchObject({ coin: 50, passed: true });
+      expect(v.host.canNext).toBe(true);
+    }
+    expect(v.save.wallet?.coin).toBe(600);
+    expect(v.save.wallet?.stamp).toBe(50);
+  });
+
+  it('bỏ ván giữa chừng: 0 xu, không ghi thành tích, đóng về Kho', () => {
+    const v = vault();
+    v.play();
+    v.host.quit();
+    expect(v.save.wallet?.coin).toBe(450);
+    expect(getVaultStats(v.save, 'mg_oan_quan').plays).toBe(0);
+    expect(v.close).toHaveBeenCalledTimes(1);
   });
 });

@@ -36,15 +36,15 @@ export function PhotoReviewModal({ s, a }: { s: UiState; a: UiActions }) {
               {s.freePhotos && <FreePhotoPicker view={s.freePhotos} a={a} />}
             </div>
           )}
-          <button type="button" class="primary g-review-save" data-act="cam-save" disabled={review.saved || review.saving || review.full} onClick={a.cameraSave}>
+          <button type="button" class="primary g-review-save" data-act="cam-save" disabled={review.canKeep === false || review.saved || review.saving || review.full} onClick={a.cameraSave}>
             {review.saved ? `✓ ${T.saved}` : `${book} ${T.save}`}
           </button>
           <div class={`g-review-secondary ${cam.placed ? 'is-five' : ''}`}>
             {secondary('cam-download', '⬇', T.download_short, a.cameraDownload)}
             {secondary('cam-share', '↗', T.share, a.cameraShare)}
-            {secondary('cam-retake', '📷', cam.placed ? T.retake_tripod : T.retake, a.cameraRetake)}
-            {secondary('cam-exit', '✕', T.exit, a.cameraClose)}
-            {cam.placed && secondary('cam-replace', '📐', T.replace_long, a.cameraReplace)}
+            {secondary('cam-retake', '📷', cam.retryLabel ?? (cam.placed ? T.retake_tripod : T.retake), a.cameraRetake)}
+            {!cam.story && secondary('cam-exit', '✕', T.exit, a.cameraClose)}
+            {cam.placed && !cam.story && secondary('cam-replace', '📐', T.replace_long, a.cameraReplace)}
           </div>
         </div>
       </div>

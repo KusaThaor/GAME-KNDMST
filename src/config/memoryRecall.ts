@@ -1,3 +1,4 @@
+import { BOAT_SADNESS } from './rulebook';
 /**
  * Cấu hình Cách 1 — Ký ức nhòe cuối mỗi Trang & các mảnh Điều 6 (lời hứa năm nào).
  * Cuối mỗi Trang (1→4), cảnh nhòe lại: người chơi tìm 1 đồ vật chốt trong cảnh 3D
@@ -166,7 +167,7 @@ export function resolveMemoryRecall(
   if (dayId === 'd.g07.01') {
     const boat = mg['mg_boat'];
     const wishRaw = typeof flags['m1.wish'] === 'string' ? flags['m1.wish'] : '';
-    const wishText = WISH_LABELS[wishRaw] ?? 'câu ước nhỏ xíu trên cánh buồm';
+    const wishText = (flags['m1.boat_sadness'] ? BOAT_SADNESS : WISH_LABELS)[wishRaw] ?? 'câu ước nhỏ xíu trên cánh buồm';
     const boatNote =
       boat?.result === 'win'
         ? 'Chiếc thuyền giấy bữa đó về đích đầu tiên giữa rãnh nước mưa,'

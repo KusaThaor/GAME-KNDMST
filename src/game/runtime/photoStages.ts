@@ -86,6 +86,8 @@ export function createDayPhotoStage(day: DayScene, dayId: string): PhotoStage {
       return Math.atan2(Math.sin(off), Math.cos(off));
     },
     friendCount: () => day.photoFriendCount(),
+    friendList: () => day.photoFriendList(),
+    pickFriend: (x, y) => day.photoPickFriend(x, y),
     pushing: () => day.photoPushing(),
     asPhotographed: (camera, draw) => day.asPhotographed(camera, draw),
     removeTripod: () => { placed = false; day.photoForgetSpot(); day.setTripod(null); day.setPhotoMark(null); },

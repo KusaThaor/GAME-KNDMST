@@ -32,8 +32,12 @@ export function matchesStageAt(cueAt: StageAt | undefined, at: StageAt): boolean
 
 async function runCue(cue: StageCue, scene: StageSceneApi): Promise<void> {
   switch (cue.cue) {
+    case 'pause':
+      await new Promise((resolve) => setTimeout(resolve, cue.duration_ms));
+      break;
     case 'move': {
-      const done = scene.moveActor(cue.actor, cue.to, cue.pace ?? 'walk');
+      const pace = cue.pace ?? 'walk';
+      const done = cue.settle ? scene.moveActor(cue.actor, cue.to, pace, { settle: cue.settle }) : scene.moveActor(cue.actor, cue.to, pace);
       if (cue.wait) await done;
       else void done.catch(() => undefined);
       break;

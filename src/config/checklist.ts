@@ -31,6 +31,8 @@ export const CHECKLIST_CONFIG = {
   /** Bản đồ có bảng việc nhỏ. */
   map_ids: ['map_thcs'] as readonly string[],
   title: 'Trước giờ tan trường',
+  /** Trang 13: xu kỷ niệm mỗi việc / khi xong hết, chỉ các Trang trong `day_ids`, mỗi khoản một lần. */
+  reward: { day_ids: ['d.g06.01'] as readonly string[], item: 5, all: 10 },
   /** Hiện ở góc khi xong một việc. */
   item_done_toast: 'Xong: {label}',
   /** Hiện khi xong hết bảng trong Trang. */

@@ -20,10 +20,12 @@ export function ChecklistCard({ s, a }: { s: UiState; a: UiActions }) {
               <span class="box" aria-hidden="true">{it.done ? '✓' : ''}</span>
               <span class="label">{it.label}</span>
               {it.need > 1 && !it.done && <span class="n">{it.have}/{it.need}</span>}
+              {c.reward && <span class="coin">+{c.reward.item} xu</span>}
             </li>
           ))}
         </ul>
       )}
+      {!collapsed && c.reward && <div class="hud-checklist-bonus" data-testid="checklist-bonus">Xong hết: thưởng thêm +{c.reward.all} xu</div>}
     </div>
   );
 }

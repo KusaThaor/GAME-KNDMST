@@ -1,3 +1,4 @@
+import { BOAT_SADNESS } from '../../config/rulebook';
 /**
  * Hàm thuần dựng dữ liệu hiển thị cho các bảng UI ở Hub (Hộp Kỷ Vật, Album, Điện thoại).
  * Không phụ thuộc Three.js hay DOM để có thể unit test trực tiếp.
@@ -9,6 +10,7 @@ import { CLAUSE_6_META, MEMORY_RECALL_CONFIG, MEMORY_RECALL_ORDER, resolveMemory
 import type { ContentIndex } from '../../content/indexContent';
 import type { SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
+import { keepsSelectedOnly } from '../../systems/albumTour';
 import { formatText, speakerName, type PlayerProfile } from '../../systems/dialogue';
 import type { HubModel } from '../../systems/hub';
 import type { QuestEngine } from '../../systems/questEngine';
@@ -35,7 +37,8 @@ export function rulebookView(deps: { save?: Pick<SaveState, 'days' | 'flags' | '
   for (const [flagKey, cfg] of Object.entries(RULEBOOK_CONFIG.flag_labels)) {
     const raw = save?.flags?.[flagKey];
     if (typeof raw === 'string' && cfg.values[raw]) {
-      notes.push({ label: cfg.label, value: fmt(cfg.values[raw]) });
+      const sadness = flagKey === 'm1.wish' && save?.flags?.['m1.boat_sadness'];
+      notes.push({ label: sadness ? 'Nỗi buồn trên cánh buồm (Trang 2)' : cfg.label, value: fmt(sadness ? BOAT_SADNESS[raw] : cfg.values[raw]) });
     }
   }
   const rb = save?.story?.rulebook;
@@ -140,6 +143,7 @@ export function albumView(deps: {
             url: photoUrls.get(entry.id) ?? null,
             variants: record?.variants.length ?? 0,
             selected: record?.selected ?? 0,
+            keepSelected: isPhoto && keepsSelectedOnly(idx, entry.id),
           };
         }),
       };

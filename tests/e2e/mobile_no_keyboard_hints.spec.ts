@@ -41,7 +41,8 @@ async function untilFree(page: Page, mode: 'day' | 'hub', touch = true) {
     const s = await state(page);
     const ready = await page.evaluate(() => window.__game!.ready());
     if (await page.locator('.g-tut-skip').count()) { await page.locator('.g-tut-skip').click({ timeout: 2_000 }).catch(() => {}); return false; }
-    if (ready && s.mode === mode && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
+    // B2 (GDD v0.4): Trang 1 mở bằng s01 (9 lượt thoại, có khoảng nghỉ giữa các lượt) → chưa "tự do" cho tới khi sang bước sau
+    if (ready && s.mode === mode && (s as { step?: string | null }).step !== 'q_m1_main_01.s01' && !s.ui.dialogue && !s.ui.panel && !(mode === 'day' && (s.camera?.locked || s.opening !== 'off'))
       && !(await page.locator('[data-testid="narrator-banner"], [data-testid="title-card"]').count())) return true;
     await page.evaluate((m) => {
       const g = window.__game!;
@@ -96,6 +97,18 @@ async function toBoxObjective(page: Page, touch = true) {
   }, { timeout: 180_000, intervals: [200] }).toBe(true);
   await page.waitForTimeout(1500);
   if (touch) await backToTouch(page);
+  // GDD Trang 1 v0.4 §3: mục tiêu đầu tiên là sổ đỏ (không còn là thùng) → kiểm chữ gợi ý, rồi đọc sổ để mục tiêu chuyển sang thùng.
+  const ob = await page.locator('[data-testid="objective"]').innerText();
+  expect(ob).toContain(touch ? 'chạm nút ✋ khi tới gần Album' : 'nhấn E khi tới gần Album');
+  await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
+  await expect.poll(async () => {
+    const s = (await page.evaluate(() => window.__game!.state())) as unknown as { active: string[]; ui: { dialogue: string | null; narrator: string | null; panel: string | null } };
+    if (s.active.includes('q_hub_pd_04.s01') && !s.ui.panel && !s.ui.dialogue && !s.ui.narrator) return true;
+    await page.evaluate(() => window.__game!.botStep({ name: 'Tí', optional: false }));
+    return false;
+  }, { timeout: 60_000, intervals: [200] }).toBe(true);
+  await page.waitForTimeout(800);
+  if (touch) await backToTouch(page);
 }
 
 /** Đóng thoại hộp/sách (bot bấm tiếp) cho tới khi điều kiện đúng. */
@@ -103,7 +116,7 @@ async function advanceUntil(page: Page, cond: () => Promise<boolean>) {
   await expect.poll(async () => {
     if (await cond()) return true;
     await page.evaluate(() => {
-      const b = document.querySelector<HTMLElement>('[data-act="next-backdrop"], [data-act="next"]');
+      const b = document.querySelector<HTMLElement>('[data-act="next"]');
       if (b) b.click(); else if ((window.__game!.state() as unknown as { ui: { dialogue: string | null } }).ui.dialogue) window.__game!.botStep({ name: 'Tí', optional: false });
     });
     return false;
@@ -113,7 +126,7 @@ async function advanceUntil(page: Page, cond: () => Promise<boolean>) {
 async function untilChoice(page: Page) {
   await expect.poll(async () => {
     if (await page.locator('[data-act^="choice-"]').count()) return true;
-    await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+    await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
     return false;
   }, { timeout: 90_000, intervals: [300] }).toBe(true);
 }
@@ -127,7 +140,7 @@ test.describe('cảm ứng 844×390', () => {
     await open(page, '');
     await toBoxObjective(page);
     await expect(page.locator('[data-testid="objective"]')).toBeVisible();
-    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('chạm nút ✋ để mở Hộp Kỷ Vật');
+    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('Tìm kỷ vật của nhóm trong thùng carton cũ · chạm nút ✋ để mở thùng');
     await scan(page, 'Phòng 2026');
 
     // Hộp Kỷ Vật
@@ -141,7 +154,7 @@ test.describe('cảm ứng 844×390', () => {
     await scan(page, 'Hộp Kỷ Vật');
     await page.locator('[data-testid="panel-box3d"] [data-act="close"]').tap();
     await expect(page.locator('[data-testid="panel-box3d"]')).toHaveCount(0);
-    await advanceUntil(page, async () => (await page.locator('[data-act="next"], [data-act="next-backdrop"]').count()) === 0 && !(await state(page)).ui.dialogue);
+    await advanceUntil(page, async () => (await page.locator('[data-act="next"]').count()) === 0 && !(await state(page)).ui.dialogue);
 
     // Menu
     await page.locator('[data-act="menu"]').tap();
@@ -175,6 +188,29 @@ test.describe('cảm ứng 844×390', () => {
     await page.locator('[data-act="next-page"]').evaluate((e) => (e as HTMLElement).click());
     await page.waitForTimeout(500);
     await scan(page, 'Sách hồ sơ, trang kế');
+    expect(errors).toEqual([]);
+  });
+
+  test('Album sau Trang 1: hồi tưởng + hướng dẫn hai tab · mẩu giấy mật lệnh (GDD §11)', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors = collectErrors(page);
+    await open(page, '&hub=1&done=1');
+    await untilFree(page, 'hub');
+    await page.locator('[data-act="album-open"]').tap();
+    await expect(page.locator('[data-testid="album-tour"]')).toHaveAttribute('data-beat', 'recall');
+    await page.waitForTimeout(600);
+    await scan(page, 'Album · hồi tưởng');
+    await page.locator('[data-act="album-tour-next"]').tap();
+    await scan(page, 'Album · hướng dẫn nhịp 1');
+    await page.locator('[data-act="album-tab-free"]').tap();
+    await expect(page.locator('[data-testid="album-tour"]')).toHaveAttribute('data-beat', '2');
+    await page.waitForTimeout(400);
+    await scan(page, 'Album · hướng dẫn nhịp 2');
+    await page.locator('[data-act="album-tab-story"]').tap();
+    await expect(page.locator('[data-testid="album-tour"]')).toHaveCount(0);
+    await page.locator('[data-act="note-open-art_m1_01"]').tap();
+    await expect(page.locator('[data-testid="note-viewer"]')).toBeVisible();
+    await scan(page, 'Mẩu giấy mật lệnh');
     expect(errors).toEqual([]);
   });
 
@@ -235,7 +271,7 @@ test.describe('cảm ứng 844×390', () => {
     await open(page, '&day=d.g06.01&step=q_m1_main_01.s03');
     await expect.poll(async () => {
       if (await page.locator('[data-testid="minigame"]').count()) return true;
-      await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+      await page.evaluate(() => { window.__game!.botStep({ name: 'Bot', optional: false }); });   // không còn thanh "Đi tiếp" (GDD §12)
       return false;
     }, { timeout: 120_000, intervals: [300] }).toBe(true);
     await backToTouch(page);
@@ -249,6 +285,39 @@ test.describe('cảm ứng 844×390', () => {
     await page.locator('[aria-label="Luật chơi"]').tap();
     await page.waitForTimeout(400);
     await scan(page, 'Minigame, mở lại luật');
+    expect(errors).toEqual([]);
+  });
+
+  test('ảnh bộ ba (thử thách hẹn giờ GDD Trang 1 §10.2): khung ngắm, lúc đếm, màn xem lại', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors = collectErrors(page);
+    await open(page, '&day=d.g06.01&step=q_m1_main_01.s07');
+    const start = page.locator('[data-act="photo-start"]');
+    await expect.poll(async () => {
+      if (await start.count()) return true;
+      await page.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-act="free-continue"]'); if (b) b.click(); else window.__game!.botStep({ name: 'Bot', optional: false }); });
+      return false;
+    }, { timeout: 120_000, intervals: [300] }).toBe(true);
+    await backToTouch(page);
+    await page.waitForTimeout(600);
+    await scan(page, 'Ảnh bộ ba, khung ngắm');
+    await start.tap();
+    await expect(page.locator('[data-testid="photo-asks"]')).toBeVisible({ timeout: 20_000 });
+    await scan(page, 'Ảnh bộ ba, lúc đếm');
+    for (const b of await page.locator('[data-testid="photo-asks"] button').all()) {
+      const bb = (await b.boundingBox())!;
+      expect.soft(Math.min(bb.width, bb.height), 'nút dáng/biểu cảm ≥ 44 px').toBeGreaterThanOrEqual(43.5);
+      expect.soft(bb.x + bb.width, 'nút dáng/biểu cảm nằm trong màn').toBeLessThanOrEqual(844.5);
+    }
+    await page.locator('[data-act="photo-ask-pose-peace"]').tap();
+    await expect(page.locator('[data-act="photo-ask-pose-peace"]')).toHaveAttribute('aria-pressed', 'true');
+    // lời mở đầu của cảnh ảnh (first_line) chặn đồng hồ tới khi chạm qua; chạm vùng cảnh = qua một lượt (GDD §12)
+    await expect.poll(async () => {
+      if (await page.locator('[data-testid="dialogue"]').count()) await page.touchscreen.tap(422, 120);
+      return page.locator('[data-testid="photo-pick"]').count();
+    }, { timeout: 60_000, intervals: [400] }).toBeGreaterThan(0);
+    await expect(page.locator('[data-testid="photo-pick"]')).toBeVisible({ timeout: 60_000 });
+    await scan(page, 'Ảnh bộ ba, xem lại');
     expect(errors).toEqual([]);
   });
 });
@@ -265,7 +334,7 @@ test.describe('đối chứng laptop 1366×768', () => {
     await expect(keys).toBeVisible();
     expect(await keys.locator('kbd').allInnerTexts()).toEqual(['WASD', 'Shift', '←', '→', 'E']);
     expect(await keys.innerText()).toBe('WASD đi · Shift chạy · kéo chuột hoặc ← → xoay 360° · E hoặc bấm chuột để tương tác');
-    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('Bước tới chiếc thùng cũ góc phòng, nhấn E để mở Hộp Kỷ Vật');
+    expect(await page.locator('[data-testid="objective"]').innerText()).toContain('Tìm kỷ vật của nhóm trong thùng carton cũ · nhấn E để mở thùng');
     expect(await page.locator('.g-buttons kbd').allInnerTexts()).toContain('Esc');
     await page.evaluate(() => window.__game!.hubClick('itr.hub.memory_box'));
     await advanceUntil(page, async () => (await page.locator('[data-testid="box-hint"]').count()) > 0 && !(await state(page)).ui.dialogue);

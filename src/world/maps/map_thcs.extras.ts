@@ -55,6 +55,11 @@ export const M1_MARKERS = [
   marker('spot', 'spot.thcs.notebook_drop', Z.yard, [3, 0, 8.8], 0),
   // Trang 1 — mở màn (29/11): Đức đứng xa phía trước, lệch đông, trong lúc người chơi làm hướng dẫn điều khiển; xong mới chạy tới
   marker('spot', 'spot.thcs.duc_start', Z.yard, [5.5, 0, 3.2], -0.31),
+  // Trang 1 GDD v0.4 §6 — tuyến Đức dẫn tới cửa 6A1: sân (đã thăm dò: sàn + không vật cản) → hành lang trước cửa. Xếp theo thứ tự đi.
+  marker('spot', 'spot.thcs.t1_route_1', Z.yard, [3.0, 0, -4.0], PI),
+  marker('spot', 'spot.thcs.t1_route_2', Z.yard, [0.0, 0, -12.5], PI),
+  marker('spot', 'spot.thcs.t1_route_3', Z.yard, [-1.0, 0, -16.5], PI),
+  marker('spot', 'spot.thcs.t1_door_wait', Z.corridor, [-1.0, CORRIDOR_Y, -20.3], PI),            // Đức đứng đợi ở ngưỡng cửa (trước khe tường x −1,6…−0,4; tường dày z −21,6…−22)
   // Trang 1 — Cảnh 2: bảng phân lớp + cửa lớp
   marker('spot', 'spot.thcs.class_list_1', Z.corridor, [-5.0, CORRIDOR_Y, -20.5], PI),            // Đức đứng cạnh người chơi trước bảng (itr.thcs.class_list)
   marker('spot', 'spot.thcs.class_door', Z.corridor, [-1.0, CORRIDOR_Y, -20.9], -PI / 2),         // Châu đứng trước cửa lớp (khe tường x −1,6…−0,4) ngoái về phía bảng
@@ -75,6 +80,8 @@ export const M1_MARKERS = [
   marker('spot', 'spot.thcs.shuttle_group', Z.yard, [12, 0, 8.3], PI),                              // người chơi, nhìn bắc về Đức
   marker('spot', 'spot.thcs.shuttle_group_1', Z.yard, [12, 0, 5.7], 0),                             // Đức, nhìn nam về người chơi
   marker('spot', 'spot.thcs.shuttle_group_2', Z.yard, [13.6, 0, 7.0], -PI / 2),                     // Châu, mép đông vòng, nhìn vào giữa
+  // Trang 1 GDD v0.4 §8: Châu đứng cạnh bảng đen chờ người chơi tương tác (dấu tương tác cạnh bảng); Đức = board_group_1
+  marker('spot', 'spot.thcs.board_chau', Z.classroom, [-0.5, CORRIDOR_Y, -24.2], PI / 2),
   // Trang 1 — Cảnh 5 (BUG-T1-B): trực nhật — hai bạn trước bảng đen (vách đông lớp, itr.thcs.blackboard), Châu đứng trong cửa lớp
   marker('spot', 'spot.thcs.board_group', Z.classroom, [-0.4, CORRIDOR_Y, -26.6], PI / 2),        // người chơi, nhìn đông vào bảng
   marker('spot', 'spot.thcs.board_group_1', Z.classroom, [-0.4, CORRIDOR_Y, -25.3], PI / 2),      // Đức, cạnh người chơi
@@ -83,28 +90,35 @@ export const M1_MARKERS = [
   marker('spot', 'spot.thcs.grocery_watch', Z.gate, [-5.6, 0, 24.0], -0.59),
   // Trang 1 — Cảnh 8 (BUG-T1-B): người chơi đứng giữa Đức (spot.thcs.grocery_1) và Châu (spot.thcs.grocery_2) trên bậc thềm,
   // nhìn về máy cam.thcs.grocery (ảnh tự sướng bộ ba)
-  marker('spot', 'spot.thcs.grocery_group', Z.gate, [-7.75, 0, 27.0], 2.45),
+  marker('spot', 'spot.thcs.grocery_group', Z.gate, [-7.75, 0, 26.4], Math.PI),
   // Trang 2 — Cảnh 4: đứng lùi 2,7 m chụp 5 thuyền ở mép rãnh; Cảnh 5–6: cuối rãnh (thuyền Hạ mắc lại)
   marker('spot', 'spot.thcs.gutter_photo', Z.yard, [-14, 0, -15.4], PI),
   marker('interact', 'itr.thcs.gutter_end', Z.yard, [-6.0, 0, -17.6], PI),                         // vớt thuyền, ký tên lên buồm
   marker('spot', 'spot.thcs.gutter_end_ref', Z.yard, [-5.0, 0, -17.4], -PI / 2),                  // Châu làm trọng tài, nhìn ngược về chỗ thả
-  // Trang 4 — Cảnh 2–5: ảnh 1 dưới gốc phượng; máy đặt trên ghế đá (COLLIDER_bench_phuong), nhóm đứng mép tán phượng
-  // chỗ đứng đặt máy = itr.thcs.stone_bench có sẵn trong GLB (−14,4; −2,2), không thêm mã trùng
-  ...cameraPair('cam.thcs.phuong_group', Z.yard, [-14.5, 0.62, -2.6], [-10.0, 1.1, -5.3]),
-  marker('spot', 'spot.thcs.phuong_group_1', Z.yard, [-10.42, 0, -6.33], -0.83),
-  marker('spot', 'spot.thcs.phuong_group_2', Z.yard, [-9.92, 0, -5.69], -0.98),
+  // Chủ dự án 11/12: đứng giữa hai cột (x −14 và −9), tránh bảng phân lớp (x −6,7…−5,3); nhìn ra sân, hai đầu chụm nhẹ vào giữa
+  marker('interact', 'itr.thcs.rain_shelter', Z.corridor, [-11.5, CORRIDOR_Y, -20.4], 0, 0.8),
+  ...([[-13.0, -20.7, 0.45], [-12.25, -20.5, 0.2], [-10.75, -20.5, -0.2], [-10.0, -20.7, -0.45]] as const).map(
+    ([x, z, facing], i) => marker('spot', 'spot.thcs.shelter_' + (i + 1), Z.corridor, [x, CORRIDOR_Y, z], facing)),
+  marker('interact', 'itr.thcs.rainbow_photo', Z.field, [46, 0, 15], PI, 1.4),
+  // Trang 4 — Cảnh 2–5: ảnh dưới tán phượng, chân máy trên sân
+  marker('spot', 'spot.thcs.phuong_group_tripod', Z.yard, [-6, 0, -1.5], PI),
+  marker('spot', 'spot.thcs.rainbow_group_tripod', Z.field, [46, 0, 17], PI),
+  ...cameraPair('cam.thcs.phuong_group', Z.yard, [-6, 1.35, -1.5], [-9.5, 1.48, -5]),
+  // cách nhau ~1 m để dáng giơ tay không bị thu lại (FRIEND_CROWD_M)
+  marker('spot', 'spot.thcs.phuong_group_1', Z.yard, [-10.91, 0, -3.59], -0.83),
+  marker('spot', 'spot.thcs.phuong_group_2', Z.yard, [-10.21, 0, -4.29], -0.98),
   marker('spot', 'spot.thcs.phuong_group', Z.yard, [-9.5, 0, -5.0], -1.12),
-  marker('spot', 'spot.thcs.phuong_group_3', Z.yard, [-9.23, 0, -4.24], -1.27),
-  marker('spot', 'spot.thcs.phuong_group_4', Z.yard, [-9.03, 0, -3.45], -1.42),
-  // Trang 4 — Cảnh 7: ảnh cầu vồng ở khúc gỗ bãi đất (COLLIDER_log). Cầu vồng ở sky.ts luôn nằm phía bắc máy (theo máy) →
-  // máy nhìn bắc lệch đông 6°, ngửa 8° (khác ảnh Trang 8: cam.thcs.m2_campfire_group nhìn thẳng bắc, ngang tầm lửa trại).
+  marker('spot', 'spot.thcs.phuong_group_3', Z.yard, [-8.79, 0, -5.71], -1.27),
+  marker('spot', 'spot.thcs.phuong_group_4', Z.yard, [-8.09, 0, -6.41], -1.42),
+  // Trang 4 — Cảnh 7: ảnh cầu vồng ở Bãi đất trống, trước khúc gỗ dài (PROP_log 46, 11). Cầu vồng ở sky.ts luôn nằm
+  // phía bắc máy → máy nhìn thẳng bắc, ngửa 8°, nền trời thoáng. Chủ dự án 11/12: dời từ Căn cứ ra đây.
   marker('interact', 'itr.thcs.field_log_cam', Z.field, [46.3, 0, 12.1], PI),                    // đứng phía nam khúc gỗ đặt máy
-  ...cameraPair('cam.thcs.rainbow_log', Z.field, [46, 0.62, 11], [46.48, 1.27, 6.43]),          // R-D4 khai fov 44
-  marker('spot', 'spot.thcs.rainbow_group_1', Z.field, [44.86, 0, 6.51], 0.25),
-  marker('spot', 'spot.thcs.rainbow_group_2', Z.field, [45.68, 0, 6.42], 0.07),
-  marker('spot', 'spot.thcs.rainbow_group', Z.field, [46.48, 0, 6.43], -0.1),
-  marker('spot', 'spot.thcs.rainbow_group_3', Z.field, [47.27, 0, 6.59], -0.28),
-  marker('spot', 'spot.thcs.rainbow_group_4', Z.field, [48.05, 0, 6.84], -0.46),
+  ...cameraPair('cam.thcs.rainbow_log', Z.field, [46.0, 0.62, 17.4], [46.0, 1.27, 12.8]),          // R-D4 khai fov 44
+  marker('spot', 'spot.thcs.rainbow_group_1', Z.field, [44.0, 0, 13.07], 0.34),
+  marker('spot', 'spot.thcs.rainbow_group_2', Z.field, [44.95, 0, 12.86], 0.16),
+  marker('spot', 'spot.thcs.rainbow_group', Z.field, [46.0, 0, 12.8], -0.01),
+  marker('spot', 'spot.thcs.rainbow_group_3', Z.field, [47.05, 0, 12.9], -0.19),
+  marker('spot', 'spot.thcs.rainbow_group_4', Z.field, [48.0, 0, 13.08], -0.37),
   // Trang 4 — Cảnh 8: tường dán ảnh trong chòi Căn cứ (vách sau COLLIDER_hut_back)
   marker('interact', 'itr.thcs.base_photo_wall', Z.base, [47.6, 0, -31.9], PI),
   ...cameraPair('cam.thcs.base_photo_wall', Z.base, [47.6, 1.5, -30.4], [47.6, 1.35, -32.85]),
@@ -115,6 +129,9 @@ export const M1_MARKERS = [
  * `itr.thcs.old_table` là CHỖ ĐỨNG bấm E phía nam ghế băng — đồ đặt trên bàn phải neo theo hằng số này.
  */
 export const BASE_TABLE = { x: 43, z: -29, topY: 0.68, rotY: -0.2 } as const;
+
+/** Cửa lớp 6A1: khe tường rộng x −1,6…−0,4, tường dày z −22…−21,6 (thăm dò va chạm thật). Vật cản này bít khe cho tới khi cửa mở. */
+export const DOOR_6A1 = { id: 'door_6a1', x0: -1.7, z0: -22.0, x1: -0.3, z1: -21.5, h: 2.2 } as const;
 
 /** Một đoạn tường thẳng theo trục x hoặc z, từ (x0, z0) tới (x1, z1). */
 export interface WallSeg { id: string; zone: string; x0: number; z0: number; x1: number; z1: number }
@@ -191,9 +208,11 @@ export const EXTRAS: WorldExtras = {
     // Trang 1
     marker('interact', 'itr.thcs.class_list', Z.corridor, [-6, CORRIDOR_Y, -20.4]),                 // bảng phân lớp, hành lang
     marker('interact', 'itr.thcs.grocery_steps', Z.gate, [-7.75, 0, 27.2]),                          // trước tiệm tạp hóa
-    ...cameraPair('cam.thcs.grocery', Z.gate, [-5.5, 1.6, 24.5], [-7.75, 0.8, 27.6]),                // ảnh bộ ba
-    marker('spot', 'spot.thcs.grocery_1', Z.gate, [-8.6, 0, 27.5], 2.4),                              // Đức, bậc thềm tiệm: trong khung cam.thcs.grocery, nhìn về máy [N-01]
-    marker('spot', 'spot.thcs.grocery_2', Z.gate, [-6.9, 0, 27.6], 2.6),                              // Châu, như trên [N-01]
+    ...cameraPair('cam.thcs.grocery', Z.gate, [-7.75, 1.6, 22.2], [-7.75, 0.85, 26.4]),                // ảnh bộ ba
+    marker('spot', 'spot.thcs.grocery_1', Z.gate, [-8.85, 0, 26.4], 2.89),                              // Đức, bậc thềm tiệm: trong khung cam.thcs.grocery, nhìn về máy [N-01]
+    marker('spot', 'spot.thcs.grocery_2', Z.gate, [-6.65, 0, 26.4], -2.89),                              // Châu, như trên [N-01]
+    // GDD Trang 1 v0.4 §10.2: vùng canh của thử thách ảnh bộ ba — giữa ba chỗ đứng (grocery_group/_1/_2); điểm canh = marker + PHOTO_CHALLENGE_CONFIG.aim_height
+    marker('spot', 'spot.thcs.grocery_aim', Z.gate, [-7.75, 0, 26.4], Math.PI),
     // Trang 2 — 5 chỗ đứng trú mưa dưới hiên, nhìn ra rãnh nước (+z)
     ...[-16, -14.8, -13.6, -12.4, -11.2].map((x, i) => marker('spot', `spot.thcs.eave_${i + 1}`, Z.corridor, [x, CORRIDOR_Y, -20.4], 0)),
     ...cameraPair('cam.thcs.gutter', Z.yard, [-12, 2.0, -16.5], [-14, 0, -18.1]),                    // ảnh 5 thuyền
@@ -201,7 +220,21 @@ export const EXTRAS: WorldExtras = {
     marker('interact', 'itr.thcs.base_survey_roof', Z.base, [45.3, 0, -32.2]),                       // mái che (bảng thẻ: [46, 0, −32,5] nằm trong vách chòi → dời ra 0,7 m)
     marker('interact', 'itr.thcs.base_survey_stump', Z.base, [41, 0, -25]),                          // gốc cây
     marker('interact', 'itr.thcs.base_survey_boxes', Z.base, [49.5, 0, -26]),                        // đống thùng giấy
-    ...cameraPair('cam.thcs.base_sign', Z.base, [45, 1.7, -23.5], [45, 1.6, -30.5]),                  // ảnh biển tên
+    // Châu đứng trên đất trống, cách cụm cỏ thấp tại (35.15, -13).
+    marker('spot', 'spot.thcs.field_chau', Z.field, [36.4, 0, -11.8], -PI / 2),
+    // Vòng ngoài ghế đá gốc bàng và nhóm học sinh tan trường cạnh ghế.
+    marker('spot', 'spot.thcs.quan_yard', Z.yard, [12.5, 0, 1.0]),
+    marker('spot', 'spot.thcs.quan_clear_bench', Z.yard, [18.6, 0, -0.8]),
+    marker('spot', 'spot.thcs.quan_gate_in', Z.yard, [23.5, 0, -12]),
+    marker('spot', 'spot.thcs.quan_gate_out', Z.field, [29, 0, -12]),
+    marker('spot', 'spot.thcs.quan_chau', Z.field, [34.2, 0, -10.4]),
+    marker('spot', 'spot.thcs.quan_backyard', Z.field, [40.3, 0, -15.6]),
+    marker('spot', 'spot.thcs.quan_base_entry', Z.field, [45, 0, -20.6]),
+    marker('spot', 'spot.thcs.base_duc', Z.base, [47.1, 0, -26.7], PI / 2),
+    marker('spot', 'spot.thcs.base_chau', Z.base, [44.1, 0, -25.5], PI / 2),
+    marker('spot', 'spot.thcs.base_ha', Z.base, [43.4, 0, -24.4], PI / 2),
+    marker('spot', 'spot.thcs.base_quan', Z.base, [47.8, 0, -24.1], -PI / 2),
+    ...cameraPair('cam.thcs.base_sign', Z.base, [45, 1.7, -25.7], [45, 1.6, -30.5]),                  // ảnh biển tên
     // Trang 4
     ...cameraPair('cam.thcs.rainbow', Z.yard, [4, 1.3, 10.5], [4, 3.5, -10]),                         // ảnh cầu vồng (gốc phượng)
     // BG-1: vào sân sau từ sân, nhìn về phía đông
@@ -219,6 +252,8 @@ export const EXTRAS: WorldExtras = {
     // bãi đất chưa mở trong Ngày này → dây chắn ở lối mới (giống `gate_field` ở lối ngõ cũ)
     boxCollider('gate_backyard_opening', Z.yard, BACKYARD.opening.x - 0.25, BACKYARD.opening.z0, BACKYARD.opening.x + 0.25, BACKYARD.opening.z1, 1.2, { blocksCamera: false, gate_zone: Z.field }),
   ],
+  // Cửa có thể khóa theo Ngày (`MemoryDay.closed_doors`); KHÔNG gộp mặc định nên các Ngày khác đi qua cửa lớp bình thường.
+  doors: [boxCollider(DOOR_6A1.id, Z.classroom, DOOR_6A1.x0, DOOR_6A1.z0, DOOR_6A1.x1, DOOR_6A1.z1, DOOR_6A1.h, { blocksCamera: false })],
   // khe 0,2 m giữa sàn sân (x ≤ 26) và sàn bãi đất (x ≥ 26,2) ở chỗ lối mới
   floors: [{ id: 'backyard_opening', zone: Z.yard, x0: 25.8, z0: BACKYARD.opening.z0, x1: 26.4, z1: BACKYARD.opening.z1, y: 0 }],
 };

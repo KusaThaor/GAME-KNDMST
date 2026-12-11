@@ -18,7 +18,7 @@ export const HUB: HubContent = {
   intro_quest_id: 'q_hub_pd_01',
   interactables: [
     { id: 'itr.hub.memory_box', label: 'Hộp Kỷ Vật', position: [-0.9, 0.6], kind: 'object' },
-    { id: 'itr.hub.album', label: 'Album', position: [0.5, 0.9], kind: 'object' },
+    { id: 'itr.hub.notebook', label: 'Album', position: [1.45, -1.9], kind: 'object' },
     { id: 'itr.hub.shelf', label: 'Kệ', position: [2.2, -1.6], kind: 'object' },
     { id: 'itr.hub.phone', label: 'Điện thoại', position: [1.5, 0.8], kind: 'object' },
     { id: 'itr.hub.rulebook', label: 'Sổ luật Căn cứ', position: [3.04, -2.28], kind: 'object' },
@@ -39,41 +39,57 @@ export const HUB: HubContent = {
 
 export const HUB_QUESTS: Quest[] = [
   {
+    // GDD Trang 1 v0.4 §2–3: cutscene 5 nhịp → form tên (gắn sau câu cuối) → Quest 1 "Lại bàn học xem cuốn sổ cũ".
+    // Chuỗi 3 lượt đọc sổ chạy ở hubController (hubIntro.ts giữ nguyên văn); xong → cờ `hub.notebook_read` + quest hoàn tất.
     ...meta,
     id: 'q_hub_pd_01',
-    title: 'Mở chiếc thùng carton cũ',
+    title: 'Lại bàn học xem cuốn sổ cũ',
     steps: [
-      // Lời dẫn → (form tên + ngoại hình, game.ts gắn vào cutscene đầu của quest mở đầu) → mở thùng.
       {
         id: 'q_hub_pd_01.s01',
         kind: 'cutscene',
+        // Dòng 0 = nhịp 1, 1 = nhịp 2, 2 = nhịp 3, 3–4 = nhịp 4, 5 = nhịp 5 (hubIntro.INTRO_BEAT_OF_LINE).
         lines: [
-          { speaker: 'narrator', text: 'Phòng trọ năm 2026. Buổi tối, ánh đèn bàn hắt lên một góc phòng tĩnh lặng.' },
-          { speaker: 'narrator', text: 'Trên sàn có một chiếc thùng carton cũ dán băng keo ngả vàng: "Đồ cũ – đừng vứt."' },
+          { speaker: 'narrator', text: 'Năm 2026. Mới chuyển trọ về gần chỗ làm việc mới.' },
+          { speaker: 'narrator', text: 'Đồ đạc đã sắp xếp gần xong hết. Góc phòng còn một thùng dán kín băng keo, bên ngoài ghi “Đồ cũ”.' },
+          { speaker: 'player', thought: true, text: 'Chán thiệt chứ, ngày nào cũng như nhau, sáng đi làm, chiều về kẹt xe, giờ tối khuya rồi mà deadline còn chưa xong nữa.' },
+          { speaker: 'player', thought: true, text: 'Haiz, cuối cùng cũng làm xong công việc hôm nay.' },
+          { speaker: 'narrator', text: 'Đóng tab công việc cuối cùng khi đồng hồ đã điểm nửa đêm. Dưới ánh đèn bàn, cuốn sổ cũ cùng vài giấy tờ đang vương vãi khắp bàn.' },
+          { speaker: 'player', thought: true, text: 'Lâu lắm rồi mới thấy lại nó, chưa kịp dọn đồ xong nữa. Tên của mình mờ hết trơn rồi…' },
         ],
       },
       {
         id: 'q_hub_pd_01.s02',
         kind: 'interact',
-        target: 'itr.hub.memory_box',
-        objective: 'Bước tới chiếc thùng cũ góc phòng, {act:interact} để mở Hộp Kỷ Vật',
+        target: 'itr.hub.notebook',
+        // GDD §3 (mục tiêu) + vế chỉ cách bấm: PROPOSED — chờ chủ dự án duyệt chữ.
+        objective: 'Lại bàn học xem cuốn sổ cũ · {act:interact} khi tới gần Album có kim cương vàng',
       },
     ],
   },
   {
-    // B10: mở thùng trước, độc thoại sau. Tách thành quest riêng để quest mở đầu hoàn tất ngay khi mở thùng.
+    // Quest 2 (GDD §4): mở thùng → 3 lượt → chọn mẩu giấy → 4 lượt đọc → fade vào Trang 1 (một lần).
+    // `s01` do hubController kích hoạt khi người chơi chọn mẩu giấy (không phải lúc mở thùng: mở thùng sớm chỉ để xem).
     ...meta,
     id: 'q_hub_pd_04',
-    title: 'Mở mẩu giấy gấp tư',
+    title: 'Tìm kỷ vật của nhóm trong thùng carton cũ',
     available_when: { quest: 'q_hub_pd_01' },
     steps: [
       {
         id: 'q_hub_pd_04.s01',
+        kind: 'interact',
+        target: 'itr.hub.memory_box',
+        // GDD §4 (mục tiêu) + vế chỉ cách bấm: PROPOSED.
+        objective: 'Tìm kỷ vật của nhóm trong thùng carton cũ · {act:interact} để mở thùng',
+      },
+      {
+        id: 'q_hub_pd_04.s02',
         kind: 'cutscene',
         lines: [
-          { speaker: 'narrator', text: 'Mẩu giấy gấp tư đầy hình vẽ mũi tên, nét mực tím nguệch ngoạc kèm dòng mực đỏ nắn nót: "Mật lệnh số 01 – Chỉ dành cho người đủ can đảm tham gia!"' },
-          { speaker: 'player', text: 'Mật lệnh số 01… Mực đỏ này nhìn quen ghê, là chữ ai ta?' },
-          { speaker: 'player', text: 'Không biết ngày đó… tụi mình bắt đầu chơi chung từ lúc nào nhỉ?' },
+          { speaker: 'narrator', text: 'Mẩu giấy vẽ đầy ký tự lộn xộn, nét mực tím và nét bút chì nguệch ngoạc, kèm dòng mực đỏ nắn nót ‘Mật mã này chỉ có người thông minh mới hiểu!!!’' },
+          { speaker: 'player', text: 'Nét chữ này của bà Châu với thằng Đức nè. Gì mà ‘Chỉ có người thông minh mới hiểu’, trẩu ghê.' },
+          { speaker: 'player', text: 'Không biết ngày đó làm sao tụi mình quen nhau được nữa.' },
+          { speaker: 'player', text: 'Mà mấy chữ kiểu này sao hồi đó mình hiểu được hay vậy?' },
         ],
       },
     ],

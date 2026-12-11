@@ -148,7 +148,7 @@ async function expectPhotoMatchesFrame(page: Page, scene: string, frame: { x: nu
 }
 
 async function newPhone(open: (o: object) => Promise<BrowserContext>, viewport: { width: number; height: number }) {
-  const context = await open({ viewport, hasTouch: true, isMobile: true, acceptDownloads: true, baseURL: 'http://localhost:5174' });
+  const context = await open({ viewport, hasTouch: true, isMobile: true, acceptDownloads: true, baseURL: `http://localhost:${process.env.PW_PORT || 5174}` });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

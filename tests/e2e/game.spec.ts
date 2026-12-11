@@ -86,13 +86,14 @@ async function openGame(page: Page, query = '') {
 }
 const state = (page: Page) => page.evaluate(() => window.__game!.state() as unknown as GameState);
 const step = (page: Page, opts: BotOpts) => page.evaluate((o) => window.__game!.botStep(o), opts);
-/** Bước minigame Trang 1–4 mở trò thật (N-11a/N-11b): bot bấm "Bỏ qua" ở màn luật thay vì chơi ván. Trả true nếu đã bấm. */
+/**
+ * Bước minigame Trang 1–4 mở trò thật (N-11a/N-11b): bot không chơi ván mà chốt một lượt đạt qua `passMinigame()`
+ * (GDD Trang 1 v0.4 §13 đã gỡ "Bỏ qua" ở màn luật). Trả true nếu có trò đang mở.
+ */
 const skipMinigame = (page: Page) => page.evaluate(() => {
-  const btn = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="minigame"] button')].find((b) => b.textContent?.trim() === 'Bỏ qua');
-  if (!btn) return false;
+  if (!document.querySelector('[data-testid="minigame"]')) return false;
   (window as unknown as { __tl?: string[] }).__tl?.push(`skip ${(window.__game!.state() as unknown as { step: string | null }).step}`);   // dòng thời gian của ca thoại minigame
-  btn.click();
-  return true;
+  return window.__game!.passMinigame();
 });
 
 /** Cho bot chơi tới khi `until` đúng. Trả về nhật ký nhãn. */
@@ -130,10 +131,12 @@ test.describe('phần khung game', () => {
     await page.evaluate(() => {
       const w = window as unknown as { __tl: string[] };
       w.__tl = [];
-      let lastStep = '', lastLine = '';
+      let lastStep = '', lastLine = '', lastMg = '';
       new MutationObserver(() => {
         const step = (window.__game!.state() as unknown as { step: string | null }).step ?? '';
         if (step && step !== lastStep) { lastStep = step; w.__tl.push(`step ${step}`); }
+        // trò mở ra lần đầu ở bước này → ghi mốc (bot có thể chốt trò ngay trong cùng nhịp nên không dựa vào hook skipMinigame)
+        if (step && document.querySelector('[data-testid="minigame"]') && lastMg !== step) { lastMg = step; w.__tl.push(`skip ${step}`); }
         const t = document.querySelector('[data-testid="dialogue"] .text')?.textContent ?? '';
         if (t && t !== lastLine) w.__tl.push(`line ${t}`);
         lastLine = t;
@@ -175,7 +178,7 @@ test.describe('phần khung game', () => {
     expect(s.public_demo_done).toBe(true);
     expect(s.gender).toBe('female');
     expect(s.name_length).toBe(Array.from(NAME).length);
-    expect(log).toContain('photo-pose');
+    expect(log).toContain('story-tripod');
     expect(log).toContain('phone-send');
 
     // ---- hội thoại: tên có dấu + biến thể nam/nữ (F5) ----
@@ -192,13 +195,13 @@ test.describe('phần khung game', () => {
     expect(at('line Mới quen một bữa mà ông mày tao rồi hả?', 'câu s04 phải được phát'), 'thoại s04 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip04);
     // s02 (mật lệnh): intro_lines TRƯỚC khi bấm "Bỏ qua"; câu của Đức & Châu (lines) SAU
     const skip02 = at('skip q_m1_main_01.s02', 'bot phải bấm "Bỏ qua" ở trò mật lệnh (q_m1_main_01.s02)');
-    expect(at('line Ê, đọc đi! Mật lệnh tuyệt mật đó.', 'câu mở đầu s02 phải được phát'), 'intro_lines s02 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip02);
-    expect(at('line Ơ… dạ, Châu Tổng.', 'câu giữa lines s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
-    expect(at('line Lo chép bài đi, chút ra chơi rồi tính tiếp.', 'câu kết s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
+    expect(at('line Êi, đọc đi, mật lệnh tuyệt mật á.', 'câu mở đầu s02 phải được phát'), 'intro_lines s02 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip02);
+    expect(at('line Hai bạn đang làm gì mà rì rào vậy?', 'câu giữa lines s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
+    expect(at('line Đó, hai người giải thử đi.', 'câu kết s02 phải được phát'), 'lines s02 phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip02);
     // s06 (mì tôm): lời rủ mì TRƯỚC khi bấm "Bỏ qua"; "Quay ngược máy lại, tự sướng!" SAU
     const skip06 = at('skip q_m1_main_01.s06', 'bot phải bấm "Bỏ qua" ở trò mì tôm (q_m1_main_01.s06)');
-    expect(at('line Ê ê! Còn đúng một gói mì thôi! Lẹ lên mày!', 'câu intro s06 phải được phát'), 'intro_lines s06 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip06);
-    expect(timeline.findIndex((t) => t.startsWith('line ') && t.includes('có máy ảnh mà! Quay ngược máy lại, tự sướng!')), 'câu dẫn sang bước chụp (lines s06) phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip06);
+    expect(at('line Từ từ, đợi mình với.', 'câu intro s06 phải được phát'), 'intro_lines s06 phải hiện TRƯỚC khi bấm "Bỏ qua"').toBeLessThan(skip06);
+    expect(timeline.findIndex((t) => t.startsWith('line ') && t.includes('máy mình không có màn hình trước')), 'câu dẫn sang bước chụp (lines s06) phải hiện SAU khi bấm "Bỏ qua"').toBeGreaterThan(skip06);
     // s08: ba câu bàn về tấm tự sướng chỉ hiện SAU bước ảnh s07 (không còn nằm trước ảnh như bản N-01)
     const step07 = at('step q_m1_main_01.s07', 'bot phải tới bước ảnh s07');
     const step08 = at('step q_m1_main_01.s08', 'bot phải tới bước s08 (cảnh sau ảnh)');
@@ -214,9 +217,9 @@ test.describe('phần khung game', () => {
 
     // ---- Album trong phòng (F6) ----
     await expect(page.locator('[data-testid="feedback"]')).toHaveCount(0);   // bot đã bấm "Bỏ qua" ở form
-    await page.evaluate(() => window.__game!.hubClick('itr.hub.album'));
+    await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
     await expect(page.locator('[data-testid="panel-album"]')).toBeVisible();
-    await expect(page.locator('[data-testid="album-progress"]')).toHaveText(`${DAYS.length}/${DAYS.length} trang`);
+    await expect(page.locator('[data-testid="album-progress"]')).toHaveCount(0);   // đầu bảng không còn "Album Kỷ Niệm (n/n trang)" (chủ dự án 11/12)
     // Bìa + Trang 1 (mở mặc định); sau đó lật sang các trang tiếp theo
     await expect(page.locator('.g-cover img')).toBeVisible();
     await expect(page.locator('[data-page="page.d.g06.01"] [data-testid="album-photo"]').first()).toBeVisible({ timeout: 30_000 });
@@ -237,6 +240,8 @@ test.describe('phần khung game', () => {
     // ---- analytics (F8) ----
     await page.evaluate(() => window.__game!.flush());
     await page.waitForTimeout(300);
+    const pageSteps = batches.flatMap(b => b.tally?.buckets.flatMap(bucket => bucket.steps) ?? []).filter(id => /^page[1-4]$/.test(id));
+    expect(pageSteps).toEqual(['page1', 'page2', 'page3', 'page4']);
     const dropped = batches.flatMap((b) => validateBatch(b).dropped);
     expect(dropped).toEqual([]);                                          // server sẽ nhận hết, không bỏ event nào
     const events = batches.flatMap((b) => b.events);
@@ -246,10 +251,16 @@ test.describe('phần khung game', () => {
       'album_page_restored', 'album_viewed', 'photo_back_viewed', 'pd_quest_step', 'public_demo_completed', 'feedback_shown', 'feedback_skipped']) {
       expect(names, `thiếu event ${n}`).toContain(n);
     }
-    // ảnh bộ ba Trang 1 (cam.thcs.grocery, 3 lần chụp N-14): Đức + Châu đứng ở bậc thềm tiệm → tấm cuối (đúng khung) đủ người
+    // ảnh bộ ba Trang 1 (GDD v0.4 §10.2, thử thách hẹn giờ ≤ 3 tấm/lượt): bot chọn đúng dáng/biểu cảm + canh vùng → giữ một tấm.
+    // (payload analytics giữ nguyên: all_in_frame = đủ mặt, player_in_zone = vùng canh, posed_in_time = đúng dáng)
     const groceryShots = events.filter((e) => e.name === 'photo_attempt' && e.props?.step_id === 'q_m1_main_01.s07');
-    expect(groceryShots.length).toBeGreaterThanOrEqual(3);
-    expect(groceryShots[groceryShots.length - 1].props?.all_in_frame, 'ảnh bộ ba: tấm cuối thiếu người trong khung').toBe(true);
+    expect(groceryShots.length).toBeGreaterThanOrEqual(1);
+    const groceryKept = events.filter((e) => e.name === 'photo_kept' && e.props?.step_id === 'q_m1_main_01.s07');
+    expect(groceryKept).toHaveLength(1);
+    if (!log.includes('photo-skip')) {                                    // giữ tấm đạt (không phải "Bỏ qua")
+      expect(groceryKept[0].props?.all_in_frame, 'ảnh bộ ba: tấm giữ thiếu mặt trong khung').toBe(true);
+      expect(groceryKept[0].props?.player_in_zone, 'ảnh bộ ba: tấm giữ lệch vùng canh').toBe(true);
+    }
     expect(names.indexOf('public_demo_completed')).toBeLessThan(names.indexOf('feedback_shown'));   // ghi hoàn thành TRƯỚC form
     expect(names.filter((n) => n === 'public_demo_completed')).toHaveLength(1);
     for (const e of events.filter((x) => /^(quest_|memory_day_)/.test(x.name) || x.name === 'artifact_opened')) expect(typeof e.props?.is_replay, e.name).toBe('boolean');
@@ -319,7 +330,7 @@ test.describe('phần khung game', () => {
     s = await state(page);
     expect(s).toMatchObject({ mode: 'day', day: 'd.g06.01', step: 'q_m1_main_01.s02', attempt_id: before.attempt_id });
     expect(s.quests).toEqual(before.quests);
-    expect(s.ui.objective).toContain('Ghép ký hiệu giải mật lệnh của Đức');   // mục tiêu của q_m1_main_01.s02
+    expect(s.ui.objective).toContain('Giải mật lệnh của Đức');   // mục tiêu của q_m1_main_01.s02
 
     // chơi tiếp được tới hết Ngày và về phòng
     await drive(page, { optional: false }, (_l, x) => x.mode === 'hub' && x.days['d.g06.01'] === 'completed' && x.artifacts['art_m1_01'] === 'on_shelf');
@@ -389,6 +400,9 @@ test.describe('phần khung game', () => {
     await openGame(page);
     // qua lời dẫn + nhập tên, dừng khi tới bước "mở Hộp Kỷ Vật"
     await drive(page, { name: 'Tí', optional: false }, (_l, s) => s.mode === 'hub' && s.active.includes('q_hub_pd_01.s02') && !s.ui.dialogue && s.name_length > 0);
+    // GDD Trang 1 v0.4 §3: đọc sổ đỏ trước (quest 1) thì mẩu giấy trong thùng mới phát sáng
+    await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
+    await drive(page, { name: 'Tí', optional: false }, (_l, s) => s.active.includes('q_hub_pd_04.s01') && !s.ui.panel && !s.ui.dialogue);
     // đứng cạnh hộp (đường đi tới hộp bằng phím W: tests/e2e/hub.spec.ts), rê chuột lên hộp → gợi ý, bấm → mở
     // (28/11, 5d07e15: thêm cuốn hồ sơ `itr.hub.book` ở (-2,85;-0,6), cách chỗ đứng ~1 m — hướng 0,75 rad thì nó vào góc nhìn 75° và gần hơn hộp
     //  nên gợi ý thành "Mở tập hồ sơ…". Quay về 0,3 rad như hub.spec: hộp lệch ~25°, cuốn hồ sơ lệch ~88° → ngoài góc nhìn.)
@@ -434,9 +448,9 @@ test.describe('phần khung game', () => {
     // menu "Chơi lại Ngày từ đầu". N-01: sau s01 Trang 1 là chuỗi bước tự hiện (trò thật, thẻ chữ, ảnh) — menu game không mở được
     // giữa chừng — nên lấy tiến độ ở Side: xong bước 1 (nói chuyện với Châu) rồi chơi lại → Side về bước 1, Main ở s01
     await drive(page, {}, (_l, s) => s.active.includes('q_m1_ai_side_01.s02') && !s.ui.dialogue);
-    // 29/11 (mở màn): s01 là cảnh mở đầu (Đức chạy tới, Châu) tự diễn xong ngay khi vào Ngày nên lúc Side bước 2 mở thì Main đã sang s02;
+    // 29/11 (mở màn): s01 là cảnh mở đầu (Đức chạy tới, Châu) tự diễn xong ngay khi vào Ngày nên lúc Side bước 2 mở thì Main đã sang bước sau (B2: s01c/s02…);
     // chơi lại phải đưa Main về s01 (kiểm ở dưới).
-    expect((await state(page)).step).toBe('q_m1_main_01.s02');
+    expect((await state(page)).step, 'Main đã đi qua s01').not.toBe('q_m1_main_01.s01');
     await page.keyboard.press('Escape');
     await page.locator('[data-act="restart-day"]').click();
     await expect.poll(async () => (await state(page)).active).not.toContain('q_m1_ai_side_01.s02');

@@ -21,6 +21,16 @@ export type ShopItemArtKind =
   | 'pass'
   | 'ads';
 
+/** Tủ quần áo hai cánh (nút Tủ đồ trên HUD). */
+export function WardrobeSvg({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" style={{ verticalAlign: '-3px' }}>
+      <rect x="4" y="2.5" width="16" height="17" rx="1.5" />
+      <path d="M12 2.5v17M9.5 10v3M14.5 10v3M6.5 19.5V22M17.5 19.5V22" />
+    </svg>
+  );
+}
+
 /** Icon Xu Kỷ Niệm (vàng ấm, ánh sao giữa đồng xu). */
 export function CoinSvg({ size = 18 }: { size?: number }) {
   return (

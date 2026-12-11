@@ -6,7 +6,7 @@
 import { FREE_WASHI_PAINT, type FreeFrameId, type FreeNoteStyleId } from '../config/photoMode';
 import { cardLayout, CARD, exportScale, wrapText, type Rect } from '../systems/freePageExport';
 
-const FONT = "'Patrick Hand', cursive";
+const FONT = "'Patrick Hand', Nunito, sans-serif";
 const PAGE_MARGIN = 20;
 const QUALITY = 0.92;
 

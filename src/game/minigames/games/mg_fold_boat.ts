@@ -266,17 +266,19 @@ export default {
   rules: {
     lines: [
       'Vuốt dọc theo đường nét đứt (hoặc bấm Space/Enter) để gấp tờ giấy thành chiếc thuyền.',
-      'Chọn một điều ước, rồi giữ chuột kéo tô theo nét chữ mờ trên cánh buồm (hoặc giữ Space).',
-      'Không có thua — tô rõ điều ước lên buồm là thuyền sẵn sàng xuống nước.',
+      'Chọn một câu để ghi lên buồm, rồi giữ chuột kéo tô theo nét chữ mờ trên cánh buồm (hoặc giữ Space).',
+      'Không có thua — tô rõ câu đã chọn lên buồm là thuyền sẵn sàng xuống nước.',
     ],
     touch_lines: [
       'Vuốt dọc theo đường nét đứt để gấp tờ giấy thành chiếc thuyền.',
-      'Chọn một điều ước, rồi chạm giữ và kéo tô theo nét chữ mờ trên cánh buồm.',
-      'Không có thua — tô rõ điều ước lên buồm là thuyền sẵn sàng xuống nước.',
+      'Chọn một câu để ghi lên buồm, rồi chạm giữ và kéo tô theo nét chữ mờ trên cánh buồm.',
+      'Không có thua — tô rõ câu đã chọn lên buồm là thuyền sẵn sàng xuống nước.',
     ],
   },
   mount(el, ctx) {
-    const logic = new FoldBoatLogic(ctx.save.get('choice_options') ?? ctx.save.get('wish_options')); // R-D5: lựa chọn lấy từ step.choice nếu có
+    const storyOptions = ctx.save.get('choice_options');
+    const noteLabel = Array.isArray(storyOptions) ? 'nỗi buồn' : 'điều ước';
+    const logic = new FoldBoatLogic(storyOptions ?? ctx.save.get('wish_options'));
     const W = FOLD_BOAT.width;
     const H = FOLD_BOAT.height;
 
@@ -512,14 +514,14 @@ export default {
           g.fillStyle = MG_INK;
           g.font = mgFont(16);
           g.fillText('Thuyền đã gấp xong!', W * 0.25, 34);
-          g.fillText('Chọn một điều ước:', W * 0.25, 56);
+          g.fillText(`Chọn một ${noteLabel}:`, W * 0.25, 56);
         } else {
           drawFinishedBoat(W / 2, 110, 0.72);
           g.fillStyle = MG_INK;
           g.font = mgFont(14);
-          g.fillText(getTextDevice() === 'touch' ? 'Thuyền đã gấp xong! Chọn một điều ước:' : 'Thuyền đã gấp xong! Chọn một điều ước (phím 1–3):', W / 2, 152);
+          g.fillText(getTextDevice() === 'touch' ? `Thuyền đã gấp xong! Chọn một ${noteLabel}:` : `Thuyền đã gấp xong! Chọn một ${noteLabel} (phím 1–3):`, W / 2, 152);
         }
-        statusBar.textContent = 'Chọn điều ước để ghi lên cánh buồm trắng';
+        statusBar.textContent = `Chọn một ${noteLabel} để ghi lên cánh buồm trắng`;
       } else {
         const progress = logic.writeProgress;
         const alpha = logic.phase === 'done' ? 1 : 0.24 + progress * 0.76;
@@ -531,12 +533,12 @@ export default {
           g.textAlign = 'center';
           g.fillText(getTextDevice() === 'touch' ? 'Chạm giữ và kéo tô lên cánh buồm' : 'Giữ chuột kéo tô lên cánh buồm (hoặc giữ Space)', W / 2, 24);
           const pct = Math.min(100, Math.round((progress / FOLD_BOAT.writeDoneRatio) * 100));
-          statusBar.textContent = `Đang ghi điều ước: ${pct}%`;
+          statusBar.textContent = `Đang ghi ${noteLabel}: ${pct}%`;
         } else {
           g.fillStyle = '#2e6b38';
           g.font = mgFont(15);
           g.textAlign = 'center';
-          g.fillText('Đã ghi điều ước lên cánh buồm!', W / 2, 26);
+          g.fillText(`Đã ghi ${noteLabel} lên cánh buồm!`, W / 2, 26);
           statusBar.textContent = `Điều ước: "${logic.selectedWish?.text ?? ''}"`;
         }
       }

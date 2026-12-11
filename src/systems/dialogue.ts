@@ -31,19 +31,21 @@ export function getTextDevice(): TextDevice { return currentDevice; }
 /** `{player_name}` → tên người chơi (không đổi hoa/thường); `{g:<khi nam>|<khi nữ>}` → theo giới đã chọn. */
 export function formatText(text: string, p: PlayerProfile): string {
   return text
-    .replace(/\{g:([^|{}]*)\|([^|{}]*)\}/g, (_m, male: string, female: string) => (p.gender === 'male' ? male : female))
+    .replace(/\{g:((?:\{player_name\}|[^|{}])*)\|((?:\{player_name\}|[^|{}])*)\}/g, (_m, male: string, female: string) => (p.gender === 'male' ? male : female))
     .replace(/\{player_name\}/g, () => p.player_name || DEFAULT_NAME)
     .replace(ACT_RE, (m, k: string) => ACT_TOKENS[k]?.[p.device ?? currentDevice] ?? m);
 }
 
-export interface ResolvedLine { speaker: string; text: string; thought?: boolean }
+export type ResolvedLine = Pick<DialogueLine, "speaker" | "text" | "thought" | "name_override" | "label">;
 
 /** Lọc dòng theo điều kiện: đạt → `text`; không đạt → `fallback` (rỗng/không có = bỏ dòng). */
 export function resolveLines(lines: DialogueLine[], ctx: ConditionContext): ResolvedLine[] {
   const out: ResolvedLine[] = [];
-  for (const l of lines) {
-    if (!l.when || evalCondition(l.when, ctx)) out.push({ speaker: l.speaker, text: l.text, thought: l.thought });
-    else if (l.fallback) out.push({ speaker: l.speaker, text: l.fallback, thought: l.thought });
+  for (const line of lines) {
+    const text = !line.when || evalCondition(line.when, ctx) ? line.text : line.fallback || undefined;
+    if (text === undefined) continue;
+    const { speaker, thought, name_override } = line;
+    out.push({ speaker, text, thought, label: line.label, ...(name_override ? { name_override } : {}) });
   }
   return out;
 }
