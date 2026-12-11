@@ -109,6 +109,14 @@ export function makeFeedbackHandler(deps: Deps) {
             const moved = b.survey_version === OPTIONAL_NPS_VERSION && carried && old?.carried === true && old.placement === 'exit' && placement === 'demo_end';
             const upgrade = !!old && old.stage === 'a' && old.aid === data.aid
               && (moved || (old.placement === placement && (stage === 'ab' || JSON.stringify(old.answers) !== JSON.stringify(answers))));
+            const completedPage1 = carried && old?.placement === 'page1' && placement === 'demo_end'
+              && stage === 'ab' && old.kind === kind && old.aid === data.aid;
+            if (completedPage1) {
+              const previous = validateAnswers(old.answers, { set: 'page1', stage: 'ab', env: deps.environment });
+              return { doc: step(), writes: [{ col: 'feedback', id: attemptId, data: {
+                ...data, internal: internal || old.internal === true, answers: { ...previous, ...answers },
+              } }] };
+            }
             if (!upgrade) return null;
             const writes = [{ col: 'feedback' as const, id: attemptId, data: { ...data, created_ms: old.created_ms, internal: internal || old.internal === true } }];
             return moved ? { doc: step(), writes } : { writes };

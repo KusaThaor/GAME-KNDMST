@@ -204,7 +204,7 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   }
 
   async function finishPage1() {
-    if (await postFeedback('ab', partABAnswers())) { keepCarry(identity, answers.notify); partADone?.(); submitted(true); }
+    if (await postFeedback('ab', partABAnswers())) { keepCarry(identity, answers.notify, attemptId); partADone?.(); submitted(true); }
   }
 
   async function submitAll() {

@@ -1,7 +1,6 @@
 /**
  * Đáp án "nhận thông báo" đã gửi sau Trang 1. Những phiếu sau đó không hỏi lại nên gửi kèm đáp án này:
- * chơi hết → vào phiếu cuối game; rời game giữa chừng → ghi vào phiếu "thoát" (không hiện câu hỏi).
- * Cả hai dùng CÙNG một mã phiếu, nên quay lại chơi hết thì phiếu "thoát" chuyển thành "cuối game", một người chỉ tính một lần.
+ * Dùng lại mã phiếu Trang 1 để bổ sung câu trả lời khi người chơi gửi phiếu cuối game.
  * Chỉ giữ trên máy, mỗi ô lưu một khóa — không đưa vào file lưu vì file lưu đồng bộ lên server theo tài khoản.
  */
 import type { SurveyRequest } from '../../../shared/api';
@@ -20,9 +19,9 @@ export function readCarry(identity: Identity | null): Page1Carry | null {
   } catch { return null; }
 }
 
-export function keepCarry(identity: Identity | null, notify: unknown): void {
+export function keepCarry(identity: Identity | null, notify: unknown, attemptId: string): void {
   if (notify !== 'yes' && notify !== 'maybe' && notify !== 'no') return;
-  try { localStorage.setItem(keyOf(identity), JSON.stringify({ notify, id: crypto.randomUUID() } satisfies Page1Carry)); } catch { /* bị chặn */ }
+  try { localStorage.setItem(keyOf(identity), JSON.stringify({ notify, id: attemptId } satisfies Page1Carry)); } catch { /* bị chặn */ }
 }
 
 /** Gọi khi rời game mà chưa chơi hết. Gửi lại nhiều lần vô hại: server bỏ phiếu trùng mã. */
