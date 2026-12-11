@@ -74,6 +74,9 @@ export function MemoryLeaf({ p, part, pageIdx, a, placed, dragging, onStartMoveS
       <div class="g-page-head">
         <h3>{stripPageNo(p.title)}</h3>
         {!unopened && PAGE_LABEL[p.state] && <span class="tag">{PAGE_LABEL[p.state]}</span>}
+        {a && first && p.canRecall && (
+          <button type="button" class="g-recall" data-act={`recall-${p.page_id}`} onClick={() => a.albumRecall(p.page_id)}>Nhớ lại</button>
+        )}
       </div>
       {decos.length > 0 && (
         <div class="g-page-decos" aria-hidden="true">

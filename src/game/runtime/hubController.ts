@@ -223,8 +223,14 @@ export function createHubController(deps: HubControllerDeps) {
     try { return await queue.playLines(lines); } finally { boxBusy = false; }
   }
 
+  /** Trang đã chơi xong, đang đứng ở phòng 2026 → được "Nhớ lại". */
+  const recallDay = (pageId: string) => {
+    const day = idx.dayOfPage(pageId);
+    return day && ui.get().mode === 'hub' && save.days[day.id]?.state === 'completed' ? day : null;
+  };
+
   function currentAlbumView() {
-    return albumView({
+    const view = albumView({
       idx,
       album,
       photoUrls: photo.photoUrls,
@@ -234,6 +240,7 @@ export function createHubController(deps: HubControllerDeps) {
       iapPacks: [...(save.album_iap_packs ?? []), ...(save.album_iap_items ?? [])],
       fmt,
     });
+    return { ...view, pages: view.pages.map((p) => ({ ...p, canRecall: !!recallDay(p.page_id) })) };
   }
 
   function currentPhoneView() {
@@ -503,6 +510,15 @@ export function createHubController(deps: HubControllerDeps) {
     if (!r) return;
     flow.dispatch('open_day');
     void goDay(r.day_id, r.replay, false);
+  }
+
+  function albumRecall(pageId: string, closePanel: () => void) {
+    const s = ui.get();
+    const day = recallDay(pageId);
+    if (!day || s.panel !== 'album' || s.dialogue || s.notice || s.choice || s.fade.on || flow.state !== 'hub_idle') return;
+    closePanel();
+    flow.dispatch('open_day');
+    void goDay(day.id, true, false);
   }
 
   function boxPick(id: string) {
@@ -943,6 +959,7 @@ export function createHubController(deps: HubControllerDeps) {
     onClosePanel,
     refreshPanels,
     albumFlip,
+    albumRecall,
     albumSelect,
     albumPlaceSticker,
     albumMoveSticker,

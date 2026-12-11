@@ -46,10 +46,16 @@ export function nextVaultRunKey(save: SaveState, gameId: string): string {
   return `vault:${gameId}#${r.seq}`;
 }
 
-/** Cộng thưởng đúng một lần cho `runKey`. Trả số xu vừa cộng (0 nếu lượt này đã nhận). */
+/**
+ * Đang chơi lại một Ngày đã xong ("Nhớ lại" / kỷ vật trên kệ): ví giữ nguyên — không thưởng, không tự trừ.
+ * Đọc từ `save.current.replay` nên tải lại giữa chừng vẫn đúng.
+ */
+export const isReplayPlay = (save: SaveState): boolean => !!save.current?.replay;
+
+/** Cộng thưởng đúng một lần cho `runKey`. Trả số xu vừa cộng (0 nếu lượt này đã nhận hoặc đang chơi lại). */
 export function grantRun(save: SaveState, runKey: string, amount = RUN_REWARD_COIN): number {
   const r = runs(save);
-  if (r.rewarded[runKey]) return 0;
+  if (isReplayPlay(save) || r.rewarded[runKey]) return 0;
   r.rewarded[runKey] = 1;
   wallet(save).coin += amount;
   return amount;
@@ -67,6 +73,7 @@ export function canSkip(save: SaveState, key: string): boolean { return failCoun
 
 /** Trừ xu, chặn ở 0. Trả số thực trừ. */
 export function spendClamped(save: SaveState, amount: number): number {
+  if (isReplayPlay(save)) return 0;           // chỉ dùng cho phạt về lớp trễ
   const w = wallet(save);
   const take = Math.min(w.coin, Math.max(0, amount));
   w.coin -= take;

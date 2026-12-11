@@ -79,7 +79,7 @@ export interface AlbumView {
   progress: string;
   pagesRestored: number;
   coverUrl: string | null;
-  pages: { page_id: string; title: string; state: string; entries: AlbumEntryView[]; back: { entry_id: string; text: string } | null; flipped: boolean }[];
+  pages: { page_id: string; title: string; state: string; entries: AlbumEntryView[]; back: { entry_id: string; text: string } | null; flipped: boolean; canRecall?: boolean }[];
   placedStickers?: Record<string, PlacedStickerView[]>;
   albumStyle?: AlbumStyle;
   iapPacks?: string[];
@@ -384,6 +384,8 @@ export interface UiActions {
   /** Mở modal xem lại Cuốn sổ mật mã & Quy tắc Căn cứ từ Hộp Kỷ Vật / Kệ 2026. */
   openRulebook(): void;
   albumFlip(pageId: string): void;
+  /** Album → "Nhớ lại": chơi lại Ngày của trang này (không thưởng xu). */
+  albumRecall(pageId: string): void;
   albumSelect(entryId: string, index: number): void;
   albumPlaceSticker(pageId: string, kind: string, x: number, y: number): void;
   albumMoveSticker(pageId: string, stickerId: string, x: number, y: number): void;

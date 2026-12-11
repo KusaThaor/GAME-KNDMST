@@ -27,7 +27,7 @@ import {
   DEFAULT_CHOICE, defaultPick, keepVerdict, nudgeAim, projectPoint, recordChallengeFail, reviewRules, settleChallenge, shotPassed,
   startOffset, type ChallengeChoice, type ShotChecks, type Vec3,
 } from '../../systems/photoChallenge';
-import { RUN_REWARD_COIN } from '../../systems/rewards';
+import { isReplayPlay, RUN_REWARD_COIN } from '../../systems/rewards';
 import { resolveLines, speakerName } from '../../systems/dialogue';
 import type { QuestEngine } from '../../systems/questEngine';
 import type { PhotoChallengeView, PhotoView, UiStore } from '../../ui/game/store';
@@ -223,6 +223,13 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
     }
   }
 
+  /** Chơi lại: ô Album đã có ảnh thì giữ nguyên ảnh cũ, tấm chụp lại chỉ để xem. */
+  function keepOriginal(entryId: string): boolean {
+    const keep = isReplayPlay(save) && !!save.album[entryId]?.variants.length;
+    if (keep) toast('Ảnh cũ trong Album được giữ nguyên.');
+    return keep;
+  }
+
   async function runPhoto(s: Extract<Step, { kind: 'photo' }>, alive: () => boolean): Promise<void> {
     const scene = getDayScene(), day = getCurrentDay();
     const point = day?.cameras.find((c) => c.id === s.camera_id);
@@ -285,9 +292,12 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       const key = await pending;
       if (key === CANCEL) return;
       if (!alive()) { await photos.delete(key); return; }
-      const { removed } = album.addVariant(s.album_entry_id, key);
-      if (removed) void photos.delete(removed);
-      revokeUrl(s.album_entry_id);
+      if (keepOriginal(s.album_entry_id)) await photos.delete(key);
+      else {
+        const { removed } = album.addVariant(s.album_entry_id, key);
+        if (removed) void photos.delete(removed);
+        revokeUrl(s.album_entry_id);
+      }
       bus.emit('photo_kept', { step_id: s.id, mode: s.mode, retry_index: keptAttempt, all_in_frame: true, player_in_zone: true, posed_in_time: true });
       if (s.after_lines && !(await queue.playLines(s.after_lines))) return;
       if (alive() && await queue.hooks.after(s, alive)) engine.complete(s.id);
@@ -412,11 +422,13 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         pick = Math.min(Math.max(0, photoPicked), total - 1);
       }
       // "Giữ ảnh này": hoàn thành bước — chất lượng ảnh không chặn quest.
-      const keys = takes.map(() => `ph_${crypto.randomUUID()}`);
-      await Promise.all(takes.map((t, i) => photos.put(keys[i], t.blob).catch(() => undefined)));
-      const removed = total > 1 ? album.keepShots(s.album_entry_id, keys, pick).removed : [album.addVariant(s.album_entry_id, keys[0]).removed];
-      for (const k of removed) if (k) void photos.delete(k).catch(() => undefined);
-      revokeUrl(s.album_entry_id);
+      if (!keepOriginal(s.album_entry_id)) {
+        const keys = takes.map(() => `ph_${crypto.randomUUID()}`);
+        await Promise.all(takes.map((t, i) => photos.put(keys[i], t.blob).catch(() => undefined)));
+        const removed = total > 1 ? album.keepShots(s.album_entry_id, keys, pick).removed : [album.addVariant(s.album_entry_id, keys[0]).removed];
+        for (const k of removed) if (k) void photos.delete(k).catch(() => undefined);
+        revokeUrl(s.album_entry_id);
+      }
       bus.emit('photo_kept', { step_id: s.id, mode: s.mode, retry_index: retry, ...takes[pick].criteria });
       await finishStep(s, scene, alive);
       return;
@@ -516,7 +528,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
         const ask = askFor(ch, n);
         return {
           shot: n + 1, max, attempt: attempt + 1, ask: askLabel(ask), askPose: ask?.pose as PhotoPoseId | undefined, askFace: ask?.face as PhotoFaceId | undefined,
-          pose: choice.pose, face: choice.face, aim: null, ...challengeFails(save, dayId, s.id), reward: RUN_REWARD_COIN, ...extra,
+          pose: choice.pose, face: choice.face, aim: null, ...challengeFails(save, dayId, s.id), reward: isReplayPlay(save) ? 0 : RUN_REWARD_COIN, ...extra,
         };
       };
       let needShot = true;
@@ -619,6 +631,7 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
 
   /** Ghi ảnh đã xác nhận. `keep: 'selected'` = chỉ tấm được chọn vào ô (1 biến thể), các tấm khác không ghi xuống máy. */
   async function keepChallengePhoto(s: PhotoStep, blobs: Blob[], picked: number): Promise<void> {
+    if (keepOriginal(s.album_entry_id)) return;
     let removed: (string | null)[];
     if (s.keep === 'selected') {
       const key = `ph_${crypto.randomUUID()}`;
@@ -645,7 +658,11 @@ export function createPhotoRunner(deps: PhotoRunnerDeps) {
       scene.setGizmosVisible(false);
       const shot = view.capture(scene.scene, cam, PHOTO_CONFIG.jpeg);
       scene.setGizmosVisible(true);
-      void shot.then((blob) => photos.put(autoPhotoKey(entry.id), blob)).then(() => {
+      const replay = isReplayPlay(save);
+      void shot.then(async (blob) => {
+        if (replay && await photos.get(autoPhotoKey(entry.id))) return;      // chơi lại không đè ảnh tự chụp lần đầu
+        await photos.put(autoPhotoKey(entry.id), blob);
+      }).then(() => {
         if (!save.album[entry.id]?.variants.length) revokeUrl(entry.id);
       }).catch(() => undefined);
     }

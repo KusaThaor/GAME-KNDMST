@@ -454,7 +454,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       ui.set({ motionTrial: false, panel: 'motion' });
     },
     closePanel: () => { if (hubCtrl.panelLocked()) return; if (ui.get().panel === 'motion') setDraftMotion(null); gallery.close(); ui.set({ panel: null, wipeArmed: false, boxView: null, albumTab: 'story', albumMessage: null, ...albumTour.closed }); hubCtrl.onClosePanel(); },
-    openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, openRulebook: () => hubCtrl.openRulebook(actions.openPanel), albumFlip: hubCtrl.albumFlip, albumSelect: hubCtrl.albumSelect,
+    openArtifact: hubCtrl.openArtifact, boxPick: hubCtrl.boxPick, openRulebook: () => hubCtrl.openRulebook(actions.openPanel), albumFlip: hubCtrl.albumFlip, albumRecall: (id) => hubCtrl.albumRecall(id, actions.closePanel), albumSelect: hubCtrl.albumSelect,
     albumPlaceSticker: hubCtrl.albumPlaceSticker, albumMoveSticker: hubCtrl.albumMoveSticker, albumRemoveSticker: hubCtrl.albumRemoveSticker,
     albumSetStyle: hubCtrl.albumSetStyle, albumBuyIap: hubCtrl.albumBuyIap, albumPurchase: hubCtrl.albumPurchase, albumResetIap: hubCtrl.albumResetIap,
     roomSetDecor: hubCtrl.roomSetDecor,

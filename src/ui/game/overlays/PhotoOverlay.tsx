@@ -180,7 +180,7 @@ function ChallengeOverlay({ photo, c, touch, a }: { photo: Photo; c: PhotoChalle
     const i0 = photo.picked ?? 0;
     const chosen = photo.picks[i0];
     const status = c.anyPassed
-      ? `Chọn một tấm đạt để giữ (+${c.reward} Xu Kỷ Niệm).`
+      ? (c.reward ? `Chọn một tấm đạt để giữ (+${c.reward} Xu Kỷ Niệm).` : 'Chọn một tấm đạt để giữ.')
       : c.exhausted
         ? `Hết ${c.max} tấm mà chưa có tấm đạt — thua ${c.fails} lượt.${c.skip ? ' Đã mở Bỏ qua: vẫn chọn được một tấm để giữ (0 Xu).' : ''}`
         : `Chưa có tấm đạt — còn ${c.max - c.shot} lần bấm.${c.skip ? ' Hoặc Bỏ qua và giữ một tấm (0 Xu).' : ''}`;

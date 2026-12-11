@@ -14,6 +14,7 @@ import { beginLate, endLate, tickLate } from '../../systems/lateReturn';
 import type { QuestEngine } from '../../systems/questEngine';
 import type { UiStore } from '../../ui/game/store';
 import { syncWalletView } from './walletSync';
+import { isReplayPlay } from '../../systems/rewards';
 
 export interface LateRunnerDeps {
   save: SaveState;
@@ -44,6 +45,7 @@ export function createLateRunner(deps: LateRunnerDeps) {
   let lastShown = '';
 
   const show = (v: { next_s: number; lost: number } | null) => {
+    if (isReplayPlay(save)) v = null;
     const k = v ? `${v.next_s}/${v.lost}` : '';
     if (k === lastShown) return;
     lastShown = k;

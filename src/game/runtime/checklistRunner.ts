@@ -33,6 +33,8 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
   let ctx: ChecklistContext = { zonesAvailable: 0, discoveryAvailable: 0 };
   let offs: (() => void)[] = [];
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Lượt vào Trang này là chơi lại: bảng việc vẫn chạy nhưng không có xu (kể cả sau khi "Ở lại"). */
+  let replayed = false;
 
   const enabled = () => cfg.enabled[deps.env] === true;
 
@@ -42,7 +44,7 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
   }
 
   function publish(v = view()) {
-    const paid = !!day && cfg.reward.day_ids.includes(day.id);   // chỉ ghi thưởng ở Trang thật sự trả xu
+    const paid = !!day && !replayed && cfg.reward.day_ids.includes(day.id);   // chỉ ghi thưởng ở Trang thật sự trả xu
     ui.set({ checklist: v && v.total ? { title: cfg.title, ...v, reward: paid ? { item: cfg.reward.item, all: cfg.reward.all } : null } : null });
   }
 
@@ -54,7 +56,7 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
 
   /** Trả xu cho các việc đã xong (khóa `grantRun` nên tải lại / chơi lại không cộng trùng). Trả số xu vừa cộng. */
   function reward(v: ChecklistView): number {
-    if (!day || !cfg.reward.day_ids.includes(day.id)) return 0;
+    if (!day || replayed || !cfg.reward.day_ids.includes(day.id)) return 0;
     let coins = 0;
     for (const it of v.items) if (it.done) coins += grantRun(save, `checklist:${day.id}/${it.id}`, cfg.reward.item);
     if (v.total && v.done === v.total) coins += grantRun(save, `checklist:${day.id}/all`, cfg.reward.all);
@@ -94,6 +96,7 @@ export function createChecklistRunner(deps: ChecklistRunnerDeps) {
     dispose();
     if (!enabled() || !cfg.map_ids.includes(d.map_id)) return;
     day = d;
+    replayed = save.current.replay?.memory_day_id === d.id;
     const rec = checklistRecord(save, d.id);
     ctx = { zonesAvailable: c.zonesAvailable, discoveryAvailable: c.discoveryAvailable + rec.found };
     if (c.mainDone) applySignal(rec, { type: 'main' });
