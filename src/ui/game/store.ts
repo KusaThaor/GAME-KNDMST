@@ -280,8 +280,8 @@ export interface UiState {
    * 'exit_done' = bấm Thoát khi ĐÃ xong bản thử (cách hiện như 'exit', nhưng phiếu tính là demo_end).
    */
   feedback: false | 'demo_end' | 'exit' | 'exit_done' | 'return' | 'page1';
-  /** Thư cảm ơn đang mở: tên người chơi để hiển thị ('' = dùng "bạn"); null = không mở. */
-  thanksLetter: string | null;
+  /** Thư cảm ơn đang mở sau Trang 1 hoặc sau khảo sát cuối game. */
+  thanksLetter: 'page1' | 'demo_end' | null;
   /** Dòng mở đầu phiếu hỏi lại khi quay lại (đã thay {page}); null = không có. */
   feedbackIntro: string | null;
   /** Bảng nhận tin (Email/Zalo) sau màn kết bản thử; chỉ hiện với người có tài khoản. Đóng xong mới tới khảo sát. */
