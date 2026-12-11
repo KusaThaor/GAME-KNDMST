@@ -178,7 +178,9 @@ async function shoot(h: H, opts: { fix?: boolean; firstLine?: boolean } = {}) {
   expect(phase(h)).toBe('countdown');                                 // chưa đủ 5 giây: chưa chụp
   h.queue.runTickers(0.2);
   if (opts.firstLine) {
-    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Khoan! Tóc dựng kìa!'));
+    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Khoan!'));
+    h.queue.signal('next');
+    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Tóc dựng kìa!'));
     h.queue.signal('next');
   }
   await vi.waitFor(() => expect(phase(h)).toBe('pick'));
