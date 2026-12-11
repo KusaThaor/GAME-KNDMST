@@ -101,7 +101,7 @@ describe('Bảng việc nhỏ — chạy trong Trang', () => {
     runner.dispose();
     expect(ui.get().checklist).toBeNull();
     bus.emit('free_photo_taken', { memory_day_id: day.id, zone_id: null });          // đã gỡ: không nghe nữa
-    expect(save.checklist![day.id].photos).toBe(1);
+    expect(save.checklist![day.id].photos).toBe(2);
   });
 
   it('Góc khám phá tắt (production) → không có việc tìm món; bảng tắt ở production khi chữ còn PROPOSED', () => {

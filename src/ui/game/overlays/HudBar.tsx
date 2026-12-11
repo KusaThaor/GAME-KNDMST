@@ -59,7 +59,6 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
                     {s.collectProgress.done}/{s.collectProgress.total}
                   </span>
                 )}
-                {s.lateTimer && <LateTimerBadge t={s.lateTimer} />}
               </div>
             )}
           </div>
@@ -116,7 +115,10 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
           </div>
         </div>
       )}
-      {s.toast && <div class="hud-zone" data-testid="toast">{s.toast}</div>}
+      {s.lateTimer && !s.fade.on && !blocking && <LateTimerBadge t={s.lateTimer} />}
+      {s.toast && <div class="hud-zone" data-testid="toast" style={s.lateTimer ? {
+        position: 'fixed', left: '50%', top: 'calc(50% + 24px)', bottom: 'auto', transform: 'translateX(-50%)',
+      } : undefined}>{s.toast}</div>}
       {s.guideBubble && !s.dialogue && (
         <div class={`hud-guide-bubble${s.guideBubble.thought ? ' is-thought' : ''}`} data-testid="guide-bubble" role="status" aria-live="polite">
           <b>{s.guideBubble.who}</b> {s.guideBubble.text}
