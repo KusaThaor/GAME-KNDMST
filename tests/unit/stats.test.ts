@@ -213,6 +213,10 @@ describe('GET /api/stats?view=survey', () => {
     expect(r[col('Giá thấy hợp lý (đ)')]).toBe(39000);
     expect(j.rows[1].slice(1, 5)).toEqual(['Thoát / bỏ dở', 'Hỏi lại khi quay lại', 'Chỉ Phần A', 'Khách không đồng ý nghiên cứu']);
   });
+  it('hiện đúng nguồn và loại phiếu ngắn sau Trang 1 với dữ liệu đã lưu', async () => {
+    const j = await (await run([doc({ placement: 'page1', trigger: 'end', stage: 'ab', answers: { notify: 'no' } })])).json();
+    expect(j.rows[0].slice(1, 4)).toEqual(['Sau Trang 1', 'Sau Trang 1', 'Phiếu ngắn Trang 1']);
+  });
   it('không lộ mã người, Email/Zalo hay giờ phút', async () => {
     const text = await (await run([doc({ answers: { notify: 'yes', contact: 'a@b.vn' } })])).text();
     for (const secret of ['SECRET-AID', 'aid', 'T05:30', '05:30']) expect(text).not.toContain(secret);

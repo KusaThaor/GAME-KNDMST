@@ -4,7 +4,7 @@
  * Form lưu Phần A (stage 'a') ngay khi người chơi bấm Tiếp tục, rồi gửi 'ab' với CÙNG attempt_id: phiếu 'a' được cập nhật tại chỗ,
  * phiếu 'ab' không bao giờ bị ghi đè.
  */
-import { SURVEY, PREVIOUS_VERSION, setOfPlacement, surveyQuestionsOf, surveyVisible, type SurveySet, type SurveyStage } from '../../src/config/survey.js';
+import { SURVEY, OPTIONAL_NPS_VERSION, PREVIOUS_VERSION, setOfPlacement, surveyQuestionsOf, surveyVisible, type SurveySet, type SurveyStage } from '../../src/config/survey.js';
 import { cleanComment } from '../../shared/comment.js';
 import { isUuid, type AppEnvironment } from '../../shared/events.js';
 import type { AnswerValue } from '../../shared/api.js';
@@ -76,7 +76,7 @@ export function makeFeedbackHandler(deps: Deps) {
     if (!body.ok) return fail(body.status, body.status === 413 ? 'body_too_large' : 'bad_json');
     const b = body.value as Record<string, unknown> | null;
     if (b && typeof b === 'object') ctx = { placement: b.placement === 'demo_end' || b.placement === 'exit' || b.placement === 'page1' ? b.placement : undefined, who: b.who === 'account' || b.who === 'guest' ? b.who : undefined };
-    if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || (b.survey_version !== SURVEY.version && b.survey_version !== PREVIOUS_VERSION)
+    if (!b || typeof b !== 'object' || !isUuid(b.attempt_id) || !isUuid(b.tmp) || (b.survey_version !== SURVEY.version && b.survey_version !== PREVIOUS_VERSION && b.survey_version !== OPTIONAL_NPS_VERSION)
       || (b.placement !== 'demo_end' && b.placement !== 'exit' && b.placement !== 'page1') || (b.stage !== 'a' && b.stage !== 'ab' && b.stage !== 'b') || (b.stage === 'b' && b.placement !== 'demo_end')
       || (b.trigger !== 'end' && b.trigger !== 'menu' && b.trigger !== 'return') || (b.placement === 'demo_end' && b.trigger === 'return') || (b.who !== 'account' && b.who !== 'guest')) return fail(400, 'bad_request');
 
@@ -109,6 +109,14 @@ export function makeFeedbackHandler(deps: Deps) {
             const moved = carried && old?.carried === true && old.placement === 'exit' && placement === 'demo_end';
             const upgrade = !!old && old.stage === 'a' && old.aid === data.aid
               && (moved || (old.placement === placement && (stage === 'ab' || JSON.stringify(old.answers) !== JSON.stringify(answers))));
+            const completedPage1 = carried && old?.placement === 'page1' && placement === 'demo_end'
+              && stage === 'ab' && old.kind === kind && old.aid === data.aid;
+            if (completedPage1) {
+              const previous = validateAnswers(old.answers, { set: 'page1', stage: 'ab', env: deps.environment });
+              return { doc: step(), writes: [{ col: 'feedback', id: attemptId, data: {
+                ...data, internal: internal || old.internal === true, answers: { ...previous, ...answers },
+              } }] };
+            }
             if (!upgrade) return null;
             const writes = [{ col: 'feedback' as const, id: attemptId, data: { ...data, created_ms: old.created_ms, internal: internal || old.internal === true } }];
             return moved ? { doc: step(), writes } : { writes };
