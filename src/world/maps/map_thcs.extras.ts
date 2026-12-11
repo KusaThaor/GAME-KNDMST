@@ -102,7 +102,7 @@ export const M1_MARKERS = [
   marker('interact', 'itr.thcs.rainbow_photo', Z.field, [46, 0, 15], PI, 1.4),
   // Trang 4 — Cảnh 2–5: ảnh dưới tán phượng, chân máy trên sân
   marker('spot', 'spot.thcs.phuong_group_tripod', Z.yard, [-6, 0, -1.5], PI),
-  marker('spot', 'spot.thcs.rainbow_group_tripod', Z.field, [46, 0, 17.4], PI),
+  marker('spot', 'spot.thcs.rainbow_group_tripod', Z.field, [46, 0, 17], PI),
   ...cameraPair('cam.thcs.phuong_group', Z.yard, [-6, 1.35, -1.5], [-9.5, 1.48, -5]),
   // cách nhau ~1 m để dáng giơ tay không bị thu lại (FRIEND_CROWD_M)
   marker('spot', 'spot.thcs.phuong_group_1', Z.yard, [-10.91, 0, -3.59], -0.83),
@@ -113,12 +113,12 @@ export const M1_MARKERS = [
   // Trang 4 — Cảnh 7: ảnh cầu vồng ở Bãi đất trống, trước khúc gỗ dài (PROP_log 46, 11). Cầu vồng ở sky.ts luôn nằm
   // phía bắc máy → máy nhìn thẳng bắc, ngửa 8°, nền trời thoáng. Chủ dự án 11/12: dời từ Căn cứ ra đây.
   marker('interact', 'itr.thcs.field_log_cam', Z.field, [46.3, 0, 12.1], PI),                    // đứng phía nam khúc gỗ đặt máy
-  ...cameraPair('cam.thcs.rainbow_log', Z.field, [46.0, 0.62, 17.4], [46.08, 1.27, 12.8]),          // R-D4 khai fov 44
-  marker('spot', 'spot.thcs.rainbow_group_1', Z.field, [43.95, 0, 13.07], 0.34),
+  ...cameraPair('cam.thcs.rainbow_log', Z.field, [46.0, 0.62, 17.4], [46.0, 1.27, 12.8]),          // R-D4 khai fov 44
+  marker('spot', 'spot.thcs.rainbow_group_1', Z.field, [44.0, 0, 13.07], 0.34),
   marker('spot', 'spot.thcs.rainbow_group_2', Z.field, [44.95, 0, 12.86], 0.16),
   marker('spot', 'spot.thcs.rainbow_group', Z.field, [46.0, 0, 12.8], -0.01),
   marker('spot', 'spot.thcs.rainbow_group_3', Z.field, [47.05, 0, 12.9], -0.19),
-  marker('spot', 'spot.thcs.rainbow_group_4', Z.field, [48.05, 0, 13.08], -0.37),
+  marker('spot', 'spot.thcs.rainbow_group_4', Z.field, [48.0, 0, 13.08], -0.37),
   // Trang 4 — Cảnh 8: tường dán ảnh trong chòi Căn cứ (vách sau COLLIDER_hut_back)
   marker('interact', 'itr.thcs.base_photo_wall', Z.base, [47.6, 0, -31.9], PI),
   ...cameraPair('cam.thcs.base_photo_wall', Z.base, [47.6, 1.5, -30.4], [47.6, 1.35, -32.85]),

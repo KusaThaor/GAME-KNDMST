@@ -28,14 +28,14 @@ const CONTRACT: Record<string, [MarkerKind, string]> = {
   'spot.thcs.grocery_group': ['spot', 'gate'], 'spot.thcs.grocery_watch': ['spot', 'gate'],
   'spot.thcs.gutter_photo': ['spot', 'yard'], 'itr.thcs.gutter_end': ['interact', 'yard'], 'spot.thcs.gutter_end_ref': ['spot', 'yard'],
   'itr.thcs.rain_shelter': ['interact', 'corridor'],
-  'itr.thcs.rainbow_photo': ['interact', 'base'],
+  'itr.thcs.rainbow_photo': ['interact', 'field'],
   'spot.thcs.phuong_group_tripod': ['spot', 'yard'],
-  'spot.thcs.rainbow_group_tripod': ['spot', 'base'],
+  'spot.thcs.rainbow_group_tripod': ['spot', 'field'],
   ...Object.fromEntries([1, 2, 3, 4].map(i => ['spot.thcs.shelter_' + i, ['spot', 'corridor'] as [MarkerKind, string]])),
   'cam.thcs.phuong_group': ['camera', 'yard'],
   ...Object.fromEntries(['', '_1', '_2', '_3', '_4'].map((n) => [`spot.thcs.phuong_group${n}`, ['spot', 'yard'] as [MarkerKind, string]])),
-  'itr.thcs.field_log_cam': ['interact', 'field'], 'cam.thcs.rainbow_log': ['camera', 'base'],
-  ...Object.fromEntries(['', '_1', '_2', '_3', '_4'].map((n) => [`spot.thcs.rainbow_group${n}`, ['spot', 'base'] as [MarkerKind, string]])),
+  'itr.thcs.field_log_cam': ['interact', 'field'], 'cam.thcs.rainbow_log': ['camera', 'field'],
+  ...Object.fromEntries(['', '_1', '_2', '_3', '_4'].map((n) => [`spot.thcs.rainbow_group${n}`, ['spot', 'field'] as [MarkerKind, string]])),
   'itr.thcs.base_photo_wall': ['interact', 'base'], 'cam.thcs.base_photo_wall': ['camera', 'base'],
 };
 const CAMS = Object.keys(CONTRACT).filter((id) => CONTRACT[id][0] === 'camera');
@@ -92,7 +92,7 @@ describe('R-D0 — marker Mốc 1 (Trang 1–4)', () => {
     }
   });
 
-  it('ảnh 2 Trang 4 (cầu vồng): máy ở căn cứ; nhóm trong khung; cầu vồng (luôn ở phía bắc máy, sky.ts) lọt khung; khác góc ảnh Trang 8', () => {
+  it('ảnh 2 Trang 4 (cầu vồng): máy ở bãi đất trống; nhóm trong khung; cầu vồng (luôn ở phía bắc máy, sky.ts) lọt khung; khác góc ảnh Trang 8', () => {
     const { b, project } = view(world, 'cam.thcs.rainbow_log', 44);   // R-D4 khai fov 44 cho máy này
     for (const n of ['', '_1', '_2', '_3', '_4']) {
       const p = world.marker('spot', `spot.thcs.rainbow_group${n}`)!.position;
