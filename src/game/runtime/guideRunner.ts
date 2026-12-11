@@ -260,3 +260,47 @@ export function createGuideRunner(opts: GuideOptions) {
 }
 
 export type GuideRunner = ReturnType<typeof createGuideRunner>;
+
+export const ESCORT_CONFIG = {
+  /** Khoảng dẫn trước người chơi, đo dọc tuyến (m). */
+  lead: 4,
+  slack: 0.6,
+  /** Người dẫn đi trước quá mức này (người chơi quay lại) thì lui về cho đúng khoảng dẫn. */
+  max_gap: 9,
+  /** Người chơi bám sát hơn mức này thì người dẫn chạy. */
+  run_gap: 2.5,
+  /** Lệch tuyến quá mức này thì quay về tuyến. */
+  off_route: 2,
+};
+
+export interface EscortMove { to: Pt; run: boolean; /** Người chơi đã vượt người dẫn: cần chạy nhanh hơn. */ overtaken: boolean }
+
+/**
+ * Trang 3 (Quân dẫn đường): luôn giữ một khoảng trước người chơi trên tuyến tới đích, dù người chơi rẽ ngang, chạy vượt
+ * hay quay lại. Đi lần lượt qua từng mốc của tuyến (cổng, lối hẹp). null = đứng chờ.
+ */
+export function escortMove(path: readonly Pt[], guide: Pt, player: Pt): EscortMove | null {
+  if (path.length < 2) return null;
+  const marks = [0];
+  for (let i = 1; i < path.length; i++) marks.push(marks[i - 1] + dist(path[i - 1], path[i]));
+  const end = marks[marks.length - 1];
+  const at = progressOnPolyline(guide, path), playerAt = progressOnPolyline(player, path);
+  const want = Math.min(end, playerAt + ESCORT_CONFIG.lead);
+  const gap = at - playerAt;
+  const forward = want - at > ESCORT_CONFIG.slack;
+  const back = gap > ESCORT_CONFIG.max_gap;
+  const strayed = nearestOnPolyline(guide, path).dist > ESCORT_CONFIG.off_route;
+  if (!forward && !back && !strayed) return null;
+  const goal = forward || back ? want : at;
+  const pointAt = (along: number): Pt => {
+    let i = 1;
+    while (i < path.length - 1 && marks[i] < along) i++;
+    const span = marks[i] - marks[i - 1];
+    const t = span === 0 ? 0 : Math.max(0, Math.min(1, (along - marks[i - 1]) / span));
+    return { x: path[i - 1].x + (path[i].x - path[i - 1].x) * t, z: path[i - 1].z + (path[i].z - path[i - 1].z) * t };
+  };
+  // mốc có người chơi đứng ngay trên đó thì bỏ qua, nếu không người dẫn coi như tới nơi và kẹt tại chỗ
+  const open = (m: number, i: number) => m > Math.min(at, goal) && m < Math.max(at, goal) && Math.abs(m - at) > 0.45 && dist(path[i], player) > 1;
+  const between = goal > at ? marks.findIndex(open) : marks.reduce((found, m, i) => (open(m, i) ? i : found), -1);
+  return { to: between >= 0 ? path[between] : pointAt(goal), run: !back && gap < ESCORT_CONFIG.run_gap, overtaken: gap < 0 };
+}

@@ -83,7 +83,7 @@ export const quests: Quest[] = [
         objective: 'Đi theo Quân ra sân sau tìm Châu',
         lines: [
           { speaker: 'player', text: 'Sao bà chui ra tít tận đây vậy? Tí Nổ đâu?' },
-          { speaker: 'NPC_B', text: 'Tui cũng không biết. Ông Đức rủ tui đi kiếm căn cứ bí mật. Mà tới đây cái ổng mất tiêu. Chắc ổng ở đâu đó quanh đây thôi, tui cũng đang ngó nè.' },
+          { speaker: 'NPC_B', text: 'Tui cũng không biết. Tí Nổ rủ tui đi kiếm căn cứ bí mật.' },
         ],
       },
       {
@@ -190,7 +190,6 @@ export const quests: Quest[] = [
         measured: true,
         about: ['NPC_A', 'NPC_B', 'NPC_C', 'NPC_D'],
         objective: 'Chọn 1 trong 3 phong cách trang trí: Giấy màu · Hoa dại · Dây ảnh',
-        title_card: { id: 'zone_p3_c4_new_name', title: 'Căn cứ Bí mật', subtitle: 'Địa bàn chính thức của nhóm năm đứa', duration_ms: 3500, backdrop: 'assets/backdrops/base_secret.jpg' },
         prompt: {
           speaker: 'NPC_C',
           text: 'Căn cứ còn trống quá, {player_name} chọn kiểu trang trí giùm Hạ nha.',
@@ -272,11 +271,12 @@ export const quests: Quest[] = [
         objective: 'Tới gặp Đức để treo biển tên Căn cứ Bí mật',
         stage: [
           { cue: 'prop', actor: 'NPC_A', prop: 'base_sign', at: 'start' },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 5 } },
-          { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: { line: 7 } },
+          { cue: 'motion', actor: 'NPC_A', motion: 'pose_tada', at: { line: 6 } },
+          { cue: 'motion', actor: 'NPC_A', motion: 'pose_wave', at: { line: 8 } },
           { cue: 'prop', actor: 'NPC_A', prop: null, at: 'end' },
         ],
         lines: [
+          { speaker: 'NPC_A', text: 'Viết bảng tên đánh dấu địa bàn nào.' },
           { speaker: 'NPC_A', text: 'Tên tao trên biển phải viết to nhất!' },
           { speaker: 'NPC_B', text: 'Không có chuyện đó. Ai cũng bằng nhau.' },
           { speaker: 'NPC_C', text: 'Đức mà viết to nhất là tên Quân bị chen mất đó.' },

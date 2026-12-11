@@ -28,6 +28,8 @@ export const day: MemoryDay = {
   },
   open_zones: ['zone.thcs.corridor', 'zone.thcs.yard', 'zone.thcs.classroom'],
   spawn_point: 'spawn.thcs.yard',
+  // Chưa giới thiệu thì không lộ tên Hạ (nhãn tương tác, bản đồ, máy ảnh); mở khi qua bước giới thiệu.
+  name_masks: [{ actor: 'NPC_C', name: 'Bạn học nữ', until_step: 'q_m1_main_02.s09' }],
   anchor_artifact_id: 'art_m1_02',
   main_chain: ['q_m1_main_02'],
   side_quests: ['q_m1_ai_side_03'],
@@ -57,7 +59,7 @@ function meetFriends(folding: boolean): DialogueLine[] {
       : 'Tranh hai cậu vẽ đẹp ghê. Xin tự giới thiệu, tớ là Đức.' },
     { speaker: 'player', text: 'Mình là {player_name}. Cứ gọi bạn kia là Tí Nổ cũng được.' },
     { speaker: 'NPC_B', text: 'Còn tui là Châu. Hai người tên gì?' },
-    { speaker: 'NPC_C', name_override: 'Bạn nữ', text: 'Hạ nè.' },
+    { speaker: 'NPC_C', name_override: 'Bạn học nữ', text: 'Mình tên là Hạ.' },
     { speaker: 'NPC_D', name_override: 'Bạn nam', text: folding
       ? 'Còn tớ là Quân. Mà giấy là Hạ gấp, tớ chỉ đứng canh đồ với Hạ thôi.'
       : 'Còn tớ là Quân.' },
@@ -107,8 +109,8 @@ export const quests: Quest[] = [
           { speaker: 'NPC_A', text: 'Nghỉ hè chưa có đã gì hết mà giờ đã đi học rồi! Tao muốn nghỉ nữa cơ. Đi học toàn kiểm tra, không có hiểu gì hết trơn.' },
           { speaker: 'NPC_B', text: 'Ai biểu ông không chịu học bài.' },
           { speaker: 'player', text: 'Đúng, nếu mày mà học bài thì làm bài được rồi.' },
-          { speaker: 'NPC_A', text: 'Êi, chưa gì sao hai người nghi tao không học rồi. Tao cũng học chăm chỉ mà, tại kiến thức khó quá nó không chịu vô đầu tao chứ có phải do tao không học đâu.' },
-          { speaker: 'player', text: 'Đâu phải tự nhiên mày có biệt danh là Tí Nổ.' },
+          { speaker: 'NPC_A', text: 'Tao cũng học hành chăm chỉ mà, kiến thức sợ tao nên không chịu vào đầu tao. Chứ có phải do tao đâu.' },
+          { speaker: 'player', text: 'Nữa rồi đó. Châu gọi mày là Tí Nổ cũng đúng.' },
           { speaker: 'NPC_A', text: 'Không thèm nói chuyện với hai người nữa.' },
           { speaker: 'NPC_A', text: 'Ê, bên kia có hai bạn đang làm gì kìa, lại coi đi.' },
         ],
@@ -119,7 +121,7 @@ export const quests: Quest[] = [
         with: 'NPC_C',
         objective: 'Tới đầu hiên bên kia nói chuyện với hai bạn',
         lines: [
-          { speaker: 'NPC_C', name_override: 'Bạn nữ', text: 'Mọi người làm gì vậy?' },
+          { speaker: 'NPC_C', name_override: 'Bạn học nữ', text: 'Mọi người làm gì vậy?' },
           { speaker: 'NPC_B', text: 'Cái đó bọn tui phải hỏi bà mới đúng á. Hai người đang lúi húi làm gì vậy?' },
         ],
       },

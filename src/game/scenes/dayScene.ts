@@ -13,6 +13,7 @@ import type { CharacterId } from '../../actors/character/presets';
 import type { Avatar } from '../../actors/player/avatar';
 import { DEFAULT_RIG_ADAPTER, type CharacterRigAdapter } from '../../actors/player/rigAdapter';
 import { speedScale } from '../../core/motionSettings';
+import { escortMove } from '../runtime/guideRunner';
 import { DEFAULT_MOVE, PlayerController, type MoveConfig, type MoveIntent } from '../../actors/player/controller';
 import { CAMERA_PRESETS, DEFAULT_CAMERA_PRESET, type CameraPreset } from '../../config/camera';
 import type { OutfitStyle } from '../../config/cosmetics';
@@ -227,6 +228,8 @@ export interface DayScene {
   setPlayerFollowers(actors: readonly string[]): void;
   setPlayerGuide(guide: PlayerGuide | undefined, paused?: boolean): void;
   /** Vị trí + hướng mặt hiện tại của một nhân vật; null = không có nhân vật đó. */
+  /** Đổi nhãn hiện của NPC; null = trả về tên trong cast. */
+  setActorLabel(actor: string, label: string | null): void;
   actorPose(actor: string): MarkerSpot | null;
   /** Bong bóng thoại "…" trên đầu các NPC trong danh sách (NPC bị ẩn / đang chạy thì không hiện). Danh sách rỗng = ẩn hết. */
   setTalkBubbles(ids: readonly string[]): void;
@@ -442,7 +445,11 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   /** Viền chọn quanh chân bạn đang được chọn để chỉnh; không lọt vào ảnh chụp (xem `asPhotographed`). */
   const friendRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.6, 36), flat('#7be0ff', { transparent: true, opacity: 0.95 }));
   friendRing.rotation.x = -Math.PI / 2; friendRing.visible = false; scene.add(friendRing);
-  const friendName = (id: string) => shortName(idx.resolveActor(id)?.display_name ?? id);
+  const friendName = (id: string) => {
+    const label = npcTargets.get(id)?.label ?? id;
+    // tên che ("Bạn học nữ") giữ nguyên cả cụm; tên thật mới rút gọn
+    return label === idx.resolveActor(id)?.display_name ? shortName(label) : label;
+  };
   const releaseFriend = (id: string) => {
     const before = posingFriends.get(id), av = actors.get(id);
     if (!before) return;
@@ -575,22 +582,6 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   type GroundPoint = { x: number; z: number };
 
   /** Vị trí dọc tuyến tính theo đoạn gần nhất, kể cả khi tuyến đổi hướng ở lối mở. */
-  const routePosition = (path: readonly GroundPoint[], point: GroundPoint) => {
-    let along = 0;
-    let lateral = Infinity;
-    let walked = 0;
-    for (let i = 1; i < path.length; i++) {
-      const from = path[i - 1], to = path[i];
-      const dx = to.x - from.x, dz = to.z - from.z;
-      const length = Math.hypot(dx, dz);
-      if (length < 0.01) continue;
-      const t = THREE.MathUtils.clamp(((point.x - from.x) * dx + (point.z - from.z) * dz) / (length * length), 0, 1);
-      const distance = Math.hypot(point.x - (from.x + t * dx), point.z - (from.z + t * dz));
-      if (distance < lateral) { lateral = distance; along = walked + t * length; }
-      walked += length;
-    }
-    return { along, lateral };
-  };
   interface ActiveMove {
     actor: string;
     to: MarkerSpot;
@@ -616,7 +607,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
   }
   const activeMoves = new Map<string, ActiveMove>();
   let playerFollowers: readonly string[] = [];
-  let playerGuide: { route: PlayerGuide; path: readonly GroundPoint[]; cursor: number; paused: boolean } | undefined;
+  let playerGuide: { route: PlayerGuide; path: readonly GroundPoint[]; paused: boolean } | undefined;
   let disposed = false;
 
   const finishMove = (m: ActiveMove) => {
@@ -731,19 +722,12 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         continue;
       }
 
-      const guide = playerGuide?.route.actor === m.actor ? playerGuide : undefined;
       if (m.opts.leadPlayer && !isPlayer) {
         const leadDist = m.opts.leadDistance ?? 6;
         const leadTimeout = m.opts.leadTimeout ?? 6;
         const pd = Math.hypot(ctl.x - cx, ctl.z - cz);
         if (m.waitTimedOut && pd <= leadDist * 0.8) { m.waitTimedOut = false; m.waitTime = 0; }
-        let playerAhead = false;
-        if (guide && pd > leadDist) {
-          const playerAt = routePosition(guide.path, ctl);
-          const guideAt = routePosition(guide.path, { x: cx, z: cz });
-          playerAhead = playerAt.lateral <= leadDist + 0.8 && playerAt.along >= guideAt.along - 0.3;
-        }
-        if (!m.waitTimedOut && pd > leadDist && !playerAhead) {
+        if (!m.waitTimedOut && pd > leadDist) {
           m.waitTime += dt;
           if (m.waitTime < leadTimeout) {
             av.setMotion('idle', 0);
@@ -754,7 +738,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
         }
       }
 
-      const isGuide = !!guide;
+      const isGuide = playerGuide?.route.actor === m.actor;
       const storyTravel = !!m.companion || isGuide || !!m.opts.aroundPlayer;
       if (storyTravel) {
         const watch = m.lowProgress;
@@ -951,6 +935,30 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     return { x: nearby?.x ?? at.x, y: nearby?.y ?? at.y, z: nearby?.z ?? at.z, facing: ctl.facing };
   };
 
+  /** NPC dẫn đường: giữ khoảng trước người chơi trên tuyến; đứng chờ thì quay mặt về người chơi. */
+  const escort = (dt: number) => {
+    const guide = playerGuide;
+    if (!guide || guide.paused) return;
+    const { actor } = guide.route;
+    const av = actors.get(actor);
+    if (!av) return;
+    const current = activeMoves.get(actor);
+    const plan = escortMove(guide.path, av.root.position, ctl);
+    if (!plan) {
+      if (!current) av.root.rotation.y = turnToward(av.root.rotation.y, facingPlayer(av.root.position.x, av.root.position.z), dt * move.turn_sharpness);
+      return;
+    }
+    const pace = plan.run ? 'run' : 'walk';
+    const speed = speedScale() * (plan.overtaken && plan.run ? 1.15 : 1);
+    if (current && Math.hypot(current.to.x - plan.to.x, current.to.z - plan.to.z) <= 1.2) {
+      current.pace = pace;
+      current.opts = { ...current.opts, speed };
+      return;
+    }
+    const y = world.ground(plan.to.x, plan.to.z, av.root.position.y) ?? av.root.position.y;
+    void beginMove(actor, av, { x: plan.to.x, y, z: plan.to.z, facing: av.root.rotation.y }, pace, { speed, maxDuration: Infinity });
+  };
+
   const advanceFollowers = () => {
     for (const [index, actor] of playerFollowers.entries()) {
       const av = actors.get(actor);
@@ -1047,21 +1055,7 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       }
       if (dt > 0) {
         advanceFollowers();
-        const guide = playerGuide;
-        if (guide && !guide.paused && !activeMoves.has(guide.route.actor)) {
-          const { actor, waypoints } = guide.route;
-          const at = actors.get(actor)?.root.position;
-          while (at && guide.cursor < waypoints.length) {
-            const to = markerSpot(waypoints[guide.cursor]);
-            if (to && Math.hypot(to.x - at.x, to.z - at.z) > 0.45) {
-              void moveActor(actor, waypoints[guide.cursor], 'walk', {
-                leadPlayer: true, leadDistance: 4.4, leadTimeout: Infinity, maxDuration: Infinity,
-              });
-              break;
-            }
-            guide.cursor++;
-          }
-        }
+        escort(dt);
       }
       stepActorMoves(dt);
       // Đang chụp ảnh tự do: bước đi thì đi/chạy bình thường, đứng lại thì vào tư thế đã chọn.
@@ -1409,18 +1403,14 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
       if (previous) finishMove(previous);
       const at = route && actors.get(route.actor)?.root.position;
       if (!route || !at) { playerGuide = undefined; return; }
-      let cursor = 0;
-      let nearest = Infinity;
-      const spots = route.waypoints.map(markerSpot);
-      for (const [index, spot] of spots.entries()) {
-        if (!spot) continue;
-        const distance = Math.hypot(spot.x - at.x, spot.z - at.z);
-        if (distance < nearest) { nearest = distance; cursor = index; }
-      }
       const home = day.npc_placements.find(({ actor }) => actor === route.actor)?.marker;
       const origin = (home && markerSpot(home)) || { x: at.x, z: at.z };
-      const path = [origin, ...spots.filter((spot) => spot !== null)];
-      playerGuide = { route, path, cursor, paused };
+      const path = [origin, ...route.waypoints.map(markerSpot).filter((spot) => !!spot)];
+      playerGuide = { route, path, paused };
+    },
+    setActorLabel(actor, label) {
+      const target = npcTargets.get(actor);
+      if (target) target.label = label ?? idx.resolveActor(actor)?.display_name ?? actor;
     },
     actorPose(actor) {
       const av = actors.get(actor);

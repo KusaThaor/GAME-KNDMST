@@ -34,7 +34,7 @@ import { createOpeningRunner } from './openingRunner';
 import { MOVE_TUTORIAL_FLAG, shouldShowMoveTutorial } from './tutorialGate';
 import type { PhotoModeController } from './photoModeController';
 import { isSelfPresenting, type PresentationQueue } from './presentationQueue';
-import { resolveZoneName } from './zoneNames';
+import { maskedActorName, resolveZoneName } from './zoneNames';
 
 export interface DayControllerDeps {
   idx: ContentIndex;
@@ -523,6 +523,7 @@ export function createDayController(deps: DayControllerDeps) {
         idleAtBase = 0;
       }
     } else { idleAtBase = 0; nearestBaseDistance = Infinity; }
+    for (const mask of currentDay?.name_masks ?? []) dayScene.setActorLabel(mask.actor, maskedActorName(currentDay!, mask.actor, engine, idx));
     dayScene.setPlayerGuide(step?.playerGuide, storyLocked);
     dayScene.setPlayerFollowers(storyLocked ? [] : step?.followers ?? []);
     if (camera.active()) {

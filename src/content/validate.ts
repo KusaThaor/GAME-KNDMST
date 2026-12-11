@@ -341,6 +341,10 @@ export function validateContent(pack: ContentPack, config: ContentConfig): Valid
     d.interactables.forEach((i) => { if (!ID_PATTERNS.interactable.test(i.id)) err('bad_id', i.id, `vật tương tác "${i.id}" sai mẫu itr.<map>.<slug>`); });
     d.cameras.forEach((c) => { if (!ID_PATTERNS.camera.test(c.id)) err('bad_id', c.id, `máy ảnh "${c.id}" sai mẫu cam.<slug>.<slug>`); });
     d.npc_placements.forEach((n) => checkActor(n.actor, where));
+    for (const m of d.name_masks ?? []) {
+      checkActor(m.actor, where);
+      if (!steps.get(m.until_step)) err('missing_ref', m.until_step, `bước "${m.until_step}" không tồn tại (name_masks, ${where})`);
+    }
     for (const o of d.zone_name_overrides ?? []) {
       if (map && !map.zones.some((z) => z.zone_id === o.zone_id)) err('missing_ref', o.zone_id, `khu "${o.zone_id}" không có trong ${d.map_id} (zone_name_overrides, ${where})`);
       if (!o.name.trim()) err('bad_zone_override', d.id, `${where}: zone_name_overrides cho ${o.zone_id} thiếu tên`);

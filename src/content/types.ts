@@ -294,6 +294,8 @@ export interface ZoneNameOverride { zone_id: string; name: string; until_step?: 
 export interface MemoryDay {
   weather_by_step?: Record<string, string>;
   zone_name_overrides?: ZoneNameOverride[];
+  /** Che tên nhân vật (nhãn trong cảnh) cho tới khi bước `until_step` hoàn thành. */
+  name_masks?: readonly { actor: ActorRef; name: string; until_step: string }[];
   id: string;                         // d.gNN.KK
   title: string;
   school_year_id: string;

@@ -307,7 +307,8 @@ describe('DayScene actor director & CharacterAnimator', () => {
         stepScene(scene, 2);
         const waiting = quan();
         expect(distance(start, waiting)).toBeGreaterThan(2);
-        expect(distance(scene.playerPosition, waiting)).toBeLessThan(4.6);
+        // khoảng dẫn đo dọc tuyến; người chơi đứng lệch tuyến nên khoảng chim bay lớn hơn một chút
+        expect(distance(scene.playerPosition, waiting)).toBeLessThan(6);
         stepScene(scene, 9);
         expect(distance(quan(), waiting)).toBeLessThan(0.01);
         // Cố tình rời Quân, đổi hướng ngay cạnh ghế rồi trở lại tuyến ra sân sau.
@@ -371,23 +372,27 @@ describe('DayScene actor director & CharacterAnimator', () => {
         };
 
         const atGate = setUp('.s08', 'spot.thcs.quan_gate_in', 18.6, -0.8);
-        stepScene(scene, 4);
-        expect(gap(quan(), atGate), 'tụt phía sau: đứng chờ').toBeLessThan(0.06);
+        stepScene(scene, 6);
+        expect(gap(quan(), atGate), 'tụt xa phía sau: quay về giữ khoảng dẫn').toBeGreaterThan(3);
+        expect(gap(quan(), scene.playerPosition)).toBeLessThan(6);
+        const back = quan();
         scene.teleport(23.4, -11.7);
         stepScene(scene, 0.75);
-        expect(gap(quan(), atGate), 'quay lại gần: đi tiếp').toBeGreaterThan(1.5);
+        expect(gap(quan(), back), 'quay lại gần: đi tiếp').toBeGreaterThan(1.5);
 
         const beforeGate = setUp('.s08', 'spot.thcs.quan_gate_in', 29.4, -12);
         expect(gap(beforeGate, scene.playerPosition)).toBeGreaterThan(4.4);
         stepScene(scene, 2);
         expect(quan().x, 'Player đã qua lối mở: Quân phải sang được sân sau').toBeGreaterThan(27);
 
-        const atYard = setUp('.s08', 'spot.thcs.quan_yard', 16, 10);
+        setUp('.s08', 'spot.thcs.quan_yard', 16, 10);
         stepScene(scene, 3);
-        expect(gap(quan(), atYard), 'rẽ ngang xa tuyến: đứng chờ').toBeLessThan(0.06);
+        const aside = quan();
+        stepScene(scene, 3);
+        expect(gap(quan(), aside), 'rẽ ngang: tới đủ khoảng dẫn rồi đứng chờ, không chạy một mạch tới đích').toBeLessThan(0.06);
         scene.teleport(18.55, -0.75);
         stepScene(scene, 1.35);
-        expect(gap(quan(), atYard), 'trở lại tuyến ở phía trước: đi tiếp').toBeGreaterThan(2.5);
+        expect(gap(quan(), aside), 'người chơi đi tiếp: Quân đi tiếp').toBeGreaterThan(2);
 
         const atMeet = setUp('.s09', 'spot.thcs.quan_chau', 40.3, -15.6);
         expect(gap(atMeet, scene.playerPosition)).toBeGreaterThan(4.4);

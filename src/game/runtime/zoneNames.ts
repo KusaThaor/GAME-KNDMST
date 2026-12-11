@@ -68,3 +68,9 @@ export function resolveZoneName(
   const map = findMap(day, mapSource);
   return map?.zones.find((z) => z.zone_id === zoneId)?.name ?? null;
 }
+
+/** Tên đang dùng để che `actor` (chưa qua bước giới thiệu), hoặc null khi đã được gọi tên thật. */
+export function maskedActorName(day: MemoryDay, actor: string, engine: ZoneNameEngine, idx?: ContentIndex): string | null {
+  const mask = day.name_masks?.find((m) => m.actor === actor);
+  return mask && !isStepCompleted(mask.until_step, engine, idx) ? mask.name : null;
+}

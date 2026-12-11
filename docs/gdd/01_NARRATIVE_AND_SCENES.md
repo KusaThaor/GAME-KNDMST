@@ -52,6 +52,15 @@ Ai gặp Player ở lớp 6: **Đức + Châu** (D-01, CONFIRMED 19/11). Quân v
 | Quân | "tớ – cậu" |
 | Player | Theo người đối diện |
 
+**Mốc áp dụng trong 4 Trang Mốc 1** *(chủ dự án chốt 11/12, "lại chơi và fix" trang 21–22)*:
+| Mốc | Bắt đầu từ | Quy tắc |
+|---|---|---|
+| Đi bóp mì | Trang 1, cảnh tan học đi bóp mì (`q_m1_main_01.s06`) trở đi, mọi Trang sau | Đức ↔ Player cố định "tao – mày" |
+| Đặt biệt danh | Trang 1, Châu đặt "Tí Nổ" (`q_m1_main_01.s03`) trở đi | Châu gọi Đức là "Tí Nổ", không gọi "Đức" / "ông Đức" |
+| Giới thiệu Hạ | Trang 2, `q_m1_main_02.s09` | Trước câu "Mình tên là Hạ." chỉ hiện "Bạn học nữ" (nhãn tương tác và khung thoại) |
+
+**Ngoại lệ (giữ nguyên theo kịch bản trang 15–17):** sau selfie ở Trang 1, Player còn nói "Đức. Cậu che tớ rồi" và lựa chọn "Ừ, kệ cậu".
+
 > **SUPERSEDED:** D-14 ("giữ cậu – tớ cho cả nhóm, 'tui' chỉ cho nhân vật phụ") và quy tắc "cậu – tớ" của `GDD.md` v0.3 §6.
 
 Từ đệm miền Nam vừa phải: "nè", "nha", "nghen", "hông", "lẹ", "vầy". Không dùng tên người thật, không dùng thuật ngữ bệnh lý cho áp lực học.
@@ -124,7 +133,7 @@ Thoại mẫu trích từ bản v1.3/v1.4. Vài câu lấy từ bản trước k
 | 2 · Hai người lạ | Đi tới đầu hiên (K1) | **Hạ:** "Có… nếu mọi người không ngại." · **Quân:** "Tớ giữ giấy. Gió thổi bay mất." |
 | 3 · Gấp thuyền, viết lời ước | Chọn kiểu gấp; chọn lời ước: "Mai mốt vẫn chơi chung vầy." / "Lớp 7 vui hơn lớp 6." / "Bí mật." | **Hạ:** "Viết một điều ước lên buồm đi. Thuyền chạy tới đâu, điều ước theo tới đó." · **Đức:** "Tớ ước… thuyền tớ đừng lật!" |
 | 4 · Đua thuyền | Minigame thả thuyền + lái tránh rác và xoáy nước (`02` §2.4.2). Thắng = thuyền người chơi về đích không lật. Cố định: thuyền Đức lật ngay khi thả, **Quân luôn về nhất** (CONFIRMED 20/11), Hạ đẹp nhất nhưng chậm | **Đức:** "Có người tác động dòng nước!" · **Quân:** "Thuyền tớ… hình như xa nhất." |
-| 5 · Ký tên | Chụp năm chiếc thuyền **ngay lúc vừa thả**; thuyền Player trôi mất nên chép lời ước lên buồm thuyền Hạ; mọi người ký (K2, K1) | **Hạ:** "Hạ nè. Lớp bên." · **Quân:** "Quân. Cũng lớp bên." |
+| 5 · Ký tên | Chụp năm chiếc thuyền **ngay lúc vừa thả**; thuyền Player trôi mất nên chép lời ước lên buồm thuyền Hạ; mọi người ký (K2, K1) | **Hạ:** "Mình tên là Hạ." · **Quân:** "Quân. Cũng lớp bên." |
 
 - **Hết Trang khi:** ký xong buồm. **Nhận được:** trang Album "Lần đầu đủ năm" (ảnh năm chiếc thuyền, không có người).
 - **Phòng 2026:** thuyền giấy trên bàn, cạnh khung kính mật lệnh. **Lưu:** lời ước (1 trong 3).

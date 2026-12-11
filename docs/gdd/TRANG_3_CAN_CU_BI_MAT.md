@@ -38,7 +38,7 @@ Quân bắt đầu đi về lối sân sau ngay sau câu cuối. Khi Player tụ
 ### Gặp Châu
 
 - **Player** “Sao bà chui ra tít tận đây vậy? Tí Nổ đâu?”
-- **Châu** “Tui cũng không biết. Ông Đức rủ tui đi kiếm căn cứ bí mật. Mà tới đây cái ổng mất tiêu. Chắc ổng ở đâu đó quanh đây thôi, tui cũng đang ngó nè.”
+- **Châu** “Tui cũng không biết. Tí Nổ rủ tui đi kiếm căn cứ bí mật.”
 
 ### Gặp Đức ở góc sân cũ
 
@@ -115,14 +115,15 @@ Minigame dùng cơ chế ghép câu hiện có. Nội dung ghép của Điều 4
 
 Trả điều khiển và hiện bong bóng trên đầu Đức. Khi Player tương tác, chạy đoạn treo biển đã có trong các ảnh của file Word.
 
-1. **Đức** “Tên tao trên biển phải viết to nhất!”
-2. **Châu** “Không có chuyện đó. Ai cũng bằng nhau.”
-3. **Hạ** “Đức mà viết to nhất là tên Quân bị chen mất đó.”
-4. **Đức** “Mới thành lập đã bị cắt quyền lợi rồi!”
-5. **Quân** “Vậy từ nay có chỗ gặp nhau rồi.”
-6. **Đức** “Đây là địa bàn của tụi mình!”
-7. **Châu** “Đừng gọi là địa bàn. Nghe ghê quá.”
-8. **Đức** “{player_name} ơi, chụp tấm biển khai trương giùm tao nha!”
+1. **Đức** “Viết bảng tên đánh dấu địa bàn nào.”
+2. **Đức** “Tên tao trên biển phải viết to nhất!”
+3. **Châu** “Không có chuyện đó. Ai cũng bằng nhau.”
+4. **Hạ** “Đức mà viết to nhất là tên Quân bị chen mất đó.”
+5. **Đức** “Mới thành lập đã bị cắt quyền lợi rồi!”
+6. **Quân** “Vậy từ nay có chỗ gặp nhau rồi.”
+7. **Đức** “Đây là địa bàn của tụi mình!”
+8. **Châu** “Đừng gọi là địa bàn. Nghe ghê quá.”
+9. **Đức** “{player_name} ơi, chụp tấm biển khai trương giùm tao nha!”
 
 ## 5. Chụp ảnh và kết Trang
 
@@ -150,5 +151,5 @@ Trả điều khiển và hiện bong bóng trên đầu Đức. Khi Player tư�
 - Đi theo thứ tự Quân → Châu → Đức. Xác nhận từng bong bóng xuất hiện đúng lượt, Quân dẫn trước và chờ nếu Player dừng. Hạ và Châu giữ khoảng cách ở hai bên. Đủ năm người khi cảnh Đức bắt đầu.
 - Thử cả hai nhánh tại Đức. Hai nhánh có thoại riêng rồi cùng chuyển sang ba điểm khảo sát. Kiểm tra từng lời thoại khảo sát, lời thoại mới trước và sau dọn dẹp, ba lựa chọn trang trí, và các lần trả điều khiển giữa Hạ, Châu và Đức.
 - Đối chiếu xưng hô theo người nói và người nghe ở cả hai nhánh. Kiểm tra tên Player trong lời thoại của Hạ và Đức. Với cả Player nam và nữ, câu “Ông nói như có cả trăm người muốn vô vậy” vẫn gọi Đức.
-- Kiểm tra Điều 1–5 theo đúng người nói, câu trêu Đức ngay sau Điều 2, nội dung ghép khớp lời thoại và đủ ba câu sau minigame. Xác nhận tám câu ở cảnh treo biển xuất hiện sau khi tương tác với Đức.
+- Kiểm tra Điều 1–5 theo đúng người nói, câu trêu Đức ngay sau Điều 2, nội dung ghép khớp lời thoại và đủ ba câu sau minigame. Xác nhận chín câu ở cảnh treo biển xuất hiện sau khi tương tác với Đức.
 - Canh ảnh trên máy tính và cảm ứng. Thử chụp lệch biển rồi chụp lại, giữ ảnh đạt và kiểm ảnh thật trong ô Album. Thử cả ba lựa chọn kết, kiểm tra hoàn thành Trang, Hub và khả năng tiếp tục từ mốc lưu giữa Trang.

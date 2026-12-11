@@ -54,7 +54,7 @@ describe('gói nội dung trong repo', () => {
     if (introductions.kind !== 'choice') throw new Error('Thiếu lựa chọn làm quen Trang 2');
     for (const option of introductions.options) {
       expect(option.lines).toEqual(expect.arrayContaining([
-        expect.objectContaining({ speaker: 'NPC_C', text: 'Hạ nè.' }),
+        expect.objectContaining({ speaker: 'NPC_C', text: 'Mình tên là Hạ.' }),
         expect.objectContaining({ speaker: 'NPC_B', text: 'Còn tui là Châu. Hai người tên gì?' }),
         expect.objectContaining({ speaker: 'NPC_D', text: expect.stringContaining('Còn tớ là Quân.') }),
       ]));
