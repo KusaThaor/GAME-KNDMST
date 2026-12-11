@@ -14,7 +14,7 @@ import type { EventBus } from '../../core/eventBus';
 import { recordMg, type MinigameDifficulty, type SaveState } from '../../core/save';
 import type { AlbumModel } from '../../systems/album';
 import { albumMarkerVisible } from '../../systems/albumTour';
-import { BOX_QUEST_ID, INTRO_BEAT_OF_LINE, INTRO_CUTSCENE_STEP, INTRO_SHOT_OF_BEAT, MEMORY_BOX_ID, NOTEBOOK_ID, NOTEBOOK_LINES, NOTEBOOK_READ_FLAG, PAPER_READING_TEXT, enteredPage1, notebookRead } from '../../systems/hubIntro';
+import { BOX_QUEST_ID, INTRO_BEAT_OF_LINE, INTRO_CUTSCENE_STEP, INTRO_SHOT_OF_BEAT, MEMORY_BOX_ID, NOTEBOOK_ID, NOTEBOOK_LINES, NOTEBOOK_READ_FLAG, PAPER_READING_TEXT, enteredAnyMemory, enteredPage1, notebookRead } from '../../systems/hubIntro';
 import type { PhotoModeController } from './photoModeController';
 import { claimDailyQuest as claimDailyQuestReward, countClaimableDailyQuests, ensureDailyQuests, recordDailyQuestProgress } from '../../systems/dailyQuests';
 import type { PlayerProfile } from '../../systems/dialogue';
@@ -26,7 +26,7 @@ import type { GameInput } from '../input';
 import { MinigameHost } from '../minigames/host';
 import { nextVaultRunKey, settleVaultRound } from '../../systems/rewards';
 import { getMinigame } from '../minigames/registry';
-import { buildHubScene, type BoxItemView, type HubScene } from '../scenes/hubScene';
+import { buildHubScene, HUB_CHAIR_ID, type BoxItemView, type HubScene } from '../scenes/hubScene';
 import type { GameView } from '../view';
 import type { PhotoRunner } from './photoRunner';
 import type { PresentationQueue } from './presentationQueue';
@@ -323,7 +323,7 @@ export function createHubController(deps: HubControllerDeps) {
     hubCursor = null; hubMouseHover = null; boxBusy = false; boxLinesSaid = false;
     notebookRun = false; paperRun = false; boxStorySaid = false; introDirecting = false;
     migrateOldSaveIntro();
-    hubScene = buildHubScene(idx.pack.hub, HUB_CONFIG);
+    hubScene = buildHubScene(idx.pack.hub, HUB_CONFIG, { start: enteredAnyMemory(save) ? 'room' : 'desk' });
     refreshHubScene();
     view.setScene(hubScene.scene, hubScene.camera);
     ui.set({ mode: 'hub', inReplay: false, canEndDay: false, panel: null, dayEnd: null, fade: { on: false, label: '' }, cosmetics: currentCosmeticsView() });
@@ -382,7 +382,8 @@ export function createHubController(deps: HubControllerDeps) {
   const hubLabel = (id: string | null) => {
     if (!id) return null;
     if (id === 'itr.hub.lamp') return hubScene?.lampOn ? 'Tắt đèn bàn' : 'Bật đèn bàn';
-    if (id === 'itr.hub.bed') return hubScene?.isSitting ? 'Đứng dậy khỏi giường' : 'Nằm / Ngồi lên giường nghỉ';
+    if (id === 'itr.hub.bed') return hubScene?.sittingAt === 'bed' ? 'Đứng dậy khỏi giường' : 'Nằm / Ngồi lên giường nghỉ';
+    if (id === HUB_CHAIR_ID) return 'Ngồi vào bàn học';
     if (id === 'itr.hub.book') return 'Mở tập hồ sơ báo cáo tài chính (Q4/2026)';
     return idx.pack.hub.interactables.find((i) => i.id === id)?.label ?? null;
   };
@@ -414,6 +415,11 @@ export function createHubController(deps: HubControllerDeps) {
             : { speaker: 'player', text: 'Tắt bớt đèn cho dịu mắt một chút.' },
         ]);
       });
+      return;
+    }
+    if (id === HUB_CHAIR_ID) {
+      hubScene?.sitAtDesk();
+      ui.set({ hubSitting: true });
       return;
     }
     if (id === 'itr.hub.bed') {
@@ -831,7 +837,7 @@ export function createHubController(deps: HubControllerDeps) {
 
   const hubActionable = (id: string | null) => {
     if (!id) return false;
-    if (id === NOTEBOOK_ID || id === 'itr.hub.phone' || id === 'itr.hub.lamp' || id === 'itr.hub.bed' || id === 'itr.hub.book') return true;
+    if (id === NOTEBOOK_ID || id === 'itr.hub.phone' || id === 'itr.hub.lamp' || id === 'itr.hub.bed' || id === 'itr.hub.book' || id === HUB_CHAIR_ID) return true;
     if (!introDone()) return id === MEMORY_BOX_ID;
     return id === 'itr.hub.memory_box' || id === 'itr.hub.shelf' || id === 'itr.hub.rulebook' || engine.peek('interact', id);
   };

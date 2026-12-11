@@ -51,9 +51,9 @@ describe('token {act:...}', () => {
 
 describe('chuỗi đã thay: laptop y nguyên, cảm ứng sạch', () => {
   const cases: { name: string; raw: string; old: string }[] = [
-    { name: 'hub.ts mục tiêu sổ đỏ', raw: JSON.stringify(hubContent).match(/Lại bàn học xem cuốn sổ cũ ·[^"]*/)![0], old: 'Lại bàn học xem cuốn sổ cũ · nhấn E khi tới gần sổ đỏ có kim cương vàng' },
+    { name: 'hub.ts mục tiêu sổ đỏ', raw: JSON.stringify(hubContent).match(/Lại bàn học xem cuốn sổ cũ ·[^"]*/)![0], old: 'Lại bàn học xem cuốn sổ cũ · nhấn E khi tới gần Album có kim cương vàng' },
     { name: 'hub.ts mục tiêu mở thùng', raw: JSON.stringify(hubContent).match(/Tìm kỷ vật của nhóm trong thùng carton cũ ·[^"]*/)![0], old: 'Tìm kỷ vật của nhóm trong thùng carton cũ · nhấn E để mở thùng' },
-    { name: 'hubRoom view', raw: HUB_BOX_HINTS.view, old: 'Mẩu giấy chưa sáng — hãy xem cuốn sổ đỏ trên bàn học trước. Giờ cứ xem thử các món trong thùng · Esc để đóng hộp' },
+    { name: 'hubRoom view', raw: HUB_BOX_HINTS.view, old: 'Mẩu giấy chưa sáng — hãy xem cuốn Album trên bàn học trước. Giờ cứ xem thử các món trong thùng · Esc để đóng hộp' },
     { name: 'hubRoom first', raw: HUB_BOX_HINTS.first, old: 'Bấm vào mẩu giấy gấp tư đang sáng · hoặc rê chuột khám phá các đồ vật trong thùng' },
     { name: 'hubRoom normal', raw: HUB_BOX_HINTS.normal, old: 'Bấm vào một món để xem · món đang sáng sẽ đưa bạn về quá khứ · Esc để đóng hộp' },
     ...[

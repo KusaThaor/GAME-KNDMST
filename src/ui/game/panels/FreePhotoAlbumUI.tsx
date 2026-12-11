@@ -10,6 +10,7 @@ import { isTouchPrimary } from '../keyboardAvoid';
 import type { FreePhotoView, FreePhotosView, UiActions } from '../store';
 import { WASHI_STYLES } from './albumCatalog';
 import { AlbumSticker } from './albumStickers';
+import { CameraGlyph } from './AlbumStoryLeaf';
 import { photoDateLabel } from './freePhotoDate';
 import { PlacedStickers, type PreviewPlacedSticker, type StickerHandlers } from './PlacedStickers';
 
@@ -40,13 +41,7 @@ function Snapshot({ photo, onOpen }: { photo: FreePhotoView; onOpen: (id: string
   );
 }
 
-function OpenCameraButton({ a }: { a: UiActions }) {
-  return (
-    <button type="button" class="g-free-open-camera" data-act="free-open-camera" onClick={() => { a.closePanel(); a.cameraOpen(); }}>
-      📷 {T.open}
-    </button>
-  );
-}
+const openCamera = (a: UiActions) => () => { a.closePanel(); a.cameraOpen(); };
 
 /** Mảnh ghi chú dán tự do: kéo để dời (thả trong trang), bấm để sửa. */
 function PageNote({ pageId, note, a, onEdit }: { pageId: string; note: FreePageNote; a: UiActions; onEdit: (pageId: string, noteId: string) => void }) {
@@ -115,17 +110,21 @@ export function FreeCoverLeaf(props: FreeLeafProps & { message?: string | null }
   return (
     <section class={`g-album-page g-album-cover-page g-free-cover ${dragging ? 'drop-ready' : ''}`} data-drop-page={COVER_PAGE_ID}>
       <div class="g-cover-badge">{T.album_tab_free.toUpperCase()}</div>
-      <figure class="g-snap frame-polaroid g-free-cover-snap" style={{ transform: 'rotate(-2deg)', ...(newest && aspect ? { '--a': String(aspect) } : {}) }}>
-        <SnapTape washi="auto" />
-        <div class="g-snap-img">
-          {newest ? <img src={newest.url!} alt="" draggable={false} onLoad={(e) => { const img = e.currentTarget as HTMLImageElement; if (img.naturalHeight) setAspect(img.naturalWidth / img.naturalHeight); }} /> : <span class="g-snap-blank"><AlbumSticker kind="camera" /></span>}
-        </div>
-      </figure>
+      {newest ? (
+        <figure class="g-snap frame-polaroid g-free-cover-snap" style={{ transform: 'rotate(-2deg)', ...(aspect ? { '--a': String(aspect) } : {}) }}>
+          <SnapTape washi="auto" />
+          <div class="g-snap-img">
+            <img src={newest.url!} alt="" draggable={false} onLoad={(e) => { const img = e.currentTarget as HTMLImageElement; if (img.naturalHeight) setAspect(img.naturalWidth / img.naturalHeight); }} />
+          </div>
+        </figure>
+      ) : (
+        <button type="button" class="g-snap frame-polaroid g-free-cover-snap is-camera" data-act="free-open-camera" aria-label={T.open} style={{ transform: 'rotate(-2deg)' }} onClick={openCamera(a)}>
+          <SnapTape washi="auto" />
+          <span class="g-snap-img"><span class="g-snap-blank"><CameraGlyph /></span></span>
+        </button>
+      )}
       {view.items.length === 0 ? (
-        <>
-          <p class="g-free-empty" data-testid="free-empty">{T.album_empty}</p>
-          <OpenCameraButton a={a} />
-        </>
+        <p class="g-free-empty" data-testid="free-empty">{T.album_empty}</p>
       ) : (
         <p class="g-cover-title">{T.album_cover_title}</p>
       )}
@@ -152,16 +151,14 @@ export function FreePageLeaf(props: FreeLeafProps & { page: number; onOpen: (id:
         return (
           <div key={photo?.id ?? slot} class="g-snap-cell">
             {photo ? <Snapshot photo={photo} onOpen={onOpen} /> : slot >= limit ? null : (
-              <div class="g-snap is-waiting" data-testid="free-slot-empty" style={{ transform: `rotate(${CFG.default_tilts[slot % CFG.default_tilts.length] / 2}deg)` }}>
+              <button type="button" class="g-snap is-waiting" data-testid="free-slot-empty" data-act="free-open-camera" aria-label={`${T.slot_waiting} — ${T.open}`} onClick={openCamera(a)} style={{ transform: `rotate(${CFG.default_tilts[slot % CFG.default_tilts.length] / 2}deg)` }}>
                 <SnapTape washi="auto" />
-                <span>{T.slot_waiting}</span>
-                <OpenCameraButton a={a} />
-              </div>
+                <CameraGlyph size={34} />
+              </button>
             )}
           </div>
         );
       })}
-      <span class="g-free-folio">{page + 1}</span>
       <Overlays {...props} pageId={pageId} />
     </section>
   );

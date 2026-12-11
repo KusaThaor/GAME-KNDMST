@@ -10,6 +10,8 @@ export type IapPackId = 'pack_stickers' | 'pack_papers' | 'pack_vip';
 export interface IapPackInfo {
   id: IapPackId;
   title: string;
+  /** Tên ngắn in trên từng ô món. */
+  short: string;
   subtitle: string;
   currency: 'coin' | 'stamp';
   price: number;
@@ -24,6 +26,7 @@ export const IAP_PACKS: readonly IapPackInfo[] = [
   {
     id: 'pack_stickers',
     title: 'Bộ Sticker Độc Quyền',
+    short: 'Gói Sticker',
     subtitle: '7 sticker đặc biệt + 2 băng dính washi',
     currency: 'coin',
     price: 350,
@@ -37,6 +40,7 @@ export const IAP_PACKS: readonly IapPackInfo[] = [
   {
     id: 'pack_papers',
     title: 'Bộ Giấy & Bìa Thanh Xuân',
+    short: 'Gói Giấy & Bìa',
     subtitle: '3 màu giấy pastel + 2 họa tiết + bìa anh đào',
     currency: 'stamp',
     price: 65,
@@ -56,6 +60,7 @@ export const IAP_PACKS: readonly IapPackInfo[] = [
   {
     id: 'pack_vip',
     title: 'Combo Sổ Trọn Bộ',
+    short: 'Combo',
     subtitle: 'Toàn bộ sticker, màu giấy & Bìa Viền Vàng',
     currency: 'stamp',
     price: 95,

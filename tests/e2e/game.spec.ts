@@ -219,7 +219,7 @@ test.describe('phần khung game', () => {
     await expect(page.locator('[data-testid="feedback"]')).toHaveCount(0);   // bot đã bấm "Bỏ qua" ở form
     await page.evaluate(() => window.__game!.hubClick('itr.hub.notebook'));
     await expect(page.locator('[data-testid="panel-album"]')).toBeVisible();
-    await expect(page.locator('[data-testid="album-progress"]')).toHaveText(`${DAYS.length}/${DAYS.length} trang`);
+    await expect(page.locator('[data-testid="album-progress"]')).toHaveCount(0);   // đầu bảng không còn "Album Kỷ Niệm (n/n trang)" (chủ dự án 11/12)
     // Bìa + Trang 1 (mở mặc định); sau đó lật sang các trang tiếp theo
     await expect(page.locator('.g-cover img')).toBeVisible();
     await expect(page.locator('[data-page="page.d.g06.01"] [data-testid="album-photo"]').first()).toBeVisible({ timeout: 30_000 });

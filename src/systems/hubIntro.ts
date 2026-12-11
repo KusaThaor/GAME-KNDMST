@@ -22,8 +22,11 @@ export const PAPER_READING_TEXT = 'Mật lệnh số 01 – C…';
 /** Nhịp camera của cutscene theo chỉ số dòng của `q_hub_pd_01.s01` (nhịp 4 gồm hai dòng). */
 export const INTRO_BEAT_OF_LINE: readonly number[] = [1, 2, 3, 4, 4, 5];
 export type IntroShot = 'box' | 'window' | 'desk' | 'notebook' | null;
-/** Khung camera từng nhịp: 1 = góc nhìn thứ nhất (sáng dần), 2 = thùng, 3 = cửa sổ, 4 = bàn, 5 = bìa sổ đỏ. */
-export const INTRO_SHOT_OF_BEAT: Record<number, IntroShot> = { 1: null, 2: 'box', 3: 'window', 4: 'desk', 5: 'notebook' };
+/**
+ * Khung camera từng nhịp: 1 = góc nhìn thứ nhất (sáng dần), 2 = thùng, 3 và 4 = vẫn ngồi ở bàn (null = mắt người ngồi ghế),
+ * 5 = bìa Album. Chủ dự án 11/12: câu "Chán thiệt chứ…" và "Haiz, cuối cùng…" dùng cùng một góc máy ngồi bàn.
+ */
+export const INTRO_SHOT_OF_BEAT: Record<number, IntroShot> = { 1: null, 2: 'box', 3: null, 4: null, 5: 'notebook' };
 
 const me = (text: string): DialogueLine => ({ speaker: 'player', text });
 
@@ -38,6 +41,12 @@ export const NOTEBOOK_LINES: readonly DialogueLine[] = [
 export function enteredPage1(save: SaveState): boolean {
   const st = save.days[PAGE1_DAY_ID]?.state;
   return st === 'in_progress' || st === 'completed' || save.current.memory_day_id === PAGE1_DAY_ID;
+}
+
+/** Đã vào ít nhất một ký ức → mỗi lần về phòng đứng ở giữa phòng; chưa thì còn là phần mở đầu, ngồi ở ghế bàn học. */
+export function enteredAnyMemory(save: SaveState): boolean {
+  return enteredPage1(save) || !!save.current.memory_day_id
+    || Object.values(save.days).some((d) => d.state === 'in_progress' || d.state === 'completed');
 }
 
 /** Đã đọc xong sổ đỏ: cờ mới, hoặc quest nhập môn đã hoàn tất, hoặc đã vào Trang 1 (save cũ). */

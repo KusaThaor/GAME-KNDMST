@@ -54,6 +54,19 @@ export function makeLaptop(): THREE.Group {
   return g;
 }
 
+/** Xấp giấy trắng trên bàn học: vài tờ lệch nhau. Cao ≈ 2 cm, đáy y = 0. Không chữ. */
+export function makePaperStack(): THREE.Group {
+  const g = new THREE.Group();
+  const sheets: [number, number, number][] = [[0, 0, 0], [0.006, -0.004, 0.05], [-0.004, 0.003, -0.04], [0.003, 0.002, 0.09]];
+  sheets.forEach(([dx, dz, turn], i) => {
+    const s = box(0.2, 0.005, 0.28, i % 2 ? '#f1f1ee' : '#fdfdfb', 0.001);
+    s.position.set(dx, 0.0025 + i * 0.0052, dz);
+    s.rotation.y = turn;
+    g.add(s);
+  });
+  return g;
+}
+
 /** Khung ảnh treo tường (mặt trước +z, gắn vào tường tại z = 0): viền gỗ, nền giấy, ảnh, lớp kính mỏng. */
 export function makeWallFrame(w: number, h: number, art: string): THREE.Group {
   const g = new THREE.Group();

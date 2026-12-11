@@ -18,9 +18,10 @@ export const HUB_ROOM = {
   size: { w: 7, d: 5, h: 2.8 },
   /** Player 23 tuổi (GDD 01 §3). */
   eye_height: 1.6,
-  spawn: { x: 0, z: 1.7 },
-  /** Điểm nhìn đầu tiên: ngồi trên ghế bàn học, nhìn vào bàn (chủ dự án chốt 10/12). Đi tới/lui thì đứng dậy. */
-  seat: { x: 1.9, z: -1.42, eye_height: 1.12, pitch_deg: -22 },
+  /** Điểm trở về sau mỗi ký ức (và mọi lần vào phòng khi đã qua ký ức đầu): đứng giữa phòng, nhìn về tường cửa sổ (chủ dự án 11/12). */
+  return_point: { x: 0, z: 0.4 },
+  /** Điểm nhìn mở đầu và chỗ ngồi của ghế bàn học (chủ dự án chốt 10/12). Đi tới/lui thì đứng dậy. */
+  seat: { x: 1.9, z: -1.28, eye_height: 1.2, pitch_deg: -25 },
   move: { walk: 1.5, run: 2.4, body_radius: 0.25 },
   /**
    * Góc nhìn thứ nhất 360 độ tự do từ tầm mắt cố định: xoay người nhìn mọi hướng trong phòng (kéo chuột/chạm, rê mép, phím mũi tên).
@@ -34,12 +35,16 @@ export const HUB_ROOM = {
     memory_box: { x: -2.75, z: -1.85 },
     desk: { x: 1.9, z: -2.05 },
     bed: { x: 2.65, z: 1.3 },
-    /** Sổ đỏ = Album (chủ dự án chốt 10/12): một vật duy nhất trên bàn học, mở ra là giao diện Album. */
-    album: { x: 1.55, z: -1.9 },
-    notebook: { x: 1.55, z: -1.9 },
+    /** Album (vật trên bàn giữ hình quyển sổ đỏ; chủ dự án chốt 10/12). Mặt bàn xếp không chồng nhau: trái → phải là Album, laptop, xấp giấy, điện thoại. */
+    album: { x: 1.45, z: -1.9 },
+    notebook: { x: 1.45, z: -1.9 },
     /** Laptop procedural trên bàn học (đồ trang trí, không tương tác). */
-    laptop: { x: 2.12, z: -2.12 },
-    phone: { x: 2.45, z: -1.95 },
+    laptop: { x: 1.92, z: -2.12 },
+    /** Xấp giấy trắng (đồ trang trí). */
+    papers: { x: 2.3, z: -1.86 },
+    /** Khung ảnh kính ở mép sau, giữa laptop và đèn. */
+    frame: { x: 2.34, z: -2.31 },
+    phone: { x: 2.64, z: -1.92 },
     shelf: { x: 2.2, z: -2.3 },
     /** Sổ luật Căn cứ (N-08): đứng ở đầu phải ván dưới của kệ. */
     rulebook: { x: 3.03, z: -2.2 },
@@ -97,7 +102,7 @@ export const HUB_BOX_LINES = {
 /** Lời thoại riêng biệt khi bấm vào từng kỷ vật chưa mở (màu mờ) trong hộp */
 export const HUB_ARTIFACT_LOCKED_LINES: Record<string, DialogueLine[]> = {
   // PROPOSED: bấm mẩu giấy khi chưa đọc sổ đỏ (GDD §3: chưa phát sáng, chưa chọn được).
-  art_m1_01: [me('Mẩu giấy này nhìn chưa ra gì cả… hay là ra bàn xem lại cuốn sổ đỏ trước đã.')],
+  art_m1_01: [me('Mẩu giấy này nhìn chưa ra gì cả… hay là ra bàn xem lại cuốn Album trước đã.')],
   art_m1_02: [
     narr('Một chiếc thuyền giấy gấp bằng giấy vở ô ly cũ, nếp gấp vẫn còn ngay ngắn dù giấy đã ngả màu.'),
     me('Chiếc thuyền giấy tụi mình từng thả dưới mương nước sau trường những chiều mưa lớp 7... Mình cần nhớ lại Trang 1 trước đã.'),
@@ -116,7 +121,7 @@ export const HUB_ARTIFACT_LOCKED_LINES: Record<string, DialogueLine[]> = {
 export const HUB_BOX_HINTS = {
   /** Mở thùng trước khi đọc sổ: chỉ xem (mẩu giấy chưa sáng, chưa chọn được). */
   // PROPOSED (chưa có trong GDD): giải thích vì sao mẩu giấy chưa sáng khi mở thùng sớm.
-  view: 'Mẩu giấy chưa sáng — hãy xem cuốn sổ đỏ trên bàn học trước. Giờ cứ xem thử các món trong thùng · {act:close} để đóng hộp',
+  view: 'Mẩu giấy chưa sáng — hãy xem cuốn Album trên bàn học trước. Giờ cứ xem thử các món trong thùng · {act:close} để đóng hộp',
   first: 'Bấm vào mẩu giấy gấp tư đang sáng · hoặc {act:hover} khám phá các đồ vật trong thùng',
   normal: 'Bấm vào một món để xem · món đang sáng sẽ đưa bạn về quá khứ · {act:close} để đóng hộp',
 };

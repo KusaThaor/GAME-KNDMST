@@ -18,7 +18,7 @@ export const HUB: HubContent = {
   intro_quest_id: 'q_hub_pd_01',
   interactables: [
     { id: 'itr.hub.memory_box', label: 'Hộp Kỷ Vật', position: [-0.9, 0.6], kind: 'object' },
-    { id: 'itr.hub.notebook', label: 'Sổ đỏ', position: [1.85, -1.9], kind: 'object' },
+    { id: 'itr.hub.notebook', label: 'Album', position: [1.45, -1.9], kind: 'object' },
     { id: 'itr.hub.shelf', label: 'Kệ', position: [2.2, -1.6], kind: 'object' },
     { id: 'itr.hub.phone', label: 'Điện thoại', position: [1.5, 0.8], kind: 'object' },
     { id: 'itr.hub.rulebook', label: 'Sổ luật Căn cứ', position: [3.04, -2.28], kind: 'object' },
@@ -63,7 +63,7 @@ export const HUB_QUESTS: Quest[] = [
         kind: 'interact',
         target: 'itr.hub.notebook',
         // GDD §3 (mục tiêu) + vế chỉ cách bấm: PROPOSED — chờ chủ dự án duyệt chữ.
-        objective: 'Lại bàn học xem cuốn sổ cũ · {act:interact} khi tới gần sổ đỏ có kim cương vàng',
+        objective: 'Lại bàn học xem cuốn sổ cũ · {act:interact} khi tới gần Album có kim cương vàng',
       },
     ],
   },

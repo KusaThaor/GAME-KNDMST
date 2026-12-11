@@ -3,7 +3,7 @@
  * Chơi bằng thao tác thật: click / chạm vào sổ đỏ, thùng, mẩu giấy; qua thoại bằng Space (desktop) hoặc chạm vùng đọc (cảm ứng).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { expectCleanLayout, openGame, backToTouch } from './helpers/mobile';
+import { expectCleanLayout, openGame } from './helpers/mobile';
 import { exposeUi } from './helpers/uiState';
 
 const ui = (page: Page) => page.evaluate(() => window.__ui!.get() as unknown as {
@@ -49,9 +49,9 @@ for (const kind of ['desktop', 'touch'] as const) {
         return s.profile;
       });
       if (!touch) await page.keyboard.up('KeyW');
-      expect(beats).toHaveLength(6);                                         // 5 nhịp, nhịp 4 gồm hai dòng
+      expect(beats).toHaveLength(7);                                         // 5 nhịp = 7 lượt bấm (b96e8c5 chia dòng dài)
       expect(beats[0]).toBe('Năm 2026. Mới chuyển trọ về gần chỗ làm việc mới.');
-      expect(beats[5]).toContain('Tên của mình mờ hết trơn rồi…');
+      expect(beats[6]).toContain('Tên của mình mờ hết trơn rồi…');
       if (touch) await expectCleanLayout(page, `${kind}: form tên`, '[data-testid="profile"]');
       await page.fill('[data-act="name"]', 'Ánh Dương');
       await page.click('[data-act="gender-female"]');
@@ -61,7 +61,18 @@ for (const kind of ['desktop', 'touch'] as const) {
       // --- sau form: quest sổ đỏ + marker, trả điều khiển
       await expect.poll(async () => (await active(page)).includes('q_hub_pd_01.s02')).toBe(true);
       await expect.poll(async () => (await ui(page)).objective).toContain('cuốn sổ cũ');
-      if (touch) await backToTouch(page);
+      // Vuốt một đoạn ngắn để quay về chế độ cảm ứng sau khi gõ form. Vuốt = xoay nhìn; còn CHẠM vào cảnh là tương tác vật gần nhất
+      // (đang ngồi ghế thì mở đọc cuốn Album ngay, trước ca 02 muốn xem thùng sớm).
+      if (touch) {
+        const vp = page.viewportSize()!;
+        const cdp = await page.context().newCDPSession(page);
+        const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: vp.height * 0.4 }] });
+        await send('touchStart', vp.width * 0.6);
+        for (let k = 1; k <= 5; k++) await send('touchMove', vp.width * 0.6 + k * 16);
+        await send('touchEnd');
+        await cdp.detach();
+        await expect.poll(async () => ((await page.evaluate(() => window.__game!.state())) as unknown as { device: string }).device).toBe('touch');
+      }
 
       // --- ca 02: mở thùng trước → chỉ xem, mẩu giấy chưa phát sáng, thử chọn không kích hoạt ký ức
       await page.evaluate(() => window.__game!.hubTeleport(-1.4, -1.0, 2.3));

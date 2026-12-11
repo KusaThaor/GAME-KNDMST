@@ -272,6 +272,8 @@ export const PHOTO_TEXT = {
   washi_locked_shop: 'Đang xem thử. Mở khóa trong Cửa hàng của Album để dùng.',
   add_note: 'Thêm ghi chú / quote',
   add_note_short: 'Ghi chú',
+  /** Chữ trên nút ở hàng đầu quyển sổ (chủ dự án 11/12); tên đọc được vẫn là `add_note`. */
+  add_note_button: '+ NOTE',
   note_label: 'Ghi chú / quote',
   note_placeholder: 'Ghi chú…',
   note_drag_hint: 'Kéo mảnh ghi chú trên trang để dời chỗ.',

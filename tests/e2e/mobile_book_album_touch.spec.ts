@@ -110,6 +110,7 @@ test.describe('Album trang trí: nút × gỡ sticker trên cảm ứng', () => 
         await page.locator('[data-act="album-open"]').tap();
         await expect(page.locator('.g-album-book')).toBeVisible({ timeout: 10_000 });
         await page.waitForTimeout(800);
+        await page.locator('[data-act="album-decor-toggle"]').tap();     // thanh trang trí thu gọn mặc định
         // dán thử một sticker bằng cách chạm vào sticker khóa trên thanh (đường chơi thật)
         await tapLockedChip(page, true);
         await page.waitForTimeout(500);
@@ -156,6 +157,7 @@ test.describe('Album trang trí: laptop giữ nguyên (× chỉ hiện khi rê c
     await page.locator('[data-act="album-open"]').click();
     await expect(page.locator('.g-album-book')).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(800);
+    await page.locator('[data-act="album-decor-toggle"]').click();
     await tapLockedChip(page, false);
     const stk = page.locator('.g-placed-sticker');
     await expect(stk).toHaveCount(1);

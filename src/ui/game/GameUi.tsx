@@ -29,6 +29,7 @@ import { JournalPanel } from './panels/JournalPanel';
 import { MenuModal } from './panels/MenuModal';
 import { MinigameVaultPanel } from './panels/MinigameVaultPanel';
 import { NoteViewer } from './panels/NoteViewer';
+import { NotebookPeek } from './panels/NotebookPeek';
 import { PhonePanel } from './panels/PhonePanel';
 import { ProfileCard } from './panels/ProfileCard';
 import { RoomDecorPanel } from './panels/RoomDecorPanel';
@@ -90,7 +91,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.panel === 'phone' && <PhonePanel s={s} a={a} />}
       {s.panel === 'journal' && <JournalPanel s={s} a={a} />}
       {s.panel === 'book' && <BookModal s={s} a={a} />}
-      {s.panel === 'notebook' && <AlbumPanel s={s} a={a} />}
+      {s.panel === 'notebook' && <NotebookPeek s={s} />}
       {s.panel === 'room_decor' && <RoomDecorPanel s={s} a={a} />}
       {s.panel === 'wardrobe' && <WardrobePanel s={s} a={a} />}
       {s.panel === 'vault' && <MinigameVaultPanel s={s} a={a} />}
