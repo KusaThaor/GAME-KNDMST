@@ -178,11 +178,8 @@ describe('photoRunner (R-B3) — bỏ MULTI_SHOT hardcode, shot_prompts, countdo
     // Lần 1
     await vi.waitFor(() => expect(h.ui.get().photo?.phase).toBe('ready'));
     h.queue.signal('photo_start');
-    // Câu first_line hiện sau lần 1
-    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Khoan!'));
-    h.queue.signal('next');
-    // Mỗi câu là một khung: câu thứ hai hiện sau khi bấm Tiếp
-    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Tóc dựng kìa!'));
+    // Các câu ngắn trong cùng lượt nói được gộp vào một khung.
+    await vi.waitFor(() => expect(h.ui.get().dialogue?.text).toBe('Khoan! Tóc dựng kìa!'));
     h.queue.signal('next');
     // Lần 2
     await vi.waitFor(() => expect(h.ui.get().photo?.shot?.index).toBe(2));
@@ -198,7 +195,7 @@ describe('photoRunner (R-B3) — bỏ MULTI_SHOT hardcode, shot_prompts, countdo
     off();
 
     expect(seenPrompts).toEqual(['Lần 1 cho Minh', 'Lần 2 chỉnh góc', 'Lần 3 chốt']);
-    expect(seenDialogues).toEqual(['Minh Châu: Khoan!', 'Minh Châu: Tóc dựng kìa!']);
+    expect(seenDialogues).toEqual(['Minh Châu: Khoan! Tóc dựng kìa!']);
     expect(kept).toHaveLength(1);
     const resolved = await h.album.resolvePhoto('alb.d.g06.01.01', h.photos);
     expect(resolved?.key).toMatch(/^ph_/);

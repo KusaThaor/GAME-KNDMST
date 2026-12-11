@@ -1024,13 +1024,13 @@ test.describe('S2 Chặng 2 — đi lại, va chạm, khu, camera bị che, ản
     await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
     const t0 = Date.now();
     for (;;) {
-      const s = await page.evaluate(() => window.__game!.state() as { mode: string; days: Record<string, string>; ui: { feedback: unknown } });
-      if (s.mode === 'hub' && s.days['d.g07.03'] === 'completed' && s.ui.feedback) break;
+      const s = await page.evaluate(() => window.__game!.state() as { mode: string; days: Record<string, string>; ui: { feedback: unknown; surveyPending: unknown } });
+      if (s.mode === 'hub' && s.days['d.g07.03'] === 'completed' && (s.ui.feedback || s.ui.surveyPending)) break;
       if (Date.now() - t0 > 180_000) throw new Error('bot không về được phòng');
       await page.evaluate(() => window.__game!.botStep({ optional: false }));
       await page.waitForTimeout(100);
     }
-    await page.locator('[data-act="feedback-skip"]').click();
+    await page.locator('[data-act="feedback-dismiss"]').click();
     const cdp = await page.context().newCDPSession(page);
     /** Đếm listener thật (DevTools) trên window và document — không dựa vào số game tự báo. */
     const realListeners = async () => {

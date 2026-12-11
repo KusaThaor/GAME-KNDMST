@@ -1,6 +1,6 @@
 /**
  * R-P1 (chốt 25/11): bấm Thoát ở bất kỳ đâu → hiện Form phản hồi (không cần chơi hết Mốc).
- * "Quay lại chơi" đóng form; "Bỏ qua" (hoặc gửi) thì rời game về trang chủ.
+ * "Tiếp tục chơi" đóng form; nút x nhỏ đóng phiếu và rời game khi đang ở Menu Thoát.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -13,7 +13,7 @@ async function open(page: Page) {
 }
 
 test.describe('Thoát → Form phản hồi', () => {
-  test('phòng 2026: Esc → Thoát → form; Quay lại chơi đóng form; Thoát lần nữa → Bỏ qua → về trang chủ', async ({ page }) => {
+  test('phòng 2026: Esc → Thoát → form; tiếp tục chơi; Thoát lần nữa → đóng phiếu → về trang chủ', async ({ page }) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -29,7 +29,6 @@ test.describe('Thoát → Form phản hồi', () => {
     await expect(form).not.toContainText('[PLACEHOLDER]');
     await expect(form.locator('[data-q="notify"] input[type="radio"]')).toHaveCount(3);
     await form.locator('[data-q="notify"] label:has(input[value="no"])').click();
-    await form.locator('[data-act="feedback-next"]').click();
     await expect(form.locator('textarea[name="improve"]')).toHaveAttribute('maxlength', '500');
 
     await page.locator('[data-act="feedback-cancel"]').click();
@@ -39,7 +38,7 @@ test.describe('Thoát → Form phản hồi', () => {
     await page.keyboard.press('Escape');
     await page.locator('[data-act="menu-exit"]').click();
     await expect(form).toBeVisible();
-    await Promise.all([page.waitForURL((u) => !u.searchParams.has('play'), { timeout: 15_000 }), page.locator('[data-act="feedback-skip"]').click()]);
+    await Promise.all([page.waitForURL((u) => !u.searchParams.has('play'), { timeout: 15_000 }), page.locator('[data-act="feedback-dismiss"]').click()]);
     expect(errors).toEqual([]);
   });
 

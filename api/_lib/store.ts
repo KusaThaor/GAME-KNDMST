@@ -67,12 +67,27 @@ export interface CachedStats { at_ms: number; ttl_ms: number; body: unknown }
 export interface ProgressDoc { save: string; rev: number; updated_at: number }
 export type PutProgressOutcome = { status: 'ok'; rev: number; updated_at: number } | { status: 'conflict'; current: ProgressDoc | null };
 
-/** Phiếu khảo sát như ghi bởi api/_lib/feedback.ts. `aid` có thể có nhưng KHÔNG bao giờ đưa ra Sheet. */
+/** Phiếu khảo sát như ghi bởi api/_lib/feedback.ts. `aid` chỉ được xuất dạng mã giả danh cho research. */
 export interface FeedbackDoc {
   survey_version: string; placement: 'demo_end' | 'exit' | 'page1'; finished: boolean; kind: string; internal: boolean; created_ms: number;
-  stage?: 'a' | 'ab' | 'b'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
+  attempt_id?: string; stage?: 'a' | 'ab' | 'b'; trigger?: 'end' | 'menu' | 'return'; answers: Record<string, string | number | boolean | string[]>; aid?: string;
   /** Đáp án `notify` lấy lại từ phiếu sau Trang 1. */
   carried?: boolean;
+  /** Mã của phiếu Trang 1 có đáp án được mang sang phiếu này. */
+  page1_attempt_id?: string;
+}
+
+/** A contact document; the export view projects this down to lead fields only. */
+export interface ContactDoc {
+  kind: 'email' | 'zalo';
+  value: string;
+  lead: string;
+  consent_version: string;
+  agreed_ms: number;
+  internal: boolean;
+  aid?: string;
+  owner?: string;
+  gday?: string;
 }
 
 export interface Store {
@@ -84,6 +99,8 @@ export interface Store {
   clearFails(name: string): Promise<void>;
   updatePerson(target: PersonTarget, apply: PersonApply, claim?: ClaimSpec): Promise<UpdateOutcome>;
   bumpDaily(day: string, inc: DailyDoc): Promise<void>;
+  /** Increments only once per day/request ID; retries return false without incrementing. */
+  bumpDailyOnce(day: string, requestId: string, inc: DailyDoc): Promise<boolean>;
   listPeople(): Promise<PersonDoc[]>;
   /** Cho danh sách người chơi (tab riêng của Sheet): tài khoản theo tên đăng nhập, và `people` theo id document. */
   listAccounts(): Promise<{ name: string; acc: Account }[]>;
@@ -91,6 +108,8 @@ export interface Store {
   listDaily(): Promise<Record<string, DailyDoc>>;
   /** Cho tab "Khảo sát" của Sheet: mọi phiếu trong collection feedback (không có Email/Zalo). */
   listFeedback(): Promise<FeedbackDoc[]>;
+  /** Cho view contacts đã xác thực; caller chỉ được trả các trường lead đã cho phép. */
+  listContacts(): Promise<ContactDoc[]>;
   getStatsCache(): Promise<CachedStats | null>;
   setStatsCache(c: CachedStats): Promise<void>;
   getProgress(aid: string): Promise<ProgressDoc | null>;

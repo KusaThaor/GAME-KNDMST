@@ -3,17 +3,18 @@
  * `buildStats` THUẦN (không đụng Firestore). Kết quả chỉ chứa số: không liên hệ, tên đăng nhập, mã người nào.
  * NGOẠI LỆ có chủ ý: `?view=players` (buildPlayers) trả danh sách tài khoản kèm tên đăng nhập, cùng khóa x-stats-key.
  * Hành vi từng người chỉ có với tài khoản ĐỒNG Ý nghiên cứu; người từ chối/khách không có dữ liệu theo người (xem docs/MEASUREMENT_MVP.md).
- * `?view=survey` (buildSurvey): mỗi phiếu khảo sát một dòng, không tên đăng nhập, không mã người, chỉ ngày.
+ * `?view=survey` (buildSurvey): mỗi phiếu khảo sát một dòng, chỉ ngày và mã giả danh của người đồng ý nghiên cứu.
  * `?view=retention` (buildRetention): giữ chân D1/D7 theo ngày vào đầu, chỉ số gộp, không mã người.
- * Không bao giờ có Email/Zalo, mật khẩu, mã tài khoản (aid) ở đây.
+ * Không bao giờ có Email/Zalo hay mật khẩu; aid chỉ xuất ở hai bảng đối soát cho người đồng ý nghiên cứu.
  */
 import type { AppEnvironment } from '../../shared/events.js';
 import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type StatsArea, type StatsDay, type StatsPack, type StatsResponse } from '../../shared/metrics.js';
-import { SURVEY } from '../../src/config/survey.js';
+import { CONSENT_FILL } from '../../src/config/consent.js';
+import { OPTIONAL_NPS_VERSION, PREVIOUS_VERSION, SURVEY, setOfPlacement, surveyQuestionsOf, type SurveyPart, type SurveySet } from '../../src/config/survey.js';
 import { buildExtra } from './extraStats.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
-import type { Account, DailyDoc, FeedbackDoc, PersonDoc } from './store.js';
+import type { Account, ContactDoc, DailyDoc, FeedbackDoc, PersonDoc } from './store.js';
 
 const PERIOD_DAYS = 10;
 const BIG_COLLECTION = 1500;
@@ -106,7 +107,7 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
 }
 
 export const PLAYER_COLUMNS = ['Tên đăng nhập', 'Ngày tạo', 'Đồng ý nghiên cứu', 'Nguồn vào', 'Ngày vào game', 'Ngày xong màn 1', 'Ngày xong màn 2', 'Ngày xong màn 3', 'Ngày xong màn 4',
-  'Ngày xem bảng giá', 'Ngày bấm thanh toán', 'Ngày để lại Email/Zalo', 'Ngày khảo sát cuối game', 'Ngày khảo sát khi thoát', 'Phút chơi', 'Số ngày chơi', 'Gói đã bấm thanh toán'] as const;
+  'Ngày xem bảng giá', 'Ngày bấm thanh toán', 'Ngày để lại Email/Zalo', 'Ngày khảo sát cuối game', 'Ngày khảo sát khi thoát', 'Phút chơi', 'Số ngày chơi', 'Gói đã bấm thanh toán', 'Mã người (aid)'] as const;
 export interface PlayersResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
 
 const dmy = (day: string | undefined): string => (day && DAY_RE.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '');
@@ -130,18 +131,18 @@ export function buildPlayers(accounts: readonly { name: string; acc: Account }[]
     const asked = acc.consent.research === true;
     const withdrawn = !!p?.withdrawn;
     const tracked = asked && !withdrawn && p?.kind === 'research' && !p.internal ? p : null;
-    list.push({ at: acc.created_ms, name, row: [name, dmy(vnDay(acc.created_ms)), !asked ? 'Không' : withdrawn ? 'Đã rút' : 'Có', ...behaviour(tracked)] });
+    list.push({ at: acc.created_ms, name, row: [name, dmy(vnDay(acc.created_ms)), !asked ? 'Không' : withdrawn ? 'Đã rút' : 'Có', ...behaviour(tracked), tracked ? acc.aid : ''] });
   }
   for (const [id, p] of people) {                                   // khách đồng ý nghiên cứu: người research không thuộc tài khoản nào
     if (aids.has(id) || p.kind !== 'research' || p.internal || p.withdrawn) continue;
     const at = p.consent?.at_ms ?? p.updated_ms, name = `khach_${id.slice(0, 6)}`;
-    list.push({ at, name, row: [name, dmy(vnDay(at)), 'Có (khách)', ...behaviour(p)] });
+    list.push({ at, name, row: [name, dmy(vnDay(at)), 'Có (khách)', ...behaviour(p), id] });
   }
   list.sort((x, y) => x.at - y.at || (x.name < y.name ? -1 : 1));
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: PLAYER_COLUMNS, rows: list.map((x) => x.row) };
 }
 
-/** Tab "Khảo sát": mỗi phiếu một dòng. KHÔNG có tên đăng nhập, mã người, Email/Zalo, giờ phút (chỉ ngày). Bỏ phiếu nội bộ. */
+/** Tab "Khảo sát": mỗi phiếu một dòng. Bỏ tên đăng nhập, Email/Zalo, giờ phút; aid chỉ là mã giả danh của research. Bỏ phiếu nội bộ. */
 export const SURVEY_SHORT: Readonly<Record<string, string>> = {
   notify: 'Muốn nhận thông báo', notify_reason: 'Vì sao (nhận / không nhận)', stop_reason: 'Vì sao dừng giữa chừng', feelings: 'Cảm xúc, ấn tượng',
   nostalgia: 'Gợi nhớ kỷ niệm (sao 1–5, trước 09/12)', touching: 'Chi tiết chạm cảm xúc', length: 'Độ dài bản chơi', pay_intent: 'Sẵn sàng chi trả',
@@ -150,7 +151,32 @@ export const SURVEY_SHORT: Readonly<Record<string, string>> = {
 };
 // Thứ tự cột = thứ tự khóa trong SURVEY_SHORT: câu mới thêm ở CUỐI để cột cũ trên Sheet không xê dịch; mã đã bỏ khỏi form vẫn giữ cột.
 const SURVEY_ANSWER_IDS = Object.keys(SURVEY_SHORT);
-export const SURVEY_COLUMNS = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id])] as const;
+// Ba cột đối soát đứng sau đáp án; khối "Đếm phiếu" nằm bên phải, trên mấy dòng đầu.
+const SURVEY_CHECK_COLUMNS = ['Mức hoàn thành', 'Số câu Phần B đã trả lời', 'Nguồn câu 1'];
+const SURVEY_SUMMARY_COLUMNS = ['', 'Đếm phiếu: loại', 'Số phiếu đã lưu', 'Số phiếu đã gửi Phần B', 'Số phiếu chỉ Phần A / bỏ qua Phần B', 'Số phiếu có điểm NPS hợp lệ'];
+const SURVEY_LINK_COLUMNS = ['Mã phiếu (attempt_id)', 'Mã người (aid)', 'Mang từ Trang 1', 'Mã phiếu gốc Trang 1 (page1_attempt_id)'];
+export const SURVEY_COLUMNS: readonly string[] = ['Ngày', 'Loại phiếu', 'Nguồn mở', 'Đã làm', 'Người chơi', 'Bản câu hỏi', ...SURVEY_ANSWER_IDS.map((id) => SURVEY_SHORT[id]),
+  ...SURVEY_CHECK_COLUMNS, ...SURVEY_SUMMARY_COLUMNS, ...SURVEY_LINK_COLUMNS];
+
+/** Số câu Phần B có đáp án, theo đúng bản câu hỏi của phiếu. Phiếu ngắn Trang 1 không có Phần B (câu "vì sao" thuộc Phần A). */
+const partBCount = (d: FeedbackDoc): number => (d.placement === 'page1' ? 0
+  : surveyQuestionsOf(d.survey_version, setOfPlacement(d.placement)).filter((q) => q.part === 'b' && d.answers?.[q.id] !== undefined).length);
+/** Phiếu đã gửi Phần B? Phiếu cũ không có `stage` thì xét theo đáp án. */
+const sentPartB = (d: FeedbackDoc): boolean => d.placement !== 'page1' && (d.stage ? d.stage !== 'a' : partBCount(d) > 0);
+const validNps = (d: FeedbackDoc): boolean => { const v = d.answers?.recommend; return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10; };
+
+/** Khối đếm PHIẾU (không phải người): một người có thể có cả phiếu Trang 1, phiếu thoát và phiếu cuối game. */
+function surveySummary(list: readonly FeedbackDoc[]): (string | number)[][] {
+  const of = (p: FeedbackDoc['placement']) => list.filter((d) => d.placement === p);
+  const [page1, exit, end] = [of('page1'), of('exit'), of('demo_end')];
+  const row = (label: string, docs: readonly FeedbackDoc[], nps: string | number) => ['', label, docs.length, docs.filter(sentPartB).length, docs.filter((d) => !sentPartB(d)).length, nps];
+  return [
+    ['', 'Sau Trang 1', page1.length, '—', '—', '—'],
+    row('Thoát / bỏ dở', exit, '—'),
+    row('Cuối game', end, end.filter(validNps).length),
+    ['', 'Đây là số phiếu; không cộng ba loại để ra số người.', '', '', '', ''],
+  ];
+}
 export interface SurveyResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
 
 const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở', page1: 'Sau Trang 1' };
@@ -173,8 +199,152 @@ export function buildSurvey(docs: readonly FeedbackDoc[], now: number, env: AppE
     dmy(vnDay(d.created_ms)), PLACEMENT_LABEL[d.placement] ?? d.placement, d.placement === 'page1' ? 'Sau Trang 1' : d.trigger ? (TRIGGER_LABEL[d.trigger] ?? d.trigger) : '',
     d.placement === 'page1' ? 'Phiếu ngắn Trang 1' : d.stage === 'a' ? 'Chỉ Phần A' : d.stage === 'ab' ? 'Cả hai phần' : d.stage === 'b' ? 'Chỉ Phần B' : '',
     KIND_LABEL[d.kind] ?? d.kind, d.survey_version, ...SURVEY_ANSWER_IDS.map((id) => cell(id, d.answers?.[id])),
+    d.placement === 'page1' ? 'Phiếu ngắn Trang 1' : sentPartB(d) ? 'Đã gửi Phần B' : 'Chỉ gửi Phần A / bỏ qua Phần B',
+    partBCount(d),
+    d.answers?.notify === undefined ? '' : d.carried && d.placement !== 'page1' ? 'Mang từ Trang 1' : 'Trả lời tại phiếu này',
+    d.attempt_id ?? '', d.kind === 'research' ? d.aid ?? '' : '', d.carried ? 'Có' : 'Không', d.page1_attempt_id ?? '',
   ]);
+  const summary = surveySummary(list);
+  const width = SURVEY_COLUMNS.length - SURVEY_SUMMARY_COLUMNS.length - SURVEY_LINK_COLUMNS.length;
+  for (let i = 0; i < Math.max(rows.length, summary.length); i++) {
+    const row = rows[i];
+    rows[i] = [
+      ...(row?.slice(0, width) ?? Array<string>(width).fill('')),
+      ...(summary[i] ?? SURVEY_SUMMARY_COLUMNS.map(() => '')),
+      ...(row?.slice(width) ?? Array<string>(SURVEY_LINK_COLUMNS.length).fill('')),
+    ];
+  }
   return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: SURVEY_COLUMNS, rows };
+}
+
+export const TRACKING_COLUMNS = ['date', 'metric', 'source', 'value'] as const;
+export interface TrackingResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
+const TRACKING_SOURCES = ['threads', 'facebook', 'banbe', 'direct'] as const;
+
+/** Daily landing counters are read directly from daily documents. Survey timestamps preserve the VN day. */
+export function buildTracking(daily: Record<string, DailyDoc>, feedback: readonly FeedbackDoc[], now: number, env: AppEnvironment): TrackingResponse {
+  const days = Array.from({ length: PERIOD_DAYS }, (_, i) => addDays(MEASURE_PERIOD.start, i));
+  const inPeriod = new Set(days);
+  const envelopes = new Map<string, { page1: number; demo_end: number }>(days.map((day) => [day, { page1: 0, demo_end: 0 }]));
+  for (const doc of feedback) {
+    if (doc.internal || !doc.finished || (doc.placement !== 'page1' && doc.placement !== 'demo_end')) continue;
+    if (!Number.isFinite(doc.created_ms)) continue;
+    const day = vnDay(doc.created_ms);
+    if (!inPeriod.has(day)) continue;
+    envelopes.get(day)![doc.placement] += 1;
+  }
+  const rows: (string | number)[][] = [];
+  for (const date of days) {
+    const d = daily[date] ?? {};
+    for (const metric of ['landing_d', 'landing_n', 'landing_u'] as const) {
+      rows.push([date, metric, '', d[metric] ?? 0]);
+    }
+    for (const source of TRACKING_SOURCES) {
+      const field = `landing_u_${source}` as keyof DailyDoc;
+      rows.push([date, 'landing_source', source, d[field] ?? 0]);
+    }
+    const envelope = envelopes.get(date)!;
+    rows.push([date, 'envelope_open', 'page1', envelope.page1]);
+    rows.push([date, 'envelope_open', 'demo_end', envelope.demo_end]);
+  }
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: TRACKING_COLUMNS, rows };
+}
+
+const SURVEY_VERSIONS = [SURVEY.version, OPTIONAL_NPS_VERSION, PREVIOUS_VERSION] as const;
+const SURVEY_SETS: readonly SurveySet[] = ['page1', 'end', 'exit'];
+
+function surveyPartIds(part: SurveyPart): string[] {
+  const ids = new Set<string>();
+  for (const version of SURVEY_VERSIONS) for (const set of SURVEY_SETS) {
+    for (const question of surveyQuestionsOf(version, set)) {
+      if (question.part === part && question.type !== 'contact') ids.add(question.id);
+    }
+  }
+  return Object.keys(SURVEY_SHORT).filter((id) => ids.has(id));
+}
+
+export const SURVEY_A_COLUMNS = ['date', 'placement', 'stage', 'survey_version', ...surveyPartIds('a'), 'feedback_text'] as const;
+export const SURVEY_B_COLUMNS = ['date', 'placement', 'stage', 'survey_version', ...surveyPartIds('b'), 'feedback_text'] as const;
+export interface SurveyPartResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
+
+function answerCell(question: ReturnType<typeof surveyQuestionsOf>[number], value: unknown): string | number {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string' && !Array.isArray(value)) return '';
+  const label = (v: unknown): string => {
+    const id = String(v);
+    return question.type === 'single' || question.type === 'multi'
+      ? question.options.find((option) => option.id === id)?.label ?? id
+      : id;
+  };
+  return Array.isArray(value) ? value.map(label).join('; ') : label(value);
+}
+
+function surveyPartQuestions(doc: FeedbackDoc, part: SurveyPart) {
+  return surveyQuestionsOf(doc.survey_version, setOfPlacement(doc.placement))
+    .filter((question) => question.part === part && question.type !== 'contact');
+}
+
+function sentSurveyPart(doc: FeedbackDoc, part: SurveyPart, questions: ReturnType<typeof surveyPartQuestions>): boolean {
+  if (part === 'a') {
+    if (doc.placement === 'page1') return doc.stage !== 'b';
+    if (doc.stage === 'a' || doc.stage === 'ab') return true;
+    if (doc.stage === 'b') return false;
+  } else {
+    if (doc.placement === 'page1' || doc.stage === 'a') return false;
+    if (doc.stage === 'ab' || doc.stage === 'b') return true;
+  }
+  return questions.some((question) => doc.answers?.[question.id] !== undefined);
+}
+
+export function buildSurveyPart(docs: readonly FeedbackDoc[], part: SurveyPart, now: number, env: AppEnvironment): SurveyPartResponse {
+  const columns = part === 'a' ? SURVEY_A_COLUMNS : SURVEY_B_COLUMNS;
+  const ids = surveyPartIds(part);
+  const list = docs.filter((doc) => !doc.internal)
+    .map((doc) => ({ doc, questions: surveyPartQuestions(doc, part) }))
+    .filter(({ doc, questions }) => sentSurveyPart(doc, part, questions))
+    .sort((a, b) => a.doc.created_ms - b.doc.created_ms);
+  const rows = list.map(({ doc, questions }) => {
+    const byId = new Map(questions.map((question) => [question.id, question]));
+    const text = questions.flatMap((question) => {
+      const value = doc.answers?.[question.id];
+      return question.type === 'text' && typeof value === 'string' && value.trim() ? [value] : [];
+    }).join('\n');
+    return [
+      vnDay(doc.created_ms), doc.placement, doc.stage ?? '', doc.survey_version,
+      ...ids.map((id) => {
+        const question = byId.get(id);
+        return question ? answerCell(question, doc.answers?.[id]) : '';
+      }),
+      text,
+    ];
+  });
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns, rows };
+}
+
+const [CONSENT_DELETE_DAY, CONSENT_DELETE_MONTH, CONSENT_DELETE_YEAR] = CONSENT_FILL.delete_by.split('/');
+export const CONTACT_CONSENT_UNTIL = `${CONSENT_DELETE_YEAR}-${CONSENT_DELETE_MONTH}-${CONSENT_DELETE_DAY}` as const;
+export const CONTACT_COLUMNS = ['lead_id', 'email', 'zalo_phone', 'consent', 'consent_version', 'consent_until', 'timestamp'] as const;
+export interface ContactsResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | boolean)[][] }
+
+export function buildContacts(docs: readonly ContactDoc[], now: number, env: AppEnvironment): ContactsResponse {
+  const groups = new Map<string, { email: string; phone: string; consentVersion: string; agreedMs: number }>();
+  for (const doc of docs) {
+    if (doc.internal || !doc.lead || !Number.isFinite(doc.agreed_ms) || typeof doc.value !== 'string') continue;
+    if (doc.kind !== 'email' && doc.kind !== 'zalo') continue;
+    const group = groups.get(doc.lead) ?? { email: '', phone: '', consentVersion: '', agreedMs: doc.agreed_ms };
+    if (doc.kind === 'email' && !group.email) group.email = doc.value;
+    if (doc.kind === 'zalo' && !group.phone) group.phone = doc.value;
+    if (doc.agreed_ms >= group.agreedMs) {
+      group.agreedMs = doc.agreed_ms;
+      group.consentVersion = doc.consent_version;
+    }
+    groups.set(doc.lead, group);
+  }
+  const rows = [...groups].map(([lead, group]) => ({
+    at: group.agreedMs,
+    row: [lead, group.email, group.phone, true, group.consentVersion, CONTACT_CONSENT_UNTIL, new Date(group.agreedMs).toISOString()] as (string | boolean)[],
+  })).sort((a, b) => a.at - b.at || a.row[0].toString().localeCompare(b.row[0].toString())).map(({ row }) => row);
+  return { ok: true, environment: env, generated_at: new Date(now).toISOString(), columns: CONTACT_COLUMNS, rows };
 }
 
 /** Tab "Giữ chân": D1/D7 của người CÓ MÃ (research: tài khoản đồng ý nghiên cứu + khách đã tick). Chỉ số gộp theo ngày vào đầu; không mã người.
@@ -232,6 +402,33 @@ export function makeStatsHandler(deps: Deps) {
         return json(200, buildRetention(await deps.store().listPeople(), now(), deps.environment));
       } catch (err) {
         console.error('[stats.retention] failed', (err as Error).name);
+        return json(isQuotaError(err) ? 429 : 503, { ok: false });
+      }
+    }
+    if (params.get('view') === 'tracking') {
+      try {
+        const store = deps.store();
+        const [daily, feedback] = await Promise.all([store.listDaily(), store.listFeedback()]);
+        return json(200, buildTracking(daily, feedback, now(), deps.environment));
+      } catch (err) {
+        console.error('[stats.tracking] failed', (err as Error).name);
+        return json(isQuotaError(err) ? 429 : 503, { ok: false });
+      }
+    }
+    if (params.get('view') === 'survey_a' || params.get('view') === 'survey_b') {
+      const part = params.get('view') === 'survey_a' ? 'a' : 'b';
+      try {
+        return json(200, buildSurveyPart(await deps.store().listFeedback(), part, now(), deps.environment));
+      } catch (err) {
+        console.error(`[stats.survey_${part}] failed`, (err as Error).name);
+        return json(isQuotaError(err) ? 429 : 503, { ok: false });
+      }
+    }
+    if (params.get('view') === 'contacts') {
+      try {
+        return json(200, buildContacts(await deps.store().listContacts(), now(), deps.environment));
+      } catch (err) {
+        console.error('[stats.contacts] failed', (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
       }
     }

@@ -136,6 +136,12 @@ describe('cầu nối analytics (F8)', () => {
     expect(setup().attempt()).toBe('22222222-2222-4222-8222-222222222222');
   });
 
+  it('ghi nhận một lần mở thư cảm ơn với đúng placement', () => {
+    const t = setup();
+    t.bus.emit('thanks_letter_opened', { placement: 'page1' });
+    expect(t.of('thanks_letter_opened')).toEqual([{ placement: 'page1' }]);
+  });
+
   it('có đủ event mới sau khi chơi hết gói giả', () => {
     const t = setup(); playAll(t);
     for (const n of ['game_started', 'appearance_selected', 'artifact_opened', 'page_started', 'page_completed', 'milestone_completed',

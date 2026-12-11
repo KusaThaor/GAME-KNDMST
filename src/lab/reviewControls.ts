@@ -1,4 +1,5 @@
 import type { GameHandle } from '../game/game';
+import { readGate } from '../game/readGate';
 
 export function attachReviewControls(game: GameHandle) {
   const root = document.createElement('div');
@@ -21,6 +22,16 @@ export function attachReviewControls(game: GameHandle) {
     b.style.cssText = 'padding:7px;border:2px solid #634c35;border-radius:8px;background:#fff4dc;color:#382818;font-weight:bold';
     b.onclick = () => { shield(b); click(); }; parent.append(b); return b;
   }
+  const skipDialogue = button(root, 'Bỏ qua thoại', () => {
+    readGate.skipWait();
+    game.actions.next();
+  });
+  skipDialogue.hidden = true;
+  const refreshDialogue = () => {
+    const s = game.ui.get();
+    skipDialogue.hidden = !s.dialogue && !s.narrator;
+  };
+  game.ui.subscribe(refreshDialogue); refreshDialogue();
   const enabled = !!game.reviewSkip;
   button(root, enabled ? 'Tắt duyệt nhanh' : 'Duyệt nhanh', () => {
     const url = new URL(location.href);

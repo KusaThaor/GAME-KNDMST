@@ -57,7 +57,7 @@ async function send(p: Person, steps: StepId[], areas: Areas = {}, src?: SrcId, 
 const sendContact = (p: Person, packs: string[], value = `ng${nameSeq}.${Math.random().toString(36).slice(2, 8)}@example.com`) =>
   contact(post('contact', { kind: 'email', value, agree: true, consent_version: CONSENT_VERSION, tmp: p.tmp, paid_packs: packs }, p.cookie));
 const sendSurvey = (p: Person, placement: 'demo_end' | 'exit', attempt = uid()) =>
-  feedback(post('feedback', { attempt_id: attempt, survey_version: SURVEY.version, placement, stage: 'ab', trigger: placement === 'exit' ? 'menu' : 'end', who: p.who, tmp: p.tmp, answers: { notify: 'no', nostalgia10: 4, improve: 'bí mật' } }, p.cookie));
+  feedback(post('feedback', { attempt_id: attempt, survey_version: SURVEY.version, placement, stage: 'ab', trigger: placement === 'exit' ? 'menu' : 'end', who: p.who, tmp: p.tmp, answers: { notify: 'no', nostalgia10: 4, recommend: 8, improve: 'bí mật' } }, p.cookie));
 
 // ---------- chụp số liệu ----------
 const COLS = ['link', 'landing_u', 'enter', 'page1', 'page2', 'page3', 'page4', 'minutes', 'price_view', 'pay_click', 'contact', 'survey_end', 'survey_exit', 'threads', 'facebook', 'banbe',
@@ -216,7 +216,8 @@ describe('Fixture đo MVP: chênh lệch từng tình huống', () => {
     const attempt = uid();
     await runCase('khảo sát cuối game lần đầu', async () => {
       expect(await (await sendSurvey(g, 'demo_end', attempt)).json()).toEqual({ ok: true, duplicate: false });
-    }, { 'col.survey_end': 1, 'area.guest.survey_end.clicks': 1, 'area.guest.survey_end.people': 1, 'area.notify.end.no.clicks': 1, 'area.notify.end.no.people': 1 });
+    }, { 'col.survey_end': 1, 'area.guest.survey_end.clicks': 1, 'area.guest.survey_end.people': 1, 'area.notify.end.no.clicks': 1, 'area.notify.end.no.people': 1,
+      'area.nps.answers.clicks': 1, 'area.nps.answers.people': 1, 'area.nps.passives.clicks': 1, 'area.nps.passives.people': 1 });
     await runCase('khảo sát cùng attempt_id lần hai', async () => {
       expect(await (await sendSurvey(g, 'demo_end', attempt)).json()).toEqual({ ok: true, duplicate: true });
     }, {});

@@ -272,8 +272,9 @@ describe('DayScene actor director & CharacterAnimator', () => {
     it('leadPlayer: tạm dừng chờ nếu player tụt lại, không khóa player và có timeout an toàn', async () => {
       ds.teleportActor('player', 'spot.thcs.phuong_group');
       ds.teleportActor('NPC_A', 'spot.thcs.phuong_group_1');
+      ds.teleportActor('NPC_B', 'spot.thcs.class_list_1');
       let doneLead = false;
-      const moveLead = ds.moveActor('NPC_A', 'spot.thcs.gutter_photo', 'walk', {
+      const moveLead = ds.moveActor('NPC_A', 'spot.thcs.phuong_group_2', 'walk', {
         leadPlayer: true,
         leadDistance: 0.5,
         leadTimeout: 0.5,
@@ -281,10 +282,13 @@ describe('DayScene actor director & CharacterAnimator', () => {
       const pBefore = ds.playerPosition.clone();
       stepScene(ds, 0.25, 1 / 30, { forward: 1, strafe: 0, run: false });
       expect(ds.playerPosition.distanceTo(pBefore)).toBeGreaterThan(0.2);
-      stepScene(ds, 10);
+      for (let i = 0; i < 20 && !doneLead; i++) {
+        stepScene(ds, 0.5);
+        await Promise.resolve();
+      }
       await moveLead;
       expect(doneLead).toBe(true);
-    });
+    }, 15000);
 
     it('Trang 3: Quân đợi rồi dẫn qua cả hai chặng, Hạ và Châu giữ hai bên', async () => {
       const scene = await buildDayScene(trang3, indexContent(makePack(), makeConfig()), 'male', { fetchAsset: readAsset });

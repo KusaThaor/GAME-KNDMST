@@ -29,7 +29,7 @@ Firestore là nơi giữ bản gốc. Sheet chỉ là bảng xem số, mất She
 ### Bước 2. Dán script
 1. Trong Sheet: **Tiện ích mở rộng → Apps Script**.
 2. Xóa hết chữ trong ô soạn thảo.
-3. Mở file `tools/sheets/Code.gs` trong repo, chép toàn bộ rồi dán vào. Bấm biểu tượng đĩa mềm để lưu.
+3. Mở file `tools/sheets/Code.gs` trong repo, chép toàn bộ rồi dán vào. Bấm biểu tượng đĩa mềm để lưu. Khi cập nhật phiên bản có thay đổi `Code.gs`, cần dán và lưu lại Apps Script; dữ liệu cũ ở các cột A–AC của tab "Khảo sát" được giữ nguyên vị trí.
 
 ### Bước 3. Nhập địa chỉ và khóa
 1. Bấm bánh răng **Cài đặt dự án** (bên trái), kéo xuống **Thuộc tính tập lệnh**.
@@ -52,8 +52,8 @@ Tải lại trang Sheet, bấm menu **Vùng Ký Ức → Cập nhật số liệ
 | Dữ liệu tự động | Số mỗi ngày: lượt bấm link, vào landing, vào game, xong Trang 1–4, phút chơi, xem giá, thanh toán, để lại liên hệ, khảo sát |
 | Dữ liệu gói giá | Mỗi gói P1–P5: số người chọn, số người bấm thanh toán |
 | Dữ liệu khu vực | Lượt bấm và giây xem từng khu |
-| Danh sách người chơi | Mỗi tài khoản một dòng, có **tên đăng nhập**. Hành vi từng người chỉ có với người đồng ý nghiên cứu |
-| **Khảo sát** | Mỗi phiếu khảo sát một dòng: ngày, cuối game hay bỏ dở, làm hết hay chỉ Phần A, loại người chơi, và 12 cột đáp án (đã đổi ra chữ, chọn nhiều thì cách nhau dấu `;`). **Không có tên, không có Email/Zalo, không có giờ** |
+| Danh sách người chơi | Mỗi tài khoản một dòng, có **tên đăng nhập**. Hành vi và mã giả danh `aid` chỉ có với người đồng ý nghiên cứu; khách đồng ý có mã giả danh, không có tên đăng nhập |
+| **Khảo sát** | Mỗi phiếu một dòng: ngày, trạng thái, 14 cột đáp án, đối soát U–W, tổng hợp Y–AC và mã liên kết AD–AG. `attempt_id` phân biệt phiếu Trang 1/thoát/cuối game; `page1_attempt_id` nối phiếu sau về phiếu gốc. `aid` chỉ hiện với người đồng ý nghiên cứu để nối với tab người chơi. **Không có tên đăng nhập, Email/Zalo hay giờ** |
 
 | **Giữ chân** | Mỗi dòng là một ngày vào đầu (06–15/12) và dòng **Cả kỳ**: số người mới, và số người quay lại sau 1 ngày (D1), sau 7 ngày (D7) cùng tỉ lệ %. "Quay lại" = ngày đó có chơi **từ 60 giây trở lên**. Ô "—" là chưa tới ngày hoặc chưa có ai. **Chỉ tính người có mã** (tài khoản đồng ý nghiên cứu + khách đã tick ô theo dõi), không tính khách không tick. Không có tên, không có mã người |
 

@@ -31,7 +31,7 @@ const openReal = (panel: string, patch: Record<string, unknown> = {}) => async (
 
 const SPECS: Spec[] = [
   { name: 'menu', root: '[data-testid="panel-menu"]', close: '[data-act="resume"]', open: openReal('menu') },
-  { name: 'phản hồi', root: '[data-testid="feedback"]', close: '[data-act="feedback-skip"]', open: async (p) => { await setUi(p, { ...CLEAR, feedback: 'exit' }); } },
+  { name: 'phản hồi', root: '[data-testid="feedback"]', close: '[data-act="feedback-dismiss"]', open: async (p) => { await setUi(p, { ...CLEAR, feedback: 'exit' }); } },
   { name: 'Sổ tay', root: '[data-testid="panel-journal"]', close: '[data-act="close"]', open: async (p) => { await setUi(p, { ...CLEAR, panel: 'journal', objective: 'Chụp đủ bức ảnh lớp ở sân trường trước khi trống vào học', discovery: { found: 3, total: 8 },
       discoveryLeft: ['ghế đá', 'cây phượng', 'bảng phân công trực nhật', 'cột cờ'], quests: [
         { type: 'chính', title: 'Chụp ảnh lớp ở sân trường', state: 'active' }, { type: 'phụ', title: 'Tìm khăn quàng đỏ của Châu', state: 'available' },

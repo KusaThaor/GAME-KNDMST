@@ -2,7 +2,7 @@
  * GDD Trang 1 v0.4 §12 "Quyền điều khiển khi quest hoặc thoại đang mở" — bảng quyền tách riêng move/look/interact/advance.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { controlLayer, controlPermissions, createControlSync, type ControlPermissions } from '../../src/game/runtime/controlGate';
+import { controlLayer, controlPermissions, createControlSync, surveyPendingVisible, type ControlPermissions } from '../../src/game/runtime/controlGate';
 import { createUiStore, initialUi, type UiState } from '../../src/ui/game/store';
 
 const base: UiState = { ...initialUi, fade: { on: false, label: '' }, mode: 'day' };
@@ -12,6 +12,14 @@ const narrator = { text: 'Một tiếng "bịch"…', channel: 'narrator' as con
 const perm = (move: boolean, look: boolean, interact: boolean, advance: boolean): ControlPermissions => ({ move, look, interact, advance });
 
 describe('controlPermissions — bảng GDD §12', () => {
+  it('mở thẳng phiếu khảo sát sau Trang ngay trên bảng kết, nhưng chờ thoại/fade đóng', () => {
+    const pending = st({ surveyPending: 'page1', dayEnd: { title: 'Xong Trang 1', replay: false } });
+    expect(surveyPendingVisible(pending)).toBe(true);
+    expect(controlPermissions(pending)).toEqual(perm(false, false, false, false));
+    expect(surveyPendingVisible(st({ ...pending, dialogue }))).toBe(false);
+    expect(surveyPendingVisible(st({ ...pending, fade: { on: true, label: '' } }))).toBe(false);
+  });
+
   it('quest chờ hành động: đi, xoay, tương tác; không qua thoại', () => {
     expect(controlLayer(base)).toBe('play');
     expect(controlPermissions(base)).toEqual(perm(true, true, true, false));

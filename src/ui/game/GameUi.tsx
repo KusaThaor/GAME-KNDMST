@@ -16,8 +16,8 @@ import { KeyHintCard, TutorialPointer } from './overlays/KeyHintCard';
 import { MinimapOverlay } from './overlays/MinimapOverlay';
 import { NarratorBanner } from './overlays/NarratorBanner';
 import { AddToHomeCard } from './overlays/AddToHomeCard';
-import { DayEndModal, EndPromptModal, FeedbackModal, NoticeModal, ReplayAskModal, SurveyAskModal } from './overlays/NoticeModal';
-import { surveyAskVisible } from '../../game/runtime/controlGate';
+import { DayEndModal, EndPromptModal, FeedbackModal, NoticeModal, ReplayAskModal } from './overlays/NoticeModal';
+import { surveyPendingVisible } from '../../game/runtime/controlGate';
 import { ThanksLetter } from './overlays/ThanksLetter';
 import { PhotoOverlay } from './overlays/PhotoOverlay';
 import { PhotoReviewModal } from './overlays/PhotoReviewModal';
@@ -49,7 +49,8 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
   useEffect(() => { const off = store.subscribe(setS); setS(store.get()); return off; }, []);
   const touch = s.device === 'touch';
   const aimingAtBoats = s.photo?.phase === 'ready' && !!s.photo.aimFrame;
-  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || s.dayEnd || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate || s.panel || s.mapOpen || s.replayAsk || surveyAskVisible(s));
+  const pendingSurvey = surveyPendingVisible(s);
+  const blocking = !!(s.dialogue || s.choice || s.profile || s.endPrompt || (s.dayEnd && !pendingSurvey) || s.photo?.phase === 'preview' || s.photo?.phase === 'pick' || s.minigame || s.notice || s.feedback || s.thanksLetter != null || s.a2hsCard || s.accountGate || s.panel || s.mapOpen || s.replayAsk || pendingSurvey);
   const tutorial = s.keyHint && !s.titleCard && !s.narrator && !s.fade.on && !blocking && !s.camera ? s.keyHint : null;
   return (
     // data-tutorial = bước đang chờ người chơi làm → CSS viền sáng đúng nút, làm mờ phần còn lại
@@ -85,8 +86,8 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.choice && <ChoiceBox choice={s.choice} a={a} />}
       {s.profile && <ProfileCard a={a} />}
       {s.endPrompt && <EndPromptModal endPrompt={s.endPrompt} a={a} />}
-      {s.dayEnd && <DayEndModal dayEnd={s.dayEnd} a={a} />}
-      {surveyAskVisible(s) && <SurveyAskModal a={a} />}
+      {s.dayEnd && !pendingSurvey && <DayEndModal dayEnd={s.dayEnd} a={a} />}
+      {pendingSurvey && <FeedbackModal a={a} placement={s.surveyPending === 'page1' ? 'page1' : 'demo_end'} />}
       {s.replayAsk && <ReplayAskModal kind={s.replayAsk} a={a} />}
       {s.photo && <PhotoOverlay photo={s.photo} touch={touch} a={a} />}
       {s.minigame && <MinigameFrame host={s.minigame} onExit={a.menuExit} />}
@@ -106,7 +107,7 @@ function Ui({ store, a }: { store: UiStore; a: UiActions }) {
       {s.motionTrial && <MotionTrialBar a={a} />}
       {s.noteViewer && (s.panel === 'box' || s.panel === 'album') && <NoteViewer id={s.noteViewer} a={a} />}
       {s.feedback && <FeedbackModal a={a} placement={s.feedback} intro={s.feedbackIntro} onlyB={s.surveyOnlyB} />}
-      {s.thanksLetter != null && <ThanksLetter name={s.thanksLetter} a={a} />}
+      {s.thanksLetter != null && <ThanksLetter placement={s.thanksLetter} a={a} />}
       {s.a2hsCard && <AddToHomeCard from={s.a2hsCard} a={a} />}
       {s.accountGate && <AccountGate a={a} />}
       {s.gfxLost && (

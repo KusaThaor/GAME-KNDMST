@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { indexContent } from '../../src/content/indexContent';
 import { EventBus } from '../../src/core/eventBus';
 import { newSave } from '../../src/core/save';
+import { controlPermissions } from '../../src/game/runtime/controlGate';
 import { createPresentationQueue } from '../../src/game/runtime/presentationQueue';
 import { QuestEngine } from '../../src/systems/questEngine';
 import { createUiStore } from '../../src/ui/game/store';
@@ -163,5 +164,18 @@ describe('câu suy nghĩ — ẩn model nửa người (chủ dự án chốt 29
       queue.signal('next');
     }
     await done;
+  });
+});
+
+describe('khôi phục quyền điều khiển sau thoại', () => {
+  it('xóa khóa di chuyển của dàn cảnh khi câu thoại cuối đóng', async () => {
+    const { ui, queue } = makeQueueHarness();
+    ui.set({ stageControl: { move: false } });
+    const done = queue.playLines([{ speaker: 'NPC_A', text: 'Xong thoại' }]);
+    await vi.waitFor(() => expect(ui.get().dialogue?.text).toBe('Xong thoại'));
+    queue.signal('next');
+    await done;
+    expect(ui.get().stageControl).toBeNull();
+    expect(controlPermissions(ui.get()).move).toBe(true);
   });
 });

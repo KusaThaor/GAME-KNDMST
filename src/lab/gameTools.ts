@@ -346,7 +346,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       return click('photo-keep') ? 'photo-keep' : 'wait';
     }
     if (s.minigame) return passMinigame() ? 'minigame' : 'wait';
-    if (s.feedback) return click('feedback-skip') ? 'feedback' : 'wait';
+    if (s.feedback || s.surveyPending) return click('feedback-dismiss') ? 'feedback' : 'wait';
     // GDD Trang 1 v0.4 §12: không còn thanh "Tự do di chuyển · Đi tiếp" — các bước tự hiện nối thẳng, bot chỉ chờ bước kế.
     // Cảnh mở đầu: bot đi tắt qua từng bước hướng dẫn (như đi tắt khi di chuyển) rồi đợi nhân vật tự chạy tới.
     if (s.keyHint) { h.actions.skipTutorial(); return 'tutorial-skip'; }
@@ -371,6 +371,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       wallet: h.save.wallet ? { ...h.save.wallet } : null,
       late: h.save.late ? { ...h.save.late } : null,
       late_timer: h.ui.get().lateTimer ?? null,
+      cosmetics: h.ui.get().cosmetics ?? null,
       tone_counts: Object.fromEntries(Object.entries(h.save.relationships).map(([k, v]) => [k, v.tone_counts])),
       phone: Object.fromEntries(Object.entries(h.save.phone).map(([k, v]) => [k, v.length])),
       pde_done: [...h.save.pde_done],
@@ -388,7 +389,7 @@ export function attachGameTools(h: GameHandle, params: URLSearchParams): GameToo
       hub: h.hubView(),
       opening: h.openingPhase(),
       discovery: { items: h.discovery(), save: h.save.discovery ?? null, thought: h.ui.get().thought?.text ?? null, toast: h.ui.get().discoveryToast ?? null, count: h.ui.get().discovery ?? null },
-      ui: { panel: h.ui.get().panel, dialogue: h.ui.get().dialogue?.text ?? null, narrator: h.ui.get().narrator?.text ?? null, titleCard: h.ui.get().titleCard?.title ?? null, who: h.ui.get().dialogue?.who ?? null, objective: h.ui.get().objective, feedback: h.ui.get().feedback, prompt: h.ui.get().prompt?.text ?? null },
+      ui: { panel: h.ui.get().panel, dialogue: h.ui.get().dialogue?.text ?? null, narrator: h.ui.get().narrator?.text ?? null, titleCard: h.ui.get().titleCard?.title ?? null, who: h.ui.get().dialogue?.who ?? null, objective: h.ui.get().objective, feedback: h.ui.get().feedback, surveyPending: h.ui.get().surveyPending, prompt: h.ui.get().prompt?.text ?? null },
     }),
     stats: () => {
       const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;

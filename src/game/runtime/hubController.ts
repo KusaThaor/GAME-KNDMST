@@ -3,7 +3,7 @@
  * chuỗi Present-day Event (`hubSettle`/`presentPde`) và tương tác gần/chuột ở Hub.
  */
 import { purchaseAlbum, type BuyTarget, type PurchaseResult } from '../../ui/game/panels/albumShopStatus';
-import { DEFAULT_OUTFIT, DEFAULT_ROOM_DECOR, type OutfitStyle, type RoomDecorStyle } from '../../config/cosmetics';
+import { DEFAULT_OUTFIT, DEFAULT_ROOM_DECOR, ROOM_THEMES, type OutfitStyle, type RoomDecorStyle } from '../../config/cosmetics';
 import { HUB_CONFIG } from '../../config/hub';
 import { SHOP_DEMO_CONFIG } from '../../config/shopDemo';
 import { getVaultStats, isMinigameUnlocked, MINIGAME_VAULT_ITEMS } from '../../config/minigameVault';
@@ -286,11 +286,10 @@ export function createHubController(deps: HubControllerDeps) {
     }
   }
 
-  /** Sau màn kết: popup xin làm khảo sát trước ("Làm luôn" mới mở phiếu 2 bước), nếu chưa gửi phiếu demo_end. */
-  function showDemoEndForms() { if (!endFeedbackSent(save)) ui.set({ surveyAsk: 'end' }); }
-  function showEndFeedback() {
+  /** Sau màn kết: mở trực tiếp khảo sát cuối game nếu phiếu chưa gửi. */
+  function showDemoEndForms() {
     if (endFeedbackSent(save)) return;
-    ui.set({ feedback: 'demo_end', surveyOnlyB: !!save.flags[FEEDBACK_PAGE1_FLAG] });
+    ui.set({ surveyPending: 'end', surveyOnlyB: !!save.flags[FEEDBACK_PAGE1_FLAG] });
     bus.emit('feedback_shown', { placement: 'demo_end' });
   }
 
@@ -317,7 +316,7 @@ export function createHubController(deps: HubControllerDeps) {
       save.flags['hub.demo_end_seen'] = true;
       bus.emit('save_requested', { reason: 'demo_end_seen' });
       showDemoEndForms();
-    } else if (save.public_demo_done && readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG] && !ui.get().feedback && !ui.get().surveyAsk) {
+    } else if (save.public_demo_done && readIdentity()?.mode === 'account' && !save.flags[CONTACT_DONE_FLAG] && !ui.get().feedback && !ui.get().surveyPending) {
       // Tải lại trang lúc Phần A chưa xong (chưa gửi, chưa bỏ qua): lần vào phòng sau hiện lại.
       ui.set({ panel: null });
       showDemoEndForms();
@@ -729,6 +728,26 @@ export function createHubController(deps: HubControllerDeps) {
     }
   }
 
+  function grantSurveyRoomTheme(): boolean {
+    const rewardFlag = 'hub.survey_room_theme_rewarded';
+    if (save.flags[rewardFlag] === true) return false;
+    const theme = ROOM_THEMES.find((item) => item.id === 'dec_04');
+    if (!theme) throw new Error('Survey room theme reward is missing from ROOM_THEMES.');
+    const unlocked = (save.unlocked_cosmetics ??= []);
+    if (!unlocked.includes(theme.id)) unlocked.push(theme.id);
+    const current = save.room_decor ?? DEFAULT_ROOM_DECOR;
+    save.room_decor = {
+      ...current,
+      ...theme.style,
+      rugColors: [...(theme.style.rugColors ?? current.rugColors)] as [string, string, string],
+    };
+    save.flags[rewardFlag] = true;
+    hubScene?.setRoomDecor(save.room_decor);
+    ui.set({ cosmetics: currentCosmeticsView() });
+    refreshPanels();
+    return true;
+  }
+
   function outfitSet(outfit: OutfitStyle, persist: boolean) {
     if (persist) {
       save.player_outfit = { ...outfit };
@@ -970,10 +989,10 @@ export function createHubController(deps: HubControllerDeps) {
     albumPurchase,
     albumResetIap,
     roomSetDecor,
+    grantSurveyRoomTheme,
     outfitSet,
     unlockCosmetic,
     topupWallet,
-    showEndFeedback,
     resetCosmeticsDemo,
     playVaultMinigame,
     claimDailyQuest,
