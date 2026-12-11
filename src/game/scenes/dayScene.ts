@@ -48,6 +48,9 @@ export interface DayTarget { id: string; label: string; position: THREE.Vector3;
 /** Ý định của người chơi trong một khung hình. `null` = đang khóa (thoại, bảng, ảnh xem trước…). */
 export interface DayPose { x: number; y: number; z: number; facing: number; yaw: number; pitch: number; distance: number }
 export interface DayControl { move: MoveIntent | null; look: LookInput | null }
+export function clearForcedMotionOnMove(forcedMotion: Motion | null, move: MoveIntent | null): Motion | null {
+  return move && (move.forward !== 0 || move.strafe !== 0) ? null : forcedMotion;
+}
 export interface StandSpot { center: [number, number]; y: number; radius: number; facing?: number }
 export interface MarkerSpot { x: number; y: number; z: number; facing: number }
 export interface MoveActorOptions {
@@ -1033,8 +1036,8 @@ export async function buildDayScene(day: MemoryDay, idx: ContentIndex, gender: G
     update(dt, t, c) {
       const playerAuto = activeMoves.has('player');
       if (!playerAuto) {
-        // Đang ngồi mà người chơi bấm đi → đứng dậy.
-        if (forcedMotion === 'sit' && c.move && (c.move.forward || c.move.strafe)) forcedMotion = null;
+        // Emote/pose dàn cảnh không được giữ đè lên vòng lặp đi lại khi người chơi chủ động di chuyển.
+        forcedMotion = clearForcedMotionOnMove(forcedMotion, c.move);
         const from = { x: ctl.x, y: ctl.y, z: ctl.z };
         photoPushing = !!c.move && !!(c.move.forward || c.move.strafe);
         const moveYaw = photoRig?.view === 'lens' && photoRig.moveYaw !== null ? photoRig.moveYaw : cam.yaw;

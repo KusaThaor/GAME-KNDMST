@@ -48,6 +48,8 @@ async function toHub(page: Page) {
   await routeCollect(page);
   await page.goto('/?play=1&hub=1&done=9&rotategate=1');
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+  const continueButton = page.locator('[data-act="replay-continue"]');
+  if (await continueButton.count()) await continueButton.click();
   await expect(page.locator('[data-act="menu"]')).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(800);
   // Cú bấm đầu (trước kia là hộp đồng ý trong game): đổi kiểu thiết bị của HUD TRƯỚC khi bấm Menu — cú bấm đầu đổi bố cục HUD giữa lúc nhấn/nhả nên nút bị vẽ lại và click mất.
@@ -67,7 +69,7 @@ async function openPhoneCompose(page: Page) {
 }
 
 async function openFeedback(page: Page) {
-  await page.locator('[data-act="menu"]').click();
+  await page.evaluate(() => window.__game!.openPanel('menu'));
   await page.locator('[data-act="menu-exit"]').click();
   const f = page.locator('[data-testid="feedback"]');
   await expect(f).toBeVisible();
@@ -162,9 +164,8 @@ for (const size of SIZES) {
       await page.addInitScript(() => localStorage.setItem('vku.identity', JSON.stringify({ mode: 'account', slot: '0123456789abcdef', research: true })));
       await toHub(page);
       const form = await openFeedback(page);
-      // Bước 1 (Phần A): chọn "Không" rồi sang Phần B, nơi có ô góp ý.
+      // Chọn notify là đủ; phần góp ý bên dưới là tùy chọn trên cùng một trang.
       await form.locator('[data-q="notify"] label:has(input[value="no"])').click();
-      await form.locator('[data-act="feedback-next"]').click();
       await expect(form.locator('textarea[name="improve"]')).toBeVisible();
       await page.waitForTimeout(300);
       for (const f of await fonts(page)) expect(f.px, `font ${f.name}`).toBeGreaterThanOrEqual(16);

@@ -18,6 +18,8 @@ Trong kỳ đo chỉ sửa lỗi, không đổi định nghĩa số, mã khu v�
 ## Bản chờ kiểm tra Preview
 Nhánh `wip/p6-8-1112` (sau khi gộp `origin/main`) giữ ba phiếu riêng `page1`, `exit`, `demo_end`, mỗi phiếu có `attempt_id` riêng; phiếu thoát/cuối game mang liên kết về phiếu Trang 1. Tab Khảo sát giữ nguyên các cột hiện có, gồm đối soát U–W và Y–AC; các trường nối mới nằm sau đó. Không ghi đây là lần phát hành production cho đến khi Preview được kiểm tra và PR được duyệt. Sau khi cập nhật mã, cần dán/lưu lại `tools/sheets/Code.gs` trong Apps Script để áp dụng các cột nối mới.
 
+Nhánh Dev chờ kiểm tra: sửa khóa di chuyển sau thoại và animation nhân vật; mở thẳng khảo sát sau Trang 1/cuối game, chuẩn hóa kiểu chữ và nút đóng tinh tế; thêm thưởng chủ đề phòng khi gửi khảo sát đầy đủ; thiết kế lại thư cảm ơn dạng phong bì giấy. Chưa phải bản phát hành production; cần kiểm tra luồng trên Preview trước khi gộp `main`.
+
 ## Sự cố trong kỳ đo
 Ghi cả lúc không phải do mình (hết hạn mức Firestore, Vercel lỗi…), vì nó giải thích chỗ số bị hụt.
 

@@ -1,8 +1,21 @@
 import { h, render } from 'preact';
+import { useState } from 'preact/hooks';
 import { FeedbackModal } from '../ui/game/overlays/NoticeModal';
 import type { UiActions } from '../ui/game/store';
 import { SURVEY } from '../config/survey';
 import { IDENTITY_KEY } from '../account/identity';
+
+function SurveyLabForm({ placement, intro, events }: { placement: 'demo_end' | 'exit' | 'return'; intro: string | null; events: string[] }) {
+  const [visible, setVisible] = useState(true);
+  const a = {
+    feedbackSkip: () => { events.push('skip'); setVisible(false); },
+    feedbackSubmitted: () => { events.push('submitted'); setVisible(false); },
+    feedbackCancel: () => events.push('cancel'),
+    feedbackPartADone: () => events.push('partA'),
+    paidPacks: () => [],
+  } as unknown as UiActions;
+  return visible ? h(FeedbackModal, { a, placement, intro }) : null;
+}
 
 /**
  * Xem riêng form khảo sát (`?lab=survey&set=end|exit|return&who=account|guest`, chỉ bản test — xem main.ts).
@@ -26,10 +39,8 @@ export function runSurveyLab(app: HTMLElement, params: URLSearchParams): void {
   try { localStorage.setItem(IDENTITY_KEY, JSON.stringify(who === 'guest' ? { mode: 'guest' } : { mode: 'account', slot: '0123456789abcdef' })); } catch { /* bị chặn */ }
   document.body.classList.add('game');
   const touch = params.get('touch') === '1';
-  const note = (s: string) => () => { events.push(s); };
-  const a = { feedbackSkip: note('skip'), feedbackSubmitted: note('submitted'), feedbackCancel: note('cancel'), feedbackPartADone: note('partA'), paidPacks: () => [] } as unknown as UiActions;
   const placement = set === 'end' ? 'demo_end' : set === 'exit' ? 'exit' : 'return';
   const intro = set === 'return' ? SURVEY.return_intro.replace('{page}', 'Trang 2') : null;
   app.innerHTML = '<div class="g-ui" data-device="' + (touch ? 'touch' : 'mouse') + '" style="position:fixed;inset:0;background:#cfe3c2"></div>';
-  render(h(FeedbackModal, { a, placement, intro }), app.firstElementChild as HTMLElement);
+  render(h(SurveyLabForm, { placement, intro, events }), app.firstElementChild as HTMLElement);
 }

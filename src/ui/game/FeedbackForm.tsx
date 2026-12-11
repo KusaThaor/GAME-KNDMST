@@ -15,10 +15,8 @@ type Q<T extends SurveyQuestion['type']> = Extract<SurveyQuestion, { type: T }>;
 const EMAIL_HINT = 'Email chưa đúng (ví dụ ten@gmail.com). Sửa lại hoặc để trống ô này.';
 const ZALO_HINT = 'Số Zalo chưa đúng (số di động Việt Nam, ví dụ 0912345678). Sửa lại hoặc để trống ô này.';
 
-/** Nhãn bắt buộc / không bắt buộc ở tiêu đề câu hỏi. Câu liên hệ đã ghi sẵn trong chữ của nó. */
-const mark = (q: SurveyQuestion) => <span class="g-survey-req"> {q.required ? '(bắt buộc)' : '(không bắt buộc)'}</span>;
+const mark = (q: SurveyQuestion) => <span class="g-survey-req"> ({q.required ? 'bắt buộc' : 'không bắt buộc'})</span>;
 
-/** Bỏ đáp án của câu đang ẩn (show_if) — gọi sau mỗi lần đổi đáp án. */
 function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers {
   const out = { ...answers };
   for (let pass = 0; pass < questions.length; pass++) {
@@ -29,197 +27,207 @@ function prune(questions: readonly SurveyQuestion[], answers: Answers): Answers 
   return out;
 }
 
-/**
- * Khảo sát cuối game, 2 bước, dựng từ SURVEY (src/config/survey.ts).
- * Bước 1 = Phần A (nhận thông báo; ai chọn Có / Có thể cũng để lại được Email/Zalo → POST /api/contact RIÊNG, không vào phiếu).
- * Bấm Tiếp tục là lưu Phần A ngay (stage 'a'); Phần B dùng cùng attempt_id của chính loại phiếu đó.
- * Bước 2 = Phần B. `placement` là loại phiếu về số liệu, `trigger` là phiếu mở từ đâu.
- */
+/** Khảo sát một trang; Email/Zalo luôn được gửi riêng qua POST /api/contact. */
 export function FeedbackForm({ placement, trigger, heading, intro, skip, submitted, cancel, partADone, paidPacks, onlyB = false }: {
-  placement: 'demo_end' | 'exit' | 'page1'; trigger: Trigger; /** Đã gửi phiếu sau Trang 1 → chỉ hỏi Phần B. */ onlyB?: boolean; heading?: string; intro?: string;
-  skip(): void; /** `full` = đã gửi trọn Phần A + B (không phải bỏ qua Phần B). */ submitted(full: boolean): void; cancel?: () => void; partADone?: () => void; paidPacks?: () => string[];
+  placement: 'demo_end' | 'exit' | 'page1'; trigger: Trigger; onlyB?: boolean; heading?: string; intro?: string;
+  skip(): void; submitted(full: boolean): void; cancel?: () => void; partADone?: () => void; paidPacks?: () => string[];
 }) {
   const set = setOfPlacement(placement);
   const qa = surveyQuestions(set, 'a');
   const qb = surveyQuestions(set, 'b');
-  const all = [...qa, ...qb];
+  const allQuestions = [...qa, ...qb];
   const identity = readIdentity();
   const isAccount = identity?.mode === 'account';
-  const [carry] = useState(() => (onlyB ? readCarry(identity) : null));             // đáp án Phần A đã trả lời sau Trang 1
+  const [carry] = useState(() => (onlyB ? readCarry(identity) : null));
   const carried = carry?.notify ?? null;
   const [attemptId] = useState(() => attemptFor(placement));
-  const [step, setStep] = useState<1 | 2>(onlyB ? 2 : 1);
-  const page1 = placement === 'page1';                          // một màn: Phần A + câu 2, gửi luôn
   const [answers, setAnswers] = useState<Answers>({});
-  const [email, setEmail] = useState('');                      // Email/Zalo KHÔNG đi vào answers, không ghi log
+  const [email, setEmail] = useState('');
   const [zalo, setZalo] = useState('');
   const [agree, setAgree] = useState(false);
   const [contactFailed, setContactFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const posting = useRef(false);
-  const sent = useRef(false);                                  // đã có phiếu nào tới server chưa (pagehide không gửi lại)
-  const savedA = useRef('');                                   // đáp án Phần A server đã nhận
-  const contactSent = useRef('');                              // giá trị đã gửi /api/contact thành công
+  const sent = useRef(false);
+  const contactSent = useRef('');
   const latest = useRef<Answers>(answers);
   latest.current = answers;
 
   const contactQ = qa.find((q): q is SurveyQuestion & Q<'contact'> => q.type === 'contact');
   const showContactField = !!contactQ && surveyVisible(contactQ, answers);
+  const review = __DEV_TOOLS__ && new URLSearchParams(location.search).get('review') === '1';
 
-  const setAnswer = (id: string, v: AnswerValue | undefined) => {
+  const setAnswer = (id: string, value: AnswerValue | undefined) => {
     const next = { ...answers };
-    if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete next[id]; else next[id] = v;
-    const pruned = prune(all, next);
-    if (id === 'notify' && !(v === 'yes' || v === 'maybe')) { setEmail(''); setZalo(''); setAgree(false); setContactFailed(false); setError(''); }   // chọn "Không": xóa cả ô và dấu tick
-    setAnswers(pruned);
+    if (value === undefined || value === '' || (Array.isArray(value) && !value.length)) delete next[id]; else next[id] = value;
+    setAnswers(prune(allQuestions, next));
+    if (id === 'notify' && value !== 'yes' && value !== 'maybe') {
+      setEmail('');
+      setZalo('');
+      setAgree(false);
+      setContactFailed(false);
+      setError('');
+    }
   };
 
-  function partAAnswers(): Answers {
+  function partAAnswers(source: Answers = answers): Answers {
     const out: Answers = carried ? { notify: carried } : {};
     for (const q of qa) {
-      const v = answers[q.id];
-      if (q.type === 'contact' || v === undefined) continue;
-      const clean = typeof v === 'string' && q.type === 'text' ? cleanComment(v).slice(0, q.max_length) : v;
+      const value = source[q.id];
+      if (q.type === 'contact' || value === undefined) continue;
+      const clean = typeof value === 'string' && q.type === 'text' ? cleanComment(value).slice(0, q.max_length) : value;
       if (clean !== '') out[q.id] = clean;
     }
     return out;
   }
-  function partABAnswers(): Answers {
+
+  function partABAnswers(source: Answers = answers): Answers {
     const out: Answers = {};
-    for (const q of all) {
-      if (q.type === 'contact' || !surveyVisible(q, answers)) continue;
-      const v = answers[q.id];
-      if (v === undefined) continue;
-      out[q.id] = typeof v === 'string' && q.type === 'text' ? cleanComment(v).slice(0, q.max_length) : v;
+    for (const q of allQuestions) {
+      if (q.type === 'contact' || !surveyVisible(q, source)) continue;
+      const value = source[q.id];
+      if (value === undefined) continue;
+      out[q.id] = typeof value === 'string' && q.type === 'text' ? cleanComment(value).slice(0, q.max_length) : value;
     }
-    for (const k of Object.keys(out)) if (out[k] === '') delete out[k];
+    for (const key of Object.keys(out)) if (out[key] === '') delete out[key];
     return out;
   }
 
-  const review = __DEV_TOOLS__ && new URLSearchParams(location.search).get('review') === '1';
-  const bodyFor = (stage: Stage, a: Answers): SurveyRequest => ({
+  const bodyFor = (stage: Stage, value: Answers): SurveyRequest => ({
     attempt_id: attemptId, survey_version: SURVEY.version, placement, stage, trigger,
-    who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: a, ...(carried ? { carried: true } : {}),
+    who: isAccount ? 'account' : 'guest', tmp: getTmp(), answers: value, ...(carried ? { carried: true } : {}),
     ...(carry?.page1_attempt_id ? { page1_attempt_id: carry.page1_attempt_id } : {}),
   });
 
-  async function postFeedback(stage: Stage, a: Answers): Promise<boolean> {
+  async function postFeedback(stage: Stage, value: Answers): Promise<boolean> {
     if (review) return true;
     try {
       const response = await fetch('/api/feedback', {
         method: 'POST', signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer',
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor(stage, a)),
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor(stage, value)),
       });
       const ok = response.ok && (await response.json().catch(() => null))?.ok === true;
       if (ok) sent.current = true;
       else setError(response.status === 429 ? 'Đã hết hạn mức. Bạn có thể gửi lại sau.' : 'Chưa gửi được. Bạn có thể thử lại.');
       return ok;
-    } catch { setError('Chưa gửi được. Hãy kiểm tra kết nối rồi thử lại.'); return false; }
+    } catch {
+      setError('Chưa gửi được. Hãy kiểm tra kết nối rồi thử lại.');
+      return false;
+    }
   }
 
-  /** Lưu Phần A ngay khi người chơi xác nhận. Không chặn, không báo lỗi: hỏng thì lúc gửi Phần B / đóng tab gửi lại. */
-  async function savePartA(a: Answers): Promise<void> {
-    if (review) return;
-    const key = JSON.stringify(a);
-    if (savedA.current === key) return;
-    try {
-      const response = await fetch('/api/feedback', {
-        method: 'POST', keepalive: true, referrerPolicy: 'no-referrer',
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor('a', a)),
-      });
-      if (response.ok && (await response.json().catch(() => null))?.ok === true) { savedA.current = key; sent.current = true; }
-    } catch { /* bỏ qua */ }
-  }
-
-  // Đóng tab ở bước 2 khi Phần A chưa tới được server: gửi nốt một lần (server dedupe theo attempt_id).
   useEffect(() => {
-    if (review || step !== 2 || (onlyB && !carried)) return;
+    if (review || onlyB) return;
     const onHide = () => {
-      if (sent.current) return;
+      const current = latest.current;
+      if (sent.current || typeof current.notify !== 'string') return;
       sent.current = true;
-      const a: Answers = carried ? { notify: carried } : {};
-      for (const q of qa) if (q.type !== 'contact' && latest.current[q.id] !== undefined) a[q.id] = latest.current[q.id];
-      // fetch keepalive thay sendBeacon: Chrome chặn sendBeacon với Blob application/json (không thuộc loại CORS-safelisted)
+      const value: Answers = {};
+      for (const q of qa) {
+        if (q.type === 'contact' || current[q.id] === undefined || !surveyVisible(q, current)) continue;
+        value[q.id] = current[q.id];
+      }
       try {
         void fetch('/api/feedback', {
           method: 'POST', keepalive: true, referrerPolicy: 'no-referrer',
-          headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor('a', a)),
+          headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor('a', value)),
         }).catch(() => undefined);
-      } catch { /* bỏ qua */ }
+      } catch { /* keepalive may be unavailable during page shutdown */ }
     };
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
-  }, [step]);
+  }, [onlyB]);
 
   async function postContact(mail: string | null, phone: string | null): Promise<boolean> {
     if (review) return true;
     const key = `${mail ?? ''}|${phone ?? ''}`;
     if (contactSent.current === key) return true;
     try {
-      const body: ContactRequest = { who: isAccount ? 'account' : 'guest', ...(mail ? { email: mail } : {}), ...(phone ? { zalo: phone } : {}), agree: true, consent_version: CONSENT_VERSION, tmp: getTmp(), paid_packs: paidPacks?.() ?? [] };
+      const body: ContactRequest = {
+        who: isAccount ? 'account' : 'guest', ...(mail ? { email: mail } : {}), ...(phone ? { zalo: phone } : {}),
+        agree: true, consent_version: CONSENT_VERSION, tmp: getTmp(), paid_packs: paidPacks?.() ?? [],
+      };
       const response = await fetch('/api/contact', {
         method: 'POST', signal: AbortSignal.timeout(20000), referrerPolicy: 'no-referrer',
         headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
       });
-      const res = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
-      if (res?.ok === true) { contactSent.current = key; return true; }
-      setError('Chưa gửi được Email/Zalo. Bạn có thể thử lại, hoặc tiếp tục mà không gửi.');
-    } catch { setError('Chưa gửi được Email/Zalo, có thể do mạng. Bạn có thể thử lại, hoặc tiếp tục mà không gửi.'); }
+      const result = await response.json().catch(() => null) as { ok?: boolean } | null;
+      if (result?.ok === true) { contactSent.current = key; return true; }
+      setError('Chưa gửi được Email/Zalo. Bạn có thể thử lại, hoặc gửi khảo sát không kèm liên hệ.');
+    } catch {
+      setError('Chưa gửi được Email/Zalo, có thể do mạng. Bạn có thể thử lại, hoặc gửi khảo sát không kèm liên hệ.');
+    }
     setContactFailed(true);
     return false;
   }
 
-  const goPartB = () => { setError(''); setContactFailed(false); partADone?.(); setStep(2); };
-
-  async function next() {
+  async function submitAll(withoutContact = false) {
     if (posting.current) return;
     setError('');
-    if (!answers.notify) { setError('Bạn chọn một đáp án giúp nhóm nhé.'); return; }
-    const rawMail = showContactField ? email.trim() : '', rawPhone = showContactField ? zalo.trim() : '';
-    const mail = rawMail ? normalizeEmail(rawMail) : null, phone = rawPhone ? normalizeZalo(rawPhone) : null;
+    const visibleQuestions = onlyB ? qb : allQuestions;
+    for (const q of visibleQuestions) {
+      if (q.type === 'contact' || !q.required || !surveyVisible(q, answers)) continue;
+      if (answers[q.id] === undefined) {
+        setError(`Bạn chưa trả lời câu hỏi bắt buộc đầu tiên.`);
+        return;
+      }
+    }
+    const rawMail = showContactField && !withoutContact ? email.trim() : '';
+    const rawPhone = showContactField && !withoutContact ? zalo.trim() : '';
+    const mail = rawMail ? normalizeEmail(rawMail) : null;
+    const phone = rawPhone ? normalizeZalo(rawPhone) : null;
     if (rawMail && !mail) { setError(EMAIL_HINT); return; }
     if (rawPhone && !phone) { setError(ZALO_HINT); return; }
     if ((mail || phone) && !agree) { setError('Hãy tick đồng ý nhận tin nếu muốn để lại Email/Zalo, hoặc để trống hai ô.'); return; }
-    posting.current = true; setBusy(true);
+
+    posting.current = true;
+    setBusy(true);
     try {
-      if (!page1) void savePartA(partAAnswers());
       if ((mail || phone) && !(await postContact(mail, phone))) return;
-      if (page1) await finishPage1(); else goPartB();
-    } finally { posting.current = false; setBusy(false); }
+      const value = partABAnswers();
+      if (carried) value.notify = carried;
+      const stage: Stage = onlyB && !carried ? 'b' : 'ab';
+      if (await postFeedback(stage, value)) {
+        if (placement === 'page1' && typeof answers.notify === 'string') keepCarry(identity, answers.notify, attemptId);
+        partADone?.();
+        submitted(true);
+      }
+    } finally {
+      posting.current = false;
+      setBusy(false);
+    }
   }
 
-  async function finishPage1() {
-    if (await postFeedback('ab', partABAnswers())) { keepCarry(identity, answers.notify, attemptId); partADone?.(); submitted(true); }
-  }
-
-  async function submitAll() {
+  async function dismiss() {
     if (posting.current) return;
-    setError('');
-    for (const q of qb) if (q.required && surveyVisible(q, answers) && answers[q.id] === undefined) { setError(`Bạn chưa trả lời: ${q.label}`); return; }
-    posting.current = true; setBusy(true);
-    const all = partABAnswers();
-    if (carried) all.notify = carried;
-    const stage: Stage = onlyB && !carried ? 'b' : 'ab';          // 'b' chỉ còn khi máy này không giữ đáp án sau Trang 1
-    try { if (await postFeedback(stage, all)) { if (onlyB) partADone?.(); submitted(true); } } finally { posting.current = false; setBusy(false); }
+    if (!onlyB && typeof answers.notify === 'string') {
+      posting.current = true;
+      setBusy(true);
+      setError('');
+      const value = partAAnswers();
+      try {
+        if (await postFeedback('a', value)) {
+          if (placement === 'page1') keepCarry(identity, answers.notify, attemptId);
+          partADone?.();
+          submitted(false);
+          return;
+        }
+        return;
+      } finally {
+        posting.current = false;
+        setBusy(false);
+      }
+    }
+    skip();
   }
 
-  async function skipPartB() {
-    if (posting.current) return;
-    if (onlyB) partADone?.();
-    if (onlyB && !carried) { skip(); return; }
-    posting.current = true; setBusy(true); setError('');
-    const a = partAAnswers();
-    try { if (savedA.current === JSON.stringify(a) || await postFeedback('a', a)) submitted(false); else skip(); } finally { posting.current = false; setBusy(false); }
-  }
-
-  // ---------- trình bày từng loại câu ----------
   const single = (q: SurveyQuestion & Q<'single'>, cls = '') => (
     <fieldset key={q.id} class={`g-survey-q ${cls}`} data-q={q.id} role="radiogroup">
       <legend>{q.label}{mark(q)}</legend>
-      {q.options.map((o) => <label key={o.id} class={`g-survey-opt${answers[q.id] === o.id ? ' on' : ''}`}>
-        <input type="radio" name={q.id} value={o.id} checked={answers[q.id] === o.id} onChange={() => setAnswer(q.id, o.id)} />
-        <span>{o.label}</span>
+      {q.options.map((option) => <label key={option.id} class={`g-survey-opt${answers[q.id] === option.id ? ' on' : ''}`}>
+        <input type="radio" name={q.id} value={option.id} checked={answers[q.id] === option.id} onChange={() => setAnswer(q.id, option.id)} />
+        <span>{option.label}</span>
       </label>)}
     </fieldset>
   );
@@ -227,110 +235,114 @@ export function FeedbackForm({ placement, trigger, heading, intro, skip, submitt
   const multi = (q: SurveyQuestion & Q<'multi'>) => {
     const chosen = (answers[q.id] as string[] | undefined) ?? [];
     const toggle = (id: string) => {
-      let nextSel: string[];
-      if (chosen.includes(id)) nextSel = chosen.filter((c) => c !== id);
-      else if (id === q.exclusive) nextSel = [id];
-      else nextSel = [...chosen.filter((c) => c !== q.exclusive), id];
-      setAnswer(q.id, nextSel);
+      let next: string[];
+      if (chosen.includes(id)) next = chosen.filter((value) => value !== id);
+      else if (id === q.exclusive) next = [id];
+      else next = [...chosen.filter((value) => value !== q.exclusive), id];
+      setAnswer(q.id, next);
     };
     return <fieldset key={q.id} class="g-survey-q" data-q={q.id}>
       <legend>{q.label}{mark(q)}</legend>
-      {q.options.map((o) => {
-        const on = chosen.includes(o.id);
-        const full = !on && o.id !== q.exclusive && chosen.filter((c) => c !== q.exclusive).length >= q.max_choices;
-        return <label key={o.id} class={`g-survey-opt${on ? ' on' : ''}${full ? ' off' : ''}`}>
-          <input type="checkbox" checked={on} disabled={full} onChange={() => toggle(o.id)} />
-          <span>{o.label}</span>
+      {q.options.map((option) => {
+        const on = chosen.includes(option.id);
+        const full = !on && option.id !== q.exclusive && chosen.filter((value) => value !== q.exclusive).length >= q.max_choices;
+        return <label key={option.id} class={`g-survey-opt${on ? ' on' : ''}${full ? ' off' : ''}`}>
+          <input type="checkbox" checked={on} disabled={full} onChange={() => toggle(option.id)} />
+          <span>{option.label}</span>
         </label>;
       })}
     </fieldset>;
   };
 
   const scale = (q: SurveyQuestion & Q<'scale'>) => {
-    const cur = typeof answers[q.id] === 'number' ? (answers[q.id] as number) : 0;
-    const vals = Array.from({ length: q.max - q.min + 1 }, (_, i) => q.min + i);
-    const onKey = (e: KeyboardEvent) => {
-      const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
-      if (!d) return;
-      e.preventDefault();
-      const n = Math.min(q.max, Math.max(q.min, (cur || (d > 0 ? q.min - 1 : q.max + 1)) + d));
-      setAnswer(q.id, n);
-      queueMicrotask(() => (document.querySelector(`[data-q="${q.id}"] [data-score="${n}"]`) as HTMLElement | null)?.focus());
+    const current = typeof answers[q.id] === 'number' ? answers[q.id] as number : 0;
+    const values = Array.from({ length: q.max - q.min + 1 }, (_, index) => q.min + index);
+    const onKey = (event: KeyboardEvent) => {
+      const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -1 : 0;
+      if (!delta) return;
+      event.preventDefault();
+      const next = Math.min(q.max, Math.max(q.min, (current || (delta > 0 ? q.min - 1 : q.max + 1)) + delta));
+      setAnswer(q.id, next);
+      queueMicrotask(() => (document.querySelector(`[data-q="${q.id}"] [data-score="${next}"]`) as HTMLElement | null)?.focus());
     };
     return <div key={q.id} class="g-survey-q" data-q={q.id}>
       <div class="g-survey-label" id={`lbl-${q.id}`}>{q.label}{mark(q)}</div>
       <div class="g-scale" role="radiogroup" aria-labelledby={`lbl-${q.id}`} onKeyDown={onKey as never}>
-        {vals.map((n) => <button key={n} type="button" role="radio" aria-checked={cur === n} aria-label={`${n} trên ${q.max}`} data-score={n}
-          tabIndex={cur === n || (!cur && n === q.min) ? 0 : -1} class={n === cur ? 'on' : ''} onClick={() => setAnswer(q.id, n)}>{n}</button>)}
+        {values.map((value) => <button key={value} type="button" role="radio" aria-checked={current === value} aria-label={`${value} trên ${q.max}`} data-score={value}
+          tabIndex={current === value || (!current && value === q.min) ? 0 : -1} class={value === current ? 'on' : ''} onClick={() => setAnswer(q.id, value)}>{value}</button>)}
       </div>
       <div class="g-scale-labels"><span>{q.min} · {q.low_label}</span><span>{q.max} · {q.high_label}</span></div>
     </div>;
   };
 
   const numberQ = (q: SurveyQuestion & Q<'number'>) => (
-    <label key={q.id} class="g-survey-q" data-q={q.id}><span>{q.label}{mark(q)}</span>
+    <label key={q.id} class="g-survey-q" data-q={q.id}><span class="g-survey-label">{q.label}{mark(q)}</span>
       <span class="g-survey-num">
         <input type="number" inputMode="numeric" min={q.min} max={q.max} step={1000} placeholder={q.placeholder}
           value={typeof answers[q.id] === 'number' ? String(answers[q.id]) : ''}
-          onInput={(e) => { const raw = e.currentTarget.value; const n = Number(raw); setAnswer(q.id, raw !== '' && Number.isFinite(n) ? Math.min(q.max, Math.max(q.min, Math.round(n))) : undefined); }} />
+          onInput={(event) => { const raw = event.currentTarget.value; const value = Number(raw); setAnswer(q.id, raw !== '' && Number.isFinite(value) ? Math.min(q.max, Math.max(q.min, Math.round(value))) : undefined); }} />
         <span class="g-survey-unit">{q.unit}</span>
       </span>
     </label>
   );
 
   const textQ = (q: SurveyQuestion & Q<'text'>) => (
-    <label key={q.id} class="g-survey-q" data-q={q.id}><span>{q.label}{mark(q)}</span>
-      <textarea name={q.id} maxLength={q.max_length} placeholder={q.placeholder} value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''}
-        onInput={(e) => setAnswer(q.id, e.currentTarget.value)} />
+    <label key={q.id} class="g-survey-q" data-q={q.id}><span class="g-survey-label">{q.label}{mark(q)}</span>
+      <textarea name={q.id} maxLength={q.max_length} placeholder={q.placeholder} value={typeof answers[q.id] === 'string' ? answers[q.id] as string : ''}
+        onInput={(event) => setAnswer(q.id, event.currentTarget.value)} />
       <small class="g-hint" data-testid="feedback-privacy-note">{SURVEY.text_note}</small>
     </label>
   );
 
-  function field(q: SurveyQuestion) {
-    if (!surveyVisible(q, answers)) return null;
-    switch (q.type) {
-      case 'single': return single(q, q.id === 'notify' ? 'g-survey-big' : '');
-      case 'multi': return multi(q);
-      case 'scale': return scale(q);
-      case 'number': return numberQ(q);
-      case 'text': return textQ(q);
+  function field(question: SurveyQuestion) {
+    if (!surveyVisible(question, answers)) return null;
+    switch (question.type) {
+      case 'single': return single(question, question.id === 'notify' ? 'g-survey-big' : '');
+      case 'multi': return multi(question);
+      case 'scale': return scale(question);
+      case 'number': return numberQ(question);
+      case 'text': return textQ(question);
       case 'contact': return null;
     }
   }
 
-  const cq = contactQ;
-  const contactBlock = showContactField && cq && <div key="contact" class="g-survey-q g-survey-contact" data-q="contact">
-      <div class="g-survey-label">{cq.label}</div>
-      <label>{cq.email_label}
-        <input name="email" type="text" inputMode="email" autoComplete="off" autoCapitalize="off" spellcheck={false} maxLength={cq.max_length}
-          placeholder={cq.email_placeholder} value={email} onInput={(e) => { setEmail(e.currentTarget.value); setError(''); }} />
-      </label>
-      <label>{cq.zalo_label}
-        <input name="zalo" type="text" inputMode="tel" autoComplete="off" spellcheck={false} maxLength={20}
-          placeholder={cq.zalo_placeholder} value={zalo} onInput={(e) => { setZalo(e.currentTarget.value); setError(''); }} />
-      </label>
-      <label class="g-contact-agree">
-        <input type="checkbox" name="agree" checked={agree} onChange={(e) => setAgree(e.currentTarget.checked)} />
-        <span>{CONTACT_TEXT.agree}</span>
-      </label>
-    </div>;
-  const stepA = <>{qa.map((q) => (q.type === 'contact' ? contactBlock : field(q)))}</>;   // câu liên hệ đứng đúng chỗ, trước câu "vì sao"
+  const contactBlock = showContactField && contactQ && <div key="contact" class="g-survey-q g-survey-contact" data-q="contact">
+    <div class="g-survey-label">{contactQ.label}{mark(contactQ)}</div>
+    <label>{contactQ.email_label}
+      <input name="email" type="text" inputMode="email" autoComplete="off" autoCapitalize="off" spellcheck={false} maxLength={contactQ.max_length}
+        placeholder={contactQ.email_placeholder} value={email} onInput={(event) => { setEmail(event.currentTarget.value); setError(''); }} />
+    </label>
+    <label>{contactQ.zalo_label}
+      <input name="zalo" type="text" inputMode="tel" autoComplete="off" spellcheck={false} maxLength={20}
+        placeholder={contactQ.zalo_placeholder} value={zalo} onInput={(event) => { setZalo(event.currentTarget.value); setError(''); }} />
+    </label>
+    <label class="g-contact-agree">
+      <input type="checkbox" name="agree" checked={agree} onChange={(event) => setAgree(event.currentTarget.checked)} />
+      <span>{CONTACT_TEXT.agree}</span>
+    </label>
+  </div>;
 
-  return <form class="g-survey" data-step={step} onSubmit={(e) => { e.preventDefault(); void (step === 1 ? next() : submitAll()); }}>
-    <h2>{step === 1 ? (heading ?? SURVEY.title[set]) : SURVEY.part_title.b}</h2>
-    {step === 1 && intro && <p class="g-survey-intro" data-testid="feedback-intro">{intro}</p>}
-    {!page1 && !onlyB && <p class="g-survey-part">{step === 1 ? `Bước 1/2 · ${SURVEY.part_title.a}` : `Bước 2/2 · ${SURVEY.part_title.b}`}</p>}
+  const reward = placement === 'page1' || placement === 'demo_end';
+
+  return <form class="g-survey" data-testid="feedback-fields" onSubmit={(event) => { event.preventDefault(); void submitAll(); }}>
+    <div class="g-survey-heading">
+      <h2>{heading ?? SURVEY.title[set]}</h2>
+      <button type="button" class="g-survey-dismiss" data-act="feedback-dismiss" aria-label="Để sau" title="Để sau" disabled={busy} onClick={() => { void dismiss(); }}>×</button>
+    </div>
+    {intro && <p class="g-survey-intro" data-testid="feedback-intro">{intro}</p>}
+    <p class="g-survey-intro">Chỉ mất khoảng 15 giây nếu cậu chỉ trả lời câu đầu tiên. Cảm ơn cậu đã giúp tụi mình hoàn thiện bản chính thức tốt hơn cho cậu.</p>
     <fieldset disabled={busy} class="g-survey-fields">
-      {step === 1 ? <>{stepA}{page1 && qb.map(field)}</> : qb.map(field)}
+      {onlyB ? qb.map(field) : qa.map((question) => question.type === 'contact' ? contactBlock : field(question))}
+      {!onlyB && qb.map(field)}
       {error && <p role="alert" class="g-form-error" data-testid="feedback-error">{error}</p>}
-      <div class="g-row">
-        {step === 1
-          ? <button class="primary" type="submit" data-act="feedback-next">{busy ? 'Đang gửi…' : page1 ? 'Gửi khảo sát' : 'Tiếp tục tới khảo sát'}</button>
-          : <button class="primary" type="submit" data-act="feedback-submit">{busy ? 'Đang gửi…' : 'Gửi khảo sát'}</button>}
-        {step === 1 && contactFailed && <button type="button" data-act="contact-skip" onClick={() => { if (page1) void finishPage1(); else goPartB(); }}>Tiếp tục, không gửi liên hệ</button>}
-        {step === 2 && !onlyB && <button type="button" data-act="feedback-back" onClick={() => { setError(''); setStep(1); }}>Quay lại</button>}
-        <button type="button" data-act="feedback-skip" onClick={() => { if (step === 1) skip(); else void skipPartB(); }}>Bỏ qua</button>
-        {cancel && <button type="button" data-act="feedback-cancel" onClick={cancel}>Quay lại chơi</button>}
+      {contactFailed && <button type="button" data-act="contact-skip" onClick={() => { void submitAll(true); }}>Gửi khảo sát không kèm liên hệ</button>}
+      {reward && <div class="g-survey-reward" data-testid="survey-reward">
+        <strong>Gửi phản hồi để mở khóa ngay chủ đề “Đêm Đom Đóm Ấm Áp” và tự áp dụng cho phòng của cậu.</strong>
+        <small>Muốn đổi lại: Trang trí phòng → Chủ đề phòng → Phòng Trọ 2026.</small>
+      </div>}
+      <div class="g-survey-actions">
+        <button class="primary" type="submit" data-act="feedback-submit">{busy ? 'Đang gửi…' : 'Gửi khảo sát'}</button>
+        {cancel && <button type="button" data-act="feedback-cancel" onClick={cancel}>Tiếp tục chơi</button>}
       </div>
     </fieldset>
   </form>;

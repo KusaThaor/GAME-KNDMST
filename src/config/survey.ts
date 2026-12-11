@@ -79,7 +79,7 @@ export const SURVEY: {
     {
       id: 'contact', type: 'contact', part: 'a', sets: ALL, required: false,
       show_if: { q: 'notify', in: ['yes', 'maybe'] },
-      label: 'Bạn để lại email hoặc Zalo để tụi mình báo tin nhé (không bắt buộc):',
+      label: 'Bạn để lại email hoặc Zalo để tụi mình báo tin nhé:',
       max_length: 120, email_label: 'Email', email_placeholder: 'ten@gmail.com', zalo_label: 'Số điện thoại Zalo', zalo_placeholder: '0912345678',
     },
     {
@@ -97,12 +97,12 @@ export const SURVEY: {
     },
     {
       // mã mới vì đổi thang 5 → 10: không trộn với điểm `nostalgia` đã thu từ 07/12
-      id: 'nostalgia10', type: 'scale', part: 'b', sets: BOTH, required: true, min: 1, max: 10,
+      id: 'nostalgia10', type: 'scale', part: 'b', sets: BOTH, required: false, min: 1, max: 10,
       label: 'Bản chơi thử gợi lại kỷ niệm tuổi học trò của bạn ở mức nào?',
       low_label: 'Không gợi lại', high_label: 'Gợi lại rất rõ',
     },
     {
-      id: 'recommend', type: 'scale', part: 'b', sets: END, required: true, min: 1, max: 10,
+      id: 'recommend', type: 'scale', part: 'b', sets: END, required: false, min: 1, max: 10,
       label: 'Bạn sẵn lòng giới thiệu Memoria cho một người bạn ở mức nào?',
       low_label: 'Không giới thiệu', high_label: 'Chắc chắn giới thiệu',
     },
@@ -179,7 +179,11 @@ export function surveyQuestionsOf(version: string, set: SurveySet): SurveyQuesti
   const now = surveyQuestions(set);
   if (version !== PREVIOUS_VERSION && version !== OPTIONAL_NPS_VERSION) return now;
   // Hai bản trước: câu "vì sao" còn ở Phần B, câu giới thiệu không bắt buộc.
-  const old = now.map((q): SurveyQuestion => (q.id === 'notify_reason' ? { ...q, part: 'b' } : q.id === 'recommend' ? { ...q, required: false } : q));
+  const old = now.map((q): SurveyQuestion => (
+    q.id === 'notify_reason' ? { ...q, part: 'b' }
+      : q.id === 'nostalgia10' ? { ...q, required: true }
+        : q.id === 'recommend' ? { ...q, required: false } : q
+  ));
   if (version === OPTIONAL_NPS_VERSION) return old;
   return old.filter((q) => q.id !== 'recommend')
     .map((q) => (q.type === 'scale' && q.id === 'nostalgia10' ? { ...q, id: 'nostalgia', max: 5 } : q));

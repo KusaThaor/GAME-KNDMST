@@ -21,7 +21,7 @@ type GameState = {
   flags: Record<string, unknown>; tone_counts: Record<string, Record<string, number>>; phone: Record<string, number>; pde_done: string[];
   public_demo_done: boolean; gender: string; name_length: number; cast: Record<string, string>; attempt_id: string;
   player: { x: number; z: number } | null;
-  ui: { panel: string | null; dialogue: string | null; who: string | null; objective: string | null; feedback: boolean; prompt: string | null };
+  ui: { panel: string | null; dialogue: string | null; who: string | null; objective: string | null; feedback: boolean | string; surveyPending: boolean | string; prompt: string | null };
 };
 type BotOpts = { name?: string; gender?: 'male' | 'female'; optional?: boolean };
 
@@ -476,8 +476,8 @@ test.describe('phần khung game', () => {
     await captureCollect(page);
     await openGame(page, '&day=d.g07.03&step=q_m1_main_05.s05');
     // swiftshader chỉ 2–4 fps nhưng bot vẫn tiến triển → cho hẳn 400 s thay vì 150 s mặc định
-    await drive(page, { optional: false }, (_l, s) => s.mode === 'hub' && s.days['d.g07.03'] === 'completed' && s.ui.feedback, { maxMs: 400_000 });
-    await page.locator('[data-act="feedback-skip"]').click();
+    await drive(page, { optional: false }, (_l, s) => s.mode === 'hub' && s.days['d.g07.03'] === 'completed' && Boolean(s.ui.feedback || s.ui.surveyPending), { maxMs: 400_000 });
+    await page.locator('[data-act="feedback-dismiss"]').click();
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('HeapProfiler.enable');

@@ -44,7 +44,7 @@ import { ART_STYLES } from '../render/style';
 import { mountGameUi } from '../ui/game/GameUi';
 import { createUiStore, type DecoratedPhoto, type UiActions, type UiState, type UiStore } from '../ui/game/store';
 import { createInput, type GameInput } from './input';
-import { controlPermissions, surveyAskVisible } from './runtime/controlGate';
+import { controlPermissions, surveyPendingVisible } from './runtime/controlGate';
 import { createDayController } from './runtime/dayController';
 import { createAlbumTourRuntime } from './runtime/albumTourRuntime';
 import { choiceReadGate, readGate } from './readGate';
@@ -393,15 +393,6 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     endPrompt: (answer) => { ui.set({ endPrompt: null }); engine.answerEndPrompt(answer); dayCtrl.refreshHud(); },
     continueDayEnd: () => { const s = ui.get(); if (!s.dayEnd && !s.dayStay) return; ui.set({ dayEnd: null, dayStay: false }); flow.dispatch('continue'); void goHub(); },
     stayAfterDayEnd: () => { if (ui.get().dayEnd) { promptId = null; ui.set({ dayEnd: null, dayStay: true, inReplay: false, objective: null, prompt: null }); } },
-    surveyAskAnswer: (now) => {
-      const kind = ui.get().surveyAsk;
-      if (!kind) return;
-      ui.set({ surveyAsk: false });
-      if (!now) { bus.emit('feedback_skipped', { placement: kind === 'end' ? 'demo_end' : 'page1' }); return; }
-      if (kind === 'end') { hubCtrl.showEndFeedback(); return; }
-      ui.set({ feedback: 'page1' });
-      bus.emit('feedback_shown', { placement: 'page1' });
-    },
     replayAnswer: (restart) => {
       if (!ui.get().replayAsk) return;
       ui.set({ replayAsk: false });
@@ -431,7 +422,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       if (p === 'menu' ? (s.fade.on || s.profile || s.a2hsCard || s.feedback || s.thanksLetter != null || s.panel) : (s.fade.on || s.dialogue || s.choice || s.profile || s.notice || s.dayEnd || s.feedback || s.thanksLetter != null || s.photo)) return;
       // Đang dàn cảnh (dắt nhân vật đi, camera khóa khung cutscene): không cho thay model người chơi giữa chừng.
       if (p === 'wardrobe' && s.mode === 'day' && dayCtrl.scene()?.directing()) { dayCtrl.toast('Đợi cảnh này xong rồi hãy thay đồ nhé.'); return; }
-      if (s.replayAsk || surveyAskVisible(s)) return;
+      if (s.replayAsk || surveyPendingVisible(s)) return;
       if (p !== 'shop' && p !== 'wardrobe' && p !== 'motion' && ((s.mode === 'day' && p !== 'menu' && p !== 'journal' && p !== 'album') || (s.mode === 'hub' && p === 'journal') || (s.mode !== 'hub' && (p === 'room_decor' || p === 'vault')))) return;
       if (p === 'motion') motionReturn = null;               // mở thẳng từ HUD: Lưu / Hủy là đóng hẳn
       if (p !== 'album') { gallery.close(); ui.set({ albumTab: 'story' }); }
@@ -495,7 +486,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
       // R-P1: bấm Thoát ở bất kỳ đâu → lưu, hiện Form phản hồi (một lần mỗi bản lưu), xong form thì rời game.
       const s = ui.get();
       if (s.feedback || s.thanksLetter != null || s.fade.on) return;
-      ui.set({ surveyAsk: false });
+      ui.set({ surveyPending: false });
       if (s.panel) actions.closePanel();
       bus.emit('save_requested', { reason: 'exit' });
       // Đã xong bản thử → phiếu này là 'demo_end' về số liệu (và không hỏi lại nếu đã gửi); chưa xong → phiếu 'exit'.
@@ -506,20 +497,26 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
     },
     closeThanksLetter: () => ui.set({ thanksLetter: null }),
     feedbackSubmitted: (full) => {
-      const placement = ui.get().feedback;
+      const current = ui.get();
+      const placement = current.feedback || (current.surveyPending === 'page1' ? 'page1' : current.surveyPending === 'end' ? 'demo_end' : null);
       if (!placement) return;
       // Thư cảm ơn chỉ dành cho khảo sát cuối bản chơi gửi trọn; phiếu lúc thoát / hỏi lại thì không.
-      ui.set({ feedback: false, feedbackIntro: null, thanksLetter: full && placement === 'demo_end' ? save.player_name : null });
+      if (full && (placement === 'demo_end' || placement === 'page1')) hubCtrl.grantSurveyRoomTheme();
+      ui.set({ feedback: false, surveyPending: false, feedbackIntro: null, thanksLetter: full && (placement === 'demo_end' || placement === 'page1') ? save.player_name : null });
       // Phiếu sau Trang 1 cũng đặt cờ "thoát": đã hỏi rồi thì không hỏi thêm lúc thoát / quay lại.
-      if (placement === 'page1') { save.flags[FEEDBACK_PAGE1_FLAG] = true; dayCtrl.toast('Cảm ơn bạn đã điền đánh giá!'); }
+      if (placement === 'page1') {
+        save.flags[FEEDBACK_PAGE1_FLAG] = true;
+        if (!full) dayCtrl.toast('Cảm ơn bạn đã gửi phản hồi!');
+      }
       save.flags[placement === 'exit' || placement === 'return' || placement === 'page1' ? FEEDBACK_EXIT_FLAG : FEEDBACK_END_FLAG] = true; bus.emit('save_requested', { reason: 'feedback_sent' });
       bus.emit('feedback_submitted', { feedback_id: crypto.randomUUID() });
       if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
     feedbackSkip: () => {
-      const placement = ui.get().feedback;
+      const current = ui.get();
+      const placement = current.feedback || (current.surveyPending === 'page1' ? 'page1' : current.surveyPending === 'end' ? 'demo_end' : null);
       if (!placement) return;
-      ui.set({ feedback: false, feedbackIntro: null });
+      ui.set({ feedback: false, surveyPending: false, feedbackIntro: null });
       bus.emit('feedback_skipped', { placement: placement === 'page1' ? 'page1' : placement === 'exit' || placement === 'return' ? 'exit' : 'demo_end' });
       if (placement === 'exit' || placement === 'exit_done') leaveGame();
     },
@@ -621,7 +618,8 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   /** Xong Trang 1 (lần đầu) → xin khảo sát. Trang 2–3 không hỏi; sau Trang 4 do phòng 2026 hỏi (hubController). Đã gửi phiếu rồi thì thôi. */
   const askPageSurvey = (dayId: string, replay: boolean) => {
     if (replay || dayId !== idx.releaseDays[0]?.id || endFeedbackSent(save) || exitFeedbackSent(save)) return;
-    ui.set({ surveyAsk: 'page1' });
+    ui.set({ surveyPending: 'page1', surveyOnlyB: false });
+    bus.emit('feedback_shown', { placement: 'page1' });
   };
   bus.on('day_completed', (e) => {
     flow.dispatch('day_completed'); queue.clearTickers(); promptId = null;
@@ -736,7 +734,7 @@ export async function runGame(container: HTMLElement, opts: RunOptions = {}): Pr
   const tryAskReturn = () => {
     if (!returnPending) return;
     const s = ui.get();
-    if (!s.mode || s.surveyAsk || s.feedback || s.narrator || s.titleCard || s.memoryBlur || s.mapOpen || queue.locked()) return;
+    if (!s.mode || s.surveyPending || s.feedback || s.narrator || s.titleCard || s.memoryBlur || s.mapOpen || queue.locked()) return;
     returnPending = false;
     save.flags[RETURN_ASKED_FLAG] = true;
     const page = furthestPage(save, releasePages);

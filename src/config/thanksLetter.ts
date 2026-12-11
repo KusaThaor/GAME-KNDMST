@@ -9,5 +9,6 @@ export const THANKS_LETTER = {
   ],
   closing: 'Thân mến,',
   signature: 'Memoria.Stu',
-  close: 'Gấp thư',
+  reward: 'Tụi mình đã mở khóa và áp dụng chủ đề phòng “Đêm Đom Đóm Ấm Áp” cho cậu. Muốn đổi lại, vào Trang trí phòng → Chủ đề phòng → Phòng Trọ 2026 nhé.',
+  close: 'Tiếp tục hành trình',
 } as const;

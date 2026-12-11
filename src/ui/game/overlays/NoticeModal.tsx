@@ -49,19 +49,6 @@ export function DayEndModal({ dayEnd, a }: { dayEnd: NonNullable<UiState['dayEnd
   );
 }
 
-export function SurveyAskModal({ a }: { a: UiActions }) {
-  return (
-    <Pop class="g-card" testid="survey-ask">
-      <h2>Cho tớ xin vài phút nhé?</h2>
-      <p>Cậu vừa xong một trang ký ức. Làm giúp nhóm một khảo sát ngắn nha.</p>
-      <div class="g-row">
-        <button data-act="survey-later" onClick={() => a.surveyAskAnswer(false)}>Đợi tớ chơi tiếp</button>
-        <button class="primary" data-act="survey-now" onClick={() => a.surveyAskAnswer(true)}>Làm luôn</button>
-      </div>
-    </Pop>
-  );
-}
-
 /** Vào lại game: chơi lại từ đầu xoá tiến trình và ảnh nên phải bấm xác nhận lần hai. */
 export function ReplayAskModal({ kind, a }: { kind: 'account' | 'guest'; a: UiActions }) {
   const [armed, setArmed] = useState(false);
