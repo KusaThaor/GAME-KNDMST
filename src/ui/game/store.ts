@@ -163,6 +163,9 @@ export interface CameraView {
   facingAway: boolean;
   /** Số bạn đứng gần đang tạo dáng cùng được. */
   friends: number;
+  /** Từng bạn đang tạo dáng cùng (mã, tên ngắn, dáng và mặt đang áp) và bạn đang chọn để chỉnh (null = cả nhóm). */
+  friendList: { id: string; name: string; pose: PhotoFriendPoseId; face: PhotoFaceId }[];
+  selectedFriend: string | null;
   /** Giây còn lại (làm tròn lên); null = không đếm ngược. */
   countdown: number | null;
   zoom: number; canZoomIn: boolean; canZoomOut: boolean;
@@ -437,6 +440,8 @@ export interface UiActions {
   /** "Vào thế": quay về máy và tạo dáng ngay. */
   cameraStrike(): void;
   cameraHelp(open: boolean): void;
+  /** Chọn bạn để chỉnh dáng/mặt (null = cả nhóm). */
+  cameraFriend(id: string | null): void;
   /** Giao diện đưa cho game khung vẽ của ô ống kính (null = ô đã gỡ). */
   cameraPip(canvas: HTMLCanvasElement | null): void;
   cameraZoom(direction: 1 | -1): void;

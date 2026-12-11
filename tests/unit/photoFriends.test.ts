@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PHOTO_MODE_CONFIG as CFG } from '../../src/config/photoMode';
 import { findAsideSpot, lookTarget, pointInFrame, type Vec3 } from '../../src/systems/photoRig';
-import { friendExpression, friendMotion, isFriendNear } from '../../src/systems/photoFriends';
+import { crowdSafeMotion, friendChoiceFor, friendExpression, friendMotion, isFriendNear, nearestGap, nearestToPoint, shortName, spreadApart, withFriendChoice, FRIEND_MAX_SHIFT_M, FRIEND_MIN_GAP_M } from '../../src/systems/photoFriends';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const everywhere = () => true;
@@ -71,5 +71,71 @@ describe('bạn đứng gần khi chụp', () => {
   it('"hưởng ứng" cho người đang ngồi: vẫn ngồi nhưng cười', () => {
     expect(friendExpression('auto', 'sit')).toBe('happy');
     expect(friendExpression('wink', 'sit')).toBe('wink');
+  });
+});
+
+describe('dáng theo từng bạn (theo mã nhân vật)', () => {
+  const base = { pose: 'auto' as const, face: 'auto' as const };
+
+  it('phần riêng thắng phần chung; người khác không bị ảnh hưởng', () => {
+    const by = withFriendChoice({}, 'duc', { pose: 'wave' });
+    expect(friendChoiceFor({ ...base, by }, 'duc')).toEqual({ pose: 'wave', face: 'auto' });
+    expect(friendChoiceFor({ ...base, by }, 'lan')).toEqual(base);
+  });
+
+  it('đổi tiếp mặt không làm mất dáng đã chọn; không sửa object cũ', () => {
+    const one = withFriendChoice({}, 'duc', { pose: 'wave' });
+    const two = withFriendChoice(one, 'duc', { face: 'wink' });
+    expect(two.duc).toEqual({ pose: 'wave', face: 'wink' });
+    expect(one.duc).toEqual({ pose: 'wave' });
+  });
+
+  it('mặc định "hưởng ứng": năm bạn đứng cạnh nhau, hai bạn liền kề luôn khác dáng', () => {
+    const motions = [0, 1, 2, 3, 4].map((i) => friendMotion('auto', i, 'idle'));
+    expect(new Set(motions).size).toBe(5);
+    for (let i = 0; i < 12; i++) expect(friendMotion('auto', i, 'idle')).not.toBe(friendMotion('auto', i + 1, 'idle'));
+  });
+
+  it('tên ngắn lấy tên gọi cuối, cắt gọn', () => {
+    expect(shortName('Nguyễn Minh Đức')).toBe('Đức');
+    expect(shortName('  Lan ')).toBe('Lan');
+    expect(shortName('Bao-Nguyenxxxxx')).toHaveLength(8);
+    expect(shortName('')).toBe('');
+  });
+
+  it('đứng sát nhau thì bỏ dáng tay/chân rộng; đứng thoáng thì giữ', () => {
+    for (const m of ['pose_wave', 'cheer', 'pose_tada', 'cool'] as const) {
+      expect(crowdSafeMotion(m, 0.5)).not.toBe(m);
+      expect(crowdSafeMotion(m, 2)).toBe(m);
+    }
+    expect(crowdSafeMotion('pose_peace', 0.2)).toBe('pose_peace');
+    expect(crowdSafeMotion('idle', 0.2)).toBe('idle');
+  });
+
+  it('khoảng cách tới người gần nhất', () => {
+    expect(nearestGap({ x: 0, z: 0 }, [{ x: 3, z: 4 }, { x: 0, z: 2 }])).toBe(2);
+    expect(nearestGap({ x: 0, z: 0 }, [])).toBe(Infinity);
+  });
+
+  it('đẩy các bạn đứng chồng ra cho đủ khoảng cách, không ai bị đẩy quá xa, người đã cách xa không động', () => {
+    const pts = [{ x: 0, z: 0 }, { x: 0.1, z: 0 }, { x: 5, z: 5 }];
+    const d = spreadApart(pts);
+    const moved = pts.map((p, i) => ({ x: p.x + d[i].dx, z: p.z + d[i].dz }));
+    expect(Math.hypot(moved[1].x - moved[0].x, moved[1].z - moved[0].z)).toBeGreaterThanOrEqual(FRIEND_MIN_GAP_M - 0.02);
+    for (const o of d) expect(Math.hypot(o.dx, o.dz)).toBeLessThanOrEqual(FRIEND_MAX_SHIFT_M + 1e-9);
+    expect(d[2]).toEqual({ dx: 0, dz: 0 });
+  });
+
+  it('hai bạn trùng hẳn một chỗ vẫn tách ra được', () => {
+    const d = spreadApart([{ x: 1, z: 1 }, { x: 1, z: 1 }]);
+    expect(d[0].dx).toBeLessThan(0);
+    expect(d[1].dx).toBeGreaterThan(0);
+  });
+
+  it('chạm vào bạn nào: lấy bạn gần ngón nhất trong tầm chạm', () => {
+    const c = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 0.3, y: 0 }];
+    expect(nearestToPoint({ x: 0.2, y: 0 }, c, 0.16)).toBe('b');
+    expect(nearestToPoint({ x: 0.9, y: 0.9 }, c, 0.16)).toBeNull();
+    expect(nearestToPoint({ x: 0, y: 0 }, [], 1)).toBeNull();
   });
 });
