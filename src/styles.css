@@ -1216,6 +1216,7 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   font-size: 13.5px;
   font-weight: 800;
 }
+.g-ui .g-buttons .g-shop-hud-bag { display: inline-flex; align-items: center; padding-left: 8px; border-left: 1.5px solid rgba(58,44,38,.25); }
 .g-ui .g-buttons .g-shop-hud-label {
   display: inline-flex;
   align-items: center;

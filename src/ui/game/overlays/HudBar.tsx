@@ -5,7 +5,7 @@ import { photoBlocked } from '../../../game/runtime/photoModeController';
 import { SHOP_DEMO_CONFIG } from '../../../config/shopDemo';
 import { isVaultEnabled } from '../../../config/minigameVault';
 import { enterFullscreen, watchFullscreenButton } from '../../../game/fullscreen';
-import { CoinSvg, StampSvg, WardrobeSvg } from '../panels/shopIcons';
+import { CoinSvg, ShopBagSvg, StampSvg, WardrobeSvg } from '../panels/shopIcons';
 import type { UiActions, UiState } from '../store';
 import { CameraIcon, TouchCamera, TouchInteract, TouchStick } from '../TouchControls';
 import { Kbd } from '../Kbd';
@@ -89,6 +89,7 @@ export function HudBar({ s, a, blocking }: { s: UiState; a: UiActions; blocking:
               >
                 <span class="g-hud-cur"><CoinSvg size={15} /> {wallet.coin}</span>
                 <span class="g-hud-cur"><StampSvg size={15} /> {wallet.stamp}</span>
+                <span class="g-shop-hud-bag"><ShopBagSvg size={17} /></span>
               </button>
             )}
             {s.mode === 'hub' && isVaultEnabled(__APP_ENV__) && (
