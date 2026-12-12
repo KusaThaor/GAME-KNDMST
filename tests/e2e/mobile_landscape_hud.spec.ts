@@ -32,6 +32,8 @@ async function open(page: Page, query: string) {
   await page.route('**/api/collect', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"accepted":0,"dropped":[]}' }));
   await page.goto(`/?play=1&fullscreen=1${query}`);   // ép bật nút ⛶ dưới Playwright (xem src/game/fullscreen.ts)
   await page.waitForFunction(() => window.__game !== undefined, null, { timeout: 60_000 });
+  const resume = page.locator('[data-act="replay-continue"]');
+  if (await resume.isVisible()) await resume.click();
   await firstTouch(page);       // chạm (click chuột sẽ đổi sang chế độ bàn phím)
 }
 
@@ -162,6 +164,41 @@ async function expectAlbumButton(page: Page, buttons: Box[], where: string) {
   if (r.journalIcon !== null) expect.soft(r.journalIcon, `${where}: icon Sổ tay khác icon Album`).not.toBe(r.icon);
   expect.soft(r.aria, `${where}: aria-label Album`).toBe('Album');
   expect.soft(r.title, `${where}: title Album`).toBe('Album kỷ niệm');
+}
+
+async function expectWalletRow(page: Page, vp: { width: number; height: number }, where: string) {
+  const wallet = page.locator('.g-top .g-buttons .g-shop-hud-btn');
+  await expect(wallet, `${where}: thấy nút Ví tiền / Cửa hàng`).toBeVisible();
+  const layout = await wallet.evaluate((el) => {
+    const button = el as HTMLElement;
+    const rects = [...button.children].map((child) => child.getBoundingClientRect());
+    const currencies = [...button.querySelectorAll<HTMLElement>('.g-hud-cur')];
+    const icons = [...button.querySelectorAll<SVGElement>('.g-hud-cur svg, .g-shop-hud-bag svg')];
+    const style = getComputedStyle(button);
+    return {
+      direction: style.flexDirection,
+      wrap: style.flexWrap,
+      align: style.alignItems,
+      height: button.getBoundingClientRect().height,
+      clientWidth: button.clientWidth,
+      scrollWidth: button.scrollWidth,
+      childTopRange: Math.max(...rects.map((rect) => rect.top)) - Math.min(...rects.map((rect) => rect.top)),
+      currencyWhiteSpace: currencies.map((currency) => getComputedStyle(currency).whiteSpace),
+      currencyFlexShrink: currencies.map((currency) => getComputedStyle(currency).flexShrink),
+      iconSizes: icons.map((icon) => [icon.getBoundingClientRect().width, icon.getBoundingClientRect().height]),
+      iconFlexShrink: icons.map((icon) => getComputedStyle(icon).flexShrink),
+    };
+  });
+  expect.soft(layout.direction, `${where}: ví nằm ngang`).toBe('row');
+  expect.soft(layout.wrap, `${where}: các thành phần không xuống dòng`).toBe('nowrap');
+  expect.soft(layout.align, `${where}: các thành phần căn giữa theo trục dọc`).toBe('center');
+  expect.soft(layout.height, `${where}: chiều cao khớp với HUD`).toBe(vp.width > vp.height ? 44 : 40);
+  expect.soft(layout.scrollWidth, `${where}: nội dung không tràn khỏi nút`).toBeLessThanOrEqual(layout.clientWidth);
+  expect.soft(layout.childTopRange, `${where}: thành phần ví cùng một hàng`).toBeLessThanOrEqual(2);
+  expect.soft(layout.currencyWhiteSpace, `${where}: số dư không xuống dòng`).toEqual(['nowrap', 'nowrap']);
+  expect.soft(layout.currencyFlexShrink, `${where}: số dư không bị co`).toEqual(['0', '0']);
+  expect.soft(layout.iconSizes, `${where}: icon rõ nét, không bị bóp`).toEqual([[14, 14], [14, 14], [16, 16]]);
+  expect.soft(layout.iconFlexShrink, `${where}: icon không bị co`).toEqual(['0', '0', '0']);
 }
 
 /** Chữ dài phải gói trong một dòng và cắt "…" (thử bằng cách nhồi chữ dài vào đúng ô chữ đang hiện, đo, rồi trả lại). */
@@ -315,4 +352,15 @@ test('Phòng 2026 (ngang): nút trên là icon, không đè mục tiêu / nút t
     await expectIconRow(page, buttons, where);
   }
   expect(errors).toEqual([]);
+});
+
+test('Ví tiền / Cửa hàng: giữ một hàng trên điện thoại dọc và ngang', async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page, '&hub=1');
+  const viewports = [...SIZES, { width: 360, height: 800 }, { width: 390, height: 844 }, { width: 430, height: 932 }];
+  for (const vp of viewports) {
+    await page.setViewportSize(vp);
+    await settle(page);
+    await expectWalletRow(page, vp, `HUD ${vp.width}×${vp.height}`);
+  }
 });
