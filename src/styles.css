@@ -2401,9 +2401,12 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   /* Album, Menu chỉ có chữ (chủ dự án 11/12) */
   .g-ui[data-device="touch"] .g-top .g-buttons [data-act="album-open"],
   .g-ui[data-device="touch"] .g-top .g-buttons [data-act="menu"] { width: auto; min-width: 44px; padding: 0 8px; font-size: 13px; font-weight: 800; }
-  /* ô ví: xếp xu trên ngọc cho hẹp */
-  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-btn { width: auto; min-width: 52px; padding: 0 7px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
-  .g-ui[data-device="touch"] .g-top .g-buttons .g-hud-cur { font-size: 12.5px; gap: 3px; }
+  /* Ví luôn giữ một hàng: các số dư và túi hàng không được tách thành nhiều dòng. */
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-btn { width: auto; min-width: 36px; padding: 0 10px; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 6px; overflow: hidden; box-sizing: border-box; flex-shrink: 0; white-space: nowrap; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-hud-cur { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; gap: 3px; white-space: nowrap; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-hud-cur svg { flex: 0 0 auto; width: 14px; height: 14px; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-bag { flex: 0 0 auto; padding-left: 6px; }
+  .g-ui[data-device="touch"] .g-top .g-buttons .g-shop-hud-bag svg { flex: 0 0 auto; width: 16px; height: 16px; }
 
   /* mục tiêu: 1 dòng, dài thì "…" */
   .g-ui[data-device="touch"] .g-top .hud-objective { gap: 7px; }
@@ -2415,6 +2418,39 @@ body.game input, body.game textarea { user-select: text; -webkit-user-select: te
   .g-ui[data-device="touch"] .hud-dialogue .choices { display: flex; flex-wrap: wrap; gap: 8px; }
   .g-ui[data-device="touch"] .hud-dialogue .choice { flex: 1 1 0; flex-direction: column; gap: 2px; min-width: 120px; min-height: 44px; justify-content: center; text-align: center; padding-top: 6px; padding-bottom: 6px; line-height: 1.25; }
   .g-ui[data-device="touch"] .hud-dialogue .choice kbd { display: none; }
+}
+
+@media (max-width: 920px) {
+  .g-ui .g-top .g-buttons .g-shop-hud-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    width: max-content;
+    min-width: 36px;
+    height: 40px;
+    min-height: 40px;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 0 10px;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .g-ui .g-top .g-buttons .g-hud-cur {
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 3px;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .g-ui .g-top .g-buttons .g-hud-cur svg { flex: 0 0 auto; width: 14px; height: 14px; }
+  .g-ui .g-top .g-buttons .g-shop-hud-bag { flex: 0 0 auto; padding-left: 6px; }
+  .g-ui .g-top .g-buttons .g-shop-hud-bag svg { flex: 0 0 auto; width: 16px; height: 16px; }
+  .g-ui .g-top .g-buttons [data-act="minigame-vault"] { min-width: 36px; box-sizing: border-box; flex: 0 0 auto; }
 }
 
 /* Máy tính bảng cầm ngang (cao > 500): mục tiêu đã nằm cùng hàng với nút nên bảng việc nhỏ và thẻ hướng dẫn lên sát dưới hàng đó */
