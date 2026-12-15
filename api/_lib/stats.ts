@@ -20,7 +20,10 @@ const PERIOD_DAYS = 10;
 const BIG_COLLECTION = 1500;
 const TTL_NORMAL_MS = 10 * 60_000;
 const TTL_BIG_MS = 3 * 3600_000;
+const SNAPSHOT_TTL_MS = 5 * 60_000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+interface SnapshotEntry { expiresAt: number; value?: unknown; pending?: Promise<unknown> }
 
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 const round1 = (v: number): number => Math.round(v * 10) / 10;
@@ -109,12 +112,13 @@ export function buildStats(people: readonly PersonDoc[], daily: Record<string, D
 export const PLAYER_COLUMNS = ['Tên đăng nhập', 'Ngày tạo', 'Đồng ý nghiên cứu', 'Nguồn vào', 'Ngày vào game', 'Ngày xong màn 1', 'Ngày xong màn 2', 'Ngày xong màn 3', 'Ngày xong màn 4',
   'Ngày xem bảng giá', 'Ngày bấm thanh toán', 'Ngày để lại Email/Zalo', 'Ngày khảo sát cuối game', 'Ngày khảo sát khi thoát', 'Phút chơi', 'Số ngày chơi', 'Gói đã bấm thanh toán', 'Mã người (aid)'] as const;
 export interface PlayersResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
+type PlayerAccount = { name: string; acc: Pick<Account, 'aid' | 'created_ms' | 'consent' | 'internal'> };
 
 const dmy = (day: string | undefined): string => (day && DAY_RE.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '');
 
 /** Mỗi tài khoản (bỏ nội bộ) một dòng, rồi tới khách đồng ý nghiên cứu ("khach_" + 6 ký tự đầu của mã ngẫu nhiên; không có tên đăng nhập). Sắp theo ngày tạo/đồng ý.
  *  Hành vi chỉ điền cho người đồng ý nghiên cứu và chưa rút; người khác để trống. */
-export function buildPlayers(accounts: readonly { name: string; acc: Account }[], people: ReadonlyMap<string, PersonDoc>, now: number, env: AppEnvironment): PlayersResponse {
+export function buildPlayers(accounts: readonly PlayerAccount[], people: ReadonlyMap<string, PersonDoc>, now: number, env: AppEnvironment): PlayersResponse {
   const behaviour = (p: PersonDoc | null): (string | number)[] => {
     const f = (step: string) => dmy(p?.first[step]);
     const secs = p ? Object.values(p.secs).reduce((a, v) => a + v, 0) : 0;
@@ -325,8 +329,9 @@ const [CONSENT_DELETE_DAY, CONSENT_DELETE_MONTH, CONSENT_DELETE_YEAR] = CONSENT_
 export const CONTACT_CONSENT_UNTIL = `${CONSENT_DELETE_YEAR}-${CONSENT_DELETE_MONTH}-${CONSENT_DELETE_DAY}` as const;
 export const CONTACT_COLUMNS = ['lead_id', 'email', 'zalo_phone', 'consent', 'consent_version', 'consent_until', 'timestamp'] as const;
 export interface ContactsResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | boolean)[][] }
+type ContactExportDoc = Pick<ContactDoc, 'kind' | 'value' | 'lead' | 'consent_version' | 'agreed_ms' | 'internal'>;
 
-export function buildContacts(docs: readonly ContactDoc[], now: number, env: AppEnvironment): ContactsResponse {
+export function buildContacts(docs: readonly ContactExportDoc[], now: number, env: AppEnvironment): ContactsResponse {
   const groups = new Map<string, { email: string; phone: string; consentVersion: string; agreedMs: number }>();
   for (const doc of docs) {
     if (doc.internal || !doc.lead || !Number.isFinite(doc.agreed_ms) || typeof doc.value !== 'string') continue;
@@ -375,6 +380,28 @@ export function buildRetention(people: readonly PersonDoc[], now: number, env: A
 export function makeStatsHandler(deps: Deps) {
   const now = deps.now ?? Date.now;
   const statsKey = deps.statsKey ?? (() => process.env.STATS_KEY || null);
+  const snapshots = new Map<string, SnapshotEntry>();
+  const readSnapshot = <T>(key: string, load: () => Promise<T>): Promise<T> => {
+    const cached = snapshots.get(key);
+    if (cached?.value !== undefined && now() < cached.expiresAt) return Promise.resolve(cached.value as T);
+    if (cached?.pending) return cached.pending as Promise<T>;
+
+    const entry: SnapshotEntry = { expiresAt: 0 };
+    const pending = Promise.resolve().then(load).then((value) => {
+      if (snapshots.get(key) === entry) {
+        entry.value = value;
+        entry.expiresAt = now() + SNAPSHOT_TTL_MS;
+        entry.pending = undefined;
+      }
+      return value;
+    }, (err: unknown) => {
+      if (snapshots.get(key) === entry) snapshots.delete(key);
+      throw err;
+    });
+    entry.pending = pending;
+    snapshots.set(key, entry);
+    return pending;
+  };
   return async function GET(req: Request): Promise<Response> {
     const want = statsKey(), given = req.headers.get('x-stats-key');
     if (!want || !given || !safeEqual(given, want)) return json(404, { ok: false });
@@ -382,7 +409,12 @@ export function makeStatsHandler(deps: Deps) {
     if (params.get('view') === 'players') {
       try {
         const store = deps.store();
-        const [accounts, people] = await Promise.all([store.listAccounts(), store.listPeopleById()]);
+        const [accounts, people] = await Promise.all([
+          readSnapshot('accounts', async () => (await store.listAccounts()).map(({ name, acc }) => ({
+            name, acc: { aid: acc.aid, created_ms: acc.created_ms, consent: acc.consent, internal: acc.internal },
+          }))),
+          readSnapshot('people', () => store.listPeopleById()),
+        ]);
         return json(200, buildPlayers(accounts, people, now(), deps.environment));
       } catch (err) {
         console.error('[stats.players] failed', (err as Error).name);
@@ -391,7 +423,8 @@ export function makeStatsHandler(deps: Deps) {
     }
     if (params.get('view') === 'survey') {
       try {
-        return json(200, buildSurvey(await deps.store().listFeedback(), now(), deps.environment));
+        const store = deps.store();
+        return json(200, buildSurvey(await readSnapshot('feedback', () => store.listFeedback()), now(), deps.environment));
       } catch (err) {
         console.error('[stats.survey] failed', (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
@@ -399,7 +432,9 @@ export function makeStatsHandler(deps: Deps) {
     }
     if (params.get('view') === 'retention') {
       try {
-        return json(200, buildRetention(await deps.store().listPeople(), now(), deps.environment));
+        const store = deps.store();
+        const people = await readSnapshot('people', () => store.listPeopleById());
+        return json(200, buildRetention([...people.values()], now(), deps.environment));
       } catch (err) {
         console.error('[stats.retention] failed', (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
@@ -408,7 +443,10 @@ export function makeStatsHandler(deps: Deps) {
     if (params.get('view') === 'tracking') {
       try {
         const store = deps.store();
-        const [daily, feedback] = await Promise.all([store.listDaily(), store.listFeedback()]);
+        const [daily, feedback] = await Promise.all([
+          readSnapshot('daily', () => store.listDaily()),
+          readSnapshot('feedback', () => store.listFeedback()),
+        ]);
         return json(200, buildTracking(daily, feedback, now(), deps.environment));
       } catch (err) {
         console.error('[stats.tracking] failed', (err as Error).name);
@@ -418,7 +456,8 @@ export function makeStatsHandler(deps: Deps) {
     if (params.get('view') === 'survey_a' || params.get('view') === 'survey_b') {
       const part = params.get('view') === 'survey_a' ? 'a' : 'b';
       try {
-        return json(200, buildSurveyPart(await deps.store().listFeedback(), part, now(), deps.environment));
+        const store = deps.store();
+        return json(200, buildSurveyPart(await readSnapshot('feedback', () => store.listFeedback()), part, now(), deps.environment));
       } catch (err) {
         console.error(`[stats.survey_${part}] failed`, (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
@@ -426,7 +465,11 @@ export function makeStatsHandler(deps: Deps) {
     }
     if (params.get('view') === 'contacts') {
       try {
-        return json(200, buildContacts(await deps.store().listContacts(), now(), deps.environment));
+        const store = deps.store();
+        const contacts = await readSnapshot('contacts', async () => (await store.listContacts()).map(({ kind, value, lead, consent_version, agreed_ms, internal }) => ({
+          kind, value, lead, consent_version, agreed_ms, internal,
+        })));
+        return json(200, buildContacts(contacts, now(), deps.environment));
       } catch (err) {
         console.error('[stats.contacts] failed', (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
@@ -441,7 +484,12 @@ export function makeStatsHandler(deps: Deps) {
         const c = await store.getStatsCache();
         if (c && t - c.at_ms >= 0 && t - c.at_ms < c.ttl_ms) return json(200, c.body);
       }
-      const [people, daily, feedback] = await Promise.all([store.listPeople(), store.listDaily(), store.listFeedback()]);
+      const [peopleById, daily, feedback] = await Promise.all([
+        readSnapshot('people', () => store.listPeopleById()),
+        readSnapshot('daily', () => store.listDaily()),
+        readSnapshot('feedback', () => store.listFeedback()),
+      ]);
+      const people = [...peopleById.values()];
       const body = buildStats(people, daily, t, deps.environment, start, feedback);
       if (!custom) await store.setStatsCache({ at_ms: t, ttl_ms: people.length > BIG_COLLECTION ? TTL_BIG_MS : TTL_NORMAL_MS, body });
       return json(200, body);

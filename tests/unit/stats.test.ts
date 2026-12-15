@@ -100,6 +100,33 @@ describe('GET /api/stats', () => {
     t += 6 * 60_000;
     expect((await (await h(get({ 'x-stats-key': 'khoa-dung' }))).json()).generated_at).not.toBe(a.generated_at);
   });
+  it('các view dùng chung snapshot Firestore 5 phút, kể cả request đồng thời', async () => {
+    const base = memoryStore();
+    const reads = { people: 0, accounts: 0, feedback: 0, daily: 0, contacts: 0 };
+    const store = {
+      ...base,
+      async listPeopleById() { reads.people++; return base.listPeopleById(); },
+      async listAccounts() { reads.accounts++; return base.listAccounts(); },
+      async listFeedback() { reads.feedback++; return base.listFeedback(); },
+      async listDaily() { reads.daily++; return base.listDaily(); },
+      async listContacts() { reads.contacts++; return base.listContacts(); },
+    };
+    let t = NOW;
+    const h = makeStatsHandler({ environment: 'production', store: () => store, now: () => t, statsKey: () => 'k' });
+    const call = (q: string, key = 'k') => h(new Request(`https://htx.test/api/stats${q}`, { headers: { 'x-stats-key': key } }));
+
+    expect((await call('?view=contacts', 'wrong')).status).toBe(404);
+    const responses = await Promise.all([
+      call(''), call('?view=players'), call('?view=survey'), call('?view=retention'),
+      call('?view=tracking'), call('?view=survey_a'), call('?view=survey_b'), call('?view=contacts'),
+    ]);
+    expect(responses.map((response) => response.status)).toEqual(Array(8).fill(200));
+    expect(reads).toEqual({ people: 1, accounts: 1, feedback: 1, daily: 1, contacts: 1 });
+
+    t += 5 * 60_000 + 1;
+    await call('?view=retention');
+    expect(reads.people).toBe(2);
+  });
   it('hơn 1.500 người → nhớ 3 giờ', async () => {
     const store = memoryStore();
     for (let i = 0; i < 1501; i++) store.people.set(`p${i}`, person('guest'));
