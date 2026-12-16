@@ -4,6 +4,7 @@
  * NGOẠI LỆ có chủ ý: `?view=players` (buildPlayers) trả danh sách tài khoản kèm tên đăng nhập, cùng khóa x-stats-key.
  * Hành vi từng người chỉ có với tài khoản ĐỒNG Ý nghiên cứu; người từ chối/khách không có dữ liệu theo người (xem docs/MEASUREMENT_MVP.md).
  * `?view=survey` (buildSurvey): mỗi phiếu khảo sát một dòng, chỉ ngày và mã giả danh của người đồng ý nghiên cứu.
+ * `?view=survey_unique` (buildSurveyUnique): số người duy nhất theo giai đoạn và phần khảo sát; không xuất mã.
  * `?view=retention` (buildRetention): giữ chân D1/D7 theo ngày vào đầu, chỉ số gộp, không mã người.
  * Không bao giờ có Email/Zalo hay mật khẩu; aid chỉ xuất ở hai bảng đối soát cho người đồng ý nghiên cứu.
  */
@@ -12,6 +13,7 @@ import { AREA_DEFS, MEASURE_PERIOD, STATS_DAY_VALUES, vnDay, type Cell, type Sta
 import { CONSENT_FILL } from '../../src/config/consent.js';
 import { OPTIONAL_NPS_VERSION, PREVIOUS_VERSION, SURVEY, setOfPlacement, surveyQuestionsOf, type SurveyPart, type SurveySet } from '../../src/config/survey.js';
 import { buildExtra } from './extraStats.js';
+import { feedbackPersonKeys } from './surveyIdentity.js';
 import { PACK_IDS } from '../../shared/packs.js';
 import { isQuotaError, json, safeEqual, type Deps } from './http.js';
 import type { Account, ContactDoc, DailyDoc, FeedbackDoc, PersonDoc } from './store.js';
@@ -182,6 +184,68 @@ function surveySummary(list: readonly FeedbackDoc[]): (string | number)[][] {
   ];
 }
 export interface SurveyResponse { ok: true; environment: AppEnvironment; generated_at: string; columns: readonly string[]; rows: (string | number)[][] }
+
+export interface SurveyUniqueResponse {
+  ok: true; environment: AppEnvironment; generated_at: string;
+  columns: readonly string[]; rows: (string | number)[][]; notes: readonly string[];
+}
+
+const SURVEY_SPLIT_DAY = '2026-12-11';
+const SURVEY_UNIQUE_COLUMNS = ['Giai đoạn', 'Placement / phần', 'Chỉ số', 'Số người duy nhất'] as const;
+
+/** Số người duy nhất trong kỳ, ghép aid hoặc các attempt ID liên kết được. */
+export function buildSurveyUnique(docs: readonly FeedbackDoc[], now: number, env: AppEnvironment): SurveyUniqueResponse {
+  const list = docs.filter((doc) => !doc.internal && Number.isFinite(doc.created_ms)
+    && vnDay(doc.created_ms) >= MEASURE_PERIOD.start && vnDay(doc.created_ms) <= MEASURE_PERIOD.end);
+  const keys = feedbackPersonKeys(list);
+  const all = new Set<string>();
+  const legacyExit = new Set<string>(), legacyEnd = new Set<string>();
+  const page1A = new Set<string>(), demoEndB = new Set<string>(), exits = new Set<string>();
+
+  list.forEach((doc, i) => {
+    const key = keys[i], day = vnDay(doc.created_ms);
+    all.add(key);
+    if (day < SURVEY_SPLIT_DAY) {
+      if (doc.placement === 'exit') legacyExit.add(key);
+      if (doc.placement === 'demo_end') legacyEnd.add(key);
+      return;
+    }
+    if (doc.placement === 'page1' && doc.stage !== 'b'
+      && (doc.stage === 'a' || doc.stage === 'ab' || doc.answers?.notify !== undefined)) page1A.add(key);
+    if (doc.placement === 'demo_end' && sentPartB(doc)) demoEndB.add(key);
+    if (doc.placement === 'exit') exits.add(key);
+  });
+
+  const intersect = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => [...a].filter((key) => b.has(key)).length;
+  const onlyA = [...page1A].filter((key) => !demoEndB.has(key)).length;
+  const onlyB = [...demoEndB].filter((key) => !page1A.has(key)).length;
+  const bOrExitWithoutA = new Set([...demoEndB, ...exits]);
+  const rows: (string | number)[][] = [
+    ['Trước 11/12', 'exit', 'Điền tại exit', legacyExit.size],
+    ['Trước 11/12', 'demo_end', 'Điền tại cuối game', legacyEnd.size],
+    ['Trước 11/12', 'exit + demo_end', 'Có cả hai loại', intersect(legacyExit, legacyEnd)],
+    ['Trước 11/12', 'mọi loại', 'Tổng duy nhất', new Set([...legacyExit, ...legacyEnd]).size],
+    ['Từ 11/12', 'page1', 'Điền Phần A', page1A.size],
+    ['Từ 11/12', 'demo_end', 'Điền Phần B', demoEndB.size],
+    ['Từ 11/12', 'page1 + demo_end', 'Điền cả A và B', intersect(page1A, demoEndB)],
+    ['Từ 11/12', 'page1, không có B', 'Chỉ điền A', onlyA],
+    ['Từ 11/12', 'demo_end, không có A', 'Chỉ điền B', onlyB],
+    ['Từ 11/12', 'exit', 'Có phiếu exit', exits.size],
+    ['Từ 11/12', 'demo_end hoặc exit, không có A', 'Chỉ B hoặc exit', [...bOrExitWithoutA].filter((key) => !page1A.has(key)).length],
+    ['Từ 11/12', 'mọi loại', 'Tổng duy nhất', new Set([...page1A, ...demoEndB, ...exits]).size],
+    ['Toàn kỳ', 'mọi loại', 'Có ít nhất một feedback', all.size],
+  ];
+  return {
+    ok: true, environment: env, generated_at: new Date(now).toISOString(),
+    columns: SURVEY_UNIQUE_COLUMNS, rows,
+    notes: [
+      'Ngày và mốc 11/12 tính theo giờ Việt Nam; đã bỏ feedback internal và ngoài kỳ đo.',
+      'Ghép người nghiên cứu bằng aid; ghép ẩn danh bằng attempt_id và page1_attempt_id. Các dòng phân loại có thể giao nhau; chỉ dòng tổng duy nhất là không cộng trùng.',
+      'Phiếu carried thiếu page1_attempt_id được nối với Trang 1 nếu chỉ có đúng một ứng viên; khi mơ hồ thì đếm theo attempt_id thay vì đoán.',
+      'contacts là dữ liệu riêng, không phải feedback. Contacts-only không được cộng vào bảng này; bản ghi contacts ẩn danh không có khóa chung để nối an toàn với feedback.',
+    ],
+  };
+}
 
 const PLACEMENT_LABEL: Record<string, string> = { demo_end: 'Cuối game', exit: 'Thoát / bỏ dở', page1: 'Sau Trang 1' };
 const TRIGGER_LABEL: Record<string, string> = { end: 'Màn kết', menu: 'Nút Thoát', return: 'Hỏi lại khi quay lại' };
@@ -427,6 +491,15 @@ export function makeStatsHandler(deps: Deps) {
         return json(200, buildSurvey(await readSnapshot('feedback', () => store.listFeedback()), now(), deps.environment));
       } catch (err) {
         console.error('[stats.survey] failed', (err as Error).name);
+        return json(isQuotaError(err) ? 429 : 503, { ok: false });
+      }
+    }
+    if (params.get('view') === 'survey_unique') {
+      try {
+        const store = deps.store();
+        return json(200, buildSurveyUnique(await readSnapshot('feedback', () => store.listFeedback()), now(), deps.environment));
+      } catch (err) {
+        console.error('[stats.survey_unique] failed', (err as Error).name);
         return json(isQuotaError(err) ? 429 : 503, { ok: false });
       }
     }

@@ -223,7 +223,14 @@ describe('đáp án gửi kèm từ phiếu sau Trang 1', () => {
 
   it('KPI hứng thú không đếm đôi người ẩn danh', async () => {
     const { store, h } = make();
-    await post(h, { placement: 'page1', answers: { notify: 'yes' } });
+    const page1 = payload({ who: 'guest', placement: 'page1', stage: 'a', trigger: 'return', answers: { notify: 'yes' } });
+    await post(h, page1);
+    await post(h, { page1_attempt_id: page1.attempt_id, answers: { notify: 'yes', nostalgia10: 7, recommend: 8 }, carried: true });
+    expect(await kpi(store)).toBe(1);
+  });
+
+  it('carried ẩn danh không có phiếu A/link vẫn được tính, không bị loại khỏi KPI', async () => {
+    const { store, h } = make();
     await post(h, { answers: { notify: 'yes', nostalgia10: 7, recommend: 8 }, carried: true });
     expect(await kpi(store)).toBe(1);
   });

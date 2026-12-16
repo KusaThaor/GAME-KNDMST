@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeStatsHandler, buildStats, buildRetention, SURVEY_SHORT } from '../../api/_lib/stats';
+import { makeStatsHandler, buildStats, buildRetention, buildSurveyUnique, SURVEY_SHORT } from '../../api/_lib/stats';
 import { SURVEY } from '../../src/config/survey';
 import { memoryStore } from '../../api/_lib/memory';
 import { newPerson } from '../../api/_lib/people';
@@ -117,10 +117,10 @@ describe('GET /api/stats', () => {
 
     expect((await call('?view=contacts', 'wrong')).status).toBe(404);
     const responses = await Promise.all([
-      call(''), call('?view=players'), call('?view=survey'), call('?view=retention'),
+      call(''), call('?view=players'), call('?view=survey'), call('?view=survey_unique'), call('?view=retention'),
       call('?view=tracking'), call('?view=survey_a'), call('?view=survey_b'), call('?view=contacts'),
     ]);
-    expect(responses.map((response) => response.status)).toEqual(Array(8).fill(200));
+    expect(responses.map((response) => response.status)).toEqual(Array(9).fill(200));
     expect(reads).toEqual({ people: 1, accounts: 1, feedback: 1, daily: 1, contacts: 1 });
 
     t += 5 * 60_000 + 1;
@@ -259,6 +259,58 @@ describe('GET /api/stats?view=survey', () => {
     const row = JSON.parse(text).rows[0];
     expect(row[JSON.parse(text).columns.indexOf('Mã người (aid)')]).toBe('SECRET-AID');
     for (const secret of ['a@b.vn', 'T05:30', '05:30']) expect(text).not.toContain(secret);
+  });
+});
+
+describe('buildSurveyUnique', () => {
+  const at = (day: string) => Date.parse(`${day}T05:00:00Z`);
+  const doc = (day: string, over: Record<string, unknown> = {}) => ({
+    survey_version: SURVEY.version, placement: 'demo_end' as const, finished: true, kind: 'guest', internal: false,
+    created_ms: at(day), stage: 'ab' as const, trigger: 'end' as const, answers: { notify: 'yes', nostalgia10: 7 }, ...over,
+  });
+  const value = (rows: (string | number)[][], phase: string, metric: string) =>
+    rows.find((row) => row[0] === phase && row[2] === metric)?.[3];
+
+  it('tách cũ/mới, nối A+B bằng aid hoặc attempt ID, bỏ internal và không loại carried thiếu liên kết', () => {
+    const docs = [
+      doc('2026-12-10', { placement: 'exit', aid: 'old-research', attempt_id: 'old-exit' }),
+      doc('2026-12-10', { placement: 'demo_end', aid: 'old-research', attempt_id: 'old-end' }),
+      doc('2026-12-10', { attempt_id: 'old-guest' }),
+      doc('2026-12-11', { placement: 'page1', stage: 'a', attempt_id: 'p1-anon', answers: { notify: 'yes' } }),
+      doc('2026-12-12', { placement: 'exit', stage: 'a', attempt_id: 'exit-anon', carried: true, page1_attempt_id: 'p1-anon', answers: { notify: 'yes' } }),
+      doc('2026-12-13', { stage: 'b', attempt_id: 'end-anon', carried: true, page1_attempt_id: 'p1-anon', answers: { nostalgia10: 7 } }),
+      doc('2026-12-11', { placement: 'page1', stage: 'a', aid: 'research-person', attempt_id: 'p1-research', answers: { notify: 'yes' } }),
+      doc('2026-12-14', { stage: 'b', aid: 'research-person', attempt_id: 'end-research', answers: { nostalgia10: 8 } }),
+      doc('2026-12-11', { placement: 'page1', stage: 'a', attempt_id: 'a-only', answers: { notify: 'no' } }),
+      doc('2026-12-12', { stage: 'b', attempt_id: 'b-only', answers: { nostalgia10: 6 } }),
+      doc('2026-12-12', { stage: 'b', attempt_id: 'carried-without-link', carried: true, answers: { nostalgia10: 6 } }),
+      doc('2026-12-12', { placement: 'page1', stage: 'a', attempt_id: 'internal', internal: true, answers: { notify: 'yes' } }),
+    ];
+    const result = buildSurveyUnique(docs, at('2026-12-15'), 'production');
+    expect(value(result.rows, 'Trước 11/12', 'Điền tại exit')).toBe(1);
+    expect(value(result.rows, 'Trước 11/12', 'Điền tại cuối game')).toBe(2);
+    expect(value(result.rows, 'Trước 11/12', 'Có cả hai loại')).toBe(1);
+    expect(value(result.rows, 'Trước 11/12', 'Tổng duy nhất')).toBe(2);
+    expect(value(result.rows, 'Từ 11/12', 'Điền Phần A')).toBe(3);
+    expect(value(result.rows, 'Từ 11/12', 'Điền Phần B')).toBe(4);
+    expect(value(result.rows, 'Từ 11/12', 'Điền cả A và B')).toBe(2);
+    expect(value(result.rows, 'Từ 11/12', 'Chỉ điền A')).toBe(1);
+    expect(value(result.rows, 'Từ 11/12', 'Chỉ điền B')).toBe(2);
+    expect(value(result.rows, 'Từ 11/12', 'Có phiếu exit')).toBe(1);
+    expect(value(result.rows, 'Từ 11/12', 'Chỉ B hoặc exit')).toBe(2);
+    expect(value(result.rows, 'Từ 11/12', 'Tổng duy nhất')).toBe(5);
+    expect(value(result.rows, 'Toàn kỳ', 'Có ít nhất một feedback')).toBe(7);
+    expect(result.notes.join(' ')).toContain('Contacts-only');
+    expect(JSON.stringify(result)).not.toContain('research-person');
+  });
+
+  it('dùng carried để nối khi chỉ có một ứng viên Trang 1, nhưng vẫn giữ phiếu carried không có nguồn', () => {
+    const rows = buildSurveyUnique([
+      doc('2026-12-11', { placement: 'page1', stage: 'a', attempt_id: 'only-page1', answers: { notify: 'yes' } }),
+      doc('2026-12-12', { stage: 'b', attempt_id: 'carried-no-ref', carried: true, answers: { nostalgia10: 7 } }),
+    ], at('2026-12-15'), 'production').rows;
+    expect(value(rows, 'Từ 11/12', 'Điền cả A và B')).toBe(1);
+    expect(value(rows, 'Toàn kỳ', 'Có ít nhất một feedback')).toBe(1);
   });
 });
 

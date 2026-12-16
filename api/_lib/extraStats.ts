@@ -2,10 +2,11 @@
  * Bảng "Số liệu bổ sung" (từ 09/12): theo ngày + cả kỳ, cùng nằm trong phản hồi /api/stats. THUẦN, chỉ số.
  *
  * Nhận thông báo / giới thiệu lấy từ `answers` của phiếu đã lưu (gồm cả phiếu trước 09/12), bỏ phiếu nội bộ và ngoài kỳ.
- * Một người một lần: gộp theo `aid` (người đồng ý nghiên cứu) → tính vào ngày gửi ĐẦU, lấy đáp án MỚI NHẤT.
- * Phiếu ẩn danh không có mã nên mỗi phiếu là một người.
+ * Một người một lần: gộp theo `aid`, `attempt_id` và `page1_attempt_id` → ngày gửi ĐẦU, đáp án MỚI NHẤT.
+ * Phiếu carried thiếu ID gốc chỉ ghép nếu có đúng một phiếu Trang 1 ứng viên.
  */
 import { LANDING_SRC_IDS, vnDay, type StatsArea, type StatsExtra } from '../../shared/metrics.js';
+import { feedbackPersonKeys } from './surveyIdentity.js';
 import type { DailyDoc, FeedbackDoc, PersonDoc } from './store.js';
 
 const NOTIFY = ['yes', 'maybe', 'no'] as const;
@@ -30,11 +31,12 @@ interface Answer { day: string; value: unknown }
 
 /** Mỗi người một đáp án cho câu `q` (trong các phiếu `docs` đã xếp theo thời gian). */
 function perPerson(docs: readonly FeedbackDoc[], q: string): Answer[] {
-  const out = new Map<string | number, Answer>();
+  const out = new Map<string, Answer>();
+  const keys = feedbackPersonKeys(docs);
   docs.forEach((d, i) => {
     const value = d.answers?.[q];
     if (value === undefined) return;
-    const key = d.aid ?? i;
+    const key = keys[i];
     out.set(key, { day: out.get(key)?.day ?? vnDay(d.created_ms), value });
   });
   return [...out.values()];
@@ -42,8 +44,7 @@ function perPerson(docs: readonly FeedbackDoc[], q: string): Answer[] {
 
 export function buildExtra(people: readonly PersonDoc[], daily: Record<string, DailyDoc>, feedback: readonly FeedbackDoc[], days: readonly string[], today: string): { extra: StatsExtra; areas: StatsArea[] } {
   const docs = feedback.filter((d) => !d.internal && days.includes(vnDay(d.created_ms))).sort((a, b) => a.created_ms - b.created_ms);
-  // Phiếu ẩn danh gửi kèm đáp án sau Trang 1 là người đã đếm ở phiếu 'page1' → không đếm lại ở KPI chung.
-  const all = perPerson(docs.filter((d) => !(d.carried && !d.aid)), 'notify');
+  const all = perPerson(docs, 'notify');
   const end = perPerson(docs.filter((d) => d.placement === 'demo_end'), 'notify');
   const exit = perPerson(docs.filter((d) => d.placement === 'exit'), 'notify');
   const page1 = perPerson(docs.filter((d) => d.placement === 'page1'), 'notify');
